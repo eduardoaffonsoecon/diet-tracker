@@ -1,7 +1,9 @@
 import { Check, NotebookPen, Pencil, Trash2, X } from 'lucide-react';
 import { cx } from '../lib/cx.js';
 import { formatMonth, parseISODate, relativeDayLabel } from '../lib/dates.js';
-import { EXERCISE_ICONS, HABITS, SLEEP_TONES } from './theme.js';
+import { formatWeight, hasWeight } from '../lib/weight.js';
+import EntryNote from './EntryNote.jsx';
+import { BODY, EXERCISE_ICONS, HABITS, SLEEP_TONES } from './theme.js';
 import { EmptyState, PageTitle } from './ui.jsx';
 
 function Chip({ className, Icon, children }) {
@@ -24,7 +26,7 @@ function EntryRow({ entry, onEdit, onDelete }) {
   const ExerciseIcon = EXERCISE_ICONS[entry.exercise] ?? HABITS.exercise.Icon;
 
   return (
-    <li className="flex items-stretch gap-1 rounded-3xl border border-white/6 bg-white/[0.035] transition-colors hover:bg-white/6">
+    <li className="flex flex-wrap items-stretch gap-x-1 rounded-3xl border border-white/6 bg-white/[0.035] transition-colors hover:bg-white/6">
       <button
         type="button"
         onClick={() => onEdit(entry.date)}
@@ -71,6 +73,11 @@ function EntryRow({ entry, onEdit, onDelete }) {
               {entry.cheatMealDesc || 'Refeição livre'}
             </Chip>
           )}
+          {hasWeight(entry) && (
+            <Chip className={BODY.badge} Icon={BODY.Icon}>
+              {formatWeight(entry.weight)} kg
+            </Chip>
+          )}
         </div>
 
         <Pencil size={15} className="shrink-0 text-zinc-600" aria-hidden />
@@ -84,6 +91,8 @@ function EntryRow({ entry, onEdit, onDelete }) {
       >
         <Trash2 size={18} />
       </button>
+
+      {entry.note && <EntryNote note={entry.note} className="mb-3 ml-20 mr-3 basis-full" />}
     </li>
   );
 }
