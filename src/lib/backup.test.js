@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { backupFilename, createBackup, parseBackup, planImport, sameEntry } from './backup.js';
+import { DEFAULT_SETTINGS } from './settings.js';
 
 const entry = (date, fields = {}) => ({
   id: `${date}-1700000000000`,
@@ -33,9 +34,49 @@ test('createBackup monta o arquivo com registros e ajustes validados', () => {
     version: 1,
     exportedAt: '2026-02-03T10:00:00.000Z',
     entries,
-    settings: { cheatLimitPerWeek: 3, exerciseDaysPerWeek: 0 },
+    settings: { ...DEFAULT_SETTINGS, cheatLimitPerWeek: 3, exerciseDaysPerWeek: 0 },
   });
   assert.equal(backupFilename('2026-02-03'), 'diet-tracker-backup-2026-02-03.json');
+});
+
+test('createBackup inclui os passos quando há algum dia com passos', () => {
+  const steps = { '2026-01-01': { count: 8240, source: 'health-connect', updatedAt: '2026-01-01T23:00:00.000Z' } };
+  const backup = createBackup([], {}, new Date('2026-02-03T10:00:00.000Z'), steps);
+  assert.deepEqual(backup.steps, steps);
+  assert.equal('steps' in createBackup([], {}, new Date(), {}), false);
+
+  const parsed = parseBackup(JSON.stringify(backup));
+  assert.equal(parsed.ok, true);
+  assert.deepEqual(parsed.backup.steps, steps);
+});
+
+test('parseBackup valida os passos e aceita backup sem passos', () => {
+  assert.deepEqual(parseBackup(file({})).backup.steps, {});
+  // Só o número também vale; campos estranhos são descartados.
+  assert.deepEqual(
+    parseBackup(file({ steps: { '2026-01-02': 4100, '2026-01-03': { count: '7000', x: 1 } } })).backup.steps,
+    {
+      '2026-01-02': { count: 4100 },
+      '2026-01-03': { count: 7000 },
+    },
+  );
+  assert.equal(errorOf(file({ steps: [1, 2] })), 'Os passos do backup não estão no formato esperado.');
+  assert.equal(errorOf(file({ steps: { ontem: 5000 } })), 'Passos inválidos em "ontem".');
+  assert.equal(errorOf(file({ steps: { '2026-01-02': -10 } })), 'Passos inválidos em "2026-01-02".');
+});
+
+test('parseBackup fica só com os ajustes que o arquivo traz', () => {
+  // Backup de antes da meta de passos: não a devolve ao padrão.
+  const old = parseBackup(file({ settings: { cheatLimitPerWeek: 3, exerciseDaysPerWeek: 0 } }));
+  assert.deepEqual(old.backup.settings, { cheatLimitPerWeek: 3, exerciseDaysPerWeek: 0 });
+  const plan = parseBackup(
+    file({ settings: { stepGoal: 9000, walkPlan: { enabled: true, days: [2], time: '7:00' } } }),
+  );
+  assert.deepEqual(plan.backup.settings, {
+    stepGoal: 9000,
+    walkPlan: { enabled: true, days: [2], time: '07:00', onlyIfBelowGoal: true },
+  });
+  assert.equal(parseBackup(file({ settings: {} })).backup.settings, null);
 });
 
 test('parseBackup aceita o que o próprio app exporta', () => {
@@ -47,7 +88,7 @@ test('parseBackup aceita o que o próprio app exporta', () => {
     ['2026-01-01', '2026-01-02'],
   );
   assert.equal(result.backup.entries[0].notes, 'campo de versão mais nova'); // campos desconhecidos são mantidos
-  assert.deepEqual(result.backup.settings, { cheatLimitPerWeek: 2, exerciseDaysPerWeek: 4 });
+  assert.deepEqual(result.backup.settings, { ...DEFAULT_SETTINGS, exerciseDaysPerWeek: 4 });
   assert.match(result.backup.exportedAt, /^\d{4}-\d{2}-\d{2}T/);
 });
 

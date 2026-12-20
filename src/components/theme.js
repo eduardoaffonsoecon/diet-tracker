@@ -112,6 +112,10 @@ export const EXERCISE_ICONS = { Caminhada: Footprints, Musculação: Dumbbell };
 // a Caminhada leva listras diagonais (DailyBarChart / ReportView).
 export const EXERCISE_TONES = { Caminhada: '#bae6fd', Musculação: '#38bdf8' };
 
+// Passos por dia no relatório: azul-claro nos dias com a meta batida e azul médio abaixo dela.
+// A diferença também está na altura (a linha tracejada da meta) e no texto das dicas.
+export const STEP_TONES = { reached: '#7dd3fc', below: '#0284c7' };
+
 // Cores por faixa de sono: pouco sono em alerta, o resto em tons de roxo bem distintos
 // (violeta médio e lilás claro), para que 6–8 h e > 8 h não se confundam.
 export const SLEEP_TONES = {

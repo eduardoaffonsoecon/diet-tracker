@@ -1,5 +1,5 @@
 // Destaques do relatório: recorde de dias na dieta, padrão por dia da semana e
-// relações simples entre os hábitos e a dieta, descritas em frases curtas.
+// relações simples entre os hábitos (e os passos) e a dieta, descritas em frases curtas.
 // Tudo aqui é puro: quem precisa de "hoje" recebe a data por parâmetro.
 import { addDays, parseISODate, todayISO } from './dates.js';
 import { hasExercise } from './entries.js';
@@ -103,6 +103,31 @@ const RELATIONS = [
   },
 ];
 
+// Dieta nos dias com a meta de passos batida contra os outros. Só entram os dias registrados
+// que têm passos (de `steps`, { 'AAAA-MM-DD': { count } }); sem meta, não há comparação.
+function stepsInsight(entries, steps, stepGoal) {
+  if (!steps || !(stepGoal > 0)) return [];
+  const count = (e) => steps[e.date]?.count;
+  const withSteps = entries.filter((e) => typeof count(e) === 'number');
+  const result = compareGroups(
+    withSteps,
+    (e) => count(e) >= stepGoal,
+    (e) => count(e) < stepGoal,
+  );
+  if (!result) return [];
+  const positive = result.a > result.b;
+  return [
+    {
+      id: 'steps',
+      tone: positive ? 'positive' : 'attention',
+      text: positive
+        ? `Nos dias em que você bate a meta de passos, cumpre a dieta ${result.a}% das vezes, contra ${result.b}% nos outros.`
+        : `Mesmo nos dias abaixo da meta de passos você cumpre a dieta ${result.b}% das vezes, contra ${result.a}% quando bate a meta.`,
+      score: Math.abs(result.a - result.b),
+    },
+  ];
+}
+
 function relationInsights(entries) {
   return RELATIONS.flatMap((relation) => {
     const result = compareGroups(entries, relation.inGroup, relation.inOther);
@@ -168,11 +193,17 @@ function trendInsight(entries, today) {
   ];
 }
 
-const ORDER = ['trend', 'exercise', 'sleep', 'study', 'weekday'];
+const ORDER = ['trend', 'exercise', 'steps', 'sleep', 'study', 'weekday'];
 
 // Destaques automáticos, do mais relevante (maior diferença) para o menos, no máximo 4.
-export function buildInsights(entries, today = todayISO()) {
-  return [...trendInsight(entries, today), ...relationInsights(entries), ...weekdayInsight(entries)]
+// Com `steps` e `stepGoal`, compara também a dieta nos dias com e sem a meta de passos.
+export function buildInsights(entries, today = todayISO(), { steps = null, stepGoal = 0 } = {}) {
+  return [
+    ...trendInsight(entries, today),
+    ...relationInsights(entries),
+    ...stepsInsight(entries, steps, stepGoal),
+    ...weekdayInsight(entries),
+  ]
     .sort((x, y) => y.score - x.score || ORDER.indexOf(x.id) - ORDER.indexOf(y.id))
     .slice(0, MAX_INSIGHTS);
 }

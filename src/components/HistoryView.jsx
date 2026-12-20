@@ -1,11 +1,14 @@
-import { Check, NotebookPen, Trash2, X } from 'lucide-react';
+import { Check, Footprints, NotebookPen, Trash2, X } from 'lucide-react';
 import { spokenRange } from '../lib/calendar.js';
 import { SLEEP_OPTIONS, STUDY_OPTIONS } from '../lib/constants.js';
 import { cx } from '../lib/cx.js';
 import { formatMonth, parseISODate, relativeDayLabel, todayISO } from '../lib/dates.js';
 import { exerciseName, hasExercise } from '../lib/entries.js';
+import { formatSteps, stepsOf } from '../lib/steps.js';
 import { formatWeight, hasWeight } from '../lib/weight.js';
 import EntryNote from './EntryNote.jsx';
+import { useSettings } from './settings-context.js';
+import { useSteps } from './steps-context.js';
 import { BODY, BUTTON, EXERCISE_ICONS, HABITS, MISSED, SLEEP_TONES } from './theme.js';
 import { EmptyState } from './ui.jsx';
 
@@ -38,8 +41,19 @@ function Chip({ className, Icon, spoken, children }) {
 }
 
 // Etiquetas do registro, na ordem da tela, com o texto falado de cada uma.
-function chipsOf(entry) {
+// `steps`: passos do dia (Samsung Health), ou null; meta batida, etiqueta cheia com ✓.
+function chipsOf(entry, steps, stepGoal) {
   const chips = [];
+  if (steps !== null) {
+    const reached = steps >= stepGoal;
+    chips.push({
+      key: 'steps',
+      className: reached ? HABITS.exercise.badge : 'bg-white/6 text-sky-300',
+      Icon: reached ? Check : Footprints,
+      text: `${formatSteps(steps)} passos`,
+      spoken: `${formatSteps(steps)} passos${reached ? ', meta de passos atingida' : ''}`,
+    });
+  }
   if (hasExercise(entry)) {
     chips.push({
       key: 'exercise',
@@ -89,10 +103,12 @@ function chipsOf(entry) {
 }
 
 function EntryRow({ entry, today, onEdit, onDelete }) {
+  const { steps } = useSteps();
+  const { stepGoal } = useSettings();
   const date = parseISODate(entry.date);
   const relative = relativeDayLabel(entry.date, today);
   const month = date.toLocaleDateString('pt-BR', { month: 'long' });
-  const chips = chipsOf(entry);
+  const chips = chipsOf(entry, stepsOf(steps, entry.date), stepGoal);
 
   return (
     <li className="@container flex flex-wrap items-center rounded-3xl border border-white/6 bg-surface transition-colors hover:border-gold-400/15 hover:bg-surface-raised">

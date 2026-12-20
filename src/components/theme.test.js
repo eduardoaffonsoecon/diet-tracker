@@ -2,7 +2,18 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { BODY, BRAND, CHART, EXERCISE_TONES, HABITS, MISSED, SLEEP_TONES, STUDY_TONES, SURFACE } from './theme.js';
+import {
+  BODY,
+  BRAND,
+  CHART,
+  EXERCISE_TONES,
+  HABITS,
+  MISSED,
+  SLEEP_TONES,
+  STEP_TONES,
+  STUDY_TONES,
+  SURFACE,
+} from './theme.js';
 
 // Tokens de cor definidos para o Tailwind (palette.css e theme.css): 'gold-400' → '#e1b446'.
 const SRC = new URL('..', import.meta.url).pathname;
@@ -132,8 +143,16 @@ test('cores de gráfico e anéis se destacam do cartão (≥ 3:1)', () => {
     ...Object.values(SLEEP_TONES).map((t) => t.hex),
     ...Object.values(STUDY_TONES).map((t) => t.hex),
     ...Object.values(EXERCISE_TONES),
+    ...Object.values(STEP_TONES),
   ];
   for (const hex of marks) assert.ok(contrast(hex, SURFACE.card) >= 3, `${hex}: ${contrast(hex, SURFACE.card)}`);
+});
+
+test('passos: os dois tons usam a família sky e se distinguem também com deuteranopia', () => {
+  assert.equal(STEP_TONES.reached, TOKENS['sky-300']);
+  assert.equal(STEP_TONES.below, TOKENS['sky-600']);
+  const gap = distance(deutan(STEP_TONES.reached), deutan(STEP_TONES.below));
+  assert.ok(gap >= 10, `ΔE ${gap.toFixed(1)}`);
 });
 
 test('as quatro metas dos anéis continuam distintas com deuteranopia', () => {

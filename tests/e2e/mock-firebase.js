@@ -13,6 +13,10 @@
 //                          (sem status, volta a aceitar tudo)
 //   GET  /__db             estado atual do banco
 //   GET  /__log            requisições recebidas
+//
+// Dados: /users/teste/entries (registros), /users/teste/steps (passos por dia, como o app
+// Android grava) e /users/teste/settings (ajustes, que começam vazios). Qualquer caminho .json
+// aceita GET, PUT, PATCH e DELETE, como no Firebase.
 import http from 'node:http';
 
 const port = Number(process.argv[2] || 9400);
@@ -62,7 +66,30 @@ function seed() {
     };
   }
   addWeightsAndNotes(entries, today);
-  return { users: { [USER_ID]: { entries } } };
+  return { users: { [USER_ID]: { entries, steps: seedSteps(entries, today) } } };
+}
+
+// Passos de cada dia, de 44 dias atrás até hoje (também nos dias sem registro), como o app Android
+// grava. Gerador próprio, como o do peso: os registros acima não mudam. Caminhadas e dias na
+// dieta tendem a ter mais passos; hoje tem só a parte do dia que já passou.
+function seedSteps(entries, today) {
+  let s = 4242;
+  const rand = () => (s = (s * 9301 + 49297) % 233280) / 233280;
+  const byDate = new Map(Object.values(entries).map((e) => [e.date, e]));
+  const steps = {};
+  for (let i = 44; i >= 1; i--) {
+    const date = addDays(today, -i);
+    const entry = byDate.get(date);
+    // Caminhada e dieta cumprida rendem mais passos: o destaque de passos aparece em 30 dias ou mais.
+    const bonus = (entry?.exercise === 'Caminhada' ? 2800 : 0) + (entry?.diet ? 2800 : 0);
+    steps[date] = {
+      count: Math.round(3200 + rand() * 5200 + bonus),
+      source: 'health-connect',
+      updatedAt: `${addDays(date, 1)}T02:15:00.000Z`,
+    };
+  }
+  steps[today] = { count: 4870, source: 'health-connect', updatedAt: new Date().toISOString() };
+  return steps;
 }
 
 // Peso (leve tendência de queda, com ruído) em parte dos dias e anotações em alguns.

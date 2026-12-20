@@ -1,0 +1,160 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { normalizePlan } from '../native/plan.js';
+import { syncHealthSteps } from '../lib/steps.js';
+
+// Passos e situação do app Android disponíveis para qualquer componente (Registrar, Histórico,
+// Relatório e Ajustes). App.jsx fornece o valor com useStepsSync; sem provedor, nada de passos.
+const EMPTY = {
+  steps: {},
+  checkedAt: null,
+  isNative: false,
+  health: 'unavailable', // 'checking' enquanto o app Android ainda não respondeu
+  notifications: 'unavailable',
+  schedule: null, // { scheduled, conditional }: resultado do último agendamento dos lembretes
+  hasSteps: false,
+  connectHealth: async () => 'unavailable',
+  openHealthSettings: async () => false,
+  requestNotifications: async () => 'unavailable',
+  refresh: async () => {},
+};
+
+export const StepsContext = createContext(EMPTY);
+
+export const useSteps = () => useContext(StepsContext);
+
+// Estado dos passos e integração com o app Android.
+// - Ao abrir: baixa os passos da nuvem e, no app Android, lê o Health Connect (só grava o que mudou).
+// - Quando o app volta para a tela (onAppResume): faz o mesmo. No navegador, quando a aba volta a
+//   ficar visível, só baixa da nuvem, para mostrar o que o celular acabou de sincronizar.
+// - No app Android, agenda os lembretes de caminhada ao abrir e sempre que o plano ou a meta mudam
+//   (o app nativo guarda o plano só no aparelho: depois de reinstalar, ele volta daqui).
+// `native` são as funções de src/native/index.js (injetadas, como o store).
+export function useStepsSync({ store, native, settings, today }) {
+  const isNative = useMemo(() => native.isNativeApp(), [native]);
+  const [steps, setSteps] = useState(() => store.get());
+  const [checkedAt, setCheckedAt] = useState(() => store.checkedAt());
+  const [health, setHealth] = useState(isNative ? 'checking' : 'unavailable');
+  const [notifications, setNotifications] = useState('unavailable');
+  const [schedule, setSchedule] = useState(null);
+  const todayRef = useRef(today);
+  const running = useRef(null);
+  const again = useRef(false);
+
+  useEffect(() => {
+    todayRef.current = today;
+  }, [today]);
+
+  const showStore = useCallback(() => {
+    setSteps(store.get());
+    setCheckedAt(store.checkedAt());
+  }, [store]);
+
+  // Uma atualização por vez: pedidos feitos durante uma delas rodam uma vez só, logo depois.
+  const refresh = useCallback(() => {
+    if (running.current) {
+      again.current = true;
+      return running.current;
+    }
+    running.current = (async () => {
+      try {
+        do {
+          again.current = false;
+          await store.load();
+          showStore();
+          if (isNative) {
+            const [result, notificationStatus] = await Promise.all([
+              syncHealthSteps({ store, native, today: todayRef.current }),
+              native.getNotificationStatus(),
+            ]);
+            setHealth(result.health);
+            setNotifications(notificationStatus);
+            showStore();
+          }
+        } while (again.current);
+      } finally {
+        running.current = null;
+      }
+    })();
+    return running.current;
+  }, [isNative, native, showStore, store]);
+
+  useEffect(() => {
+    refresh();
+    return native.onAppResume(() => refresh());
+  }, [native, refresh]);
+
+  // Plano normalizado para o app Android (com a meta); a string evita reagendar sem mudança.
+  const planKey = useMemo(() => {
+    try {
+      return JSON.stringify(normalizePlan({ ...settings.walkPlan, stepGoal: settings.stepGoal }));
+    } catch {
+      return null; // horário inválido: os ajustes já normalizam, então não deve acontecer
+    }
+  }, [settings.walkPlan, settings.stepGoal]);
+
+  useEffect(() => {
+    if (!isNative || !planKey) return undefined;
+    let current = true;
+    native
+      .scheduleWalkReminders(JSON.parse(planKey))
+      .then((result) => current && setSchedule(result))
+      .catch(() => current && setSchedule(null));
+    return () => {
+      current = false;
+    };
+  }, [isNative, native, planKey]);
+
+  // Pede a leitura de passos. Se o Health Connect não estiver pronto (não instalado, desatualizado)
+  // ou o Android não mostrar mais o pedido, quem chama oferece openHealthSettings.
+  const connectHealth = useCallback(async () => {
+    const status = await native.requestHealthPermission();
+    setHealth(status);
+    if (status === 'granted') await refresh();
+    return status;
+  }, [native, refresh]);
+
+  // Abre a Play Store (instalar/atualizar) ou as permissões do app no Health Connect. Na volta,
+  // onAppResume atualiza o status. Devolve false se nenhuma dessas telas pôde ser aberta.
+  const openHealthSettings = useCallback(async () => {
+    try {
+      await native.openHealthSettings();
+      return true;
+    } catch {
+      return false;
+    }
+  }, [native]);
+
+  const requestNotifications = useCallback(async () => {
+    const status = await native.requestNotificationPermission();
+    setNotifications(status);
+    return status;
+  }, [native]);
+
+  return useMemo(
+    () => ({
+      steps,
+      checkedAt,
+      isNative,
+      health,
+      notifications,
+      schedule,
+      hasSteps: Object.keys(steps).length > 0,
+      connectHealth,
+      openHealthSettings,
+      requestNotifications,
+      refresh,
+    }),
+    [
+      steps,
+      checkedAt,
+      isNative,
+      health,
+      notifications,
+      schedule,
+      connectHealth,
+      openHealthSettings,
+      requestNotifications,
+      refresh,
+    ],
+  );
+}

@@ -52,24 +52,26 @@ A navegação fica na parte de baixo da tela, com três abas. A engrenagem no to
 - **Validação:** o app avisa quando falta a duração do exercício ou o tempo de estudo.
 - **Peso e anotação** são opcionais. O peso aceita vírgula ou ponto, com uma casa decimal, de 30 a 300 kg, e o campo mostra o último peso registrado antes daquele dia. A anotação tem até 280 caracteres, com contador.
 - **Botão de salvar fixo** na parte de baixo. Quando não há alterações, ele mostra "Tudo salvo".
+- **Passos do dia:** um cartão no topo do formulário mostra os passos do dia escolhido, com anel de progresso até a meta (8.000 por padrão), quanto falta, **"Meta atingida"**, a fonte (Samsung Health · Health Connect) e a hora da última atualização. Os passos vêm do [app Android](#app-android); no app sem permissão de leitura, o cartão vira o convite **Conectar Samsung Health** (ou leva à instalação/atualização do Health Connect). No site, sem nenhum passo sincronizado, nada aparece.
 
 ### 📋 Histórico
 
 Registros do mais recente para o mais antigo, agrupados por mês, com etiquetas coloridas por hábito. Tocar em um registro abre o dia para edição; a lixeira exclui o registro na hora e mostra um aviso com **Desfazer** por cerca de 9 segundos (o tempo pausa com o ponteiro ou o foco no aviso), que restaura o registro exatamente como era (também offline).
 
-O peso aparece como mais uma etiqueta, e a anotação do dia fica embaixo do registro, em até duas linhas; quando não cabe, um toque nela mostra o texto inteiro.
+Os passos do dia aparecem como uma etiqueta azul logo depois da dieta (com ✓ quando a meta foi batida). O peso aparece como mais uma etiqueta, e a anotação do dia fica embaixo do registro, em até duas linhas; quando não cabe, um toque nela mostra o texto inteiro.
 
-O seletor **Lista | Calendário** troca a lista por um **calendário do mês**: dourado quando seguiu a dieta, rosa com ✕ quando não, ponto coral nos dias com refeição livre e anel no dia de hoje. Tocar num dia mostra os hábitos registrados, com os botões **Editar** ou **Registrar este dia**. Abaixo da grade fica o resumo do mês (ex.: "Dieta cumprida em 18 de 25 dias", com as refeições livres e os dias sem registro). A grade também funciona pelo teclado (setas, Home/End e Page Up/Page Down).
+O seletor **Lista | Calendário** troca a lista por um **calendário do mês**: dourado quando seguiu a dieta, rosa com ✕ quando não, ponto coral nos dias com refeição livre e anel no dia de hoje. Tocar num dia mostra os hábitos registrados e os passos (também nos dias sem registro), com os botões **Editar** ou **Registrar este dia**. Abaixo da grade fica o resumo do mês (ex.: "Dieta cumprida em 18 de 25 dias", com as refeições livres e os dias sem registro). A grade também funciona pelo teclado (setas, Home/End e Page Up/Page Down).
 
 ### 📊 Relatório
 
 - **Período:** 7, 14, 30 ou 60 dias, ou todo o histórico.
 - **Aderência às metas:** anéis com o percentual de dias na dieta, com sono ≥ 6 h, com exercício e com estudo.
-- **Destaques:** sequência atual comparada ao recorde (com comemoração quando ela o iguala), dieta por dia da semana e até 4 padrões automáticos do período, em frases curtas (ex.: "Nos dias com exercício você cumpre a dieta 82% das vezes, contra 54% sem.").
+- **Destaques:** sequência atual comparada ao recorde (com comemoração quando ela o iguala), dieta por dia da semana e até 4 padrões automáticos do período, em frases curtas (ex.: "Nos dias com exercício você cumpre a dieta 82% das vezes, contra 54% sem."). Com passos sincronizados, um dos padrões compara a dieta nos dias em que a meta de passos foi batida com os outros.
 - **Números principais:** dias registrados no período, exercício médio, estudo médio e refeições livres por semana ("—" quando o período não tem dados para a conta).
 - **Distribuições** de sono e de estudo por faixa.
 - **Gráficos por dia** de sono e de exercício, com cores por categoria e rolagem horizontal.
 - **Refeições livres por semana:** últimas 6 semanas, com destaque quando o limite (2 por padrão, ajustável) é ultrapassado.
+- **Passos por dia:** barras em azul claro nos dias com a meta batida e em azul escuro nos outros, com a meta numa linha tracejada dourada, a média por dia e os dias na meta (ex.: "8 de 14"). Só aparece quando há passos no período.
 - **Peso:** gráfico de linha com a média móvel de 7 dias, peso atual, variação no período, mínimo e máximo. Só aparece quando há alguma pesagem no período; com uma só, mostra os números sem o gráfico.
 - **Exportação CSV**, com prévia dos 5 últimos registros.
 
@@ -78,8 +80,9 @@ O seletor **Lista | Calendário** troca a lista por um **calendário do mês**: 
 Tela própria, aberta pela engrenagem do cabeçalho (com botão de voltar).
 
 - **Metas:** refeições livres por semana (0 a 7, padrão 2), usada no relatório, e dias de exercício por semana (0 a 7, padrão sem meta). Com uma meta de exercício, a faixa da semana mostra o progresso da semana. As metas ficam no Firebase, valem em todos os aparelhos e também funcionam offline.
+- **Passos e caminhada:** meta diária de passos (1.000 a 30.000, de 500 em 500, padrão 8.000) e o plano de caminhada: dias da semana (botões D S T Q Q S S; padrão segunda, quarta e sexta), horário (padrão 18:00), **Lembrete de caminhada** (desligado por padrão) e **Só se eu ainda não bati a meta** (ligado por padrão), com a linha "Próximo lembrete: quarta, 18:00". Meta e plano ficam no Firebase, como as outras metas, e o app Android reagenda os lembretes sempre que eles mudam. No app, ligar o lembrete pede antes a permissão de notificações, e a seção mostra a situação do Health Connect e das notificações, com os botões para conceder ou abrir os ajustes. No site, um cartão convida a instalar o app Android (os passos e os lembretes só funcionam nele).
 - **Preferências:** vibração ao tocar (ligada por padrão), ao salvar, excluir e alternar opções. Vale só para o aparelho e só funciona em navegadores com suporte (Android).
-- **Dados:** exportar backup em JSON (registros e metas), importar backup e exportar CSV de todo o histórico. A importação valida o arquivo (tipos, faixas, peso de 30 a 300 kg, anotação de até 280 caracteres e nomes de campo aceitos pelo Firebase), mostra uma prévia (novos, que vão substituir e iguais), pede confirmação e grava registro a registro, **sem nunca excluir** o que não está no arquivo. Como há um registro por dia, a correspondência é pela data: um registro do backup substitui o do mesmo dia (que mantém o seu `id`) e nunca move um registro para outro dia. Se o arquivo tiver dois registros no mesmo dia, entra só o mais recente, e a prévia avisa.
+- **Dados:** exportar backup em JSON (registros, passos e metas), importar backup e exportar CSV de todo o histórico. A importação valida o arquivo (tipos, faixas, peso de 30 a 300 kg, anotação de até 280 caracteres e nomes de campo aceitos pelo Firebase), mostra uma prévia (novos, que vão substituir e iguais), pede confirmação e grava registro a registro, **sem nunca excluir** o que não está no arquivo. Como há um registro por dia, a correspondência é pela data: um registro do backup substitui o do mesmo dia (que mantém o seu `id`) e nunca move um registro para outro dia. Se o arquivo tiver dois registros no mesmo dia, entra só o mais recente, e a prévia avisa. Os passos do backup também voltam pela data: entram só os dias novos ou com outro total.
 - **Sobre:** estado da sincronização, alterações pendentes, ID de usuário e versão do app.
 
 ### Outros detalhes
@@ -133,6 +136,7 @@ diet-tracker/
     ├── native/                # Ponte com o app Android (index.js) e validação dos dados (plan.js)
     ├── components/
     │   ├── EntryForm.jsx      # Aba Registrar
+    │   ├── StepsCard.jsx      # Passos do dia no Registrar (ou o convite para conectar o Samsung Health)
     │   ├── DayRing.jsx        # Anel do dia ao lado do título do formulário
     │   ├── BodyNotesCard.jsx  # Cartão de peso e anotação do formulário
     │   ├── WeekStrip.jsx      # Faixa com os 7 dias até hoje, acima do formulário
@@ -146,10 +150,13 @@ diet-tracker/
     │   ├── WeightChart.jsx    # Seção de peso do relatório
     │   ├── UpdatePrompt.jsx   # Registro do service worker e aviso de nova versão (fora do app Android)
     │   ├── SettingsView.jsx   # Tela de Ajustes (carregada sob demanda)
+    │   ├── WalkSettings.jsx   # Seção "Passos e caminhada" dos Ajustes
+    │   ├── settings-ui.jsx    # Seções e linhas da tela de Ajustes
     │   ├── ConfirmDialog.jsx  # Diálogo de confirmação acessível do app
     │   ├── Stepper.jsx        # Seletor numérico −/+
     │   ├── WeekGoals.jsx      # Progresso da meta de exercício na faixa da semana
     │   ├── settings-context.js # Ajustes disponíveis para os componentes (useSettings)
+    │   ├── steps-context.js   # Passos e integração com o app Android (useSteps, useStepsSync)
     │   ├── use-today.js       # Data de hoje que acompanha a virada do dia (useToday)
     │   ├── ErrorBoundary.jsx  # Tela de erro com "Recarregar" e exportação dos dados do aparelho
     │   ├── Skeleton.jsx       # Silhueta da tela enquanto os dados ou uma aba carregam
@@ -161,6 +168,8 @@ diet-tracker/
         ├── entries.js         # Normalização, um registro por dia e regra de exercício
         ├── http.js            # Requisições com tempo limite e erros que valem reenvio
         ├── settings.js        # Ajustes: padrões, validação, Firebase + cópia local + reenvio
+        ├── steps.js           # Passos: Firebase + cópia local, leitura do Health Connect, resumos
+        ├── walk.js            # Plano de caminhada: dias da semana e próximo lembrete
         ├── backup.js          # Backup em JSON: exportação, validação e plano de mesclagem
         ├── haptics.js         # Vibração ao tocar (preferência do aparelho)
         ├── stats.js           # Filtros por período, médias, semanas, sequência, dados dos gráficos
@@ -222,6 +231,7 @@ As variáveis de ambiente facilitam trocar de banco, mas não escondem os valore
 - Os dados lidos (nuvem, cópia local e fila) são normalizados: um campo com tipo errado é ignorado na tela, sem mudar o que está na nuvem até o registro ser salvo de novo.
 - Sem conexão, o app mostra a última cópia salva no aparelho.
 - Os ajustes seguem a mesma ideia: cópia no `localStorage` (`diet-settings`) e envio por `PATCH` só dos campos alterados, para não desfazer uma meta alterada em outro aparelho. Os campos ainda não confirmados ficam pendentes (`diet-settings-pending`, também offline) e são reenviados na próxima sincronização.
+- Os passos ficam em `/users/{id}/steps/{AAAA-MM-DD}`, um nó por dia, com cópia no `localStorage` (`diet-steps`). Quem grava é o app Android: ao abrir e ao voltar para a tela, ele lê os últimos 30 dias do Health Connect (que manda no total) e grava só os dias que mudaram, com uma fila própria para o que não foi enviado (`diet-steps-unsent`). O site só lê da nuvem, ao abrir e ao sincronizar.
 - O próprio app (HTML, JS, CSS, fonte) fica no cache do _service worker_, então ele também abre sem internet. As requisições ao Firebase nunca passam por esse cache.
 
 ## Modelo de dados
@@ -262,6 +272,22 @@ Exemplo de registro:
 | `note`            | string         | Opcional. Anotação do dia, com até 280 caracteres                                     |
 | `updatedAt`       | string         | Data e hora (ISO 8601) da última gravação                                             |
 
+Passos de um dia, em `/users/{id}/steps/2026-01-10` (gravados pelo app Android):
+
+```json
+{ "count": 8240, "source": "health-connect", "updatedAt": "2026-01-10T21:32:00.000Z" }
+```
+
+Ajustes, em `/users/{id}/settings` (cada campo é opcional; o que falta usa o padrão):
+
+| Campo                 | Tipo   | Descrição                                                                                      |
+| --------------------- | ------ | ---------------------------------------------------------------------------------------------- |
+| `cheatLimitPerWeek`   | number | Refeições livres por semana, de 0 a 7 (padrão 2)                                               |
+| `exerciseDaysPerWeek` | number | Meta de dias de exercício por semana, de 0 a 7 (padrão 0, sem meta)                            |
+| `stepGoal`            | number | Meta diária de passos, de 1.000 a 30.000 (padrão 8.000)                                        |
+| `walkPlan`            | object | `{ enabled, days, time, onlyIfBelowGoal }`: dias de 0 (domingo) a 6 (sábado) e horário `HH:MM` |
+| `updatedAt`           | string | Data e hora (ISO 8601) da última alteração                                                     |
+
 ## Regras de cálculo dos relatórios
 
 - **Período:** "últimos N dias" inclui hoje; 7 dias são hoje e os 6 anteriores.
@@ -272,15 +298,16 @@ Exemplo de registro:
 - **Semanas:** começam no domingo. Uma semana fica dentro do limite quando tem **no máximo o limite definido em Ajustes** (2 por padrão) de refeições livres. Entram as semanas com algum registro no período, mas cada uma é contada **inteira** (domingo a sábado), inclusive os dias de antes do início do período.
 - **Sequência na dieta:** dias seguidos com dieta cumprida até hoje. Se hoje ainda não foi registrado, conta a partir de ontem; um dia sem registro interrompe a sequência.
 - **Recorde:** a maior sequência de dias seguidos com dieta cumprida em todo o histórico (um dia sem registro também interrompe). Em caso de empate, vale a mais recente.
-- **Padrões automáticos (Destaques):** usam só o período escolhido. Comparam o percentual de dieta cumprida nos dias com e sem exercício, com e sem estudo e depois de noites com e sem sono adequado (o sono registrado num dia é o da noite anterior; dias sem sono informado ficam de fora); o melhor e o pior dia da semana; e as últimas 2 semanas contra as 2 anteriores. Um padrão só aparece com pelo menos 5 dias em cada grupo (4 ocorrências de cada dia da semana) e diferença de pelo menos 10 pontos percentuais. Os mais fortes vêm primeiro, no máximo 4.
+- **Passos:** a média por dia considera só os dias com passos no período (hoje incluído, mesmo com o dia em andamento); um dia está "na meta" com passos maiores ou iguais à meta.
+- **Padrões automáticos (Destaques):** usam só o período escolhido. Comparam o percentual de dieta cumprida nos dias com e sem exercício, com e sem estudo, com e sem a meta de passos batida (só os dias registrados que têm passos) e depois de noites com e sem sono adequado (o sono registrado num dia é o da noite anterior; dias sem sono informado ficam de fora); o melhor e o pior dia da semana; e as últimas 2 semanas contra as 2 anteriores. Um padrão só aparece com pelo menos 5 dias em cada grupo (4 ocorrências de cada dia da semana) e diferença de pelo menos 10 pontos percentuais. Os mais fortes vêm primeiro, no máximo 4.
 
 ## Exportação CSV
 
 O botão **Baixar CSV**, no fim do relatório, baixa os registros do período selecionado no arquivo `dieta_{USER_ID}_{AAAA-MM-DD}.csv`, com as colunas:
 
-`Data, Dieta, Exercício, Minutos, Sono, Estudou, Horas Estudo, Cheat Meal, Descrição, Peso (kg), Anotação`
+`Data, Dieta, Exercício, Minutos, Sono, Estudou, Horas Estudo, Cheat Meal, Descrição, Peso (kg), Anotação, Passos`
 
-O peso sai com vírgula decimal (`82,4`). Todos os campos vão entre aspas, então vírgulas e quebras de linha das anotações não quebram as colunas.
+O peso sai com vírgula decimal (`82,4`). `Passos` fica vazio nos dias sem passos sincronizados. Todos os campos vão entre aspas, então vírgulas e quebras de linha das anotações não quebram as colunas.
 
 Texto livre (descrição, anotação e os demais campos de texto) que começa com `=`, `+`, `-`, `@`, tab ou quebra de linha ganha um apóstrofo no início (`'=...`), para que o Excel e o Google Planilhas não o executem como fórmula. Números (peso, minutos) não mudam.
 
@@ -411,6 +438,7 @@ Sem os quatro _secrets_, cada build é assinado com uma chave temporária criada
 - [x] ESLint, Prettier, testes de ponta a ponta e CI no GitHub Actions.
 - [x] Ajustes com metas configuráveis, backup em JSON (exportar e importar) e desfazer exclusão.
 - [x] Tema preto e dourado, com ícones novos e cores dos hábitos verificadas por testes de contraste e de daltonismo.
+- [x] Passos diários do Samsung Health (pelo app Android) no Registrar, no Histórico e no Relatório, e plano de caminhada com lembretes.
 
 ### A fazer
 

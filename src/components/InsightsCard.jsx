@@ -3,6 +3,7 @@ import {
   CalendarDays,
   Dumbbell,
   Flame,
+  Footprints,
   Moon,
   PartyPopper,
   Sparkles,
@@ -16,6 +17,8 @@ import { cx } from '../lib/cx.js';
 import { todayISO } from '../lib/dates.js';
 import { bestStreak, buildInsights, formatDayRange, weekdayPattern } from '../lib/insights.js';
 import { dietStreak } from '../lib/stats.js';
+import { useSettings } from './settings-context.js';
+import { useSteps } from './steps-context.js';
 import { HABITS, MISSED } from './theme.js';
 import { Card } from './ui.jsx';
 
@@ -25,6 +28,7 @@ const MIN_DAYS_FOR_PATTERN = 14;
 
 const INSIGHT_STYLES = {
   exercise: { Icon: Dumbbell, className: HABITS.exercise.badge },
+  steps: { Icon: Footprints, className: HABITS.exercise.badge },
   sleep: { Icon: Moon, className: HABITS.sleep.badge },
   study: { Icon: BookOpen, className: HABITS.study.badge },
   weekday: { Icon: CalendarDays, className: HABITS.diet.badge },
@@ -109,7 +113,9 @@ export default function InsightsCard({ entries, allEntries, today = todayISO() }
   const titleId = useId();
   const record = useMemo(() => bestStreak(allEntries), [allEntries]);
   const current = useMemo(() => dietStreak(allEntries, today), [allEntries, today]);
-  const insights = useMemo(() => buildInsights(entries, today), [entries, today]);
+  const { steps } = useSteps();
+  const { stepGoal } = useSettings();
+  const insights = useMemo(() => buildInsights(entries, today, { steps, stepGoal }), [entries, today, steps, stepGoal]);
   const pattern = useMemo(() => weekdayPattern(entries), [entries]);
 
   const atRecord = current > 0 && current >= record.length;

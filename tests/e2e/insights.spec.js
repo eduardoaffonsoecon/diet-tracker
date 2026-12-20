@@ -2,6 +2,7 @@ import { CHART, HABITS, MISSED } from '../../src/components/theme.js';
 import { addDays } from '../../src/lib/dates.js';
 import { bestStreak, buildInsights, formatDayRange } from '../../src/lib/insights.js';
 import { dietStreak, filterByRange } from '../../src/lib/stats.js';
+import { normalizeSteps } from '../../src/lib/steps.js';
 import { expect, MOCK, mock, openApp, test } from './fixtures.js';
 
 // Os valores esperados saem do seed do mock (44 dias relativos a hoje), nunca de números fixos.
@@ -304,6 +305,8 @@ test('relatório mostra destaques com o recorde e os padrões do período', asyn
   const record = bestStreak(entries);
   const current = dietStreak(entries, today);
   expect(record.length).toBeGreaterThan(0);
+  // Os passos do seed entram nos padrões, com a meta padrão de 8.000.
+  const steps = normalizeSteps(await mock.steps());
 
   await page.getByRole('button', { name: 'Relatório', exact: true }).click();
   const card = page.getByRole('region', { name: 'Destaques' });
@@ -314,13 +317,15 @@ test('relatório mostra destaques com o recorde e os padrões do período', asyn
   );
   await expect(card.getByText('Você está no seu recorde!')).toHaveCount(current >= record.length ? 1 : 0);
 
-  // Os padrões usam só o período escolhido; o recorde, todos os registros.
+  // Os padrões usam só o período escolhido; o recorde, todos os registros. Em "Tudo", o seed
+  // mostra também o padrão dos passos.
   for (const [range, button] of [
     [14, '14d'],
     ['all', 'Tudo'],
   ]) {
     await page.getByRole('button', { name: button, exact: true }).click();
-    const expected = buildInsights(filterByRange(entries, range, today), today);
+    const expected = buildInsights(filterByRange(entries, range, today), today, { steps, stepGoal: 8000 });
+    if (range === 'all') expect(expected.map((insight) => insight.id)).toContain('steps');
     const list = card.getByRole('list', { name: 'Padrões do período' });
     if (expected.length === 0) {
       await expect(card.getByText(/Registre mais alguns dias/)).toBeVisible();

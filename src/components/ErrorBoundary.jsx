@@ -3,6 +3,7 @@ import { Component, useState } from 'react';
 import { backupFilename, createBackup, downloadJSON } from '../lib/backup.js';
 import { todayISO } from '../lib/dates.js';
 import { SETTINGS_KEY } from '../lib/settings.js';
+import { readCachedSteps } from '../lib/steps.js';
 import { readCachedEntries } from '../lib/storage.js';
 
 // Backup (mesmo formato de Ajustes → Exportar backup) com o que está guardado neste aparelho.
@@ -13,7 +14,7 @@ function exportLocalData() {
   } catch {
     // Sem ajustes legíveis: o backup sai com os padrões.
   }
-  downloadJSON(backupFilename(todayISO()), createBackup(readCachedEntries(), settings));
+  downloadJSON(backupFilename(todayISO()), createBackup(readCachedEntries(), settings, new Date(), readCachedSteps()));
 }
 
 function ErrorScreen({ error }) {

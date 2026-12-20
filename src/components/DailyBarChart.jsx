@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Bar, BarChart, LabelList, Rectangle, Tooltip, XAxis, YAxis } from 'recharts';
+import { Bar, BarChart, LabelList, Rectangle, ReferenceLine, Tooltip, XAxis, YAxis } from 'recharts';
 import { cx } from '../lib/cx.js';
 import { formatDayMonth, formatFull, formatWeekdayName } from '../lib/dates.js';
 import { CHART } from './theme.js';
@@ -32,13 +32,13 @@ function Track({ x, y, width, height, payload, className }) {
 // "7", "8"… e o mês no dia 1º (e no primeiro dia do gráfico, para dar contexto).
 const tickLabel = (d, index) => (d.endsWith('-01') || index === 0 ? formatDayMonth(d) : String(Number(d.slice(8))));
 
-function ChartTooltip({ active, payload, describe }) {
+function ChartTooltip({ active, payload, describe, emptyLabel }) {
   if (!active || !payload?.length) return null;
   const point = payload[0].payload;
   return (
     <div className={cx(CHART.tooltip, 'backdrop-blur-sm')}>
       <p className="font-semibold text-zinc-200">{formatFull(point.date)}</p>
-      <p className="text-zinc-400">{point.recorded === false ? 'Sem registro' : describe(point)}</p>
+      <p className="text-zinc-400">{point.recorded === false ? emptyLabel : describe(point)}</p>
     </div>
   );
 }
@@ -48,6 +48,8 @@ function ChartTooltip({ active, payload, describe }) {
 // Não há eixo Y (ele sumiria na rolagem): os valores aparecem em cima das barras (valueLabel)
 // ou pela legenda de cores. Cada dia tem uma trilha, e os dias sem registro ficam só com ela.
 // Para leitores de tela, o SVG fica oculto e uma tabela (sr-only) traz a data e o valor de cada dia.
+// `reference` ({ value, color }): linha tracejada horizontal, como a meta de passos; `intro`: conteúdo
+// entre o título e o gráfico; `emptyLabel`: texto dos dias sem dado.
 export default function DailyBarChart({
   title,
   aside,
@@ -59,6 +61,9 @@ export default function DailyBarChart({
   domain,
   valueLabel,
   defs,
+  reference,
+  intro,
+  emptyLabel = 'Sem registro',
   children,
 }) {
   const captionId = useId();
@@ -97,6 +102,7 @@ export default function DailyBarChart({
         <h3 className="font-bold text-zinc-100">{title}</h3>
         {aside}
       </figcaption>
+      {intro}
       {defs}
       {/* Rolável pelo teclado só quando há o que rolar. O conteúdo está na tabela abaixo. */}
       <div
@@ -132,7 +138,7 @@ export default function DailyBarChart({
             <YAxis hide domain={domain} />
             <Tooltip
               cursor={{ fill: CHART.track, stroke: 'none' }}
-              content={<ChartTooltip describe={describe} />}
+              content={<ChartTooltip describe={describe} emptyLabel={emptyLabel} />}
               isAnimationActive={false}
             />
             <Bar
@@ -152,6 +158,16 @@ export default function DailyBarChart({
                 />
               )}
             </Bar>
+            {reference && (
+              <ReferenceLine
+                y={reference.value}
+                stroke={reference.color}
+                strokeOpacity={0.9}
+                strokeWidth={1.5}
+                strokeDasharray="5 4"
+                ifOverflow="extendDomain"
+              />
+            )}
           </BarChart>
         </div>
       </div>
@@ -170,7 +186,7 @@ export default function DailyBarChart({
                 <th scope="row">
                   {formatWeekdayName(d.date)}, {formatFull(d.date)}
                 </th>
-                <td>{d.recorded === false ? 'Sem registro' : describe(d)}</td>
+                <td>{d.recorded === false ? emptyLabel : describe(d)}</td>
               </tr>
             ))}
           </tbody>

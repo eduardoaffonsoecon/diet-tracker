@@ -23,6 +23,7 @@ import Skeleton from './components/Skeleton.jsx';
 import UpdatePrompt from './components/UpdatePrompt.jsx';
 import WeekStrip from './components/WeekStrip.jsx';
 import { SettingsContext } from './components/settings-context.js';
+import { StepsContext, useStepsSync } from './components/steps-context.js';
 import { useToday } from './components/use-today.js';
 import { Card, EmptyState, PageTitle, Spinner } from './components/ui.jsx';
 import { cx } from './lib/cx.js';
@@ -30,7 +31,9 @@ import { formatDayMonth, formatFull, todayISO } from './lib/dates.js';
 import { tap, tapOnToggle } from './lib/haptics.js';
 import { createSettingsStore } from './lib/settings.js';
 import { dietStreak } from './lib/stats.js';
+import { createStepsStore } from './lib/steps.js';
 import { createEntryStore, sortByDate } from './lib/storage.js';
+import * as native from './native/index.js';
 
 // O relatório carrega o Recharts, que é pesado: só baixa quando a aba é aberta.
 const ReportView = lazy(() => import('./components/ReportView.jsx'));
@@ -38,6 +41,8 @@ const SettingsView = lazy(() => import('./components/SettingsView.jsx'));
 
 const store = createEntryStore({ baseUrl: FIREBASE_DATABASE_URL, userId: USER_ID });
 const settingsStore = createSettingsStore({ baseUrl: FIREBASE_DATABASE_URL, userId: USER_ID });
+// Passos (Samsung Health, pelo app Android): caminho próprio, fora da fila dos registros.
+const stepsStore = createStepsStore({ baseUrl: FIREBASE_DATABASE_URL, userId: USER_ID });
 
 // Aviso com ação (ex.: "Desfazer"): fica mais tempo, com uma barra que mostra o tempo restante.
 const UNDO_TOAST_MS = 9000;
@@ -390,6 +395,9 @@ export default function App() {
   );
   const [settings, setSettings] = useState(() => settingsStore.get());
   const [settingsPending, setSettingsPending] = useState(() => settingsStore.pendingCount());
+  // Passos e app Android: lê ao abrir e ao voltar para a tela; agenda os lembretes de caminhada.
+  const stepsState = useStepsSync({ store: stepsStore, native, settings, today });
+  const refreshSteps = stepsState.refresh;
   const [toast, setToast] = useState(null);
   const toastTimer = useRef(null);
   const toastDeadline = useRef(0);
@@ -479,11 +487,13 @@ export default function App() {
     [applyLoad, reportRejected],
   );
 
-  // Envia o que ficou pendente e baixa a versão da nuvem.
+  // Envia o que ficou pendente e baixa a versão da nuvem (os passos vêm em paralelo, sem segurar
+  // o indicador de sincronização).
   const sync = useCallback(async () => {
     setStatus('syncing');
+    refreshSteps();
     applyLoadAll(await loadAll());
-  }, [applyLoadAll]);
+  }, [applyLoadAll, refreshSteps]);
 
   useEffect(() => {
     // Primeira carga (o estado inicial já é "sincronizando").
@@ -637,12 +647,18 @@ export default function App() {
 
   // Importação de backup (modo mesclar): grava registro a registro pelo store, nunca exclui.
   // Tudo entra na fila antes do primeiro envio, então uma recarga no meio não perde nada.
-  const importBackup = async ({ entries: incoming, settings: imported, added, replaced }, onProgress) => {
+  // Os passos do arquivo (só os dias novos ou diferentes) vão pelo store dos passos.
+  const importBackup = async ({ entries: incoming, settings: imported, steps, added, replaced }, onProgress) => {
     const result = await store.saveMany(incoming, onProgress);
     const { unsynced, rejected } = result;
     if (incoming.length) {
       setEntries(store.entries());
       setStatus(result.status);
+    }
+    const stepDays = steps ? Object.keys(steps).length : 0;
+    if (stepDays) {
+      await stepsStore.saveMany(steps);
+      refreshSteps();
     }
     if (imported) await changeSettings(imported);
     else tap();
@@ -662,8 +678,11 @@ export default function App() {
       const parts = [
         added && plural(added, 'novo', 'novos'),
         replaced && plural(replaced, 'atualizado', 'atualizados'),
+        stepDays && `passos de ${plural(stepDays, 'dia', 'dias')}`,
       ].filter(Boolean);
       showToast(`Backup importado: ${parts.join(', ')}`);
+    } else if (stepDays) {
+      showToast(`Backup importado: passos de ${plural(stepDays, 'dia', 'dias')}`);
     } else {
       showToast('Metas do backup aplicadas');
     }
@@ -738,200 +757,204 @@ export default function App() {
 
   return (
     <SettingsContext value={settings}>
-      {loaded ? (
-        <div className="min-h-screen text-zinc-100">
-          {/* Transparente no topo da página; ao rolar, ganha fundo. Em telas muito baixas, deixa de ser fixo. */}
-          <header
-            className={cx(
-              'sticky top-0 z-30 border-b pt-[env(safe-area-inset-top)] transition-colors duration-300 motion-reduce:transition-none [@media(max-height:32rem)]:static',
-              scrolled ? 'border-white/6 bg-ink/80 backdrop-blur-xl' : 'border-transparent bg-transparent',
-            )}
-          >
-            {/* Com texto ampliado, os botões descem para uma segunda linha em vez de espremer o título. */}
-            <div className="mx-auto flex min-h-16 max-w-md flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2">
-              <div className="flex min-w-0 flex-1 basis-40 items-center gap-3">
-                <Logo />
-                <div className="min-w-0">
-                  <h1 className="text-base font-extrabold leading-tight tracking-tight wrap-break-word">{APP_NAME}</h1>
-                  {streak > 0 ? (
-                    <p className="flex min-w-0 items-center gap-1 text-xs font-semibold text-gold-300">
-                      <Flame
-                        key={celebrateFlame ? celebration.id : 'flame'}
-                        size={13}
-                        strokeWidth={2.4}
-                        aria-hidden
-                        className={cx('shrink-0', celebrateFlame && 'motion-safe:animate-flame')}
-                      />
-                      <span className="truncate">
-                        {streak} {streak === 1 ? 'dia' : 'dias'} na dieta
-                      </span>
-                    </p>
-                  ) : (
-                    <p className="truncate text-xs text-zinc-400">Seus hábitos, dia a dia</p>
-                  )}
-                </div>
-              </div>
-              <div className="ml-auto flex shrink-0 items-center gap-2">
-                <SyncButton
-                  status={shownStatus}
-                  pending={pendingCount}
-                  onClick={sync}
-                  disabled={status === 'syncing' || saving}
-                />
-                {/* Anuncia as mudanças de conexão (offline, pendente, sincronizado). */}
-                <span className="sr-only" aria-live="polite" aria-atomic="true">
-                  {shownStatus === 'pending' ? syncAnnouncement : SYNC_ANNOUNCEMENTS[shownStatus]}
-                </span>
-                <button
-                  ref={settingsButtonRef}
-                  type="button"
-                  onClick={toggleSettings}
-                  aria-label="Ajustes"
-                  aria-current={view === 'settings' ? 'page' : undefined}
-                  className={cx(
-                    'grid h-11 w-11 shrink-0 place-items-center rounded-full border border-white/8 transition-colors',
-                    view === 'settings'
-                      ? 'border-gold-400/30 bg-gold-400/15 text-gold-300'
-                      : 'bg-white/4 text-zinc-300 hover:bg-white/8 hover:text-zinc-100',
-                  )}
-                >
-                  <Settings
-                    size={19}
-                    strokeWidth={2.2}
-                    aria-hidden
-                    className={cx(
-                      'transition-transform duration-500 motion-reduce:transition-none',
-                      view === 'settings' && 'rotate-90',
+      <StepsContext value={stepsState}>
+        {loaded ? (
+          <div className="min-h-screen text-zinc-100">
+            {/* Transparente no topo da página; ao rolar, ganha fundo. Em telas muito baixas, deixa de ser fixo. */}
+            <header
+              className={cx(
+                'sticky top-0 z-30 border-b pt-[env(safe-area-inset-top)] transition-colors duration-300 motion-reduce:transition-none [@media(max-height:32rem)]:static',
+                scrolled ? 'border-white/6 bg-ink/80 backdrop-blur-xl' : 'border-transparent bg-transparent',
+              )}
+            >
+              {/* Com texto ampliado, os botões descem para uma segunda linha em vez de espremer o título. */}
+              <div className="mx-auto flex min-h-16 max-w-md flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2">
+                <div className="flex min-w-0 flex-1 basis-40 items-center gap-3">
+                  <Logo />
+                  <div className="min-w-0">
+                    <h1 className="text-base font-extrabold leading-tight tracking-tight wrap-break-word">
+                      {APP_NAME}
+                    </h1>
+                    {streak > 0 ? (
+                      <p className="flex min-w-0 items-center gap-1 text-xs font-semibold text-gold-300">
+                        <Flame
+                          key={celebrateFlame ? celebration.id : 'flame'}
+                          size={13}
+                          strokeWidth={2.4}
+                          aria-hidden
+                          className={cx('shrink-0', celebrateFlame && 'motion-safe:animate-flame')}
+                        />
+                        <span className="truncate">
+                          {streak} {streak === 1 ? 'dia' : 'dias'} na dieta
+                        </span>
+                      </p>
+                    ) : (
+                      <p className="truncate text-xs text-zinc-400">Seus hábitos, dia a dia</p>
                     )}
+                  </div>
+                </div>
+                <div className="ml-auto flex shrink-0 items-center gap-2">
+                  <SyncButton
+                    status={shownStatus}
+                    pending={pendingCount}
+                    onClick={sync}
+                    disabled={status === 'syncing' || saving}
                   />
-                </button>
-              </div>
-            </div>
-          </header>
-
-          {/* onClick na bolha: vibra ao alternar switches e botões de escolha (lib/haptics.js). */}
-          <main
-            onClick={tapOnToggle}
-            className="mx-auto max-w-md px-4 pb-[calc(7rem+var(--prompt-space,0rem)+env(safe-area-inset-bottom))] pt-5"
-          >
-            {offlineFirstRun && (
-              <OfflineFirstRun title={PAGE_TITLES[view]} onRetry={sync} retrying={status === 'syncing'} />
-            )}
-            {!offlineFirstRun && view === 'input' && (
-              <div className="space-y-3">
-                <Card highlight>
-                  <WeekStrip date={date} today={today} onChange={changeDate} entriesByDate={entriesByDate} />
-                </Card>
-                <EntryForm
-                  key={`${date}|${existing?.updatedAt ?? existing?.id ?? 'novo'}`}
-                  date={date}
-                  today={today}
-                  existing={existing}
-                  entriesByDate={entriesByDate}
-                  onSave={submitEntry}
-                  onUnsavedChange={trackUnsavedForm}
-                  saving={saving}
-                  justSaved={celebration?.date === date}
-                />
-              </div>
-            )}
-            {!offlineFirstRun && view === 'history' && (
-              <HistoryTab
-                entries={entries}
-                today={today}
-                onEdit={editDate}
-                onDelete={deleteEntry}
-                onStart={() => editDate(today)}
-              />
-            )}
-            {!offlineFirstRun && view === 'report' && (
-              <Suspense fallback={<Skeleton label="Carregando relatório…" />}>
-                <ReportView entries={entries} today={today} userId={USER_ID} onRegister={() => editDate(today)} />
-              </Suspense>
-            )}
-            {view === 'settings' && (
-              <Suspense fallback={<Skeleton label="Carregando ajustes…" />}>
-                <SettingsView
-                  settings={settings}
-                  onSettingsChange={changeSettings}
-                  entries={entries}
-                  onImport={importBackup}
-                  status={shownStatus}
-                  pendingCount={pendingCount}
-                  onSync={sync}
-                  syncDisabled={status === 'syncing' || saving}
-                  userId={USER_ID}
-                  onBack={closeSettings}
-                  notify={showToast}
-                />
-              </Suspense>
-            )}
-          </main>
-
-          <nav
-            aria-label="Navegação principal"
-            className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-white/6 bg-ink/90 backdrop-blur-xl"
-          >
-            <div className="mx-auto grid min-h-16 max-w-md grid-cols-3">
-              {TABS.map(({ id, label, Icon }) => {
-                const active = view === id;
-                return (
+                  {/* Anuncia as mudanças de conexão (offline, pendente, sincronizado). */}
+                  <span className="sr-only" aria-live="polite" aria-atomic="true">
+                    {shownStatus === 'pending' ? syncAnnouncement : SYNC_ANNOUNCEMENTS[shownStatus]}
+                  </span>
                   <button
-                    key={id}
+                    ref={settingsButtonRef}
                     type="button"
-                    onClick={() => goTo(id)}
-                    aria-current={active ? 'page' : undefined}
+                    onClick={toggleSettings}
+                    aria-label="Ajustes"
+                    aria-current={view === 'settings' ? 'page' : undefined}
                     className={cx(
-                      'flex flex-col items-center justify-center gap-1 py-1.5 text-[11px] font-semibold transition-colors',
-                      active ? 'text-gold-300' : 'text-zinc-400 hover:text-zinc-200',
+                      'grid h-11 w-11 shrink-0 place-items-center rounded-full border border-white/8 transition-colors',
+                      view === 'settings'
+                        ? 'border-gold-400/30 bg-gold-400/15 text-gold-300'
+                        : 'bg-white/4 text-zinc-300 hover:bg-white/8 hover:text-zinc-100',
                     )}
                   >
-                    <span
+                    <Settings
+                      size={19}
+                      strokeWidth={2.2}
+                      aria-hidden
                       className={cx(
-                        'grid h-7 w-14 place-items-center rounded-full transition-colors',
-                        active && 'bg-gold-400/15 ring-1 ring-inset ring-gold-400/20',
+                        'transition-transform duration-500 motion-reduce:transition-none',
+                        view === 'settings' && 'rotate-90',
+                      )}
+                    />
+                  </button>
+                </div>
+              </div>
+            </header>
+
+            {/* onClick na bolha: vibra ao alternar switches e botões de escolha (lib/haptics.js). */}
+            <main
+              onClick={tapOnToggle}
+              className="mx-auto max-w-md px-4 pb-[calc(7rem+var(--prompt-space,0rem)+env(safe-area-inset-bottom))] pt-5"
+            >
+              {offlineFirstRun && (
+                <OfflineFirstRun title={PAGE_TITLES[view]} onRetry={sync} retrying={status === 'syncing'} />
+              )}
+              {!offlineFirstRun && view === 'input' && (
+                <div className="space-y-3">
+                  <Card highlight>
+                    <WeekStrip date={date} today={today} onChange={changeDate} entriesByDate={entriesByDate} />
+                  </Card>
+                  <EntryForm
+                    key={`${date}|${existing?.updatedAt ?? existing?.id ?? 'novo'}`}
+                    date={date}
+                    today={today}
+                    existing={existing}
+                    entriesByDate={entriesByDate}
+                    onSave={submitEntry}
+                    onUnsavedChange={trackUnsavedForm}
+                    saving={saving}
+                    justSaved={celebration?.date === date}
+                  />
+                </div>
+              )}
+              {!offlineFirstRun && view === 'history' && (
+                <HistoryTab
+                  entries={entries}
+                  today={today}
+                  onEdit={editDate}
+                  onDelete={deleteEntry}
+                  onStart={() => editDate(today)}
+                />
+              )}
+              {!offlineFirstRun && view === 'report' && (
+                <Suspense fallback={<Skeleton label="Carregando relatório…" />}>
+                  <ReportView entries={entries} today={today} userId={USER_ID} onRegister={() => editDate(today)} />
+                </Suspense>
+              )}
+              {view === 'settings' && (
+                <Suspense fallback={<Skeleton label="Carregando ajustes…" />}>
+                  <SettingsView
+                    settings={settings}
+                    onSettingsChange={changeSettings}
+                    entries={entries}
+                    onImport={importBackup}
+                    status={shownStatus}
+                    pendingCount={pendingCount}
+                    onSync={sync}
+                    syncDisabled={status === 'syncing' || saving}
+                    userId={USER_ID}
+                    onBack={closeSettings}
+                    notify={showToast}
+                  />
+                </Suspense>
+              )}
+            </main>
+
+            <nav
+              aria-label="Navegação principal"
+              className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-white/6 bg-ink/90 backdrop-blur-xl"
+            >
+              <div className="mx-auto grid min-h-16 max-w-md grid-cols-3">
+                {TABS.map(({ id, label, Icon }) => {
+                  const active = view === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => goTo(id)}
+                      aria-current={active ? 'page' : undefined}
+                      className={cx(
+                        'flex flex-col items-center justify-center gap-1 py-1.5 text-[11px] font-semibold transition-colors',
+                        active ? 'text-gold-300' : 'text-zinc-400 hover:text-zinc-200',
                       )}
                     >
-                      <Icon size={20} strokeWidth={active ? 2.4 : 2} aria-hidden />
-                    </span>
-                    {label}
-                  </button>
-                );
-              })}
-            </div>
-          </nav>
-        </div>
-      ) : (
-        <LoadingScreen />
-      )}
-
-      {/* Avisos flutuantes. Ficam fora do layout para que o UpdatePrompt seja montado uma única vez. */}
-      <div
-        data-toast-stack
-        className={cx('pointer-events-none fixed inset-x-0 z-40 flex flex-col items-center px-2', toastBottom)}
-      >
-        <UpdatePrompt onOfflineReady={notifyOfflineReady} />
-        {toast && (
-          <Toast
-            key={toast.id}
-            toast={toast}
-            onAction={runToastAction}
-            onClose={closeToast}
-            onPause={pauseToast}
-            onResume={resumeToast}
-          />
+                      <span
+                        className={cx(
+                          'grid h-7 w-14 place-items-center rounded-full transition-colors',
+                          active && 'bg-gold-400/15 ring-1 ring-inset ring-gold-400/20',
+                        )}
+                      >
+                        <Icon size={20} strokeWidth={active ? 2.4 : 2} aria-hidden />
+                      </span>
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            </nav>
+          </div>
+        ) : (
+          <LoadingScreen />
         )}
-      </div>
-      {/* Região sempre montada: só o conteúdo muda, para o leitor de tela anunciar cada aviso. */}
-      <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
-        {toast && toast.tone !== 'error' && <span key={toast.id}>{toastAnnouncement(toast)}</span>}
-      </div>
-      {/* Erros (ex.: gravação recusada pelo servidor) são anunciados na hora, como alerta. */}
-      {toast?.tone === 'error' && (
-        <div key={toast.id} role="alert" className="sr-only">
-          {toastAnnouncement(toast)}
+
+        {/* Avisos flutuantes. Ficam fora do layout para que o UpdatePrompt seja montado uma única vez. */}
+        <div
+          data-toast-stack
+          className={cx('pointer-events-none fixed inset-x-0 z-40 flex flex-col items-center px-2', toastBottom)}
+        >
+          <UpdatePrompt onOfflineReady={notifyOfflineReady} />
+          {toast && (
+            <Toast
+              key={toast.id}
+              toast={toast}
+              onAction={runToastAction}
+              onClose={closeToast}
+              onPause={pauseToast}
+              onResume={resumeToast}
+            />
+          )}
         </div>
-      )}
+        {/* Região sempre montada: só o conteúdo muda, para o leitor de tela anunciar cada aviso. */}
+        <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+          {toast && toast.tone !== 'error' && <span key={toast.id}>{toastAnnouncement(toast)}</span>}
+        </div>
+        {/* Erros (ex.: gravação recusada pelo servidor) são anunciados na hora, como alerta. */}
+        {toast?.tone === 'error' && (
+          <div key={toast.id} role="alert" className="sr-only">
+            {toastAnnouncement(toast)}
+          </div>
+        )}
+      </StepsContext>
     </SettingsContext>
   );
 }
