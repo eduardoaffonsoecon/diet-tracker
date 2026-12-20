@@ -61,7 +61,8 @@ Registros do mais recente para o mais antigo, agrupados por mês, com etiquetas 
 
 ### Outros detalhes
 
-- Pode ser instalado na tela inicial do celular (ícone e manifesto próprios).
+- Pode ser instalado na tela inicial do celular (ícone e manifesto próprios) e **abre mesmo sem internet**: um _service worker_ guarda o app no aparelho.
+- Quando sai uma versão nova, aparece o aviso **"Nova versão disponível"**; ela só entra ao tocar em **Atualizar**.
 - O indicador no canto superior direito mostra se está tudo sincronizado, se há envio pendente ou se o app está offline. Tocar nele sincroniza na hora.
 - O cabeçalho mostra a sequência atual de dias na dieta.
 
@@ -69,13 +70,15 @@ Registros do mais recente para o mais antigo, agrupados por mês, com etiquetas 
 
 | Camada             | Ferramenta                                                                                                                                          |
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| UI                 | [React 18](https://react.dev/)                                                                                                                      |
-| Build / dev server | [Vite 4](https://vitejs.dev/) + `@vitejs/plugin-react`                                                                                              |
-| Estilo             | [Tailwind CSS 3](https://tailwindcss.com/) + PostCSS + Autoprefixer, fonte [Plus Jakarta Sans](https://fonts.google.com/specimen/Plus+Jakarta+Sans) |
+| UI                 | [React 19](https://react.dev/)                                                                                                                      |
+| Build / dev server | [Vite 8](https://vite.dev/) + `@vitejs/plugin-react`                                                                                                |
+| Estilo             | [Tailwind CSS 4](https://tailwindcss.com/), fonte [Plus Jakarta Sans](https://fonts.google.com/specimen/Plus+Jakarta+Sans) servida pelo próprio app |
 | Ícones             | [Lucide](https://lucide.dev/) (`lucide-react`)                                                                                                      |
-| Gráficos           | [Recharts 2](https://recharts.org/)                                                                                                                 |
+| Gráficos           | [Recharts 3](https://recharts.github.io/)                                                                                                           |
+| PWA / offline      | [`vite-plugin-pwa`](https://vite-pwa-org.netlify.app/) (Workbox)                                                                                    |
 | Persistência       | [Firebase Realtime Database](https://firebase.google.com/docs/database) (API REST via `fetch`) + `localStorage`                                     |
-| Testes             | Executor de testes nativo do Node (`node --test`)                                                                                                   |
+| Testes             | Executor nativo do Node (`node --test`) e [Playwright](https://playwright.dev/) contra um Firebase falso                                            |
+| Qualidade          | ESLint, Prettier e GitHub Actions (`.github/workflows/ci.yml`)                                                                                      |
 
 Não há SDK do Firebase nem backend próprio: o app se comunica diretamente com o endpoint REST do banco.
 
@@ -83,20 +86,25 @@ Não há SDK do Firebase nem backend próprio: o app se comunica diretamente com
 
 ```
 diet-tracker/
-├── index.html                 # HTML de entrada, meta tags para celular, fonte e manifesto
-├── public/                    # Favicon, ícones do app e manifest.webmanifest
+├── index.html                 # HTML de entrada e meta tags para celular
+├── vite.config.js             # Vite, Tailwind e PWA (manifesto e service worker)
+├── vercel.json                # Cabeçalhos de segurança e de cache na Vercel
+├── public/                    # Favicon e ícones do app
+├── tests/e2e/                 # Testes de ponta a ponta (Playwright) e o Firebase falso
 ├── docs/screenshots/          # Capturas usadas neste README
 └── src/
     ├── main.jsx               # Ponto de entrada do React
     ├── App.jsx                # Layout, navegação, sincronização e avisos
     ├── config.js              # URL do Firebase e ID do usuário
-    ├── index.css              # Estilos globais (tema escuro)
+    ├── index.css              # Tema do Tailwind e estilos globais (tema escuro)
+    ├── palette.css            # Paleta de cores do Tailwind 3, mantida no Tailwind 4
     ├── components/
     │   ├── EntryForm.jsx      # Aba Registrar
     │   ├── WeekStrip.jsx      # Faixa da semana do formulário
     │   ├── HistoryView.jsx    # Aba Histórico
     │   ├── ReportView.jsx     # Aba Relatório (carregada sob demanda)
     │   ├── DailyBarChart.jsx  # Gráfico de barras por dia
+    │   ├── UpdatePrompt.jsx   # Registro do service worker e aviso de nova versão
     │   ├── ui.jsx             # Componentes visuais reutilizáveis (cartões, botões, anéis…)
     │   └── theme.js           # Cores e ícones de cada hábito
     └── lib/                   # Lógica sem interface, coberta por testes (*.test.js)
@@ -104,20 +112,28 @@ diet-tracker/
         ├── stats.js           # Filtros por período, médias, semanas, sequência, dados dos gráficos
         ├── dates.js           # Datas locais (AAAA-MM-DD)
         ├── csv.js             # Geração e download do CSV
+        ├── cx.js              # Junta classes CSS
         └── constants.js       # Opções dos campos e limite de refeições livres
 ```
 
 ## Como executar
 
-**Pré-requisitos:** Node.js 18 ou superior e npm (os testes usam o executor nativo do Node 20+).
+**Pré-requisitos:** Node.js 20.19 ou superior (o `.nvmrc` indica o 22) e npm.
 
 ```bash
-npm install        # instala as dependências
-npm run dev        # servidor de desenvolvimento em http://localhost:5173
-npm test           # roda os testes
-npm run build      # build de produção (pasta dist/)
-npm run preview    # serve o build localmente
+npm install          # instala as dependências
+npm run dev          # servidor de desenvolvimento em http://localhost:5173
+npm test             # testes unitários
+npm run test:e2e     # testes de ponta a ponta (Playwright, contra um Firebase falso)
+npm run lint         # ESLint
+npm run format       # formata o código com o Prettier (format:check só confere)
+npm run build        # build de produção (pasta dist/)
+npm run preview      # serve o build localmente
 ```
+
+Na primeira vez, os testes de ponta a ponta precisam do Chromium do Playwright: `npx playwright install chromium`. O mesmo conjunto de verificações roda no GitHub Actions a cada _push_ e _pull request_.
+
+O _service worker_ só é gerado no build: para testar o uso offline, use `npm run build` e `npm run preview`.
 
 Para abrir no celular durante o desenvolvimento, use `npm run dev -- --host` e acesse o IP da máquina pela rede local.
 
@@ -144,6 +160,7 @@ As variáveis de ambiente facilitam trocar de banco, mas não escondem os valore
 - Cada registro é gravado ou excluído **individualmente** (`PUT`/`DELETE` em `/entries/{id}.json`). Assim, um aparelho com dados antigos não apaga registros criados em outro.
 - Se a gravação falhar por falta de conexão, a alteração vai para uma **fila no `localStorage`** e o indicador mostra "Pendente". A fila é reenviada quando a internet volta, quando o app é reaberto ou quando você toca no indicador.
 - Sem conexão, o app mostra a última cópia salva no aparelho.
+- O próprio app (HTML, JS, CSS, fonte) fica no cache do _service worker_, então ele também abre sem internet. As requisições ao Firebase nunca passam por esse cache.
 
 ## Modelo de dados
 
@@ -200,7 +217,9 @@ O arquivo é gerado em UTF-8 com BOM, para que os acentos apareçam corretamente
 
 ## Deploy
 
-O app é publicado na Vercel a partir do GitHub. `npm run build` gera um site estático em `dist/`, que também pode ir para qualquer outra hospedagem estática (Firebase Hosting, Netlify, GitHub Pages etc.). Se o app for servido em um subcaminho (por exemplo, `usuario.github.io/diet-tracker/`), configure a opção [`base`](https://vitejs.dev/config/shared-options.html#base) no `vite.config.js` e ajuste `start_url` e `scope` em `public/manifest.webmanifest`.
+O app é publicado na Vercel a partir do GitHub. `npm run build` gera um site estático em `dist/`, que também pode ir para qualquer outra hospedagem estática (Firebase Hosting, Netlify, GitHub Pages etc.). Se o app for servido em um subcaminho (por exemplo, `usuario.github.io/diet-tracker/`), configure a opção [`base`](https://vitejs.dev/config/shared-options.html#base) no `vite.config.js` e ajuste `start_url`, `scope` e `id` do manifesto, que fica no `vite.config.js`.
+
+O `vercel.json` define cabeçalhos de segurança para todas as rotas, cache longo para os arquivos de `/assets` (que têm _hash_ no nome) e `no-cache` para `index.html`, `sw.js` e o manifesto, para que as atualizações cheguem logo.
 
 ## Próximos passos
 
@@ -214,13 +233,14 @@ O app é publicado na Vercel a partir do GitHub. `npm run build` gera um site es
 - [x] Nova interface, acessibilidade (botões reais, `aria-label`, zoom liberado), ícone e manifesto para a tela inicial.
 - [x] Relatório carregado sob demanda (pacote inicial de ~540 kB para ~190 kB).
 - [x] `.gitignore`, `package-lock.json`, `"type": "module"` e configuração por variáveis de ambiente.
+- [x] Dependências atualizadas (React 19, Vite 8, Tailwind CSS 4, Recharts 3), sem vulnerabilidades no `npm audit`.
+- [x] PWA com _service worker_: o app abre offline e avisa quando há versão nova.
+- [x] Fonte servida pelo próprio app, sem requisições a terceiros.
+- [x] ESLint, Prettier, testes de ponta a ponta e CI no GitHub Actions.
 
 ### A fazer
 
 - [ ] **Proteger o banco.** Adotar o Firebase Authentication (login com Google, por exemplo) e restringir as regras para que cada usuário acesse só `users/$uid`, com acesso somente de leitura para o(a) nutricionista. Exige mudanças no console do Firebase.
-- [ ] **Funcionar offline também ao abrir o app**, com um _service worker_ (por exemplo, `vite-plugin-pwa`). Hoje a fila offline cobre gravações, mas o app precisa de internet para carregar.
-- [ ] **Atualizar as dependências**, que estão com versões _major_ defasadas (Vite, React, Recharts e Tailwind). O `npm audit` aponta vulnerabilidades apenas em ferramentas de desenvolvimento, que não entram no app publicado.
-- [ ] Configurar ESLint e Prettier e um pipeline de CI (GitHub Actions) com build e testes.
 - [ ] Visão somente leitura para o(a) nutricionista e metas configuráveis (limite de refeições livres, sono mínimo etc.).
 
 ## Licença
