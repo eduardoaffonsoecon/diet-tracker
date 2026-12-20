@@ -41,13 +41,17 @@ A navegação fica na parte de baixo da tela, com três abas.
   | Sono             | `< 6h`, `6-8h` ou `> 8h`                        |
   | Estudo           | Sim/não · `< 2h`, `2-4h` ou `> 4h`              |
   | Refeição livre   | Sim/não · o que foi comido                      |
+  | Corpo e notas    | Peso em kg · anotação do dia (opcionais)        |
 
 - **Validação:** o app avisa quando falta a duração do exercício ou o tempo de estudo.
+- **Peso e anotação** são opcionais. O peso aceita vírgula ou ponto, com uma casa decimal, de 30 a 300 kg, e o campo mostra o último peso registrado antes daquele dia. A anotação tem até 280 caracteres, com contador.
 - **Botão de salvar fixo** na parte de baixo. Quando não há alterações, ele mostra "Tudo salvo".
 
 ### 📋 Histórico
 
 Registros do mais recente para o mais antigo, agrupados por mês, com etiquetas coloridas por hábito. Tocar em um registro abre o dia para edição; a lixeira exclui o registro (com confirmação).
+
+O peso aparece como mais uma etiqueta, e a anotação do dia fica embaixo do registro, em até duas linhas; quando não cabe, um toque nela mostra o texto inteiro.
 
 ### 📊 Relatório
 
@@ -57,6 +61,7 @@ Registros do mais recente para o mais antigo, agrupados por mês, com etiquetas 
 - **Distribuições** de sono e de estudo por faixa.
 - **Gráficos por dia** de sono e de exercício, com cores por categoria e rolagem horizontal.
 - **Refeições livres por semana:** últimas 6 semanas, com destaque quando o limite de 2 é ultrapassado.
+- **Peso:** gráfico de linha com a média móvel de 7 dias, peso atual, variação no período, mínimo e máximo. Só aparece quando há alguma pesagem no período; com uma só, mostra os números sem o gráfico.
 - **Exportação CSV**, com prévia dos 5 últimos registros.
 
 ### Outros detalhes
@@ -100,16 +105,20 @@ diet-tracker/
     ├── palette.css            # Paleta de cores do Tailwind 3, mantida no Tailwind 4
     ├── components/
     │   ├── EntryForm.jsx      # Aba Registrar
+    │   ├── BodyNotesCard.jsx  # Cartão de peso e anotação do formulário
     │   ├── WeekStrip.jsx      # Faixa da semana do formulário
     │   ├── HistoryView.jsx    # Aba Histórico
+    │   ├── EntryNote.jsx      # Anotação do dia no histórico (expande ao tocar)
     │   ├── ReportView.jsx     # Aba Relatório (carregada sob demanda)
     │   ├── DailyBarChart.jsx  # Gráfico de barras por dia
+    │   ├── WeightChart.jsx    # Seção de peso do relatório
     │   ├── UpdatePrompt.jsx   # Registro do service worker e aviso de nova versão
     │   ├── ui.jsx             # Componentes visuais reutilizáveis (cartões, botões, anéis…)
     │   └── theme.js           # Cores e ícones de cada hábito
     └── lib/                   # Lógica sem interface, coberta por testes (*.test.js)
         ├── storage.js         # Firebase + cópia local + fila de envios pendentes
         ├── stats.js           # Filtros por período, médias, semanas, sequência, dados dos gráficos
+        ├── weight.js          # Peso e anotação: validação, formatação, média móvel, resumo
         ├── dates.js           # Datas locais (AAAA-MM-DD)
         ├── csv.js             # Geração e download do CSV
         ├── cx.js              # Junta classes CSS
@@ -196,6 +205,8 @@ Exemplo de registro:
 | `cheatMealDesc`   | string \| null | Descrição da refeição livre                                                           |
 | `studied`         | boolean        | Estudou no dia                                                                        |
 | `studyHours`      | string \| null | `<2h`, `2-4h` ou `>4h`                                                                |
+| `weight`          | number         | Opcional. Peso em kg, com uma casa decimal, de 30 a 300                               |
+| `note`            | string         | Opcional. Anotação do dia, com até 280 caracteres                                     |
 | `updatedAt`       | string         | Data e hora (ISO 8601) da última gravação                                             |
 
 ## Regras de cálculo dos relatórios
@@ -204,6 +215,7 @@ Exemplo de registro:
 - **Dia com exercício:** `exerciseMinutes > 0`. A média de exercício considera só esses dias.
 - **Sono adequado:** faixa `6-8h` ou `>8h`.
 - **Média de estudo:** faixas convertidas em horas aproximadas (`<2h` → 1, `2-4h` → 3, `>4h` → 5), considerando só os dias com estudo.
+- **Peso:** a variação é a última pesagem do período menos a primeira. A média móvel de cada dia considera as pesagens dos 7 dias corridos que terminam nele (inclusive as de antes do período); dias sem pesagem não entram na conta.
 - **Semanas:** começam no domingo. Uma semana fica dentro do limite quando tem **no máximo 2** refeições livres. Só entram na conta as semanas com algum registro.
 - **Sequência na dieta:** dias seguidos com dieta cumprida até hoje. Se hoje ainda não foi registrado, conta a partir de ontem; um dia sem registro interrompe a sequência.
 
@@ -211,7 +223,9 @@ Exemplo de registro:
 
 O botão **Baixar CSV**, no fim do relatório, baixa os registros do período selecionado no arquivo `dieta_{USER_ID}_{AAAA-MM-DD}.csv`, com as colunas:
 
-`Data, Dieta, Exercício, Minutos, Sono, Estudou, Horas Estudo, Cheat Meal, Descrição`
+`Data, Dieta, Exercício, Minutos, Sono, Estudou, Horas Estudo, Cheat Meal, Descrição, Peso (kg), Anotação`
+
+O peso sai com vírgula decimal (`82,4`). Todos os campos vão entre aspas, então vírgulas e quebras de linha das anotações não quebram as colunas.
 
 O arquivo é gerado em UTF-8 com BOM, para que os acentos apareçam corretamente no Excel.
 
