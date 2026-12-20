@@ -206,7 +206,9 @@ test('relatório mostra a seção de peso com resumo, média móvel e CSV', asyn
   // Duas linhas (peso e média), um ponto por pesagem, legenda e tooltip.
   await expect(section.locator('.recharts-line')).toHaveCount(2);
   await expect(section.locator('.recharts-line-dots circle')).toHaveCount(points.length);
-  await expect(section.getByText('Média de 7 dias', { exact: true })).toBeVisible();
+  // A legenda (a tabela sr-only do gráfico também tem uma coluna "Média de 7 dias").
+  await expect(section.getByRole('columnheader', { name: 'Média de 7 dias' })).toHaveCount(1);
+  await expect(section.getByText('Média de 7 dias', { exact: true }).last()).toBeVisible();
   const lastDot = section.locator('.recharts-line-dots circle').last();
   await lastDot.scrollIntoViewIfNeeded();
   const box = await lastDot.boundingBox();

@@ -1,5 +1,5 @@
 import { BarChart3, BookOpen, Download, Eye, EyeOff, Flame, Pizza, Timer } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { cx } from '../lib/cx.js';
 import { RANGE_OPTIONS, SLEEP_OPTIONS, STUDY_OPTIONS } from '../lib/constants.js';
 import { downloadCSV, entriesToCSV } from '../lib/csv.js';
@@ -8,25 +8,47 @@ import { dietStreak, filterByRange, summarize, toChartData, weeklyCheats } from 
 import DailyBarChart from './DailyBarChart.jsx';
 import InsightsCard from './InsightsCard.jsx';
 import { useSettings } from './settings-context.js';
-import { HABITS, SLEEP_TONES, STUDY_TONES } from './theme.js';
+import { EXERCISE_TONES, HABITS, SLEEP_TONES, STUDY_TONES } from './theme.js';
 import { ActivityRings, Card, EmptyState, PageTitle, Segmented, StackedBar } from './ui.jsx';
 import WeightChart from './WeightChart.jsx';
 
 const percent = (part, total) => (total ? Math.round((part / total) * 100) : 0);
 const decimal = (n) => n.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
 
-const WALK_COLOR = '#5eead4';
+const SLEEP_LABEL = Object.fromEntries(SLEEP_OPTIONS.map((o) => [o.value, o]));
+
+// Listras diagonais da Caminhada no gráfico e na legenda: diferença que não depende só da cor.
+function WalkPattern({ id }) {
+  return (
+    <svg width="0" height="0" className="absolute" aria-hidden focusable="false">
+      <defs>
+        <pattern id={id} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <rect width="6" height="6" fill={EXERCISE_TONES.Caminhada} />
+          <rect width="2.25" height="6" fill="rgba(9, 9, 11, 0.42)" />
+        </pattern>
+      </defs>
+    </svg>
+  );
+}
+
+function Swatch({ color }) {
+  return (
+    <svg width="10" height="10" className="shrink-0 rounded-[3px]" aria-hidden focusable="false">
+      <rect width="10" height="10" fill={color} />
+    </svg>
+  );
+}
 
 function Legend({ items }) {
   return (
-    <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-400">
+    <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-400" aria-label="Legenda">
       {items.map((item) => (
-        <span key={item.label} className="flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full" style={{ backgroundColor: item.color }} />
+        <li key={item.label} className="flex items-center gap-1.5">
+          <Swatch color={item.color} />
           {item.label}
-        </span>
+        </li>
       ))}
-    </div>
+    </ul>
   );
 }
 
@@ -86,6 +108,8 @@ export default function ReportView({ entries, userId }) {
   const [range, setRange] = useState(14);
   const [showPreview, setShowPreview] = useState(false);
   const { cheatLimitPerWeek: cheatLimit } = useSettings();
+  const walkPatternId = `walk-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  const walkFill = `url(#${walkPatternId})`;
 
   const filtered = useMemo(() => filterByRange(entries, range), [entries, range]);
   const stats = useMemo(() => summarize(filtered), [filtered]);
@@ -199,37 +223,44 @@ export default function ReportView({ entries, userId }) {
 
           {/* Gráficos diários */}
           <Card>
-            <SectionTitle>Sono por dia</SectionTitle>
             <DailyBarChart
+              title="Sono por dia"
+              valueHeader="Sono"
               data={chartData}
               dataKey="sleepValue"
               colorFor={(d) => SLEEP_TONES[d.sleepCategory]?.hex ?? '#3f3f46'}
-              describe={(d) => (d.sleepCategory ? `Sono: ${d.sleepCategory}` : 'Sono não informado')}
+              describe={(d) => {
+                const option = SLEEP_LABEL[d.sleepCategory];
+                return option ? `${option.label} · ${option.hint.replace('Sono ', '')}` : 'Sono não informado';
+              }}
               domain={[0, 9]}
-            />
-            <Legend items={SLEEP_OPTIONS.map((o) => ({ label: o.label, color: SLEEP_TONES[o.value].hex }))} />
+            >
+              <Legend items={SLEEP_OPTIONS.map((o) => ({ label: o.label, color: SLEEP_TONES[o.value].hex }))} />
+            </DailyBarChart>
           </Card>
 
           <Card>
-            <SectionTitle right={<span className="text-xs text-zinc-500">em minutos</span>}>
-              Exercício por dia
-            </SectionTitle>
             <DailyBarChart
+              title="Exercício por dia"
+              aside={<span className="text-xs text-zinc-400">em minutos</span>}
+              valueHeader="Exercício"
+              defs={<WalkPattern id={walkPatternId} />}
               data={chartData}
               dataKey="exerciseMinutes"
-              colorFor={(d) => (d.exercise === 'Caminhada' ? WALK_COLOR : HABITS.exercise.hex)}
+              colorFor={(d) => (d.exercise === 'Caminhada' ? walkFill : EXERCISE_TONES.Musculação)}
               describe={(d) =>
                 d.exerciseMinutes ? `${d.exercise ?? 'Exercício'} · ${d.exerciseMinutes} min` : 'Sem exercício'
               }
               domain={[0, 60]}
               valueLabel={(v) => (v ? `${v}` : '')}
-            />
-            <Legend
-              items={[
-                { label: 'Caminhada', color: WALK_COLOR },
-                { label: 'Musculação', color: HABITS.exercise.hex },
-              ]}
-            />
+            >
+              <Legend
+                items={[
+                  { label: 'Caminhada', color: walkFill },
+                  { label: 'Musculação', color: EXERCISE_TONES.Musculação },
+                ]}
+              />
+            </DailyBarChart>
           </Card>
 
           {/* Peso (só aparece com alguma pesagem no período) */}
