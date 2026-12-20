@@ -1,9 +1,9 @@
 # 🥗 Diet Tracker
 
-Aplicação web _mobile-first_ para registrar hábitos diários — dieta, atividade física, sono, estudo e refeições livres — e acompanhar a evolução em relatórios e gráficos. Os dados são sincronizados com o **Firebase Realtime Database**, o que permite compartilhá-los com um(a) nutricionista, e podem ser exportados em CSV.
+Aplicação web _mobile-first_ para registrar hábitos diários — dieta, atividade física, sono, estudo e refeições livres — e acompanhar a evolução em relatórios e gráficos. Os dados são sincronizados com o **Firebase Realtime Database**, o que permite compartilhá-los com um(a) nutricionista, e podem ser exportados em CSV. Também existe como **app Android**, que lê os passos do Samsung Health (pelo Health Connect) e lembra você de caminhar nos dias escolhidos.
 
 <p align="center">
-  <img src="docs/screenshots/registrar.png" alt="Tela de registro, com a faixa da semana e o anel do dia" width="250" />
+  <img src="docs/screenshots/registrar.png" alt="Tela de registro, com a faixa da semana, o anel do dia e os passos de hoje" width="250" />
   <img src="docs/screenshots/relatorio.png" alt="Relatório com os anéis de aderência às metas" width="250" />
   <img src="docs/screenshots/calendario.png" alt="Histórico em calendário, colorido pela dieta" width="250" />
 </p>
@@ -12,8 +12,13 @@ Aplicação web _mobile-first_ para registrar hábitos diários — dieta, ativi
   <img src="docs/screenshots/destaques.png" alt="Card de destaques com sequência, recorde e padrões" width="250" />
   <img src="docs/screenshots/ajustes.png" alt="Tela de ajustes com metas, backup e sincronização" width="250" />
 </p>
+<p align="center">
+  <img src="docs/screenshots/passos.png" alt="Relatório de passos por dia, com a média e a linha da meta" width="250" />
+  <img src="docs/screenshots/caminhada.png" alt="Plano de caminhada nos ajustes: dias da semana, horário e lembrete só se a meta não foi batida" width="250" />
+  <img src="docs/screenshots/android.png" alt="App Android convidando a conectar o Samsung Health" width="250" />
+</p>
 
-<sub>Capturas com dados de exemplo.</sub>
+<sub>Capturas com dados de exemplo; a última simula o app Android.</sub>
 
 ## Sumário
 
