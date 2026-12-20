@@ -22,8 +22,8 @@ export default defineConfig([
     languageOptions: { globals: globals.browser },
   },
   {
-    // Configurações, testes unitários (node --test) e testes E2E rodam no Node.
-    files: ['*.config.js', 'src/**/*.test.js', 'tests/**/*.js'],
+    // Configurações, scripts, testes unitários (node --test) e testes E2E rodam no Node.
+    files: ['*.config.js', 'src/**/*.test.js', 'tests/**/*.js', 'scripts/**/*.js'],
     languageOptions: { globals: globals.node },
   },
   {
