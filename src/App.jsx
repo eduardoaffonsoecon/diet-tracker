@@ -671,8 +671,9 @@ export default function App() {
               scrolled ? 'border-white/6 bg-zinc-950/80 backdrop-blur-xl' : 'border-transparent bg-transparent',
             )}
           >
-            <div className="mx-auto flex min-h-16 max-w-md items-center justify-between gap-3 px-4 py-2">
-              <div className="flex min-w-0 items-center gap-3">
+            {/* Com texto ampliado, os botões descem para uma segunda linha em vez de espremer o título. */}
+            <div className="mx-auto flex min-h-16 max-w-md flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2">
+              <div className="flex min-w-0 flex-1 basis-40 items-center gap-3">
                 <Logo />
                 <div className="min-w-0">
                   <h1 className="text-base font-extrabold leading-tight tracking-tight wrap-break-word">{APP_NAME}</h1>
@@ -694,7 +695,7 @@ export default function App() {
                   )}
                 </div>
               </div>
-              <div className="flex shrink-0 items-center gap-2">
+              <div className="ml-auto flex shrink-0 items-center gap-2">
                 <SyncButton
                   status={shownStatus}
                   pending={pendingCount}

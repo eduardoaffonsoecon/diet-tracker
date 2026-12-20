@@ -16,6 +16,14 @@ function stripEnd(date, today) {
   return addDays(today, -7 * Math.floor(daysAgo / 7));
 }
 
+// "Dezembro" no ano corrente; "Dezembro de 2025" nos outros (o ano completo fica no rótulo do botão).
+const monthLabel = (day, today) =>
+  day.slice(0, 4) === today.slice(0, 4)
+    ? parseISODate(day)
+        .toLocaleDateString('pt-BR', { month: 'long' })
+        .replace(/^./, (c) => c.toUpperCase())
+    : formatMonth(day);
+
 const longDate = (day) =>
   parseISODate(day).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' });
 
@@ -92,15 +100,15 @@ export default function WeekStrip({ date, onChange, entriesByDate }) {
 
   return (
     <div>
-      <div className="mb-2 flex items-center justify-between gap-2">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-x-2">
         <button
           type="button"
           onClick={openPicker}
           aria-label={`Escolher data, ${longDate(date)}`}
-          className="-ml-2 flex min-h-11 min-w-0 items-center gap-2 rounded-full px-2 text-sm font-semibold text-zinc-200 transition-colors hover:bg-white/6"
+          className="-ml-2 flex min-h-11 max-w-fit min-w-0 flex-[1_1_7rem] items-center gap-2 rounded-full px-2 text-left text-sm font-semibold text-zinc-200 transition-colors hover:bg-white/6"
         >
           <CalendarDays size={16} className="shrink-0 text-emerald-400" aria-hidden />
-          <span className="truncate">{formatMonth(date)}</span>
+          <span className="truncate">{monthLabel(date, today)}</span>
           <ChevronDown size={14} strokeWidth={2.6} className="shrink-0 text-zinc-400" aria-hidden />
         </button>
         <input
@@ -113,7 +121,7 @@ export default function WeekStrip({ date, onChange, entriesByDate }) {
           aria-hidden
           className="sr-only"
         />
-        <div className="-mr-2 flex shrink-0 items-center">
+        <div className="-mr-2 ml-auto flex shrink-0 items-center">
           {date !== today && (
             <button
               type="button"
