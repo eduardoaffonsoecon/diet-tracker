@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { cx } from '../lib/cx.js';
 import { EXERCISE_DURATIONS, EXERCISE_TYPES, SLEEP_OK, SLEEP_OPTIONS, STUDY_OPTIONS } from '../lib/constants.js';
 import { formatDayMonthLong, formatWeekdayName, relativeDayLabel } from '../lib/dates.js';
+import { NOTE_MAX_LENGTH, lastWeightBefore, parseWeightInput, weightError, weightToInput } from '../lib/weight.js';
+import BodyNotesCard from './BodyNotesCard.jsx';
 import { EXERCISE_ICONS, HABITS, SLEEP_TONES } from './theme.js';
 import { Card, ChoiceGroup, HabitCard, IconBadge, Spinner, Switch } from './ui.jsx';
 import WeekStrip from './WeekStrip.jsx';
@@ -16,6 +18,8 @@ const fieldsFrom = (entry) => ({
   studyHours: entry?.studyHours ?? '',
   cheatMeal: entry?.cheatMeal ?? false,
   cheatMealDesc: entry?.cheatMealDesc ?? '',
+  weight: weightToInput(entry?.weight),
+  note: entry?.note ?? '',
 });
 
 // Converte o estado do formulário no formato gravado no Firebase.
@@ -29,6 +33,9 @@ const toEntryFields = (f) => ({
   cheatMealDesc: f.cheatMeal ? f.cheatMealDesc.trim() || null : null,
   studied: f.studied,
   studyHours: f.studied ? f.studyHours : null,
+  // Opcionais: undefined apaga o valor anterior ao mesclar com o registro e some do JSON gravado.
+  weight: parseWeightInput(f.weight) ?? undefined,
+  note: f.note.trim() || undefined,
 });
 
 const sameFields = (a, b) => JSON.stringify(toEntryFields(a)) === JSON.stringify(toEntryFields(b));
@@ -36,6 +43,8 @@ const sameFields = (a, b) => JSON.stringify(toEntryFields(a)) === JSON.stringify
 function validate(f) {
   if (f.exercise && !f.exerciseMinutes) return 'Escolha a duração do exercício.';
   if (f.studied && !f.studyHours) return 'Escolha quanto tempo você estudou.';
+  if (weightError(f.weight)) return weightError(f.weight);
+  if (f.note.length > NOTE_MAX_LENGTH) return `A anotação pode ter até ${NOTE_MAX_LENGTH} caracteres.`;
   return null;
 }
 
@@ -48,6 +57,7 @@ export default function EntryForm({ date, existing, entriesByDate, onDateChange,
   const dayLabel = relativeDayLabel(date);
   const sleepOption = SLEEP_OPTIONS.find((o) => o.value === fields.sleepCategory);
   const studyOption = STUDY_OPTIONS.find((o) => o.value === fields.studyHours);
+  const lastWeight = lastWeightBefore(entriesByDate.values(), date);
 
   const submit = (event) => {
     event.preventDefault();
@@ -206,6 +216,9 @@ export default function EntryForm({ date, existing, entriesByDate, onDateChange,
           />
         )}
       </HabitCard>
+
+      {/* Peso e anotação (opcionais) */}
+      <BodyNotesCard weight={fields.weight} note={fields.note} lastWeight={lastWeight} onChange={set} />
 
       {/* Botão fixo logo acima da navegação, com fundo para não sobrepor o conteúdo */}
       <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 -mx-4 bg-linear-to-t from-[#09090b] via-[#09090b]/95 to-transparent px-4 pb-4 pt-6">

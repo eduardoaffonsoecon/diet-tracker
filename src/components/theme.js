@@ -1,4 +1,4 @@
-import { BookOpen, Dumbbell, Footprints, Moon, Pizza, Salad } from 'lucide-react';
+import { BookOpen, Dumbbell, Footprints, Moon, Pizza, Salad, Weight } from 'lucide-react';
 
 // Cada hábito tem uma cor própria, usada em todas as telas.
 // As classes precisam aparecer por extenso para o Tailwind gerá-las.
@@ -43,6 +43,15 @@ export const HABITS = {
     badge: 'bg-rose-400/15 text-rose-300',
     solid: 'bg-rose-400 text-zinc-950',
   },
+};
+
+// Peso e anotação do dia: não são metas, por isso ficam fora de HABITS, mas seguem o mesmo padrão.
+export const BODY = {
+  label: 'Corpo e notas',
+  Icon: Weight,
+  hex: '#e879f9',
+  text: 'text-fuchsia-400',
+  badge: 'bg-fuchsia-400/15 text-fuchsia-300',
 };
 
 export const EXERCISE_ICONS = { Caminhada: Footprints, Musculação: Dumbbell };
