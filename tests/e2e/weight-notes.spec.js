@@ -231,7 +231,7 @@ test('relatório mostra a seção de peso com resumo, média móvel e CSV', asyn
     page.getByRole('button', { name: 'Baixar CSV' }).click(),
   ]);
   const csv = await readFile(await download.path(), 'utf8');
-  expect(csv.split('\n')[0]).toMatch(/,"Peso \(kg\)","Anotação"$/);
+  expect(csv.split('\n')[0]).toMatch(/,"Peso \(kg\)","Anotação","Passos"$/);
   const quoted = byDate(entries).find((e) => e.note?.includes('"'));
   expect(csv).toContain(`"${kg(quoted.weight)}","${quoted.note.replaceAll('"', '""')}"`);
 });
