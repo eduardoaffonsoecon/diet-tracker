@@ -174,3 +174,41 @@ test('o CSV exportado protege o texto livre que a planilha leria como fórmula',
   expect(row).toContain(`"40",`); // números seguem sem apóstrofo
   expect(csv).not.toMatch(/(^|,)"[=+\-@]/m);
 });
+
+test('o relatório conta inteira a semana cortada pelo início do período', async ({ page }) => {
+  const shift = (iso, n) => {
+    const d = new Date(`${iso}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + n);
+    return d.toISOString().slice(0, 10);
+  };
+  const weekOf = (iso) => shift(iso, -new Date(`${iso}T12:00:00Z`).getUTCDay());
+  const dayMonth = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+
+  await openApp(page);
+  const today = await page.evaluate(() => new Date().toLocaleDateString('en-CA'));
+  // Um período que começa no meio de uma semana (7 dias, ou 30 se o de 7 começar num domingo).
+  const range = weekOf(shift(today, -6)) === shift(today, -6) ? 30 : 7;
+  const from = shift(today, -(range - 1));
+  const sunday = weekOf(from);
+
+  // Refeição livre no domingo, antes do período; e um registro no primeiro dia do período.
+  const entries = await mock.entries();
+  const onDate = (date) => Object.values(entries).find((e) => e.date === date) ?? (entries[date] = { id: date, date });
+  Object.assign(onDate(sunday), { diet: false, cheatMeal: true, cheatMealDesc: 'Antes do período' });
+  Object.assign(onDate(from), { diet: true, cheatMeal: false, cheatMealDesc: null });
+  await putEntries(entries);
+
+  // Esperado: semanas com registro no período, cada uma contada com todos os registros dela.
+  const all = Object.values(entries);
+  const weeks = [...new Set(all.filter((e) => e.date >= from && e.date <= today).map((e) => weekOf(e.date)))];
+  const cheatsIn = (week) => all.filter((e) => e.cheatMeal && weekOf(e.date) === week).length;
+  const ok = weeks.filter((week) => cheatsIn(week) <= 2).length;
+
+  await page.reload();
+  await page.getByRole('button', { name: 'Relatório', exact: true }).click();
+  await page.getByRole('button', { name: `${range}d`, exact: true }).click();
+  await expect(page.getByText(`${ok}/${weeks.length} semanas no limite de 2`)).toBeVisible();
+  const first = page.getByRole('listitem').filter({ hasText: `${dayMonth(sunday)} – ${dayMonth(shift(sunday, 6))}` });
+  await expect(first.getByText(/^\d+\/\d+$/)).toHaveText(`${cheatsIn(sunday)}/2`);
+  await expect(first).toContainText('Antes do período');
+});

@@ -78,6 +78,39 @@ test('weeklyCheats agrupa por semana (domingo a sábado) e aplica o limite', () 
   assert.equal(result.avgPerWeek, 1.5);
 });
 
+test('weeklyCheats conta inteira a semana cortada pelo início do período', () => {
+  const all = [
+    entry('2026-01-04', { cheatMeal: true, cheatMealDesc: 'Pizza' }), // domingo, fora do período
+    entry('2026-01-05', { cheatMeal: true, cheatMealDesc: 'Sushi' }), // fora do período
+    entry('2026-01-08', { cheatMeal: true, cheatMealDesc: 'Açaí' }),
+    entry('2026-01-09'),
+    entry('2026-01-12'),
+  ];
+  const period = filterByRange(all, 7, '2026-01-13'); // 07/01 a 13/01
+  assert.deepEqual(
+    period.map((e) => e.date),
+    ['2026-01-08', '2026-01-09', '2026-01-12'],
+  );
+
+  // Só com o período, a semana de 04/01 parecia ter 1 refeição livre (dentro do limite de 2).
+  assert.equal(weeklyCheats(period, 2).weeks[0].cheats, 1);
+
+  const result = weeklyCheats(period, 2, all);
+  assert.deepEqual(
+    result.weeks.map((w) => [w.weekStart, w.cheats]),
+    [
+      ['2026-01-04', 3],
+      ['2026-01-11', 0],
+    ],
+  );
+  assert.deepEqual(result.weeks[0].details, ['Pizza', 'Sushi', 'Açaí']);
+  assert.equal(result.totalWeeks, 2);
+  assert.equal(result.weeksOk, 1);
+  assert.equal(result.avgPerWeek, 1.5);
+  // Semanas sem registro no período não entram, mesmo com registros fora dele.
+  assert.equal(weeklyCheats([entry('2026-01-12')], 2, all).totalWeeks, 1);
+});
+
 test('dietStreak conta dias seguidos e para em falha ou dia sem registro', () => {
   const entries = [entry('2026-01-05'), entry('2026-01-07', { diet: false }), entry('2026-01-08'), entry('2026-01-09')];
   // Hoje (10) ainda sem registro: conta a partir de ontem.

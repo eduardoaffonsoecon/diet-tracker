@@ -36,19 +36,23 @@ export function summarize(entries) {
   };
 }
 
-// Agrupa as refeições livres por semana. Só entram semanas com algum registro.
-export function weeklyCheats(entries, limit = CHEAT_LIMIT_PER_WEEK) {
+// Agrupa as refeições livres por semana (domingo a sábado). Entram as semanas com algum registro
+// em `entries` (o período do relatório), mas cada semana é contada inteira, com os registros de
+// `allEntries`: a semana cortada pelo início do período não parece ter menos refeições livres.
+export function weeklyCheats(entries, limit = CHEAT_LIMIT_PER_WEEK, allEntries = entries) {
   const weeks = new Map();
   for (const entry of entries) {
     const weekStart = startOfWeek(entry.date);
     if (!weeks.has(weekStart)) {
       weeks.set(weekStart, { weekStart, weekEnd: addDays(weekStart, 6), cheats: 0, details: [] });
     }
-    if (entry.cheatMeal) {
-      const week = weeks.get(weekStart);
-      week.cheats++;
-      if (entry.cheatMealDesc) week.details.push(entry.cheatMealDesc);
-    }
+  }
+  const byDate = [...allEntries].sort((a, b) => a.date.localeCompare(b.date));
+  for (const entry of byDate) {
+    const week = entry.cheatMeal && weeks.get(startOfWeek(entry.date));
+    if (!week) continue;
+    week.cheats++;
+    if (entry.cheatMealDesc) week.details.push(entry.cheatMealDesc);
   }
 
   const list = [...weeks.values()].sort((a, b) => a.weekStart.localeCompare(b.weekStart));

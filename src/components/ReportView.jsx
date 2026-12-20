@@ -89,7 +89,8 @@ export default function ReportView({ entries, userId }) {
 
   const filtered = useMemo(() => filterByRange(entries, range), [entries, range]);
   const stats = useMemo(() => summarize(filtered), [filtered]);
-  const cheats = useMemo(() => weeklyCheats(filtered, cheatLimit), [filtered, cheatLimit]);
+  // Semanas inteiras, mesmo a cortada pelo início do período (por isso todos os registros).
+  const cheats = useMemo(() => weeklyCheats(filtered, cheatLimit, entries), [filtered, cheatLimit, entries]);
   const chartData = useMemo(() => toChartData(filtered), [filtered]);
   const streak = useMemo(() => dietStreak(entries), [entries]);
 
