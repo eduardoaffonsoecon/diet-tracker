@@ -1,6 +1,6 @@
 import { test as base, expect } from '@playwright/test';
 
-export const MOCK = 'http://localhost:9400';
+export const MOCK = `http://localhost:${process.env.E2E_MOCK_PORT || 9400}`;
 
 export const mock = {
   reset: () => fetch(`${MOCK}/__reset`, { method: 'POST' }),

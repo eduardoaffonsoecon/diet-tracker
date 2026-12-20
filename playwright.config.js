@@ -2,8 +2,9 @@ import { defineConfig, devices } from '@playwright/test';
 
 // Testes de ponta a ponta contra um Firebase falso (tests/e2e/mock-firebase.js).
 // O app é compilado em dist-e2e apontando para o mock; o banco real nunca é usado.
-const MOCK_PORT = 9400;
-const APP_PORT = 4173;
+// As portas podem ser trocadas por variáveis de ambiente para rodar várias suítes em paralelo.
+const MOCK_PORT = Number(process.env.E2E_MOCK_PORT || 9400);
+const APP_PORT = Number(process.env.E2E_APP_PORT || 4173);
 
 export default defineConfig({
   testDir: 'tests/e2e',
@@ -29,7 +30,7 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
     },
     {
-      command: `vite build --outDir dist-e2e --emptyOutDir && vite preview --outDir dist-e2e --port ${APP_PORT} --strictPort`,
+      command: `vite build --outDir dist-e2e-${APP_PORT} --emptyOutDir && vite preview --outDir dist-e2e-${APP_PORT} --port ${APP_PORT} --strictPort`,
       url: `http://localhost:${APP_PORT}`,
       reuseExistingServer: false,
       timeout: 120_000,
