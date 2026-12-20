@@ -15,16 +15,16 @@ import {
 import { BODY } from './theme.js';
 import { HabitCard } from './ui.jsx';
 
-// Borda e anel de foco mudam de cor quando o valor é inválido (só uma cor por vez, para o CSS não brigar).
+// Borda e anel de foco ficam rosa quando o valor é inválido (só uma cor por vez, para o CSS não brigar).
 const fieldClass = (invalid) =>
   cx(
-    'w-full rounded-2xl border bg-white/5 px-4 py-3 text-base text-zinc-100 transition-colors placeholder:text-zinc-500 focus:ring-2 focus:outline-hidden',
+    'w-full rounded-2xl border bg-white/5 px-4 py-3 text-base text-zinc-100 transition-colors placeholder:text-zinc-400 focus:ring-2 focus:outline-hidden',
     invalid
-      ? 'border-amber-400/70 focus:border-amber-400 focus:ring-amber-400/25'
+      ? 'border-rose-400/70 focus:border-rose-400 focus:ring-rose-400/25'
       : 'border-white/6 focus:border-fuchsia-400/70 focus:ring-fuchsia-400/20',
   );
 
-const labelClass = 'mb-2 block text-xs font-semibold uppercase tracking-wider text-zinc-500';
+const labelClass = 'mb-2 block text-[11px] font-bold uppercase tracking-widest text-zinc-400';
 
 // Texto ao lado do campo de peso: variação em relação à última pesagem ou uma referência.
 function weightHint(kg, lastWeight) {
@@ -59,8 +59,9 @@ export default function BodyNotesCard({ weight, note, lastWeight, onChange }) {
         <label htmlFor={`${id}-weight`} className={labelClass}>
           Peso (kg)
         </label>
-        <div className="flex items-center gap-3">
-          <div className="relative w-44 shrink-0">
+        {/* Com texto ampliado, a dica desce para baixo do campo em vez de espremê-lo. */}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <div className="relative w-full max-w-44 min-w-0">
             <input
               id={`${id}-weight`}
               type="text"
@@ -79,23 +80,23 @@ export default function BodyNotesCard({ weight, note, lastWeight, onChange }) {
             />
             {weight && (
               <span
-                className="pointer-events-none absolute inset-y-0 right-4 flex items-center text-sm font-semibold text-zinc-500"
+                className="pointer-events-none absolute inset-y-0 right-4 flex items-center text-sm font-semibold text-zinc-400"
                 aria-hidden
               >
                 kg
               </span>
             )}
           </div>
-          <p id={`${id}-weight-hint`} className="min-w-0 flex-1 text-xs leading-snug">
+          <p id={`${id}-weight-hint`} className="min-w-28 flex-1 text-xs leading-snug">
             {error ? (
-              <span className="flex items-start gap-1.5 font-medium text-amber-300">
+              <span className="flex items-start gap-1.5 font-semibold text-rose-300">
                 <CircleAlert size={14} className="mt-px shrink-0" aria-hidden />
-                Use um valor entre {WEIGHT_MIN} e {WEIGHT_MAX} kg
+                Entre {WEIGHT_MIN} e {WEIGHT_MAX} kg
               </span>
             ) : (
               <>
                 <span className="block font-semibold tabular-nums text-zinc-200">{hint.main}</span>{' '}
-                <span className="block text-zinc-500">{hint.sub}</span>
+                <span className="block text-zinc-400">{hint.sub}</span>
               </>
             )}
           </p>
@@ -120,7 +121,7 @@ export default function BodyNotesCard({ weight, note, lastWeight, onChange }) {
           id={`${id}-note-count`}
           className={cx(
             'mt-1.5 px-1 text-right text-xs tabular-nums',
-            remaining <= 20 ? 'font-semibold text-amber-300' : 'text-zinc-500',
+            remaining <= 20 ? 'font-semibold text-amber-300' : 'text-zinc-400',
           )}
         >
           <span aria-hidden>
