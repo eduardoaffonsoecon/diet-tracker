@@ -48,6 +48,12 @@ export function createEntryStore({
   let seq = 0;
   const chains = new Map(); // id → envio em andamento daquele registro
 
+  // Alterações locais feitas enquanto um load espera o GET: o retrato da nuvem pode ser anterior
+  // a elas (mesmo às que já terminaram), então são aplicadas de novo por cima dele.
+  let generation = 0; // conta as alterações locais
+  const recent = new Map(); // id → { generation, op }: última alteração local de cada registro
+  const activeLoads = []; // generation no início de cada load em andamento
+
   const readJSON = (key, fallback) => {
     try {
       const raw = storage.getItem(key);
@@ -148,16 +154,33 @@ export function createEntryStore({
   const pendingCount = () => Object.keys(readPending()).length;
   const status = () => (pendingCount() ? 'pending' : 'synced');
 
-  // Aplica as operações na memória e na fila (parte síncrona, antes de qualquer envio).
-  function commit(ops) {
-    const byId = new Map(current.map((e) => [e.id, e]));
+  const applyOps = (entries, ops) => {
+    const byId = new Map(entries.map((e) => [e.id, e]));
     for (const [id, op] of ops) {
-      enqueue(id, op);
       if (op.type === 'delete') byId.delete(id);
       else byId.set(id, op.entry);
     }
-    setCurrent([...byId.values()]);
+    return [...byId.values()];
+  };
+
+  // Aplica as operações na memória e na fila (parte síncrona, antes de qualquer envio).
+  function commit(ops) {
+    for (const [id, op] of ops) {
+      enqueue(id, op);
+      recent.set(id, { generation: ++generation, op });
+    }
+    setCurrent(applyOps(current, ops));
   }
+
+  // Alterações locais feitas depois de `since`.
+  const changesSince = (since) =>
+    [...recent].filter(([, change]) => change.generation > since).map(([id, change]) => [id, change.op]);
+
+  // Sem load em andamento, nenhuma alteração antiga precisa ser reaplicada.
+  const pruneRecent = () => {
+    const oldest = activeLoads.length ? Math.min(...activeLoads) : generation;
+    for (const [id, change] of recent) if (change.generation <= oldest) recent.delete(id);
+  };
 
   async function commitAndSend(ops) {
     commit(ops);
@@ -183,16 +206,25 @@ export function createEntryStore({
 
     // Envia o que estiver na fila e baixa a versão da nuvem.
     // Sem conexão, devolve a cópia local.
+    //
+    // O que mudar no aparelho durante o load (gravações e exclusões, terminadas ou não) prevalece
+    // sobre o retrato da nuvem: as pendentes pela fila, as já confirmadas pelo contador de geração.
     async load() {
-      await flushPending();
+      const startedAt = generation;
+      activeLoads.push(startedAt);
       try {
+        await flushPending();
         const data = await request(fetchImpl, `${entriesUrl}.json`, { json: true, timeoutMs });
         const remote = Object.entries(data && typeof data === 'object' ? data : {})
           .map(([key, entry]) => normalizeEntry(entry, key))
           .filter(Boolean);
-        return { entries: setCurrent(applyPending(remote)), status: status() };
+        const merged = applyOps(applyPending(remote), changesSince(startedAt));
+        return { entries: setCurrent(merged), status: status() };
       } catch {
         return { entries: setCurrent(applyPending(readCache(storage))), status: 'offline' };
+      } finally {
+        activeLoads.splice(activeLoads.indexOf(startedAt), 1);
+        pruneRecent();
       }
     },
 

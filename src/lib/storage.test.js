@@ -16,9 +16,13 @@ function fakeFirebase(initial = {}) {
     calls,
     online: true,
     hold: false,
+    holdGets: false,
     release: () => held.splice(0).forEach((resume) => resume()),
     async fetch(url, { method = 'GET', body, signal } = {}) {
       calls.push(`${method} ${url.replace(BASE, '')}`);
+      // O GET lê o banco quando chega ao servidor; com holdGets, a resposta demora a voltar.
+      const snapshot = { ...db };
+      if (fake.holdGets && method === 'GET') await new Promise((resolve) => held.push(resolve));
       if (fake.hold && method !== 'GET') {
         // O timer só mantém o processo vivo enquanto a requisição está parada
         // (o AbortSignal.timeout do Node não segura o laço de eventos sozinho).
@@ -30,7 +34,7 @@ function fakeFirebase(initial = {}) {
       }
       if (!fake.online) throw new TypeError('Failed to fetch');
       const ok = (data) => ({ ok: true, status: 200, json: async () => data });
-      if (url === `${PREFIX}.json`) return ok(Object.keys(db).length ? { ...db } : null);
+      if (url === `${PREFIX}.json`) return ok(Object.keys(snapshot).length ? snapshot : null);
       const id = decodeURIComponent(url.slice(PREFIX.length + 1, -'.json'.length));
       if (method === 'PUT') db[id] = JSON.parse(body);
       if (method === 'DELETE') delete db[id];
@@ -318,4 +322,42 @@ test('excluir um dia exclui todas as cópias dele', async () => {
     ['b'],
   );
   assert.deepEqual(Object.keys(firebase.db), ['b']);
+});
+
+test('gravação concluída durante o GET do load não some da lista', async () => {
+  await store.load();
+  firebase.holdGets = true;
+  const loading = store.load();
+  await tick(); // o GET já leu o banco (sem o registro novo) e a resposta está a caminho
+  const saved = await store.save(entry('c', '2026-01-03'));
+  assert.equal(saved.synced, true);
+  assert.equal(store.pendingCount(), 0); // já saiu da fila: só o contador de geração o protege
+  firebase.release();
+  const { entries } = await loading;
+  assert.deepEqual(
+    entries.map((e) => e.id),
+    ['b', 'a', 'c'],
+  );
+  assert.deepEqual(store.entries(), entries);
+});
+
+test('exclusão concluída durante o GET do load não faz o registro voltar', async () => {
+  await store.load();
+  firebase.holdGets = true;
+  const loading = store.load();
+  await tick();
+  await store.remove('a');
+  firebase.release();
+  assert.deepEqual(
+    (await loading).entries.map((e) => e.id),
+    ['b'],
+  );
+});
+
+test('alteração local de antes do load não se sobrepõe a uma mudança mais nova da nuvem', async () => {
+  await store.load();
+  await store.save(entry('a', '2026-01-02', { diet: false }));
+  firebase.db.a = entry('a', '2026-01-02', { diet: true, note: 'editado em outro aparelho' });
+  const { entries } = await store.load();
+  assert.equal(entries.find((e) => e.id === 'a').note, 'editado em outro aparelho');
 });

@@ -190,7 +190,9 @@ export default function App() {
   const notifyOfflineReady = useCallback(() => showToast('Pronto para usar offline'), [showToast]);
 
   const applyLoad = useCallback((result) => {
-    setEntries(result.entries);
+    // O estado do store, não o resultado: o load dos ajustes pode terminar depois, e uma
+    // gravação feita nesse meio-tempo já está no store.
+    setEntries(store.entries());
     setStatus(result.status);
     setLoaded(true);
   }, []);
