@@ -9,6 +9,7 @@ import {
   History,
   Leaf,
   PlusCircle,
+  RefreshCw,
   Settings,
   Undo2,
 } from 'lucide-react';
@@ -16,9 +17,10 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } fro
 import { FIREBASE_DATABASE_URL, USER_ID } from './config.js';
 import EntryForm from './components/EntryForm.jsx';
 import HistoryTab from './components/HistoryTab.jsx';
+import Skeleton from './components/Skeleton.jsx';
 import UpdatePrompt from './components/UpdatePrompt.jsx';
 import { SettingsContext } from './components/settings-context.js';
-import { Card, Spinner } from './components/ui.jsx';
+import { EmptyState, PageTitle, Spinner } from './components/ui.jsx';
 import { cx } from './lib/cx.js';
 import { parseISODate, todayISO } from './lib/dates.js';
 import { tap, tapOnToggle } from './lib/haptics.js';
@@ -54,7 +56,88 @@ const TABS = [
   { id: 'report', label: 'Relatório', Icon: BarChart3 },
 ];
 
-// Sincronizado mostra só o ícone; pendente e offline mostram também um texto curto.
+const APP_NAME = 'Diet Tracker';
+const PAGE_TITLES = { input: 'Registrar', history: 'Histórico', report: 'Relatório', settings: 'Ajustes' };
+
+// Marca, só deste aparelho, de que os dados já vieram da nuvem alguma vez. Sem ela (e sem cópia
+// local com registros), abrir offline mostra "Sem conexão" em vez de "Nenhum registro ainda".
+const SYNCED_ONCE_KEY = 'diet-synced-once';
+
+function loadedBefore() {
+  try {
+    if (localStorage.getItem(SYNCED_ONCE_KEY)) return true;
+    const cached = localStorage.getItem('diet-entries');
+    return cached !== null && cached !== '[]';
+  } catch {
+    return true;
+  }
+}
+
+function markLoaded() {
+  try {
+    localStorage.setItem(SYNCED_ONCE_KEY, '1');
+  } catch {
+    // Sem armazenamento: vale só para esta sessão.
+  }
+}
+
+// Parte da tela livre das barras fixas (cabeçalho, barra de salvar, navegação e avisos).
+function unobscuredArea() {
+  let top = 0;
+  let bottom = window.innerHeight;
+  const header = document.querySelector('header');
+  if (header && getComputedStyle(header).position !== 'static') top = header.getBoundingClientRect().bottom;
+  for (const el of document.querySelectorAll('nav, [data-save-bar], [data-toast-stack] > *')) {
+    const rect = el.getBoundingClientRect();
+    const position = getComputedStyle(el).position;
+    if (rect.height > 0 && position !== 'static' && rect.top > window.innerHeight / 2)
+      bottom = Math.min(bottom, rect.top);
+  }
+  return { top, bottom };
+}
+
+// Rede de segurança do WCAG 2.4.11 (além do scroll-padding do index.css): se o elemento focado
+// pelo teclado ficou atrás de uma barra fixa, rola até ele ficar no meio da tela.
+function revealFocused(event) {
+  const el = event.target;
+  if (!(el instanceof HTMLElement) || !el.matches(':focus-visible')) return;
+  if (el.closest('header, nav, [data-save-bar], [data-toast-stack], [role="dialog"]')) return;
+  requestAnimationFrame(() => {
+    if (document.activeElement !== el) return;
+    // Campo escondido (sr-only) dentro de um rótulo: o que importa é o rótulo.
+    const target = el.classList.contains('sr-only') ? (el.closest('label') ?? el) : el;
+    const rect = target.getBoundingClientRect();
+    const { top, bottom } = unobscuredArea();
+    if (rect.top < top || rect.bottom > bottom) target.scrollIntoView({ block: 'center' });
+  });
+}
+
+// Título (h2) da tela atual; recebe o foco ao trocar de aba.
+const pageTitle = () => document.querySelector('main [data-page-title]');
+
+// Foca o elemento assim que ele existir (as abas carregadas sob demanda mostram a silhueta antes).
+// Devolve a função que cancela a espera.
+function focusWhenReady(find, onFocused, timeout = 4000) {
+  const attempt = () => {
+    const el = find();
+    if (!el?.isConnected) return false;
+    el.focus({ preventScroll: true });
+    onFocused?.();
+    return true;
+  };
+  if (attempt()) return () => {};
+  const observer = new MutationObserver(() => attempt() && stop());
+  const timer = setTimeout(stop, timeout);
+  function stop() {
+    observer.disconnect();
+    clearTimeout(timer);
+  }
+  observer.observe(document.body, { childList: true, subtree: true });
+  return stop;
+}
+
+// Sincronizado mostra só o ícone; pendente e offline mostram também um texto curto
+// (abaixo de 400px, só o ícone com um ponto âmbar).
 const SYNC_BADGES = {
   syncing: { label: 'Sincronizando', short: null, className: 'text-zinc-300', Icon: null },
   synced: { label: 'Sincronizado', short: null, className: 'text-emerald-300', Icon: CloudCheck },
@@ -62,24 +145,46 @@ const SYNC_BADGES = {
   offline: { label: 'Offline', short: 'Offline', className: 'text-zinc-400', Icon: CloudOff },
 };
 
+const syncLabel = (status, pending) =>
+  status === 'pending' && pending > 1 ? `${pending} envios pendentes` : SYNC_BADGES[status].label;
+
+// Texto anunciado (aria-live) quando o estado da sincronização muda.
+const SYNC_ANNOUNCEMENTS = {
+  syncing: '',
+  synced: 'Tudo sincronizado',
+  pending: 'Envio pendente: será enviado quando a internet voltar',
+  offline: 'Sem conexão: as alterações ficam no aparelho',
+};
+
+// aria-disabled (e não disabled) para o botão não perder o foco enquanto sincroniza.
 function SyncButton({ status, pending, onClick, disabled }) {
   const badge = SYNC_BADGES[status];
-  const label = status === 'pending' && pending > 1 ? `${pending} envios pendentes` : badge.label;
+  const label = syncLabel(status, pending);
   return (
     <button
       type="button"
-      onClick={onClick}
-      disabled={disabled}
+      onClick={disabled ? undefined : onClick}
+      aria-disabled={disabled}
       title={`${label} · toque para sincronizar`}
       aria-label={`${label}. Sincronizar agora`}
       className={cx(
-        'flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/8 bg-white/4 text-xs font-semibold transition-colors hover:bg-white/8 disabled:cursor-default',
-        badge.short ? 'px-3' : 'w-11 justify-center',
+        'relative flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/8 bg-white/4 text-xs font-semibold transition-colors hover:bg-white/8 aria-disabled:hover:bg-white/4',
+        badge.short ? 'px-3 max-[400px]:w-11 max-[400px]:justify-center max-[400px]:px-0' : 'w-11 justify-center',
         badge.className,
       )}
     >
       {badge.Icon ? <badge.Icon size={18} strokeWidth={2.2} aria-hidden /> : <Spinner size={18} />}
-      {badge.short && <span>{status === 'pending' && pending > 1 ? `${pending} pendentes` : badge.short}</span>}
+      {badge.short && (
+        <>
+          <span className="max-[400px]:hidden">
+            {status === 'pending' && pending > 1 ? `${pending} pendentes` : badge.short}
+          </span>
+          <span
+            aria-hidden
+            className="absolute -right-0.5 -top-0.5 hidden h-2.5 w-2.5 rounded-full bg-amber-400 ring-2 ring-zinc-950 max-[400px]:block"
+          />
+        </>
+      )}
     </button>
   );
 }
@@ -132,13 +237,69 @@ function Toast({ toast, onAction, onPause, onResume }) {
   );
 }
 
+function Logo() {
+  return (
+    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-linear-to-br from-emerald-300 to-teal-500 text-zinc-950 shadow-lg shadow-emerald-500/20">
+      <Leaf size={20} strokeWidth={2.4} aria-hidden />
+    </span>
+  );
+}
+
+// Carregamento inicial: a silhueta da tela Registrar (cabeçalho, faixa da semana, cartões e navegação).
 function LoadingScreen() {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-4 text-zinc-400">
-      <span className="grid h-16 w-16 animate-pulse place-items-center rounded-3xl bg-linear-to-br from-emerald-300 to-teal-500 text-zinc-950 shadow-2xl shadow-emerald-500/30">
-        <Leaf size={30} strokeWidth={2.2} />
-      </span>
-      <p className="text-sm font-medium">Carregando seus dados…</p>
+    <div className="min-h-screen text-zinc-100">
+      <div className="pt-[env(safe-area-inset-top)]">
+        <div className="mx-auto flex min-h-16 max-w-md items-center justify-between gap-3 px-4 py-2">
+          <div className="flex min-w-0 items-center gap-3">
+            <Logo />
+            <p className="text-base font-extrabold leading-tight tracking-tight">{APP_NAME}</p>
+          </div>
+          <div aria-hidden className="flex gap-2">
+            <span className="h-11 w-11 rounded-full bg-white/4 motion-safe:animate-pulse" />
+            <span className="h-11 w-11 rounded-full bg-white/4 motion-safe:animate-pulse" />
+          </div>
+        </div>
+      </div>
+      <main className="mx-auto max-w-md px-4 pt-5">
+        <Skeleton strip label="Carregando seus dados…" />
+      </main>
+      <div
+        aria-hidden
+        className="pb-safe fixed inset-x-0 bottom-0 border-t border-white/6 bg-zinc-950/95 backdrop-blur-xl"
+      >
+        <div className="mx-auto grid h-16 max-w-md grid-cols-3 place-items-center">
+          {TABS.map((tab) => (
+            <span key={tab.id} className="h-7 w-14 rounded-full bg-white/4 motion-safe:animate-pulse" />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Primeira abertura sem internet: ainda não há cópia dos registros neste aparelho.
+function OfflineFirstRun({ title, onRetry, retrying }) {
+  return (
+    <div className="motion-safe:animate-fade-up">
+      <PageTitle title={title} />
+      <EmptyState
+        Icon={CloudOff}
+        iconClass="bg-amber-400/10 text-amber-300"
+        title="Sem conexão"
+        text="Seus registros aparecem assim que a internet voltar."
+        action={
+          <button
+            type="button"
+            onClick={retrying ? undefined : onRetry}
+            aria-disabled={retrying}
+            className="flex h-11 items-center gap-2 rounded-2xl bg-white/6 px-5 font-bold text-zinc-100 transition-colors hover:bg-white/10"
+          >
+            {retrying ? <Spinner size={17} /> : <RefreshCw size={17} strokeWidth={2.4} aria-hidden />}
+            Tentar de novo
+          </button>
+        }
+      />
     </div>
   );
 }
@@ -157,6 +318,14 @@ export default function App() {
   const toastSeq = useRef(0);
   const entriesRef = useRef(entries);
   const returnView = useRef('input');
+  const settingsButtonRef = useRef(null);
+  // Para onde o foco vai depois de trocar de tela: { view, target: 'title' | elemento }.
+  const focusRequest = useRef(null);
+  // Comemoração do último salvamento: check no botão e no anel; chama quando a sequência aumenta.
+  const [celebration, setCelebration] = useState(null);
+  const celebrationSeq = useRef(0);
+  const [scrolled, setScrolled] = useState(() => window.scrollY > 8);
+  const [firstRun] = useState(() => !loadedBefore());
 
   useEffect(() => {
     entriesRef.current = entries;
@@ -217,6 +386,50 @@ export default function App() {
     window.addEventListener('online', sync);
     return () => window.removeEventListener('online', sync);
   }, [applyLoadAll, sync]);
+
+  // Cabeçalho transparente no topo; ao rolar, ganha fundo e borda.
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  useEffect(() => {
+    document.addEventListener('focusin', revealFocused);
+    return () => document.removeEventListener('focusin', revealFocused);
+  }, []);
+
+  // Título da aba do navegador e cor do brilho do fundo (index.css) por tela.
+  useEffect(() => {
+    document.title = `${PAGE_TITLES[view]} · ${APP_NAME}`;
+    document.documentElement.dataset.tab = view;
+  }, [view]);
+
+  // Depois de trocar de tela, o foco vai para o título dela (ou para onde goTo pediu),
+  // em vez de cair no <body>.
+  useEffect(() => {
+    const request = focusRequest.current;
+    if (request?.view !== view) return undefined;
+    return focusWhenReady(
+      () => (request.target === 'title' ? pageTitle() : request.target),
+      () => {
+        if (focusRequest.current === request) focusRequest.current = null;
+      },
+    );
+  }, [view]);
+
+  useEffect(() => {
+    if (status === 'synced') markLoaded();
+  }, [status]);
+
+  // Depois de salvar, o formulário é montado de novo (a key inclui updatedAt) e o botão salvar
+  // some com o foco: devolve o foco a ele.
+  useEffect(() => {
+    if (!celebration || view !== 'input') return;
+    const active = document.activeElement;
+    if (active && active !== document.body) return;
+    document.querySelector('main [data-save-button]')?.focus({ preventScroll: true });
+  }, [celebration, view]);
 
   const entriesByDate = useMemo(() => new Map(entries.map((e) => [e.date, e])), [entries]);
   const streak = useMemo(() => dietStreak(entries), [entries]);
@@ -324,18 +537,36 @@ export default function App() {
     }
   };
 
-  const goTo = (tab) => {
+  // Salva e prepara a comemoração: check com "pop" no botão e no anel do dia e, se a
+  // sequência na dieta aumentou, a chama do cabeçalho brilha.
+  const submitEntry = async (fields) => {
+    const before = dietStreak(entriesRef.current);
+    const after = dietStreak([...entriesRef.current.filter((e) => e.date !== date), { ...fields, date }]);
+    await saveEntry(fields);
+    setCelebration({ id: ++celebrationSeq.current, date, streakUp: after > before });
+  };
+
+  const changeDate = (day) => {
+    setCelebration(null);
+    setDate(day);
+  };
+
+  // focus: 'title' (título da nova tela) ou um elemento.
+  const goTo = (tab, focus = 'title') => {
+    setCelebration(null);
     setView(tab);
     window.scrollTo({ top: 0 });
+    focusRequest.current = { view: tab, target: focus };
   };
 
   const editDate = (day) => {
-    setDate(day);
+    changeDate(day);
     goTo('input');
   };
 
-  // Ajustes é uma tela própria, aberta pela engrenagem; "Voltar" leva à aba de onde veio.
-  const closeSettings = () => goTo(returnView.current);
+  // Ajustes é uma tela própria, aberta pela engrenagem; "Voltar" leva à aba de onde veio
+  // e devolve o foco à engrenagem.
+  const closeSettings = () => goTo(returnView.current, settingsButtonRef.current);
   const toggleSettings = () => {
     if (view === 'settings') return closeSettings();
     returnView.current = view;
@@ -344,26 +575,43 @@ export default function App() {
 
   const pendingCount = store.pendingCount() + settingsPending;
   const shownStatus = status === 'synced' && settingsPending ? 'pending' : status;
+  const syncAnnouncement =
+    shownStatus === 'pending' ? `${syncLabel('pending', pendingCount)}: será enviado quando a internet voltar` : '';
+  // Primeira abertura offline: no lugar do conteúdo da aba, um aviso (Ajustes continua acessível).
+  const offlineFirstRun = firstRun && status === 'offline' && entries.length === 0 && view !== 'settings';
+  const celebrateFlame = Boolean(celebration?.streakUp);
 
   return (
     <SettingsContext value={settings}>
       {loaded ? (
         <div className="min-h-screen text-zinc-100">
-          <header className="sticky top-0 z-30 border-b border-white/5 bg-zinc-950/90 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
-            <div className="mx-auto flex h-16 max-w-md items-center justify-between gap-3 px-4">
+          {/* Transparente no topo da página; ao rolar, ganha fundo. Em telas muito baixas, deixa de ser fixo. */}
+          <header
+            className={cx(
+              'sticky top-0 z-30 border-b pt-[env(safe-area-inset-top)] transition-colors duration-300 motion-reduce:transition-none [@media(max-height:32rem)]:static',
+              scrolled ? 'border-white/6 bg-zinc-950/80 backdrop-blur-xl' : 'border-transparent bg-transparent',
+            )}
+          >
+            <div className="mx-auto flex min-h-16 max-w-md items-center justify-between gap-3 px-4 py-2">
               <div className="flex min-w-0 items-center gap-3">
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-linear-to-br from-emerald-300 to-teal-500 text-zinc-950 shadow-lg shadow-emerald-500/20">
-                  <Leaf size={20} strokeWidth={2.4} aria-hidden />
-                </span>
+                <Logo />
                 <div className="min-w-0">
-                  <h1 className="truncate text-base font-extrabold leading-tight tracking-tight">Diet Tracker</h1>
+                  <h1 className="text-base font-extrabold leading-tight tracking-tight wrap-break-word">{APP_NAME}</h1>
                   {streak > 0 ? (
-                    <p className="flex items-center gap-1 truncate text-xs font-medium text-orange-300">
-                      <Flame size={13} strokeWidth={2.4} aria-hidden />
-                      {streak} {streak === 1 ? 'dia seguido' : 'dias seguidos'} na dieta
+                    <p className="flex min-w-0 items-center gap-1 text-xs font-semibold text-orange-300">
+                      <Flame
+                        key={celebrateFlame ? celebration.id : 'flame'}
+                        size={13}
+                        strokeWidth={2.4}
+                        aria-hidden
+                        className={cx('shrink-0', celebrateFlame && 'motion-safe:animate-flame')}
+                      />
+                      <span className="truncate">
+                        {streak} {streak === 1 ? 'dia' : 'dias'} na dieta
+                      </span>
                     </p>
                   ) : (
-                    <p className="truncate text-xs text-zinc-500">Seus hábitos, dia a dia</p>
+                    <p className="truncate text-xs text-zinc-400">Seus hábitos, dia a dia</p>
                   )}
                 </div>
               </div>
@@ -374,7 +622,12 @@ export default function App() {
                   onClick={sync}
                   disabled={status === 'syncing' || saving}
                 />
+                {/* Anuncia as mudanças de conexão (offline, pendente, sincronizado). */}
+                <span className="sr-only" aria-live="polite" aria-atomic="true">
+                  {shownStatus === 'pending' ? syncAnnouncement : SYNC_ANNOUNCEMENTS[shownStatus]}
+                </span>
                 <button
+                  ref={settingsButtonRef}
                   type="button"
                   onClick={toggleSettings}
                   aria-label="Ajustes"
@@ -403,20 +656,24 @@ export default function App() {
           {/* onClick na bolha: vibra ao alternar switches e botões de escolha (lib/haptics.js). */}
           <main
             onClick={tapOnToggle}
-            className="mx-auto max-w-md px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-5"
+            className="mx-auto max-w-md px-4 pb-[calc(7rem+var(--prompt-space,0rem)+env(safe-area-inset-bottom))] pt-5"
           >
-            {view === 'input' && (
+            {offlineFirstRun && (
+              <OfflineFirstRun title={PAGE_TITLES[view]} onRetry={sync} retrying={status === 'syncing'} />
+            )}
+            {!offlineFirstRun && view === 'input' && (
               <EntryForm
                 key={`${date}|${existing?.updatedAt ?? existing?.id ?? 'novo'}`}
                 date={date}
                 existing={existing}
                 entriesByDate={entriesByDate}
-                onDateChange={setDate}
-                onSave={saveEntry}
+                onDateChange={changeDate}
+                onSave={submitEntry}
                 saving={saving}
+                justSaved={celebration?.date === date}
               />
             )}
-            {view === 'history' && (
+            {!offlineFirstRun && view === 'history' && (
               <HistoryTab
                 entries={entries}
                 onEdit={editDate}
@@ -424,25 +681,13 @@ export default function App() {
                 onStart={() => editDate(todayISO())}
               />
             )}
-            {view === 'report' && (
-              <Suspense
-                fallback={
-                  <Card className="flex items-center justify-center gap-2 py-10 text-sm text-zinc-400">
-                    <Spinner /> Carregando relatório…
-                  </Card>
-                }
-              >
+            {!offlineFirstRun && view === 'report' && (
+              <Suspense fallback={<Skeleton label="Carregando relatório…" />}>
                 <ReportView entries={entries} userId={USER_ID} />
               </Suspense>
             )}
             {view === 'settings' && (
-              <Suspense
-                fallback={
-                  <Card className="flex items-center justify-center gap-2 py-10 text-sm text-zinc-400">
-                    <Spinner /> Carregando ajustes…
-                  </Card>
-                }
-              >
+              <Suspense fallback={<Skeleton label="Carregando ajustes…" />}>
                 <SettingsView
                   settings={settings}
                   onSettingsChange={changeSettings}
@@ -464,7 +709,7 @@ export default function App() {
             aria-label="Navegação principal"
             className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-white/6 bg-zinc-950/95 backdrop-blur-xl"
           >
-            <div className="mx-auto grid h-16 max-w-md grid-cols-3">
+            <div className="mx-auto grid min-h-16 max-w-md grid-cols-3">
               {TABS.map(({ id, label, Icon }) => {
                 const active = view === id;
                 return (
@@ -474,8 +719,8 @@ export default function App() {
                     onClick={() => goTo(id)}
                     aria-current={active ? 'page' : undefined}
                     className={cx(
-                      'flex flex-col items-center justify-center gap-1 text-[0.7rem] font-semibold transition-colors',
-                      active ? 'text-emerald-300' : 'text-zinc-500 hover:text-zinc-300',
+                      'flex flex-col items-center justify-center gap-1 py-1.5 text-[11px] font-semibold transition-colors',
+                      active ? 'text-emerald-300' : 'text-zinc-400 hover:text-zinc-200',
                     )}
                   >
                     <span
