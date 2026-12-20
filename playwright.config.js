@@ -10,7 +10,8 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1, // o mock é compartilhado entre os testes
   retries: process.env.CI ? 1 : 0,
-  reporter: process.env.CI ? 'github' : 'list',
+  // No CI, além das anotações do GitHub, gera o relatório HTML enviado como artefato quando algo falha.
+  reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL: `http://localhost:${APP_PORT}`,
     ...devices['iPhone 13'],
