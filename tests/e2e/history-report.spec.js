@@ -166,17 +166,18 @@ test('relatório vazio mostra o convite sem período, e o subtítulo usa singula
   const entries = byDate(await mock.entries());
   await putEntries(null);
   await openApp(page);
+  // Começa em outro dia, para conferir que "Registrar hoje" volta para hoje.
+  await page.getByRole('button', { name: 'Semana anterior' }).click();
+  await expect(page.getByRole('heading', { level: 2, name: 'Hoje' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Relatório', exact: true }).click();
 
   await expect(page.getByRole('heading', { name: 'Seu relatório começa no primeiro registro' })).toBeVisible();
   await expect(page.getByRole('group', { name: 'Período' })).toHaveCount(0);
   await expect(page.getByText(/registros? no período/)).toHaveCount(0);
-  // O botão só aparece quando o app passa onRegister; quando aparece, leva ao formulário.
-  const register = page.getByRole('button', { name: 'Registrar hoje' });
-  if ((await register.count()) > 0) {
-    await register.click();
-    await expect(page.getByRole('button', { name: 'Registrar', exact: true })).toHaveAttribute('aria-current', 'page');
-  }
+  // "Registrar hoje" leva ao formulário de hoje, como "Registrar este dia" no calendário.
+  await page.getByRole('button', { name: 'Registrar hoje' }).click();
+  await expect(page.getByRole('button', { name: 'Registrar', exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('heading', { level: 2, name: 'Hoje' })).toBeFocused();
 
   // Com um só registro: "1 de 1 registro no período".
   const only = entries.at(-1);
