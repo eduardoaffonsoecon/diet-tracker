@@ -49,7 +49,7 @@ A navegação fica na parte de baixo da tela, com três abas. A engrenagem no to
 
 ### 📋 Histórico
 
-Registros do mais recente para o mais antigo, agrupados por mês, com etiquetas coloridas por hábito. Tocar em um registro abre o dia para edição; a lixeira exclui o registro na hora e mostra um aviso com **Desfazer** por cerca de 6 segundos, que restaura o registro exatamente como era (também offline).
+Registros do mais recente para o mais antigo, agrupados por mês, com etiquetas coloridas por hábito. Tocar em um registro abre o dia para edição; a lixeira exclui o registro na hora e mostra um aviso com **Desfazer** por cerca de 9 segundos (o tempo pausa com o ponteiro ou o foco no aviso), que restaura o registro exatamente como era (também offline).
 
 O peso aparece como mais uma etiqueta, e a anotação do dia fica embaixo do registro, em até duas linhas; quando não cabe, um toque nela mostra o texto inteiro.
 
