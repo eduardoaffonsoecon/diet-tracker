@@ -3,9 +3,14 @@
 Aplicação web _mobile-first_ para registrar hábitos diários — dieta, atividade física, sono, estudo e refeições livres — e acompanhar a evolução em relatórios e gráficos. Os dados são sincronizados com o **Firebase Realtime Database**, o que permite compartilhá-los com um(a) nutricionista, e podem ser exportados em CSV.
 
 <p align="center">
-  <img src="docs/screenshots/registrar.png" alt="Tela de registro" width="250" />
-  <img src="docs/screenshots/relatorio.png" alt="Tela de relatório" width="250" />
-  <img src="docs/screenshots/historico.png" alt="Tela de histórico" width="250" />
+  <img src="docs/screenshots/registrar.png" alt="Tela de registro, com a faixa da semana e o anel do dia" width="250" />
+  <img src="docs/screenshots/relatorio.png" alt="Relatório com os anéis de aderência às metas" width="250" />
+  <img src="docs/screenshots/calendario.png" alt="Histórico em calendário, colorido pela dieta" width="250" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/historico.png" alt="Histórico em lista, com etiquetas por hábito, peso e anotação" width="250" />
+  <img src="docs/screenshots/destaques.png" alt="Card de destaques com sequência, recorde e padrões" width="250" />
+  <img src="docs/screenshots/ajustes.png" alt="Tela de ajustes com metas, backup e sincronização" width="250" />
 </p>
 
 <sub>Capturas com dados de exemplo.</sub>
