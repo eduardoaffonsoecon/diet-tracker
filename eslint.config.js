@@ -5,7 +5,7 @@ import { reactRefresh } from 'eslint-plugin-react-refresh';
 import globals from 'globals';
 
 export default defineConfig([
-  globalIgnores(['dist', 'dist-e2e*', 'test-results', 'playwright-report', '.claude']),
+  globalIgnores(['dist', 'dist-e2e*', 'test-results', 'playwright-report', '.claude', 'android']),
   {
     files: ['**/*.{js,jsx}'],
     extends: [js.configs.recommended],
