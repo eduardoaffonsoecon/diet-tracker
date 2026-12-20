@@ -205,6 +205,30 @@ test('detalhe do dia leva à edição, e um dia vazio leva ao registro', async (
   await expect(page.locator('form').getByText(gapLabel, { exact: false })).toBeVisible();
 });
 
+test('detalhe do dia mostra o peso e a anotação quando existem', async ({ page }) => {
+  await openCalendar(page);
+  const today = await todayIn(page);
+  const entries = await seedEntries();
+  const withNote = entries.filter((e) => e.note && typeof e.weight === 'number').at(-1);
+  expect(withNote).toBeTruthy();
+
+  await showMonthOf(page, withNote.date, today);
+  await day(page, withNote.date).click();
+  const detail = page.getByRole('region', { name: /^Detalhes de / });
+  const kg = withNote.weight.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  await expect(detail.getByRole('listitem').filter({ hasText: 'Peso' })).toContainText(`${kg} kg`);
+  await expect(detail).toContainText(`Anotação: ${withNote.note}`);
+
+  // Um dia sem peso nem anotação não mostra as linhas novas.
+  const plain = entries.filter((e) => !e.note && typeof e.weight !== 'number').at(-1);
+  if (plain) {
+    await showMonthOf(page, plain.date, today);
+    await day(page, plain.date).click();
+    await expect(detail.getByRole('listitem').filter({ hasText: 'Peso' })).toHaveCount(0);
+    await expect(detail).not.toContainText('Anotação');
+  }
+});
+
 test('relatório mostra destaques com o recorde e os padrões do período', async ({ page }) => {
   await openApp(page);
   const today = await todayIn(page);

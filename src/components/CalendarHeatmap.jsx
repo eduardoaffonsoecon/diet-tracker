@@ -1,4 +1,4 @@
-import { Check, ChevronLeft, ChevronRight, Pencil, Plus, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, MessageSquareText, Pencil, Plus, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   addMonths,
@@ -16,7 +16,8 @@ import {
 import { SLEEP_OPTIONS, STUDY_OPTIONS } from '../lib/constants.js';
 import { cx } from '../lib/cx.js';
 import { formatDayMonthLong, formatMonth, formatWeekdayName, relativeDayLabel, todayISO } from '../lib/dates.js';
-import { EXERCISE_ICONS, HABITS, SLEEP_TONES } from './theme.js';
+import { formatWeight, hasWeight } from '../lib/weight.js';
+import { BODY, EXERCISE_ICONS, HABITS, SLEEP_TONES } from './theme.js';
 import { Card, IconBadge, StackedBar } from './ui.jsx';
 
 const WEEKDAYS = [
@@ -144,7 +145,24 @@ function DayDetail({ day, entry, today, onEdit, onClose, ref }) {
               valueClass={entry.cheatMeal ? 'text-rose-300' : 'text-zinc-400'}
               muted={!entry.cheatMeal}
             />
+            {hasWeight(entry) && (
+              <DetailRow
+                habit={BODY}
+                label="Peso"
+                value={`${formatWeight(entry.weight)} kg`}
+                valueClass="text-fuchsia-300"
+              />
+            )}
           </ul>
+          {entry.note && (
+            <p className="mt-3 flex gap-2.5 rounded-2xl bg-white/4 px-4 py-3 text-sm leading-relaxed text-zinc-300">
+              <MessageSquareText size={16} strokeWidth={2.2} className={cx('mt-0.5 shrink-0', BODY.text)} aria-hidden />
+              <span className="min-w-0 break-words">
+                <span className="sr-only">Anotação: </span>
+                {entry.note}
+              </span>
+            </p>
+          )}
           <button
             type="button"
             onClick={() => onEdit(day)}
