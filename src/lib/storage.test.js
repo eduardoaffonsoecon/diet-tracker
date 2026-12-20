@@ -242,3 +242,25 @@ test('importação põe tudo na fila antes do primeiro envio e, sem conexão, pa
   assert.deepEqual(Object.keys(firebase.db).sort(), ['a', 'b', 'x', 'y', 'z']);
   assert.equal(importer.pendingCount(), 0);
 });
+
+test('dados malformados da nuvem e da cópia local chegam normalizados, sem gravar nada', async () => {
+  firebase.db.ruim = { date: '2026-01-04', diet: 'sim', note: 42, weight: 'abc', cheatMealDesc: {} };
+  firebase.db.outro = { date: '2026-01-05', note: { texto: 'x' }, exerciseMinutes: '30', weight: 81.5 };
+  firebase.db.semData = { date: '2026-02-30', diet: true };
+  const { entries } = await store.load();
+  const byId = Object.fromEntries(entries.map((e) => [e.id, e]));
+  assert.deepEqual(Object.keys(byId).sort(), ['a', 'b', 'outro', 'ruim']);
+  assert.deepEqual(byId.ruim, { id: 'ruim', date: '2026-01-04', diet: true });
+  assert.deepEqual(byId.outro, { id: 'outro', date: '2026-01-05', exerciseMinutes: 30, weight: 81.5 });
+  assert.deepEqual(
+    firebase.calls.filter((c) => !c.startsWith('GET')),
+    [],
+  );
+  assert.equal(firebase.db.ruim.note, 42); // a nuvem só muda quando o registro é salvo de novo
+
+  // Cópia local antiga (de outra versão) corrompida, aberta sem conexão.
+  storage.setItem('diet-entries', JSON.stringify([{ id: 'x', date: '2026-01-06', note: [] }, 'lixo', null]));
+  firebase.online = false;
+  const offline = createEntryStore({ baseUrl: BASE, userId: 'eu', storage, fetchImpl: firebase.fetch });
+  assert.deepEqual((await offline.load()).entries, [{ id: 'x', date: '2026-01-06' }]);
+});

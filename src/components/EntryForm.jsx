@@ -9,17 +9,21 @@ import { EXERCISE_ICONS, HABITS, SLEEP_TONES } from './theme.js';
 import { Card, ChoiceGroup, HabitCard, IconBadge, Spinner, Switch } from './ui.jsx';
 import WeekStrip from './WeekStrip.jsx';
 
+// Campos de texto do formulário: o registro já chega normalizado (lib/entries.js), mas um valor
+// que não é texto nunca pode chegar ao .trim() abaixo.
+const text = (value) => (typeof value === 'string' ? value : '');
+
 const fieldsFrom = (entry) => ({
   diet: entry?.diet ?? true,
   exercise: entry?.exercise ?? '',
   exerciseMinutes: entry?.exercise ? (entry.exerciseMinutes ?? 0) : 0,
-  sleepCategory: entry?.sleepCategory ?? '',
+  sleepCategory: text(entry?.sleepCategory),
   studied: entry?.studied ?? false,
-  studyHours: entry?.studyHours ?? '',
+  studyHours: text(entry?.studyHours),
   cheatMeal: entry?.cheatMeal ?? false,
-  cheatMealDesc: entry?.cheatMealDesc ?? '',
+  cheatMealDesc: text(entry?.cheatMealDesc),
   weight: weightToInput(entry?.weight),
-  note: entry?.note ?? '',
+  note: text(entry?.note),
 });
 
 // Converte o estado do formulário no formato gravado no Firebase.

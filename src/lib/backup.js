@@ -4,7 +4,10 @@
 // Cada registro do arquivo é novo, substitui um existente ou é igual a ele (e não é regravado).
 // Como o app guarda um registro por dia, um registro do arquivo substitui o existente com o
 // mesmo id ou, se não houver, o do mesmo dia (mantendo o id existente, sem criar duplicatas).
+import { isISODate } from './dates.js';
+import { isValidWeight } from './entries.js';
 import { normalizeSettings } from './settings.js';
+import { NOTE_MAX_LENGTH, WEIGHT_MAX, WEIGHT_MIN } from './weight.js';
 
 export const BACKUP_APP = 'diet-tracker';
 export const BACKUP_VERSION = 1;
@@ -40,29 +43,29 @@ const FIELD_TYPES = {
 // Chaves do Firebase não podem ter . $ # [ ] / nem caracteres de controle.
 // eslint-disable-next-line no-control-regex
 const VALID_ID = /^[^.$#[\]/\u0000-\u001f\u007f]{1,200}$/;
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
-
-const isValidDate = (s) => {
-  if (typeof s !== 'string' || !ISO_DATE.test(s)) return false;
-  const [y, m, d] = s.split('-').map(Number);
-  const date = new Date(Date.UTC(y, m - 1, d));
-  return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d;
-};
 
 const brDate = (iso) => iso.split('-').reverse().join('/');
 
 function entryProblem(entry) {
   if (!isObject(entry)) return 'não é um registro';
   if (typeof entry.id !== 'string' || !VALID_ID.test(entry.id)) return 'id ausente ou inválido';
-  if (!isValidDate(entry.date)) return 'data ausente ou fora do formato AAAA-MM-DD';
+  if (!isISODate(entry.date)) return 'data ausente ou fora do formato AAAA-MM-DD';
   for (const [field, type] of Object.entries(FIELD_TYPES)) {
     const value = entry[field];
     if (value !== undefined && value !== null && typeof value !== type) return `campo "${field}" com valor inválido`;
   }
   if (entry.exerciseMinutes != null && !(entry.exerciseMinutes >= 0 && entry.exerciseMinutes <= 24 * 60)) {
     return 'campo "exerciseMinutes" fora da faixa';
+  }
+  // Peso e anotação: as mesmas regras do formulário. Um texto no lugar do número (ou o contrário)
+  // passaria para a nuvem e travaria a tela em todos os aparelhos.
+  if (entry.weight != null && !isValidWeight(entry.weight)) {
+    return `campo "weight" deve ser um número de ${WEIGHT_MIN} a ${WEIGHT_MAX}`;
+  }
+  if (entry.note != null && (typeof entry.note !== 'string' || entry.note.length > NOTE_MAX_LENGTH)) {
+    return `campo "note" deve ser um texto de até ${NOTE_MAX_LENGTH} caracteres`;
   }
   return null;
 }

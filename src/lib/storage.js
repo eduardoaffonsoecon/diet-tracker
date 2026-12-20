@@ -7,10 +7,25 @@
 // Toda alteração entra primeiro na fila do localStorage ('diet-pending') e só depois é enviada;
 // sai da fila quando o Firebase confirma. Assim, nada se perde se a página recarregar (ou o
 // sistema fechar o app) com o envio em andamento: a fila é reenviada na próxima sincronização.
+//
+// Tudo o que é lido (nuvem, cópia local, fila) passa por normalizeEntry: um campo com tipo
+// errado vindo de outro aparelho ou de um backup antigo não pode derrubar a interface.
+import { normalizeEntries, normalizeEntry } from './entries.js';
 import { REQUEST_TIMEOUT_MS, request } from './http.js';
 
 const CACHE_KEY = 'diet-entries'; // mesmo nome usado pelas versões anteriores
 const PENDING_KEY = 'diet-pending';
+
+const readCache = (storage) => {
+  try {
+    return normalizeEntries(JSON.parse(storage.getItem(CACHE_KEY)));
+  } catch {
+    return [];
+  }
+};
+
+// Registros guardados no aparelho, para exportar quando o app não consegue abrir (tela de erro).
+export const readCachedEntries = (storage = globalThis.localStorage) => readCache(storage);
 
 export const sortByDate = (entries) => [...entries].sort((a, b) => a.date.localeCompare(b.date));
 
@@ -115,8 +130,11 @@ export function createEntryStore({
   const applyPending = (entries) => {
     const byId = new Map(entries.map((e) => [e.id, e]));
     for (const [id, op] of Object.entries(readPending())) {
-      if (op.type === 'delete') byId.delete(id);
-      else byId.set(id, op.entry);
+      if (op?.type === 'delete') byId.delete(id);
+      else {
+        const entry = normalizeEntry(op?.entry, id);
+        if (entry) byId.set(id, entry);
+      }
     }
     return [...byId.values()];
   };
@@ -153,13 +171,13 @@ export function createEntryStore({
     async load() {
       await flushPending();
       try {
-        const data = (await request(fetchImpl, `${entriesUrl}.json`, { json: true, timeoutMs })) || {};
-        const remote = Object.entries(data)
-          .filter(([, entry]) => entry && typeof entry.date === 'string')
-          .map(([key, entry]) => ({ ...entry, id: key }));
+        const data = await request(fetchImpl, `${entriesUrl}.json`, { json: true, timeoutMs });
+        const remote = Object.entries(data && typeof data === 'object' ? data : {})
+          .map(([key, entry]) => normalizeEntry(entry, key))
+          .filter(Boolean);
         return { entries: setCurrent(applyPending(remote)), status: status() };
       } catch {
-        return { entries: setCurrent(applyPending(readJSON(CACHE_KEY, []))), status: 'offline' };
+        return { entries: setCurrent(applyPending(readCache(storage))), status: 'offline' };
       }
     },
 

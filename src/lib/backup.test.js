@@ -88,6 +88,27 @@ test('parseBackup aponta o registro inválido', () => {
     errorOf(file({ entries: [{ ...ok, exerciseMinutes: -5 }] })),
     'Registro 1 inválido: campo "exerciseMinutes" fora da faixa.',
   );
+  // Anotação e peso: um tipo errado derrubaria a tela em todos os aparelhos.
+  for (const note of [42, true, [], {}, 'x'.repeat(281)]) {
+    assert.equal(
+      errorOf(file({ entries: [{ ...ok, note }] })),
+      'Registro 1 inválido: campo "note" deve ser um texto de até 280 caracteres.',
+      JSON.stringify(note).slice(0, 20),
+    );
+  }
+  for (const weight of ['82,4', 29.9, 300.5, {}]) {
+    assert.equal(
+      errorOf(file({ entries: [{ ...ok, weight }] })),
+      'Registro 1 inválido: campo "weight" deve ser um número de 30 a 300.',
+      String(weight),
+    );
+  }
+  // 1e400 vira Infinity no JSON.parse.
+  assert.match(
+    errorOf('{"app":"diet-tracker","version":1,"entries":[{"id":"a","date":"2026-01-01","weight":1e400}]}'),
+    /campo "weight"/,
+  );
+  assert.equal(parseBackup(file({ entries: [{ ...ok, note: 'x'.repeat(280), weight: 82.4 }] })).ok, true);
   assert.equal(
     errorOf(file({ entries: [ok, { ...ok, date: '2026-01-02' }] })),
     `Registro 2 inválido: id repetido (${ok.id}).`,

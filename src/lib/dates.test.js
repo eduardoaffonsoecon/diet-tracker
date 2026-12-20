@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addDays, relativeDayLabel, startOfWeek, toISODate } from './dates.js';
+import { addDays, isISODate, relativeDayLabel, startOfWeek, toISODate } from './dates.js';
 
 test('toISODate usa a data local, não UTC', () => {
   // 22h30 em Brasília já é dia 11 em UTC.
@@ -22,4 +22,12 @@ test('relativeDayLabel', () => {
   assert.equal(relativeDayLabel('2026-01-10', '2026-01-10'), 'Hoje');
   assert.equal(relativeDayLabel('2026-01-09', '2026-01-10'), 'Ontem');
   assert.equal(relativeDayLabel('2026-01-08', '2026-01-10'), null);
+});
+
+test('isISODate aceita só AAAA-MM-DD de dias que existem', () => {
+  assert.equal(isISODate('2026-01-10'), true);
+  assert.equal(isISODate('2024-02-29'), true);
+  for (const invalid of ['2026-02-30', '2026-13-01', '2026-1-10', '10/01/2026', '', null, 20260110, {}]) {
+    assert.equal(isISODate(invalid), false, String(invalid));
+  }
 });

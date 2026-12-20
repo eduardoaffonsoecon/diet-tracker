@@ -1,0 +1,44 @@
+// Regras sobre o registro do dia que valem para o app inteiro.
+//
+// Os dados da nuvem podem vir de versões antigas do app, de backups importados ou de outros
+// aparelhos. normalizeEntry é aplicada na leitura (Firebase, cópia local e fila) para que um
+// campo com tipo errado nunca derrube a interface. Ela não grava nada: o formato na nuvem só
+// muda quando o registro é salvo de novo.
+import { isISODate } from './dates.js';
+import { WEIGHT_MAX, WEIGHT_MIN } from './weight.js';
+
+const BOOLEAN_FIELDS = ['diet', 'sleepOk', 'cheatMeal', 'studied'];
+const TEXT_FIELDS = ['exercise', 'sleepCategory', 'cheatMealDesc', 'studyHours', 'updatedAt'];
+
+const isPlainObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+
+export const isValidWeight = (value) =>
+  typeof value === 'number' && Number.isFinite(value) && value >= WEIGHT_MIN && value <= WEIGHT_MAX;
+
+// Devolve uma cópia com tipos seguros, ou null se não for um registro (sem data válida).
+// - booleanos que vierem com outro tipo viram booleanos;
+// - textos que não são texto (número, objeto, lista) são descartados;
+// - minutos de exercício viram número (≥ 0) ou são descartados;
+// - peso fora da faixa ou que não é número e anotação que não é texto são descartados.
+// null continua null (o Firebase trata null como ausência); campos desconhecidos são mantidos.
+export function normalizeEntry(raw, id = raw?.id) {
+  if (!isPlainObject(raw) || typeof id !== 'string' || id === '' || !isISODate(raw.date)) return null;
+  const entry = { ...raw, id };
+  for (const field of BOOLEAN_FIELDS) {
+    if (entry[field] != null && typeof entry[field] !== 'boolean') entry[field] = Boolean(entry[field]);
+  }
+  for (const field of TEXT_FIELDS) {
+    if (entry[field] != null && typeof entry[field] !== 'string') delete entry[field];
+  }
+  if (entry.exerciseMinutes != null) {
+    const minutes = typeof entry.exerciseMinutes === 'string' ? Number(entry.exerciseMinutes) : entry.exerciseMinutes;
+    if (typeof minutes === 'number' && Number.isFinite(minutes) && minutes >= 0) entry.exerciseMinutes = minutes;
+    else delete entry.exerciseMinutes;
+  }
+  if ('weight' in entry && !isValidWeight(entry.weight)) delete entry.weight;
+  if ('note' in entry && typeof entry.note !== 'string') delete entry.note;
+  return entry;
+}
+
+export const normalizeEntries = (list) =>
+  Array.isArray(list) ? list.map((entry) => normalizeEntry(entry)).filter(Boolean) : [];
