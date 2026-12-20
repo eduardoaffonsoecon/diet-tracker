@@ -1,5 +1,5 @@
 import { CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, X } from 'lucide-react';
-import { useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { dayLabel } from '../lib/calendar.js';
 import { cx } from '../lib/cx.js';
 import { addDays, formatMonth, parseISODate, startOfWeek, todayISO } from '../lib/dates.js';
@@ -53,6 +53,7 @@ export default function WeekStrip({ date, onChange, entriesByDate }) {
 
   const inputRef = useRef(null);
   const scrollerRef = useRef(null);
+  const focusSelected = useRef(false);
 
   // Com texto grande a faixa rola na horizontal: mantém o dia escolhido à vista.
   useLayoutEffect(() => {
@@ -61,6 +62,18 @@ export default function WeekStrip({ date, onChange, entriesByDate }) {
     if (!selected || scroller.scrollWidth <= scroller.clientWidth) return;
     scroller.scrollLeft = selected.offsetLeft - (scroller.clientWidth - selected.offsetWidth) / 2;
   }, [date]);
+
+  // "Hoje" some quando o dia escolhido passa a ser hoje: o foco vai para o próprio dia.
+  useEffect(() => {
+    if (!focusSelected.current) return;
+    focusSelected.current = false;
+    scrollerRef.current?.querySelector('[aria-pressed="true"]')?.focus();
+  }, [date]);
+
+  const goToday = (event) => {
+    focusSelected.current = event.currentTarget === document.activeElement;
+    onChange(today);
+  };
 
   const openPicker = () => {
     const input = inputRef.current;
@@ -104,7 +117,7 @@ export default function WeekStrip({ date, onChange, entriesByDate }) {
           {date !== today && (
             <button
               type="button"
-              onClick={() => onChange(today)}
+              onClick={goToday}
               className="relative mr-1 h-8 rounded-full bg-emerald-400/15 px-3 text-xs font-bold text-emerald-300 transition-colors before:absolute before:inset-x-0 before:-inset-y-1.5 before:content-[''] hover:bg-emerald-400/25"
             >
               Hoje
@@ -131,7 +144,12 @@ export default function WeekStrip({ date, onChange, entriesByDate }) {
       </div>
 
       {/* Com texto ampliado, a faixa rola em vez de sobrepor os dias. O respiro interno evita cortar o foco. */}
-      <div ref={scrollerRef} className="thin-scrollbar -m-1.5 flex gap-1.5 overflow-x-auto p-1.5">
+      <div
+        ref={scrollerRef}
+        role="group"
+        aria-label="Escolher dia"
+        className="thin-scrollbar -m-1.5 flex gap-1.5 overflow-x-auto p-1.5"
+      >
         {days.map((day) => {
           const entry = entriesByDate.get(day);
           const selected = day === date;

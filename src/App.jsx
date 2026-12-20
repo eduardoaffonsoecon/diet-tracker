@@ -22,8 +22,9 @@ import EntryForm from './components/EntryForm.jsx';
 import HistoryTab from './components/HistoryTab.jsx';
 import Skeleton from './components/Skeleton.jsx';
 import UpdatePrompt from './components/UpdatePrompt.jsx';
+import WeekStrip from './components/WeekStrip.jsx';
 import { SettingsContext } from './components/settings-context.js';
-import { EmptyState, PageTitle, Spinner } from './components/ui.jsx';
+import { Card, EmptyState, PageTitle, Spinner } from './components/ui.jsx';
 import { cx } from './lib/cx.js';
 import { formatDayMonth, formatFull, todayISO } from './lib/dates.js';
 import { tap, tapOnToggle } from './lib/haptics.js';
@@ -740,16 +741,20 @@ export default function App() {
               <OfflineFirstRun title={PAGE_TITLES[view]} onRetry={sync} retrying={status === 'syncing'} />
             )}
             {!offlineFirstRun && view === 'input' && (
-              <EntryForm
-                key={`${date}|${existing?.updatedAt ?? existing?.id ?? 'novo'}`}
-                date={date}
-                existing={existing}
-                entriesByDate={entriesByDate}
-                onDateChange={changeDate}
-                onSave={submitEntry}
-                saving={saving}
-                justSaved={celebration?.date === date}
-              />
+              <div className="space-y-3">
+                <Card>
+                  <WeekStrip date={date} onChange={changeDate} entriesByDate={entriesByDate} />
+                </Card>
+                <EntryForm
+                  key={`${date}|${existing?.updatedAt ?? existing?.id ?? 'novo'}`}
+                  date={date}
+                  existing={existing}
+                  entriesByDate={entriesByDate}
+                  onSave={submitEntry}
+                  saving={saving}
+                  justSaved={celebration?.date === date}
+                />
+              </div>
             )}
             {!offlineFirstRun && view === 'history' && (
               <HistoryTab

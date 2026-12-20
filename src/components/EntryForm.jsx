@@ -8,7 +8,6 @@ import BodyNotesCard from './BodyNotesCard.jsx';
 import DayRing from './DayRing.jsx';
 import { EXERCISE_ICONS, HABITS, SLEEP_TONES } from './theme.js';
 import { Card, ChoiceGroup, HabitCard, IconBadge, Spinner, Switch } from './ui.jsx';
-import WeekStrip from './WeekStrip.jsx';
 
 const fieldsFrom = (entry) => ({
   diet: entry?.diet ?? true,
@@ -62,7 +61,9 @@ const blockedButton = 'bg-zinc-800 text-zinc-500 shadow-none';
 
 const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
-export default function EntryForm({ date, existing, entriesByDate, onDateChange, onSave, saving, justSaved = false }) {
+// A faixa da semana fica fora do formulário (App.jsx): o formulário é montado de novo a cada dia,
+// e a faixa, não, para o foco do teclado continuar nela ao trocar de data.
+export default function EntryForm({ date, existing, entriesByDate, onSave, saving, justSaved = false }) {
   const [fields, setFields] = useState(() => fieldsFrom(existing));
   const set = (patch) => setFields((f) => ({ ...f, ...patch }));
   const id = useId();
@@ -104,10 +105,6 @@ export default function EntryForm({ date, existing, entriesByDate, onDateChange,
 
   return (
     <form ref={formRef} onSubmit={submit} noValidate className="space-y-3 motion-safe:animate-fade-up">
-      <Card>
-        <WeekStrip date={date} onChange={onDateChange} entriesByDate={entriesByDate} />
-      </Card>
-
       <div className="flex items-center justify-between gap-3 px-1 pt-2">
         <div className="min-w-0">
           <h2
