@@ -33,7 +33,7 @@ export function HabitCard({ habit, title = habit.label, summary, summaryClass, r
       <div className="flex items-center gap-3">
         <IconBadge habit={habit} />
         <div className="min-w-0 flex-1">
-          <h3 className="font-semibold leading-tight text-zinc-100">{title}</h3>
+          <h3 className="font-bold leading-tight text-zinc-100">{title}</h3>
           {summary && <p className={cx('truncate text-sm', summaryClass ?? 'text-zinc-400')}>{summary}</p>}
         </div>
         {right}
@@ -43,6 +43,9 @@ export function HabitCard({ habit, title = habit.label, summary, summaryClass, r
   );
 }
 
+// Interruptor. O visual tem 32px de altura; o ::before estende a área de toque para 44px.
+// Desligado, o trilho ganha um contorno (contraste não textual); em cores forçadas, contorno e
+// botão usam as cores do sistema.
 export function Switch({ checked, onChange, label, activeClass = 'bg-emerald-400' }) {
   return (
     <button
@@ -52,14 +55,17 @@ export function Switch({ checked, onChange, label, activeClass = 'bg-emerald-400
       aria-label={label}
       onClick={() => onChange(!checked)}
       className={cx(
-        'relative h-8 w-14 shrink-0 rounded-full transition-colors duration-200',
-        checked ? activeClass : 'bg-zinc-700',
+        'relative h-8 w-14 shrink-0 rounded-full transition-colors duration-200 motion-reduce:transition-none',
+        "before:absolute before:-inset-x-1 before:-inset-y-1.5 before:content-['']",
+        'forced-colors:outline-1 forced-colors:outline-offset-0 forced-colors:outline-[CanvasText]',
+        checked ? activeClass : 'bg-zinc-700 ring-1 ring-zinc-500 ring-inset',
       )}
     >
       <span
         className={cx(
-          'absolute left-1 top-1 h-6 w-6 rounded-full bg-white shadow-md transition-transform duration-200',
-          checked && 'translate-x-6',
+          'absolute left-1 top-1 h-6 w-6 rounded-full bg-white shadow-md transition-transform duration-200 motion-reduce:transition-none',
+          'forced-colors:forced-color-adjust-none',
+          checked ? 'translate-x-6 forced-colors:bg-[Highlight]' : 'forced-colors:bg-[CanvasText]',
         )}
       />
     </button>
@@ -67,9 +73,27 @@ export function Switch({ checked, onChange, label, activeClass = 'bg-emerald-400
 }
 
 // Botões de escolha única. Tocar de novo na opção marcada desmarca (volta para emptyValue).
-export function ChoiceGroup({ options, value, onChange, emptyValue = '', activeClass, label, size = 'md' }) {
+// Com texto grande, os botões quebram de linha (min-w-fit) em vez de cortar o rótulo.
+// `invalid` e `describedBy` ligam o grupo à mensagem de erro exibida ao lado.
+export function ChoiceGroup({
+  options,
+  value,
+  onChange,
+  emptyValue = '',
+  activeClass,
+  label,
+  size = 'md',
+  describedBy,
+  invalid,
+}) {
   return (
-    <div role="group" aria-label={label} className="flex gap-2">
+    <div
+      role="group"
+      aria-label={label}
+      aria-describedby={describedBy}
+      data-invalid={invalid || undefined}
+      className="flex flex-wrap gap-2"
+    >
       {options.map((option) => {
         const selected = value === option.value;
         const Icon = option.Icon;
@@ -80,7 +104,7 @@ export function ChoiceGroup({ options, value, onChange, emptyValue = '', activeC
             aria-pressed={selected}
             onClick={() => onChange(selected ? emptyValue : option.value)}
             className={cx(
-              'flex flex-1 items-center justify-center gap-2 rounded-2xl font-semibold transition-all duration-150 active:scale-[0.97]',
+              'flex min-w-fit flex-1 items-center justify-center gap-2 rounded-2xl px-3 font-semibold transition-all duration-150 active:scale-[0.97] motion-reduce:transition-none',
               size === 'lg' ? 'min-h-14 text-[0.95rem]' : 'min-h-11 text-sm',
               selected
                 ? cx(option.activeClass ?? activeClass, 'shadow-lg shadow-black/30')
@@ -96,6 +120,8 @@ export function ChoiceGroup({ options, value, onChange, emptyValue = '', activeC
   );
 }
 
+// Controle segmentado. Os botões têm 36px de altura visual; o ::before cobre o respiro do
+// contêiner e completa a área de toque de 44px.
 export function Segmented({ options, value, onChange, label }) {
   return (
     <div role="group" aria-label={label} className="flex rounded-2xl bg-white/5 p-1">
@@ -108,7 +134,8 @@ export function Segmented({ options, value, onChange, label }) {
             aria-pressed={selected}
             onClick={() => onChange(option.value)}
             className={cx(
-              'flex-1 rounded-xl py-2 text-sm font-semibold transition-all duration-150',
+              'relative min-h-9 flex-1 rounded-xl px-1 py-2 text-sm font-semibold transition-all duration-150 motion-reduce:transition-none',
+              "before:absolute before:inset-x-0 before:-inset-y-1 before:content-['']",
               selected ? 'bg-zinc-100 text-zinc-950 shadow-sm' : 'text-zinc-400 hover:text-zinc-200',
             )}
           >
@@ -124,24 +151,32 @@ export function Spinner({ size = 18, className }) {
   return <LoaderCircle size={size} className={cx('animate-spin', className)} aria-hidden />;
 }
 
-export function EmptyState({ Icon, title, text, action }) {
+export function EmptyState({ Icon, title, text, action, iconClass = 'bg-emerald-400/10 text-emerald-300' }) {
   return (
     <Card className="flex flex-col items-center px-6 py-10 text-center">
-      <span className="mb-4 grid h-16 w-16 place-items-center rounded-3xl bg-emerald-400/10 text-emerald-300">
+      <span className={cx('mb-4 grid h-16 w-16 place-items-center rounded-3xl', iconClass)}>
         <Icon size={30} strokeWidth={1.8} aria-hidden />
       </span>
-      <h3 className="text-lg font-semibold text-zinc-100">{title}</h3>
+      <h3 className="text-lg font-bold text-zinc-100">{title}</h3>
       <p className="mt-1 max-w-[16rem] text-sm text-zinc-400">{text}</p>
       {action && <div className="mt-5">{action}</div>}
     </Card>
   );
 }
 
+// Título da tela. O h2 recebe o foco ao trocar de aba (App.jsx), por isso tabIndex={-1} e
+// data-page-title; o foco por script não mostra contorno.
 export function PageTitle({ title, subtitle, right }) {
   return (
-    <div className="mb-4 flex items-end justify-between gap-3">
-      <div>
-        <h2 className="text-2xl font-extrabold tracking-tight text-zinc-50">{title}</h2>
+    <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+      <div className="min-w-0">
+        <h2
+          tabIndex={-1}
+          data-page-title
+          className="text-2xl font-extrabold tracking-tight text-zinc-50 outline-hidden"
+        >
+          {title}
+        </h2>
         {subtitle && <p className="text-sm text-zinc-400">{subtitle}</p>}
       </div>
       {right}
