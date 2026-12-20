@@ -6,7 +6,12 @@ import { EmptyState, PageTitle } from './ui.jsx';
 
 function Chip({ className, Icon, children }) {
   return (
-    <span className={cx('inline-flex max-w-full items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold', className)}>
+    <span
+      className={cx(
+        'inline-flex max-w-full items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold',
+        className,
+      )}
+    >
       {Icon && <Icon size={13} strokeWidth={2.4} className="shrink-0" aria-hidden />}
       <span className="truncate">{children}</span>
     </span>
@@ -35,7 +40,9 @@ function EntryRow({ entry, onEdit, onDelete }) {
           <span className="text-[0.65rem] font-bold uppercase tracking-wide text-zinc-400">
             {relative ?? date.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '')}
           </span>
-          <span className={cx('text-xl font-extrabold tabular-nums', entry.diet ? 'text-emerald-300' : 'text-rose-300')}>
+          <span
+            className={cx('text-xl font-extrabold tabular-nums', entry.diet ? 'text-emerald-300' : 'text-rose-300')}
+          >
             {date.getDate()}
           </span>
         </div>
@@ -50,10 +57,7 @@ function EntryRow({ entry, onEdit, onDelete }) {
             </Chip>
           )}
           {entry.sleepCategory && (
-            <Chip
-              className={cx('bg-white/6', SLEEP_TONES[entry.sleepCategory]?.text)}
-              Icon={HABITS.sleep.Icon}
-            >
+            <Chip className={cx('bg-white/6', SLEEP_TONES[entry.sleepCategory]?.text)} Icon={HABITS.sleep.Icon}>
               {entry.sleepCategory}
             </Chip>
           )}

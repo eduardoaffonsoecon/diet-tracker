@@ -10,7 +10,7 @@ import WeekStrip from './WeekStrip.jsx';
 const fieldsFrom = (entry) => ({
   diet: entry?.diet ?? true,
   exercise: entry?.exercise ?? '',
-  exerciseMinutes: entry?.exercise ? entry.exerciseMinutes ?? 0 : 0,
+  exerciseMinutes: entry?.exercise ? (entry.exerciseMinutes ?? 0) : 0,
   sleepCategory: entry?.sleepCategory ?? '',
   studied: entry?.studied ?? false,
   studyHours: entry?.studyHours ?? '',

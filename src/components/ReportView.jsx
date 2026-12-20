@@ -105,7 +105,11 @@ export default function ReportView({ entries, userId }) {
       <Segmented label="Período" options={RANGE_OPTIONS} value={range} onChange={setRange} />
 
       {filtered.length === 0 ? (
-        <EmptyState Icon={BarChart3} title="Sem registros no período" text="Escolha um período maior ou registre novos dias." />
+        <EmptyState
+          Icon={BarChart3}
+          title="Sem registros no período"
+          text="Escolha um período maior ou registre novos dias."
+        />
       ) : (
         <>
           {/* Aderência às metas */}
@@ -201,12 +205,16 @@ export default function ReportView({ entries, userId }) {
           </Card>
 
           <Card>
-            <SectionTitle right={<span className="text-xs text-zinc-500">em minutos</span>}>Exercício por dia</SectionTitle>
+            <SectionTitle right={<span className="text-xs text-zinc-500">em minutos</span>}>
+              Exercício por dia
+            </SectionTitle>
             <DailyBarChart
               data={chartData}
               dataKey="exerciseMinutes"
               colorFor={(d) => (d.exercise === 'Caminhada' ? WALK_COLOR : HABITS.exercise.hex)}
-              describe={(d) => (d.exerciseMinutes ? `${d.exercise ?? 'Exercício'} · ${d.exerciseMinutes} min` : 'Sem exercício')}
+              describe={(d) =>
+                d.exerciseMinutes ? `${d.exercise ?? 'Exercício'} · ${d.exerciseMinutes} min` : 'Sem exercício'
+              }
               domain={[0, 60]}
               valueLabel={(v) => (v ? `${v}` : '')}
             />
@@ -221,7 +229,9 @@ export default function ReportView({ entries, userId }) {
           {/* Refeições livres por semana */}
           {cheats.weeks.length > 0 && (
             <Card>
-              <SectionTitle right={<span className="text-xs text-zinc-500">limite: {CHEAT_LIMIT_PER_WEEK} por semana</span>}>
+              <SectionTitle
+                right={<span className="text-xs text-zinc-500">limite: {CHEAT_LIMIT_PER_WEEK} por semana</span>}
+              >
                 Refeições livres
               </SectionTitle>
               <ul className="space-y-2">

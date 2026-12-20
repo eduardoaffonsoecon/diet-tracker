@@ -160,7 +160,15 @@ export function ActivityRings({ rings, size = 148, stroke = 11, gap = 3 }) {
         const value = Math.min(Math.max(ring.value, 0), 1);
         return (
           <g key={ring.key ?? i}>
-            <circle cx={center} cy={center} r={radius} fill="none" stroke={ring.color} strokeOpacity={0.16} strokeWidth={stroke} />
+            <circle
+              cx={center}
+              cy={center}
+              r={radius}
+              fill="none"
+              stroke={ring.color}
+              strokeOpacity={0.16}
+              strokeWidth={stroke}
+            />
             <circle
               cx={center}
               cy={center}

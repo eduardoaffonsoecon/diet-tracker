@@ -1,4 +1,15 @@
-import { BarChart3, CircleAlert, CircleCheck, CloudCheck, CloudOff, CloudUpload, Flame, History, Leaf, PlusCircle } from 'lucide-react';
+import {
+  BarChart3,
+  CircleAlert,
+  CircleCheck,
+  CloudCheck,
+  CloudOff,
+  CloudUpload,
+  Flame,
+  History,
+  Leaf,
+  PlusCircle,
+} from 'lucide-react';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FIREBASE_DATABASE_URL, USER_ID } from './config.js';
 import EntryForm from './components/EntryForm.jsx';
@@ -205,7 +216,12 @@ export default function App() {
               />
             )}
             {view === 'history' && (
-              <HistoryView entries={entries} onEdit={editDate} onDelete={deleteEntry} onStart={() => editDate(todayISO())} />
+              <HistoryView
+                entries={entries}
+                onEdit={editDate}
+                onDelete={deleteEntry}
+                onStart={() => editDate(todayISO())}
+              />
             )}
             {view === 'report' && (
               <Suspense

@@ -56,7 +56,10 @@ test('abre um dia do histórico para edição e atualiza o mesmo registro', asyn
   await expect(page.getByRole('heading', { name: 'Histórico' })).toBeVisible();
 
   const before = await mock.entries();
-  await page.getByRole('button', { name: /^Editar registro de/ }).first().click();
+  await page
+    .getByRole('button', { name: /^Editar registro de/ })
+    .first()
+    .click();
   await expect(formStatus(page)).toHaveText('Registro salvo');
   await expect(page.getByRole('button', { name: 'Tudo salvo' })).toBeVisible();
 
@@ -75,7 +78,10 @@ test('exclui um registro pelo histórico', async ({ page }) => {
   await openApp(page);
   const count = Object.keys(await mock.entries()).length;
   await page.getByRole('button', { name: 'Histórico', exact: true }).click();
-  await page.getByRole('button', { name: /^Excluir registro de/ }).first().click();
+  await page
+    .getByRole('button', { name: /^Excluir registro de/ })
+    .first()
+    .click();
   await expect(page.getByRole('status')).toContainText('Registro excluído');
   expect(Object.keys(await mock.entries())).toHaveLength(count - 1);
 });

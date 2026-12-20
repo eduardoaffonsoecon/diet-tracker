@@ -25,8 +25,20 @@ test('filterByRange: 7 dias são hoje e os 6 anteriores', () => {
 
 test('summarize calcula médias só sobre os dias com a atividade', () => {
   const stats = summarize([
-    entry('2026-01-01', { exercise: 'Caminhada', exerciseMinutes: 30, sleepCategory: '6-8h', studied: true, studyHours: '<2h' }),
-    entry('2026-01-02', { exercise: 'Musculação', exerciseMinutes: 60, sleepCategory: '<6h', studied: true, studyHours: '>4h' }),
+    entry('2026-01-01', {
+      exercise: 'Caminhada',
+      exerciseMinutes: 30,
+      sleepCategory: '6-8h',
+      studied: true,
+      studyHours: '<2h',
+    }),
+    entry('2026-01-02', {
+      exercise: 'Musculação',
+      exerciseMinutes: 60,
+      sleepCategory: '<6h',
+      studied: true,
+      studyHours: '>4h',
+    }),
     entry('2026-01-03', { diet: false, sleepCategory: '>8h' }),
     entry('2026-01-04'),
   ]);
@@ -67,12 +79,7 @@ test('weeklyCheats agrupa por semana (domingo a sábado) e aplica o limite', () 
 });
 
 test('dietStreak conta dias seguidos e para em falha ou dia sem registro', () => {
-  const entries = [
-    entry('2026-01-05'),
-    entry('2026-01-07', { diet: false }),
-    entry('2026-01-08'),
-    entry('2026-01-09'),
-  ];
+  const entries = [entry('2026-01-05'), entry('2026-01-07', { diet: false }), entry('2026-01-08'), entry('2026-01-09')];
   // Hoje (10) ainda sem registro: conta a partir de ontem.
   assert.equal(dietStreak(entries, '2026-01-10'), 2);
   assert.equal(dietStreak([...entries, entry('2026-01-10')], '2026-01-10'), 3);

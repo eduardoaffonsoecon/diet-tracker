@@ -24,8 +24,7 @@ export const startOfWeek = (s) => {
   return toISODate(d);
 };
 
-export const formatDayMonth = (s) =>
-  parseISODate(s).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+export const formatDayMonth = (s) => parseISODate(s).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
 
 export const formatFull = (s) => parseISODate(s).toLocaleDateString('pt-BR');
 

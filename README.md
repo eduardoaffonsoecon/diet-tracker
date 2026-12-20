@@ -1,6 +1,6 @@
 # 🥗 Diet Tracker
 
-Aplicação web *mobile-first* para registrar hábitos diários — dieta, atividade física, sono, estudo e refeições livres — e acompanhar a evolução em relatórios e gráficos. Os dados são sincronizados com o **Firebase Realtime Database**, o que permite compartilhá-los com um(a) nutricionista, e podem ser exportados em CSV.
+Aplicação web _mobile-first_ para registrar hábitos diários — dieta, atividade física, sono, estudo e refeições livres — e acompanhar a evolução em relatórios e gráficos. Os dados são sincronizados com o **Firebase Realtime Database**, o que permite compartilhá-los com um(a) nutricionista, e podem ser exportados em CSV.
 
 <p align="center">
   <img src="docs/screenshots/registrar.png" alt="Tela de registro" width="250" />
@@ -34,13 +34,13 @@ A navegação fica na parte de baixo da tela, com três abas.
 - **Um registro por dia.** Ao abrir um dia já registrado, o formulário carrega os dados salvos para edição.
 - **Campos:**
 
-  | Hábito | Opções |
-  |---|---|
-  | Dieta | Segui / Escapei |
+  | Hábito           | Opções                                          |
+  | ---------------- | ----------------------------------------------- |
+  | Dieta            | Segui / Escapei                                 |
   | Atividade física | Caminhada ou Musculação · 30 min, 45 min ou 1 h |
-  | Sono | `< 6h`, `6-8h` ou `> 8h` |
-  | Estudo | Sim/não · `< 2h`, `2-4h` ou `> 4h` |
-  | Refeição livre | Sim/não · o que foi comido |
+  | Sono             | `< 6h`, `6-8h` ou `> 8h`                        |
+  | Estudo           | Sim/não · `< 2h`, `2-4h` ou `> 4h`              |
+  | Refeição livre   | Sim/não · o que foi comido                      |
 
 - **Validação:** o app avisa quando falta a duração do exercício ou o tempo de estudo.
 - **Botão de salvar fixo** na parte de baixo. Quando não há alterações, ele mostra "Tudo salvo".
@@ -67,15 +67,15 @@ Registros do mais recente para o mais antigo, agrupados por mês, com etiquetas 
 
 ## Tecnologias
 
-| Camada | Ferramenta |
-|---|---|
-| UI | [React 18](https://react.dev/) |
-| Build / dev server | [Vite 4](https://vitejs.dev/) + `@vitejs/plugin-react` |
-| Estilo | [Tailwind CSS 3](https://tailwindcss.com/) + PostCSS + Autoprefixer, fonte [Plus Jakarta Sans](https://fonts.google.com/specimen/Plus+Jakarta+Sans) |
-| Ícones | [Lucide](https://lucide.dev/) (`lucide-react`) |
-| Gráficos | [Recharts 2](https://recharts.org/) |
-| Persistência | [Firebase Realtime Database](https://firebase.google.com/docs/database) (API REST via `fetch`) + `localStorage` |
-| Testes | Executor de testes nativo do Node (`node --test`) |
+| Camada             | Ferramenta                                                                                                                                          |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| UI                 | [React 18](https://react.dev/)                                                                                                                      |
+| Build / dev server | [Vite 4](https://vitejs.dev/) + `@vitejs/plugin-react`                                                                                              |
+| Estilo             | [Tailwind CSS 3](https://tailwindcss.com/) + PostCSS + Autoprefixer, fonte [Plus Jakarta Sans](https://fonts.google.com/specimen/Plus+Jakarta+Sans) |
+| Ícones             | [Lucide](https://lucide.dev/) (`lucide-react`)                                                                                                      |
+| Gráficos           | [Recharts 2](https://recharts.org/)                                                                                                                 |
+| Persistência       | [Firebase Realtime Database](https://firebase.google.com/docs/database) (API REST via `fetch`) + `localStorage`                                     |
+| Testes             | Executor de testes nativo do Node (`node --test`)                                                                                                   |
 
 Não há SDK do Firebase nem backend próprio: o app se comunica diretamente com o endpoint REST do banco.
 
@@ -166,20 +166,20 @@ Exemplo de registro:
 }
 ```
 
-| Campo | Tipo | Descrição |
-|---|---|---|
-| `id` | string | `{data}-{timestamp}`; é também a chave no Firebase. Editar um dia mantém o mesmo `id` |
-| `date` | string | Data local no formato `AAAA-MM-DD` |
-| `diet` | boolean | Seguiu a dieta |
-| `exercise` | string \| null | `Caminhada`, `Musculação` ou `null` |
-| `exerciseMinutes` | number | `0`, `30`, `45` ou `60` |
-| `sleepCategory` | string | `<6h`, `6-8h`, `>8h` ou vazio |
-| `sleepOk` | boolean | `true` se o sono foi `6-8h` ou `>8h` |
-| `cheatMeal` | boolean | Teve refeição livre |
-| `cheatMealDesc` | string \| null | Descrição da refeição livre |
-| `studied` | boolean | Estudou no dia |
-| `studyHours` | string \| null | `<2h`, `2-4h` ou `>4h` |
-| `updatedAt` | string | Data e hora (ISO 8601) da última gravação |
+| Campo             | Tipo           | Descrição                                                                             |
+| ----------------- | -------------- | ------------------------------------------------------------------------------------- |
+| `id`              | string         | `{data}-{timestamp}`; é também a chave no Firebase. Editar um dia mantém o mesmo `id` |
+| `date`            | string         | Data local no formato `AAAA-MM-DD`                                                    |
+| `diet`            | boolean        | Seguiu a dieta                                                                        |
+| `exercise`        | string \| null | `Caminhada`, `Musculação` ou `null`                                                   |
+| `exerciseMinutes` | number         | `0`, `30`, `45` ou `60`                                                               |
+| `sleepCategory`   | string         | `<6h`, `6-8h`, `>8h` ou vazio                                                         |
+| `sleepOk`         | boolean        | `true` se o sono foi `6-8h` ou `>8h`                                                  |
+| `cheatMeal`       | boolean        | Teve refeição livre                                                                   |
+| `cheatMealDesc`   | string \| null | Descrição da refeição livre                                                           |
+| `studied`         | boolean        | Estudou no dia                                                                        |
+| `studyHours`      | string \| null | `<2h`, `2-4h` ou `>4h`                                                                |
+| `updatedAt`       | string         | Data e hora (ISO 8601) da última gravação                                             |
 
 ## Regras de cálculo dos relatórios
 
@@ -218,8 +218,8 @@ O app é publicado na Vercel a partir do GitHub. `npm run build` gera um site es
 ### A fazer
 
 - [ ] **Proteger o banco.** Adotar o Firebase Authentication (login com Google, por exemplo) e restringir as regras para que cada usuário acesse só `users/$uid`, com acesso somente de leitura para o(a) nutricionista. Exige mudanças no console do Firebase.
-- [ ] **Funcionar offline também ao abrir o app**, com um *service worker* (por exemplo, `vite-plugin-pwa`). Hoje a fila offline cobre gravações, mas o app precisa de internet para carregar.
-- [ ] **Atualizar as dependências**, que estão com versões *major* defasadas (Vite, React, Recharts e Tailwind). O `npm audit` aponta vulnerabilidades apenas em ferramentas de desenvolvimento, que não entram no app publicado.
+- [ ] **Funcionar offline também ao abrir o app**, com um _service worker_ (por exemplo, `vite-plugin-pwa`). Hoje a fila offline cobre gravações, mas o app precisa de internet para carregar.
+- [ ] **Atualizar as dependências**, que estão com versões _major_ defasadas (Vite, React, Recharts e Tailwind). O `npm audit` aponta vulnerabilidades apenas em ferramentas de desenvolvimento, que não entram no app publicado.
 - [ ] Configurar ESLint e Prettier e um pipeline de CI (GitHub Actions) com build e testes.
 - [ ] Visão somente leitura para o(a) nutricionista e metas configuráveis (limite de refeições livres, sono mínimo etc.).
 

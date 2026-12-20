@@ -46,7 +46,10 @@ export default function DailyBarChart({ data, dataKey, colorFor, describe, domai
             height={42}
           />
           <YAxis hide domain={domain} />
-          <Tooltip cursor={{ fill: 'rgba(255,255,255,0.04)', stroke: 'none' }} content={<ChartTooltip describe={describe} />} />
+          <Tooltip
+            cursor={{ fill: 'rgba(255,255,255,0.04)', stroke: 'none' }}
+            content={<ChartTooltip describe={describe} />}
+          />
           <Bar
             dataKey={dataKey}
             radius={6}

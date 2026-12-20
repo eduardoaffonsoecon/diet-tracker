@@ -49,7 +49,10 @@ beforeEach(() => {
 
 test('load baixa e ordena os registros por data', async () => {
   const { entries, status } = await store.load();
-  assert.deepEqual(entries.map((e) => e.id), ['b', 'a']);
+  assert.deepEqual(
+    entries.map((e) => e.id),
+    ['b', 'a'],
+  );
   assert.equal(status, 'synced');
 });
 
@@ -81,7 +84,10 @@ test('sem conexão, alterações ficam na fila e são enviadas depois', async ()
   // Recarregar offline mantém as alterações locais.
   const offline = await store.load();
   assert.equal(offline.status, 'offline');
-  assert.deepEqual(offline.entries.map((e) => e.id), ['b', 'c']);
+  assert.deepEqual(
+    offline.entries.map((e) => e.id),
+    ['b', 'c'],
+  );
 
   // Uma nova sessão (página recarregada) com a conexão de volta envia a fila.
   firebase.online = true;
@@ -90,7 +96,10 @@ test('sem conexão, alterações ficam na fila e são enviadas depois', async ()
   assert.equal(online.status, 'synced');
   assert.equal(reopened.pendingCount(), 0);
   assert.deepEqual(Object.keys(firebase.db).sort(), ['b', 'c']);
-  assert.deepEqual(online.entries.map((e) => e.id), ['b', 'c']);
+  assert.deepEqual(
+    online.entries.map((e) => e.id),
+    ['b', 'c'],
+  );
 });
 
 test('gravação bem-sucedida descarta operação antiga do mesmo registro na fila', async () => {
@@ -107,11 +116,19 @@ test('usa a chave do Firebase como id e ignora nós inválidos', async () => {
   firebase.db.semId = { date: '2026-01-04', diet: true };
   firebase.db.lixo = 'texto solto';
   const { entries } = await store.load();
-  assert.deepEqual(entries.map((e) => e.id), ['b', 'a', 'semId']);
+  assert.deepEqual(
+    entries.map((e) => e.id),
+    ['b', 'a', 'semId'],
+  );
 });
 
 test('banco vazio retorna lista vazia', async () => {
-  const empty = createEntryStore({ baseUrl: BASE, userId: 'eu', storage: memoryStorage(), fetchImpl: fakeFirebase().fetch });
+  const empty = createEntryStore({
+    baseUrl: BASE,
+    userId: 'eu',
+    storage: memoryStorage(),
+    fetchImpl: fakeFirebase().fetch,
+  });
   const { entries, status } = await empty.load();
   assert.deepEqual(entries, []);
   assert.equal(status, 'synced');

@@ -78,7 +78,11 @@ export default function WeekStrip({ date, onChange, entriesByDate }) {
               disabled={future}
               onClick={() => onChange(day)}
               aria-pressed={selected}
-              aria-label={parseISODate(day).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}
+              aria-label={parseISODate(day).toLocaleDateString('pt-BR', {
+                weekday: 'long',
+                day: 'numeric',
+                month: 'long',
+              })}
               className={cx(
                 'flex flex-col items-center gap-1 rounded-2xl py-2 transition-all duration-150',
                 selected

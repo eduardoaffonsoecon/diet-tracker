@@ -24,7 +24,7 @@ const addDays = (iso, n) => {
 // Dados de exemplo determinísticos: 44 dias até ontem, com alguns buracos.
 function seed() {
   let s = 7;
-  const rand = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
+  const rand = () => (s = (s * 9301 + 49297) % 233280) / 233280;
   const foods = ['Pizza', 'Hambúrguer', 'Sushi', 'Sorvete', 'Churrasco', 'Açaí'];
   const entries = {};
   const today = todaySP();
@@ -106,7 +106,7 @@ http
       let node = db;
       for (const part of parts.slice(0, -1)) node = node[part] ??= {};
       const key = parts[parts.length - 1];
-      if (req.method === 'GET') return json(res, key === undefined ? db : node[key] ?? null);
+      if (req.method === 'GET') return json(res, key === undefined ? db : (node[key] ?? null));
       if (req.method === 'PUT') {
         node[key] = JSON.parse(body);
         return json(res, node[key]);
