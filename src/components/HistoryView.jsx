@@ -1,6 +1,7 @@
 import { Check, NotebookPen, Pencil, Trash2, X } from 'lucide-react';
 import { cx } from '../lib/cx.js';
 import { formatMonth, parseISODate, relativeDayLabel, todayISO } from '../lib/dates.js';
+import { hasExercise } from '../lib/entries.js';
 import { formatWeight, hasWeight } from '../lib/weight.js';
 import EntryNote from './EntryNote.jsx';
 import { BODY, EXERCISE_ICONS, HABITS, SLEEP_TONES } from './theme.js';
@@ -53,7 +54,7 @@ function EntryRow({ entry, today, onEdit, onDelete }) {
           <Chip className={entry.diet ? HABITS.diet.badge : HABITS.cheat.badge} Icon={entry.diet ? Check : X}>
             Dieta
           </Chip>
-          {entry.exerciseMinutes > 0 && (
+          {hasExercise(entry) && (
             <Chip className={HABITS.exercise.badge} Icon={ExerciseIcon}>
               {entry.exerciseMinutes} min
             </Chip>

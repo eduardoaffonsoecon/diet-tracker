@@ -1,5 +1,6 @@
 import { Check } from 'lucide-react';
 import { cx } from '../lib/cx.js';
+import { hasExercise } from '../lib/entries.js';
 import { useSettings } from './settings-context.js';
 import { HABITS } from './theme.js';
 
@@ -9,7 +10,7 @@ export default function WeekGoals({ days, entriesByDate }) {
   const { exerciseDaysPerWeek: goal } = useSettings();
   if (!goal) return null;
 
-  const done = days.filter((day) => entriesByDate.get(day)?.exerciseMinutes > 0).length;
+  const done = days.filter((day) => hasExercise(entriesByDate.get(day))).length;
   const reached = done >= goal;
   const Icon = HABITS.exercise.Icon;
 

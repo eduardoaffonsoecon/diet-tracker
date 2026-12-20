@@ -1,5 +1,6 @@
 import { CHEAT_LIMIT_PER_WEEK, SLEEP_OK, SLEEP_OPTIONS, STUDY_OPTIONS } from './constants.js';
 import { addDays, startOfWeek, todayISO } from './dates.js';
+import { exerciseName, hasExercise } from './entries.js';
 
 const sum = (values) => values.reduce((total, v) => total + v, 0);
 
@@ -14,7 +15,7 @@ export function filterByRange(entries, range, today = todayISO()) {
 }
 
 export function summarize(entries) {
-  const exerciseEntries = entries.filter((e) => e.exerciseMinutes > 0);
+  const exerciseEntries = entries.filter(hasExercise);
   const studyHours = Object.fromEntries(STUDY_OPTIONS.map((o) => [o.value, o.hours]));
   const studyEntries = entries.filter((e) => e.studied && studyHours[e.studyHours]);
   const sleepByCategory = countBy(entries, 'sleepCategory', SLEEP_OPTIONS);
@@ -82,8 +83,8 @@ const SLEEP_CHART_VALUE = { '<6h': 5, '6-8h': 7, '>8h': 9 };
 export const toChartData = (entries) =>
   entries.map((e) => ({
     date: e.date,
-    exercise: e.exercise,
-    exerciseMinutes: e.exerciseMinutes || 0,
+    exercise: hasExercise(e) ? exerciseName(e) : null,
+    exerciseMinutes: hasExercise(e) ? e.exerciseMinutes : 0,
     sleepCategory: e.sleepCategory,
     sleepValue: SLEEP_CHART_VALUE[e.sleepCategory] ?? null,
   }));

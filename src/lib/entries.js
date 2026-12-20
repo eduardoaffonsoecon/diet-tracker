@@ -10,6 +10,13 @@ import { WEIGHT_MAX, WEIGHT_MIN } from './weight.js';
 const BOOLEAN_FIELDS = ['diet', 'sleepOk', 'cheatMeal', 'studied'];
 const TEXT_FIELDS = ['exercise', 'sleepCategory', 'cheatMealDesc', 'studyHours', 'updatedAt'];
 
+// Exercício conta pelos minutos: um registro com minutos e sem tipo (exercise vazio ou null,
+// como gravavam versões antigas e outros aparelhos) também é dia de exercício.
+export const hasExercise = (entry) => typeof entry?.exerciseMinutes === 'number' && entry.exerciseMinutes > 0;
+
+// Nome do exercício para exibir; sem tipo, "Exercício".
+export const exerciseName = (entry) => (typeof entry?.exercise === 'string' && entry.exercise.trim()) || 'Exercício';
+
 const isPlainObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 export const isValidWeight = (value) =>

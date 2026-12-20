@@ -116,6 +116,11 @@ test('dayLabel descreve o dia por extenso', () => {
     ),
     '13 de outubro: dieta não cumprida, sono menos de 6h, estudo mais de 4h, refeição livre: Pizza',
   );
+  // Exercício sem tipo também conta (pelos minutos).
+  assert.equal(
+    dayLabel('2026-10-14', entry('2026-10-14', { exercise: '', exerciseMinutes: 45 }), today),
+    '14 de outubro: dieta cumprida, exercício 45 min',
+  );
   assert.equal(dayLabel('2026-10-20', undefined, today), '20 de outubro, hoje: sem registro');
   assert.equal(dayLabel('2026-10-25', undefined, today), '25 de outubro: dia futuro');
   assert.equal(dayLabel('2025-10-12', undefined, today), '12 de outubro de 2025: sem registro');

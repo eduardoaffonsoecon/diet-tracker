@@ -4,6 +4,7 @@ import { cx } from '../lib/cx.js';
 import { RANGE_OPTIONS, SLEEP_OPTIONS, STUDY_OPTIONS } from '../lib/constants.js';
 import { downloadCSV, entriesToCSV } from '../lib/csv.js';
 import { formatDayMonth, todayISO } from '../lib/dates.js';
+import { exerciseName, hasExercise } from '../lib/entries.js';
 import { dietStreak, filterByRange, summarize, toChartData, weeklyCheats } from '../lib/stats.js';
 import DailyBarChart from './DailyBarChart.jsx';
 import InsightsCard from './InsightsCard.jsx';
@@ -219,9 +220,7 @@ export default function ReportView({ entries, today = todayISO(), userId }) {
               data={chartData}
               dataKey="exerciseMinutes"
               colorFor={(d) => (d.exercise === 'Caminhada' ? WALK_COLOR : HABITS.exercise.hex)}
-              describe={(d) =>
-                d.exerciseMinutes ? `${d.exercise ?? 'Exercício'} · ${d.exerciseMinutes} min` : 'Sem exercício'
-              }
+              describe={(d) => (d.exercise ? `${d.exercise} · ${d.exerciseMinutes} min` : 'Sem exercício')}
               domain={[0, 60]}
               valueLabel={(v) => (v ? `${v}` : '')}
             />
@@ -332,8 +331,8 @@ export default function ReportView({ entries, today = todayISO(), userId }) {
                         <tr key={e.id} className="border-t border-white/4">
                           <td className="whitespace-nowrap px-3 py-2 tabular-nums">{formatDayMonth(e.date)}</td>
                           <td className="px-3 py-2">{e.diet ? 'Sim' : 'Não'}</td>
-                          <td className="px-3 py-2">{e.exercise || '–'}</td>
-                          <td className="px-3 py-2 tabular-nums">{e.exerciseMinutes || 0}</td>
+                          <td className="px-3 py-2">{hasExercise(e) ? exerciseName(e) : '–'}</td>
+                          <td className="px-3 py-2 tabular-nums">{hasExercise(e) ? e.exerciseMinutes : 0}</td>
                           <td className="px-3 py-2">{e.sleepCategory || '–'}</td>
                           <td className="px-3 py-2">{e.studied ? e.studyHours || 'Sim' : 'Não'}</td>
                           <td className="px-3 py-2">{e.cheatMeal ? 'Sim' : 'Não'}</td>

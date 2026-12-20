@@ -212,3 +212,29 @@ test('o relatório conta inteira a semana cortada pelo início do período', asy
   await expect(first.getByText(/^\d+\/\d+$/)).toHaveText(`${cheatsIn(sunday)}/2`);
   await expect(first).toContainText('Antes do período');
 });
+
+test('exercício com minutos e sem tipo aparece em todo lugar e salvar não perde os minutos', async ({ page }) => {
+  const entries = await mock.entries();
+  const yesterday = byDate(entries).at(-1);
+  Object.assign(yesterday, { exercise: '', exerciseMinutes: 45, diet: true });
+  await putEntries(entries);
+
+  await openApp(page);
+  await openHistory(page);
+  const row = page.getByRole('listitem').filter({
+    has: page.getByRole('button', { name: `Editar registro de ${fullDate(yesterday.date)}` }),
+  });
+  await expect(row).toContainText('45 min');
+
+  await row.getByRole('button', { name: /^Editar registro de/ }).click();
+  await expect(formStatus(page)).toHaveText('Registro salvo');
+  await expect(page.getByRole('button', { name: 'Outro', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: '45 min' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('form')).toContainText('Exercício · 45 min');
+
+  // Muda outro campo e salva: os minutos continuam no registro.
+  await page.getByRole('button', { name: 'Escapei', exact: true }).click();
+  await page.getByRole('button', { name: 'Atualizar registro' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Registro atualizado' })).toBeVisible();
+  expect((await mock.entries())[yesterday.id]).toMatchObject({ diet: false, exerciseMinutes: 45, exercise: null });
+});

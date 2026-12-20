@@ -16,6 +16,7 @@ import {
 import { SLEEP_OPTIONS, STUDY_OPTIONS } from '../lib/constants.js';
 import { cx } from '../lib/cx.js';
 import { formatDayMonthLong, formatMonth, formatWeekdayName, relativeDayLabel, todayISO } from '../lib/dates.js';
+import { exerciseName, hasExercise } from '../lib/entries.js';
 import { formatWeight, hasWeight } from '../lib/weight.js';
 import { BODY, EXERCISE_ICONS, HABITS, SLEEP_TONES } from './theme.js';
 import { Card, IconBadge, StackedBar } from './ui.jsx';
@@ -118,11 +119,9 @@ function DayDetail({ day, entry, today, onEdit, onClose, ref }) {
               habit={HABITS.exercise}
               Icon={EXERCISE_ICONS[entry.exercise] ?? HABITS.exercise.Icon}
               label="Exercício"
-              value={
-                entry.exerciseMinutes > 0 ? `${entry.exercise ?? 'Exercício'} · ${entry.exerciseMinutes} min` : 'Nenhum'
-              }
-              valueClass={entry.exerciseMinutes > 0 ? 'text-sky-300' : 'text-zinc-400'}
-              muted={!(entry.exerciseMinutes > 0)}
+              value={hasExercise(entry) ? `${exerciseName(entry)} · ${entry.exerciseMinutes} min` : 'Nenhum'}
+              valueClass={hasExercise(entry) ? 'text-sky-300' : 'text-zinc-400'}
+              muted={!hasExercise(entry)}
             />
             <DetailRow
               habit={HABITS.sleep}

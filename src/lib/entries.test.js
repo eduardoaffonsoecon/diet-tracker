@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { dedupeByDate, isNewer, normalizeEntries, normalizeEntry } from './entries.js';
+import { dedupeByDate, exerciseName, hasExercise, isNewer, normalizeEntries, normalizeEntry } from './entries.js';
 
 const valid = {
   id: '2026-01-10',
@@ -95,4 +95,22 @@ test('dedupeByDate deixa um registro por dia: o de updatedAt mais recente', () =
   // A ordem de entrada não muda o vencedor.
   assert.deepEqual(dedupeByDate([...entries].reverse()), dedupeByDate(entries));
   assert.equal(isNewer(day('a', 'd', 'lixo'), day('b', 'd')), false); // data inválida conta como ausente
+});
+
+test('hasExercise: o que conta são os minutos, com ou sem tipo', () => {
+  assert.equal(hasExercise({ exercise: 'Caminhada', exerciseMinutes: 30 }), true);
+  assert.equal(hasExercise({ exercise: '', exerciseMinutes: 45 }), true);
+  assert.equal(hasExercise({ exercise: null, exerciseMinutes: 45 }), true);
+  assert.equal(hasExercise({ exercise: 'Caminhada', exerciseMinutes: 0 }), false);
+  assert.equal(hasExercise({ exercise: 'Caminhada' }), false);
+  assert.equal(hasExercise({ exerciseMinutes: '45' }), false); // chega como número depois do normalizeEntry
+  assert.equal(hasExercise(undefined), false);
+});
+
+test('exerciseName usa "Exercício" quando não há tipo', () => {
+  assert.equal(exerciseName({ exercise: 'Musculação' }), 'Musculação');
+  assert.equal(exerciseName({ exercise: '' }), 'Exercício');
+  assert.equal(exerciseName({ exercise: '   ' }), 'Exercício');
+  assert.equal(exerciseName({ exercise: null }), 'Exercício');
+  assert.equal(exerciseName({}), 'Exercício');
 });

@@ -128,3 +128,22 @@ test('toChartData não transforma sono vazio em "> 8h"', () => {
   assert.equal(withSleep.sleepValue, 5);
   assert.equal(withoutSleep.sleepValue, null);
 });
+
+test('exercício sem tipo conta pelos minutos no resumo e no gráfico', () => {
+  const entries = [
+    entry('2026-01-01', { exercise: '', exerciseMinutes: 45 }),
+    entry('2026-01-02', { exercise: 'Caminhada', exerciseMinutes: 30 }),
+    entry('2026-01-03', { exercise: 'Caminhada', exerciseMinutes: 0 }),
+  ];
+  const stats = summarize(entries);
+  assert.equal(stats.exerciseDays, 2);
+  assert.equal(stats.avgExerciseMinutes, 38);
+  assert.deepEqual(
+    toChartData(entries).map((d) => [d.exercise, d.exerciseMinutes]),
+    [
+      ['Exercício', 45],
+      ['Caminhada', 30],
+      [null, 0],
+    ],
+  );
+});
