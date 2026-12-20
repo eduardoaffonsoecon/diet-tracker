@@ -184,26 +184,29 @@ export default function WeightChart({ entries, periodEntries }) {
               />
             </LineChart>
           </div>
-          <table className="sr-only">
-            <thead>
-              <tr>
-                <th scope="col">Data</th>
-                <th scope="col">Peso</th>
-                <th scope="col">{AVERAGE_LABEL}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {points.map((point) => (
-                <tr key={point.date}>
-                  <th scope="row">
-                    {formatWeekdayName(point.date)}, {formatFull(point.date)}
-                  </th>
-                  <td>{kg(point.weight)}</td>
-                  <td>{kg(point.average)}</td>
+          {/* Num div sr-only: a <table> não encolhe a 1px e alargaria a página no celular. */}
+          <div className="sr-only">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Data</th>
+                  <th scope="col">Peso</th>
+                  <th scope="col">{AVERAGE_LABEL}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {points.map((point) => (
+                  <tr key={point.date}>
+                    <th scope="row">
+                      {formatWeekdayName(point.date)}, {formatFull(point.date)}
+                    </th>
+                    <td>{kg(point.weight)}</td>
+                    <td>{kg(point.average)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
           <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-400" aria-hidden>
             <span className="flex items-center gap-1.5">
               <Swatch color={BODY.hex} /> Peso

@@ -164,24 +164,27 @@ export default function DailyBarChart({
           </BarChart>
         </div>
       </div>
-      <table className="sr-only">
-        <thead>
-          <tr>
-            <th scope="col">Data</th>
-            <th scope="col">{valueHeader ?? title}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {data.map((d) => (
-            <tr key={d.date}>
-              <th scope="row">
-                {formatWeekdayName(d.date)}, {formatFull(d.date)}
-              </th>
-              <td>{d.recorded === false ? 'Sem registro' : describe(d)}</td>
+      {/* Num div sr-only: a <table> não encolhe a 1px e alargaria a página no celular. */}
+      <div className="sr-only">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Data</th>
+              <th scope="col">{valueHeader ?? title}</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {data.map((d) => (
+              <tr key={d.date}>
+                <th scope="row">
+                  {formatWeekdayName(d.date)}, {formatFull(d.date)}
+                </th>
+                <td>{d.recorded === false ? 'Sem registro' : describe(d)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       {children}
     </figure>
   );

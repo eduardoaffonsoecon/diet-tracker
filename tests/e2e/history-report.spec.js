@@ -92,7 +92,7 @@ test('gráficos por dia: figure com legenda, tabela para leitores de tela e dias
   // Um dia por linha, do primeiro ao último registro do período, inclusive os dias sem registro.
   for (const figure of [sleep, exercise]) {
     const table = figure.getByRole('table');
-    await expect(table).toHaveClass(/sr-only/);
+    await expect(table.locator('xpath=..')).toHaveClass(/sr-only/);
     await expect(table.getByRole('row')).toHaveCount(expected.length + 1);
     if (gap) {
       const [y, m, d] = gap.date.split('-');
@@ -203,4 +203,36 @@ test('anéis do relatório não animam com "reduzir movimento"', async ({ page }
   await expect(arcs).toHaveCount(4);
   const animated = await arcs.first().evaluate((el) => getComputedStyle(el).transitionProperty);
   expect(animated).toContain('stroke-dashoffset');
+});
+
+test.describe('na largura do iPhone SE (320 px)', () => {
+  test.use({ viewport: { width: 320, height: 568 } });
+
+  test('histórico e relatório não rolam na horizontal', async ({ page }) => {
+    // Em celular, conteúdo mais largo que a tela (ex.: uma tabela sr-only) alarga a página inteira.
+    const overflow = () =>
+      page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    await openApp(page);
+    await page.getByRole('button', { name: 'Histórico', exact: true }).click();
+    await page.getByRole('button', { name: 'Lista', exact: true }).click();
+    await expect(page.getByRole('button', { name: /^Editar registro de / }).first()).toBeVisible();
+    expect(await overflow()).toBeLessThanOrEqual(0);
+    expect(await page.evaluate(() => innerWidth)).toBe(320);
+
+    await page.getByRole('button', { name: 'Calendário', exact: true }).click();
+    await page.locator('[data-status="diet"]').last().click();
+    await expect(page.getByRole('button', { name: 'Editar', exact: true })).toBeVisible();
+    expect(await overflow()).toBeLessThanOrEqual(0);
+
+    await page.getByRole('button', { name: 'Relatório', exact: true }).click();
+    for (const range of ['14d', 'Tudo']) {
+      await page.getByRole('button', { name: range, exact: true }).click();
+      await expect(page.getByRole('figure').first()).toBeVisible();
+      expect(await overflow(), range).toBeLessThanOrEqual(0);
+    }
+    await page.getByRole('button', { name: 'Prévia' }).click();
+    await expect(page.getByRole('region', { name: 'Prévia do CSV' })).toBeVisible();
+    expect(await overflow()).toBeLessThanOrEqual(0);
+    expect(await page.evaluate(() => innerWidth)).toBe(320);
+  });
 });
