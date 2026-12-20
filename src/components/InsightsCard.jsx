@@ -54,7 +54,7 @@ function StreakStat({ Icon, iconClass, label, value, hint }) {
       </div>
       <p className="mt-2 text-2xl font-extrabold tabular-nums tracking-tight text-zinc-50">
         {value}
-        <span className="ml-1 text-sm font-bold text-zinc-400">{value === 1 ? 'dia' : 'dias'}</span>
+        <span className="ml-1 text-sm font-bold text-gold-200/70">{value === 1 ? 'dia' : 'dias'}</span>
       </p>
       {hint && <p className="mt-0.5 text-balance text-xs leading-snug text-zinc-400">{hint}</p>}
     </div>
@@ -78,7 +78,7 @@ function WeekdayBars({ pattern }) {
               aria-hidden
               className={cx(
                 'text-[11px] font-semibold tabular-nums',
-                d.rate === best ? 'text-emerald-300' : 'text-zinc-400',
+                d.rate === best ? HABITS.diet.light : 'text-zinc-400',
               )}
             >
               {d.rate === null ? '–' : `${d.rate}%`}
@@ -117,12 +117,12 @@ export default function InsightsCard({ entries, allEntries, today = todayISO() }
   const progress = record.length > 0 ? Math.min(current / record.length, 1) : 0;
 
   return (
-    <Card aria-labelledby={titleId}>
+    <Card highlight aria-labelledby={titleId}>
       <div className="mb-3 flex items-center justify-between">
         <h3 id={titleId} className="font-bold text-zinc-100">
           Destaques
         </h3>
-        <Sparkles size={18} className="text-amber-300" aria-hidden />
+        <Sparkles size={18} className="text-gold-300" aria-hidden />
       </div>
 
       {/* Sequência atual x recorde */}
@@ -130,7 +130,7 @@ export default function InsightsCard({ entries, allEntries, today = todayISO() }
         className={cx(
           'rounded-2xl p-3',
           atRecord
-            ? 'bg-linear-to-br from-amber-400/20 via-orange-400/10 to-transparent ring-1 ring-inset ring-amber-300/30'
+            ? 'bg-linear-to-br from-gold-400/20 via-gold-400/8 to-transparent ring-1 ring-inset ring-gold-300/30'
             : 'bg-white/4',
         )}
       >
@@ -141,7 +141,7 @@ export default function InsightsCard({ entries, allEntries, today = todayISO() }
         <div className="grid grid-cols-2 gap-3">
           <StreakStat
             Icon={Flame}
-            iconClass="bg-orange-400/15 text-orange-300"
+            iconClass={HABITS.diet.badge}
             label="Sequência atual"
             value={current}
             hint="dias seguidos na dieta"
@@ -149,8 +149,8 @@ export default function InsightsCard({ entries, allEntries, today = todayISO() }
           <StreakStat
             Icon={Trophy}
             iconClass={cx(
-              'bg-amber-400/15 text-amber-300',
-              atRecord && 'shadow-lg shadow-amber-400/30 motion-safe:animate-toast-in',
+              'bg-gold-300/10 text-gold-200 ring-1 ring-inset ring-gold-300/25',
+              atRecord && 'shadow-lg shadow-gold-400/30 motion-safe:animate-toast-in',
             )}
             label="Recorde"
             value={record.length}
@@ -161,15 +161,15 @@ export default function InsightsCard({ entries, allEntries, today = todayISO() }
         {record.length > 0 && (
           <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/6" aria-hidden>
             <div
-              className="h-full rounded-full bg-linear-to-r from-orange-400 to-amber-300 transition-[width] duration-700 ease-out motion-reduce:transition-none"
+              className="h-full rounded-full bg-linear-to-r from-gold-600 via-gold-400 to-gold-200 transition-[width] duration-700 ease-out motion-reduce:transition-none"
               style={{ width: `${progress * 100}%` }}
             />
           </div>
         )}
 
         {atRecord ? (
-          <p className="mt-3 flex items-center gap-2 text-sm font-semibold text-amber-200 motion-safe:animate-toast-in">
-            <PartyPopper size={18} className="shrink-0 text-amber-300" aria-hidden />
+          <p className="mt-3 flex items-center gap-2 text-sm font-semibold text-gold-100 motion-safe:animate-toast-in">
+            <PartyPopper size={18} className="shrink-0 text-gold-300" aria-hidden />
             Você está no seu recorde! Cada dia a mais na dieta é uma nova marca.
           </p>
         ) : (
@@ -207,7 +207,7 @@ export default function InsightsCard({ entries, allEntries, today = todayISO() }
         </ul>
       ) : (
         <p className="mt-4 flex items-center gap-3 rounded-2xl bg-white/4 p-3 text-sm text-zinc-400">
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-400/10 text-emerald-300">
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gold-400/10 text-gold-300">
             <Sprout size={17} aria-hidden />
           </span>
           {emptyMessage(entries, allEntries)}

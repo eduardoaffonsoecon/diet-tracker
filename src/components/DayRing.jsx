@@ -15,8 +15,8 @@ const STATUS_TEXT = {
 };
 
 // Anel do dia, ao lado do título da aba Registrar: um arco por hábito, que acende na cor dele
-// quando o campo foi respondido. Registro salvo mostra um check no centro (com "pop" logo depois
-// de salvar); alterações não salvas, um ponto âmbar no canto. O estado também fica em texto
+// quando o campo foi respondido. Registro salvo mostra um check dourado no centro (com "pop" logo
+// depois de salvar); alterações não salvas, um ponto laranja no canto. O estado também fica em texto
 // para leitores de tela (e para os testes).
 export default function DayRing({ arcs, status, celebrate = false }) {
   const arcLength = (CIRCUMFERENCE * (360 / arcs.length - GAP_DEG)) / 360;
@@ -61,11 +61,11 @@ export default function DayRing({ arcs, status, celebrate = false }) {
           size={18}
           strokeWidth={3}
           aria-hidden
-          className={cx('relative text-emerald-300', celebrate && 'motion-safe:animate-pop')}
+          className={cx('relative text-gold-300', celebrate && 'motion-safe:animate-pop')}
         />
       )}
       {status === 'dirty' && (
-        <span aria-hidden className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-amber-400" />
+        <span aria-hidden className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-orange-400" />
       )}
 
       <span className="sr-only">
