@@ -1,12 +1,13 @@
 import { BarChart3, BookOpen, Download, Eye, EyeOff, Flame, Pizza, Timer } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { cx } from '../lib/cx.js';
-import { CHEAT_LIMIT_PER_WEEK, RANGE_OPTIONS, SLEEP_OPTIONS, STUDY_OPTIONS } from '../lib/constants.js';
+import { RANGE_OPTIONS, SLEEP_OPTIONS, STUDY_OPTIONS } from '../lib/constants.js';
 import { downloadCSV, entriesToCSV } from '../lib/csv.js';
 import { formatDayMonth, todayISO } from '../lib/dates.js';
 import { dietStreak, filterByRange, summarize, toChartData, weeklyCheats } from '../lib/stats.js';
 import DailyBarChart from './DailyBarChart.jsx';
 import InsightsCard from './InsightsCard.jsx';
+import { useSettings } from './settings-context.js';
 import { HABITS, SLEEP_TONES, STUDY_TONES } from './theme.js';
 import { ActivityRings, Card, EmptyState, PageTitle, Segmented, StackedBar } from './ui.jsx';
 import WeightChart from './WeightChart.jsx';
@@ -84,10 +85,11 @@ function Distribution({ title, options, counts, tones, total }) {
 export default function ReportView({ entries, userId }) {
   const [range, setRange] = useState(14);
   const [showPreview, setShowPreview] = useState(false);
+  const { cheatLimitPerWeek: cheatLimit } = useSettings();
 
   const filtered = useMemo(() => filterByRange(entries, range), [entries, range]);
   const stats = useMemo(() => summarize(filtered), [filtered]);
-  const cheats = useMemo(() => weeklyCheats(filtered), [filtered]);
+  const cheats = useMemo(() => weeklyCheats(filtered, cheatLimit), [filtered, cheatLimit]);
   const chartData = useMemo(() => toChartData(filtered), [filtered]);
   const streak = useMemo(() => dietStreak(entries), [entries]);
 
@@ -173,7 +175,7 @@ export default function ReportView({ entries, userId }) {
               iconClass={HABITS.cheat.badge}
               value={decimal(cheats.avgPerWeek)}
               label="Livres por semana"
-              hint={`${cheats.weeksOk}/${cheats.totalWeeks} semanas no limite de ${CHEAT_LIMIT_PER_WEEK}`}
+              hint={`${cheats.weeksOk}/${cheats.totalWeeks} semanas no limite de ${cheatLimit}`}
             />
           </div>
 
@@ -236,9 +238,7 @@ export default function ReportView({ entries, userId }) {
           {/* Refeições livres por semana */}
           {cheats.weeks.length > 0 && (
             <Card>
-              <SectionTitle
-                right={<span className="text-xs text-zinc-500">limite: {CHEAT_LIMIT_PER_WEEK} por semana</span>}
-              >
+              <SectionTitle right={<span className="text-xs text-zinc-500">limite: {cheatLimit} por semana</span>}>
                 Refeições livres
               </SectionTitle>
               <ul className="space-y-2">
@@ -246,7 +246,7 @@ export default function ReportView({ entries, userId }) {
                   .slice(-6)
                   .reverse()
                   .map((week) => {
-                    const over = week.cheats > CHEAT_LIMIT_PER_WEEK;
+                    const over = week.cheats > cheatLimit;
                     return (
                       <li
                         key={week.weekStart}
@@ -261,7 +261,7 @@ export default function ReportView({ entries, userId }) {
                           </span>
                           <span className="flex items-center gap-2">
                             <span className="flex gap-1" aria-hidden>
-                              {Array.from({ length: Math.max(CHEAT_LIMIT_PER_WEEK, week.cheats) }, (_, i) => (
+                              {Array.from({ length: Math.max(cheatLimit, week.cheats) }, (_, i) => (
                                 <span
                                   key={i}
                                   className={cx(
@@ -277,7 +277,7 @@ export default function ReportView({ entries, userId }) {
                                 over ? 'text-rose-400' : week.cheats === 0 ? 'text-emerald-400' : 'text-amber-300',
                               )}
                             >
-                              {week.cheats}/{CHEAT_LIMIT_PER_WEEK}
+                              {week.cheats}/{cheatLimit}
                             </span>
                           </span>
                         </div>

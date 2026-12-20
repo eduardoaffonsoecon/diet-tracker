@@ -9,22 +9,44 @@ import {
   History,
   Leaf,
   PlusCircle,
+  Settings,
+  Undo2,
 } from 'lucide-react';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FIREBASE_DATABASE_URL, USER_ID } from './config.js';
 import EntryForm from './components/EntryForm.jsx';
 import HistoryTab from './components/HistoryTab.jsx';
 import UpdatePrompt from './components/UpdatePrompt.jsx';
+import { SettingsContext } from './components/settings-context.js';
 import { Card, Spinner } from './components/ui.jsx';
 import { cx } from './lib/cx.js';
-import { formatFull, todayISO } from './lib/dates.js';
+import { parseISODate, todayISO } from './lib/dates.js';
+import { tap, tapOnToggle } from './lib/haptics.js';
+import { createSettingsStore } from './lib/settings.js';
 import { dietStreak } from './lib/stats.js';
-import { createEntryStore } from './lib/storage.js';
+import { createEntryStore, sortByDate } from './lib/storage.js';
 
 // O relatório carrega o Recharts, que é pesado: só baixa quando a aba é aberta.
 const ReportView = lazy(() => import('./components/ReportView.jsx'));
+const SettingsView = lazy(() => import('./components/SettingsView.jsx'));
 
 const store = createEntryStore({ baseUrl: FIREBASE_DATABASE_URL, userId: USER_ID });
+const settingsStore = createSettingsStore({ baseUrl: FIREBASE_DATABASE_URL, userId: USER_ID });
+
+const UNDO_TOAST_MS = 6000;
+
+// "12 de out." (com o ano quando não é o corrente)
+const shortDate = (iso) =>
+  parseISODate(iso).toLocaleDateString('pt-BR', {
+    day: 'numeric',
+    month: 'short',
+    ...(iso.slice(0, 4) !== todayISO().slice(0, 4) && { year: 'numeric' }),
+  });
+
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+// Registros e ajustes, em paralelo.
+const loadAll = () => Promise.all([store.load(), settingsStore.load()]);
 
 const TABS = [
   { id: 'input', label: 'Registrar', Icon: PlusCircle },
@@ -51,8 +73,8 @@ function SyncButton({ status, pending, onClick, disabled }) {
       title={`${label} · toque para sincronizar`}
       aria-label={`${label}. Sincronizar agora`}
       className={cx(
-        'flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/8 bg-white/4 text-xs font-semibold transition-colors hover:bg-white/8 disabled:cursor-default',
-        badge.short ? 'px-3' : 'w-10 justify-center',
+        'flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/8 bg-white/4 text-xs font-semibold transition-colors hover:bg-white/8 disabled:cursor-default',
+        badge.short ? 'px-3' : 'w-11 justify-center',
         badge.className,
       )}
     >
@@ -62,22 +84,50 @@ function SyncButton({ status, pending, onClick, disabled }) {
   );
 }
 
-function Toast({ toast }) {
+// Aviso flutuante. Com `action`, ganha um botão (ex.: "Desfazer") e fica parado enquanto
+// o ponteiro ou o foco estiverem nele.
+function Toast({ toast, onAction, onPause, onResume }) {
+  const actionRef = useRef(null);
+  const focusAction = Boolean(toast?.focusAction);
+  // Exclusão feita pelo teclado: o botão excluído some, então o foco vai para o "Desfazer".
+  useEffect(() => {
+    if (focusAction) actionRef.current?.focus();
+  }, [toast?.id, focusAction]);
+
   if (!toast) return null;
   const Icon = toast.tone === 'warning' ? CircleAlert : CircleCheck;
   return (
     <div
       key={toast.id}
       role="status"
+      onPointerEnter={onPause}
+      onPointerLeave={onResume}
+      onFocus={onPause}
+      onBlur={onResume}
       className={cx(
         'flex max-w-sm items-center gap-2 rounded-2xl border px-4 py-3 text-sm font-semibold shadow-2xl backdrop-blur-xl motion-safe:animate-toast-in',
+        toast.action && 'pointer-events-auto w-full py-1.5 pr-1.5',
         toast.tone === 'warning'
           ? 'border-amber-400/30 bg-zinc-900/95 text-amber-200'
           : 'border-emerald-400/30 bg-zinc-900/95 text-emerald-200',
       )}
     >
       <Icon size={18} className="shrink-0" aria-hidden />
-      {toast.text}
+      <span className="min-w-0 flex-1">
+        {toast.text}
+        {toast.detail && <span className="block text-xs font-medium text-zinc-400">{toast.detail}</span>}
+      </span>
+      {toast.action && (
+        <button
+          ref={actionRef}
+          type="button"
+          onClick={onAction}
+          className="flex h-11 shrink-0 items-center gap-1.5 rounded-xl px-3 font-bold text-zinc-50 transition-colors hover:bg-white/8 active:bg-white/12"
+        >
+          {toast.action.Icon && <toast.action.Icon size={16} strokeWidth={2.4} aria-hidden />}
+          {toast.action.label}
+        </button>
+      )}
     </div>
   );
 }
@@ -100,14 +150,41 @@ export default function App() {
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
   const [date, setDate] = useState(todayISO);
+  const [settings, setSettings] = useState(() => settingsStore.get());
+  const [settingsPending, setSettingsPending] = useState(() => settingsStore.pendingCount());
   const [toast, setToast] = useState(null);
   const toastTimer = useRef(null);
+  const toastSeq = useRef(0);
+  const entriesRef = useRef(entries);
+  const returnView = useRef('input');
 
-  const showToast = useCallback((text, tone = 'success') => {
+  useEffect(() => {
+    entriesRef.current = entries;
+  }, [entries]);
+
+  const hideToastIn = useCallback((ms) => {
     clearTimeout(toastTimer.current);
-    setToast({ id: Date.now(), text, tone });
-    toastTimer.current = setTimeout(() => setToast(null), 3200);
+    toastTimer.current = setTimeout(() => setToast(null), ms);
   }, []);
+
+  // options: { action: { label, Icon, onClick }, detail, duration, focusAction }. Devolve o id do aviso.
+  const showToast = useCallback(
+    (text, tone = 'success', options = {}) => {
+      const id = ++toastSeq.current;
+      setToast({ id, text, tone, ...options });
+      hideToastIn(options.duration ?? (options.action ? UNDO_TOAST_MS : 3200));
+      return id;
+    },
+    [hideToastIn],
+  );
+
+  const hideToast = useCallback(() => {
+    clearTimeout(toastTimer.current);
+    setToast(null);
+  }, []);
+
+  // Altera o aviso só se ele ainda estiver na tela.
+  const updateToast = useCallback((id, patch) => setToast((t) => (t?.id === id ? { ...t, ...patch } : t)), []);
 
   // Primeira instalação do service worker: o app passa a abrir também sem internet.
   const notifyOfflineReady = useCallback(() => showToast('Pronto para usar offline'), [showToast]);
@@ -118,25 +195,35 @@ export default function App() {
     setLoaded(true);
   }, []);
 
+  const applyLoadAll = useCallback(
+    ([entriesResult, settingsResult]) => {
+      setSettings(settingsResult.settings);
+      setSettingsPending(settingsStore.pendingCount());
+      applyLoad(entriesResult);
+    },
+    [applyLoad],
+  );
+
   // Envia o que ficou pendente e baixa a versão da nuvem.
   const sync = useCallback(async () => {
     setStatus('syncing');
-    applyLoad(await store.load());
-  }, [applyLoad]);
+    applyLoadAll(await loadAll());
+  }, [applyLoadAll]);
 
   useEffect(() => {
     // Primeira carga (o estado inicial já é "sincronizando").
-    store.load().then(applyLoad);
+    loadAll().then(applyLoadAll);
     // Quando a conexão volta, envia o que ficou pendente.
     window.addEventListener('online', sync);
     return () => window.removeEventListener('online', sync);
-  }, [applyLoad, sync]);
+  }, [applyLoadAll, sync]);
 
   const entriesByDate = useMemo(() => new Map(entries.map((e) => [e.date, e])), [entries]);
   const streak = useMemo(() => dietStreak(entries), [entries]);
   const existing = entriesByDate.get(date);
 
   const saveEntry = async (fields) => {
+    tap();
     setSaving(true);
     const entry = {
       ...existing,
@@ -153,13 +240,88 @@ export default function App() {
     else showToast('Sem conexão: salvo no aparelho, envio quando a internet voltar', 'warning');
   };
 
-  const deleteEntry = async (entry) => {
-    if (!window.confirm(`Excluir o registro de ${formatFull(entry.date)}?`)) return;
-    const result = await store.remove(entry.id);
-    setEntries(result.entries);
+  // Desfaz uma exclusão: grava de novo o registro exatamente como era (mesmo id e campos).
+  const undoDelete = async (entry, removal) => {
+    tap();
+    hideToast();
+    if (entriesRef.current.some((e) => e.date === entry.date && e.id !== entry.id)) {
+      showToast(`Não deu para desfazer: já há outro registro em ${shortDate(entry.date)}`, 'warning');
+      return;
+    }
+    setEntries((list) => sortByDate([...list.filter((e) => e.id !== entry.id), entry]));
+    // A exclusão termina antes: assim o PUT nunca chega ao Firebase antes do DELETE.
+    await removal;
+    const result = await store.save(entry);
     setStatus(result.status);
-    if (result.synced) showToast('Registro excluído');
-    else showToast('Sem conexão: exclusão será enviada quando a internet voltar', 'warning');
+    if (result.synced) showToast('Registro restaurado');
+    else showToast('Sem conexão: restaurado no aparelho, envio quando a internet voltar', 'warning');
+  };
+
+  // Sem confirmação: o registro some na hora e o aviso oferece "Desfazer" por alguns segundos.
+  // Excluir outro registro troca o aviso; a exclusão anterior continua valendo.
+  const deleteEntry = (entry) => {
+    tap();
+    const viaKeyboard = document.activeElement?.matches?.(':focus-visible') ?? false;
+    setEntries((list) => list.filter((e) => e.id !== entry.id));
+    const removal = store.remove(entry.id);
+    let undone = false;
+    const toastId = showToast(`Registro de ${shortDate(entry.date)} excluído`, 'success', {
+      focusAction: viaKeyboard,
+      action: {
+        label: 'Desfazer',
+        Icon: Undo2,
+        onClick: () => {
+          if (undone) return;
+          undone = true;
+          undoDelete(entry, removal);
+        },
+      },
+    });
+    removal.then((result) => {
+      setStatus(result.status);
+      if (!result.synced)
+        updateToast(toastId, { tone: 'warning', detail: 'Sem conexão: envio quando a internet voltar' });
+    });
+  };
+
+  const changeSettings = useCallback(async (patch) => {
+    tap();
+    const saving = settingsStore.save(patch);
+    setSettings(settingsStore.get());
+    await saving;
+    setSettingsPending(settingsStore.pendingCount());
+  }, []);
+
+  // Importação de backup (modo mesclar): grava registro a registro pelo store, nunca exclui.
+  const importBackup = async ({ entries: incoming, settings: imported, added, replaced }, onProgress) => {
+    let last = null;
+    let unsynced = 0;
+    for (const [index, entry] of incoming.entries()) {
+      last = await store.save(entry);
+      if (!last.synced) unsynced++;
+      onProgress(index + 1);
+    }
+    if (last) {
+      setEntries(last.entries);
+      setStatus(last.status);
+    }
+    if (imported) await changeSettings(imported);
+    else tap();
+
+    if (unsynced) {
+      showToast(
+        `Backup importado no aparelho: ${plural(unsynced, 'envio pendente', 'envios pendentes')} até a internet voltar`,
+        'warning',
+      );
+    } else if (incoming.length) {
+      const parts = [
+        added && plural(added, 'novo', 'novos'),
+        replaced && plural(replaced, 'atualizado', 'atualizados'),
+      ].filter(Boolean);
+      showToast(`Backup importado: ${parts.join(', ')}`);
+    } else {
+      showToast('Metas do backup aplicadas');
+    }
   };
 
   const goTo = (tab) => {
@@ -172,8 +334,19 @@ export default function App() {
     goTo('input');
   };
 
+  // Ajustes é uma tela própria, aberta pela engrenagem; "Voltar" leva à aba de onde veio.
+  const closeSettings = () => goTo(returnView.current);
+  const toggleSettings = () => {
+    if (view === 'settings') return closeSettings();
+    returnView.current = view;
+    goTo('settings');
+  };
+
+  const pendingCount = store.pendingCount() + settingsPending;
+  const shownStatus = status === 'synced' && settingsPending ? 'pending' : status;
+
   return (
-    <>
+    <SettingsContext value={settings}>
       {loaded ? (
         <div className="min-h-screen text-zinc-100">
           <header className="sticky top-0 z-30 border-b border-white/5 bg-zinc-950/90 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
@@ -194,16 +367,44 @@ export default function App() {
                   )}
                 </div>
               </div>
-              <SyncButton
-                status={status}
-                pending={store.pendingCount()}
-                onClick={sync}
-                disabled={status === 'syncing' || saving}
-              />
+              <div className="flex shrink-0 items-center gap-2">
+                <SyncButton
+                  status={shownStatus}
+                  pending={pendingCount}
+                  onClick={sync}
+                  disabled={status === 'syncing' || saving}
+                />
+                <button
+                  type="button"
+                  onClick={toggleSettings}
+                  aria-label="Ajustes"
+                  aria-current={view === 'settings' ? 'page' : undefined}
+                  className={cx(
+                    'grid h-11 w-11 shrink-0 place-items-center rounded-full border border-white/8 transition-colors',
+                    view === 'settings'
+                      ? 'bg-emerald-400/15 text-emerald-300'
+                      : 'bg-white/4 text-zinc-300 hover:bg-white/8 hover:text-zinc-100',
+                  )}
+                >
+                  <Settings
+                    size={19}
+                    strokeWidth={2.2}
+                    aria-hidden
+                    className={cx(
+                      'transition-transform duration-500 motion-reduce:transition-none',
+                      view === 'settings' && 'rotate-90',
+                    )}
+                  />
+                </button>
+              </div>
             </div>
           </header>
 
-          <main className="mx-auto max-w-md px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-5">
+          {/* onClick na bolha: vibra ao alternar switches e botões de escolha (lib/haptics.js). */}
+          <main
+            onClick={tapOnToggle}
+            className="mx-auto max-w-md px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-5"
+          >
             {view === 'input' && (
               <EntryForm
                 key={`${date}|${existing?.updatedAt ?? existing?.id ?? 'novo'}`}
@@ -232,6 +433,29 @@ export default function App() {
                 }
               >
                 <ReportView entries={entries} userId={USER_ID} />
+              </Suspense>
+            )}
+            {view === 'settings' && (
+              <Suspense
+                fallback={
+                  <Card className="flex items-center justify-center gap-2 py-10 text-sm text-zinc-400">
+                    <Spinner /> Carregando ajustes…
+                  </Card>
+                }
+              >
+                <SettingsView
+                  settings={settings}
+                  onSettingsChange={changeSettings}
+                  entries={entries}
+                  onImport={importBackup}
+                  status={shownStatus}
+                  pendingCount={pendingCount}
+                  onSync={sync}
+                  syncDisabled={status === 'syncing' || saving}
+                  userId={USER_ID}
+                  onBack={closeSettings}
+                  notify={showToast}
+                />
               </Suspense>
             )}
           </main>
@@ -276,8 +500,13 @@ export default function App() {
       {/* Avisos flutuantes. Ficam fora do layout para que o UpdatePrompt seja montado uma única vez. */}
       <div className="pointer-events-none fixed inset-x-0 top-[calc(4.75rem+env(safe-area-inset-top))] z-40 flex flex-col items-center px-4">
         <UpdatePrompt onOfflineReady={notifyOfflineReady} />
-        <Toast toast={toast} />
+        <Toast
+          toast={toast}
+          onAction={() => toast?.action?.onClick()}
+          onPause={() => clearTimeout(toastTimer.current)}
+          onResume={() => toast && hideToastIn(toast.action ? 3000 : 1500)}
+        />
       </div>
-    </>
+    </SettingsContext>
   );
 }

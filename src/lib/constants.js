@@ -1,3 +1,4 @@
+// Valor padrão: o limite efetivo vem dos ajustes (lib/settings.js, useSettings() nos componentes).
 export const CHEAT_LIMIT_PER_WEEK = 2;
 
 export const EXERCISE_TYPES = [
