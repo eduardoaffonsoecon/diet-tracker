@@ -34,7 +34,7 @@ function weightHint(kg, lastWeight) {
       sub: `em relação a ${formatDayMonth(lastWeight.date)}`,
     };
   }
-  if (kg !== null) return { main: 'Primeira pesagem', sub: 'registrada no app' };
+  if (kg !== null) return { main: 'Primeira pesagem', sub: 'sem registro anterior' };
   if (lastWeight) return { main: 'Opcional', sub: `última pesagem em ${formatDayMonth(lastWeight.date)}` };
   return { main: 'Opcional', sub: 'use vírgula ou ponto' };
 }
@@ -52,7 +52,6 @@ export default function BodyNotesCard({ weight, note, lastWeight, onChange }) {
   return (
     <HabitCard
       habit={BODY}
-      title={BODY.label}
       summary={summary || 'Peso e anotação do dia'}
       summaryClass={summary ? 'text-fuchsia-300' : undefined}
     >
@@ -67,7 +66,6 @@ export default function BodyNotesCard({ weight, note, lastWeight, onChange }) {
               type="text"
               inputMode="decimal"
               autoComplete="off"
-              enterKeyHint="done"
               value={weight}
               onChange={(e) => onChange({ weight: sanitizeWeightInput(e.target.value) })}
               placeholder={lastWeight ? `último: ${formatWeight(lastWeight.weight)} kg` : 'Ex.: 82,4'}
