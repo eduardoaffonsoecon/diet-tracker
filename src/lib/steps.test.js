@@ -13,6 +13,7 @@ import {
   stepsChartData,
   summarizeSteps,
   syncHealthSteps,
+  updatedLabel,
 } from './steps.js';
 
 const BASE = 'https://fake.firebaseio.test';
@@ -310,4 +311,13 @@ test('formatSteps usa o separador de milhar brasileiro', () => {
   assert.equal(formatSteps(8240), '8.240');
   assert.equal(formatSteps(12_345.4), '12.345');
   assert.equal(formatSteps(0), '0');
+});
+
+test('updatedLabel mostra a hora local, com "ontem" e a data nos dias anteriores', () => {
+  const local = (day, h, m) => new Date(2026, 11, day, h, m).toISOString();
+  assert.equal(updatedLabel(local(20, 15, 2), '2026-12-20'), 'Atualizado às 15:02');
+  assert.equal(updatedLabel(local(19, 22, 10), '2026-12-20'), 'Atualizado ontem às 22:10');
+  assert.equal(updatedLabel(local(18, 7, 5), '2026-12-20'), 'Atualizado em 18/12 às 07:05');
+  assert.equal(updatedLabel('quando?', '2026-12-20'), null);
+  assert.equal(updatedLabel(undefined, '2026-12-20'), null);
 });

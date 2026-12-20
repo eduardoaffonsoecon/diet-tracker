@@ -3,13 +3,15 @@ import { useId, useMemo, useState } from 'react';
 import { cx } from '../lib/cx.js';
 import { RANGE_OPTIONS, SLEEP_OPTIONS, STUDY_OPTIONS } from '../lib/constants.js';
 import { downloadCSV, entriesToCSV } from '../lib/csv.js';
-import { formatDayMonth, todayISO } from '../lib/dates.js';
+import { addDays, formatDayMonth, todayISO } from '../lib/dates.js';
 import { exerciseName, hasExercise } from '../lib/entries.js';
 import { filterByRange, summarize, toChartData, weeklyCheats } from '../lib/stats.js';
+import { formatSteps, stepsChartData, summarizeSteps } from '../lib/steps.js';
 import DailyBarChart from './DailyBarChart.jsx';
 import InsightsCard from './InsightsCard.jsx';
 import { useSettings } from './settings-context.js';
-import { BUTTON, CHART, EXERCISE_TONES, HABITS, MISSED, SLEEP_TONES, STUDY_TONES } from './theme.js';
+import { useSteps } from './steps-context.js';
+import { BRAND, BUTTON, CHART, EXERCISE_TONES, HABITS, MISSED, SLEEP_TONES, STEP_TONES, STUDY_TONES } from './theme.js';
 import { ActivityRings, Card, EmptyState, PageTitle, Segmented, StackedBar } from './ui.jsx';
 import WeightChart from './WeightChart.jsx';
 
@@ -97,6 +99,71 @@ function MetricTile({ Icon, iconClass, value, unit, label, hint }) {
       </p>
       <p className="text-sm font-medium text-zinc-300">{label}</p>
       {hint && <p className="mt-0.5 text-balance text-xs text-zinc-400">{hint}</p>}
+    </Card>
+  );
+}
+
+// Número em branco com a unidade em dourado, para os resumos dentro dos cartões.
+function InlineStat({ label, value, unit }) {
+  return (
+    <div className="flex flex-col-reverse rounded-2xl bg-white/4 px-3 py-2.5">
+      <dt className="text-xs font-medium text-zinc-400">{label}</dt>
+      <dd className="text-2xl font-extrabold tabular-nums tracking-tight text-zinc-50">
+        {value}
+        <span className="ml-1 text-sm font-bold tracking-normal text-gold-200/70">{unit}</span>
+      </dd>
+    </div>
+  );
+}
+
+// Passos do período (Samsung Health, sincronizados pelo app Android): média por dia com dado,
+// dias com a meta batida e as barras de cada dia com a meta tracejada. Sem passos, não aparece.
+function StepsReport({ range, today }) {
+  const { steps } = useSteps();
+  const { stepGoal: goal } = useSettings();
+  const from = range === 'all' ? null : addDays(today, -(range - 1));
+  const summary = useMemo(() => summarizeSteps(steps, from, today, goal), [steps, from, today, goal]);
+  const data = useMemo(() => stepsChartData(steps, from, today, goal), [steps, from, today, goal]);
+  if (summary.days === 0) return null;
+  const top = Math.max(summary.best, goal);
+
+  return (
+    <Card>
+      <DailyBarChart
+        title="Passos por dia"
+        aside={<span className="text-xs text-zinc-400">meta: {formatSteps(goal)}</span>}
+        valueHeader="Passos"
+        data={data}
+        dataKey="steps"
+        colorFor={(d) => (d.reached ? STEP_TONES.reached : STEP_TONES.below)}
+        describe={(d) => `${formatSteps(d.steps)} passos${d.reached ? ' · meta atingida' : ''}`}
+        domain={[0, Math.ceil(top * 1.08)]}
+        reference={{ value: goal, color: BRAND.goldLight }}
+        emptyLabel="Sem dados de passos"
+        intro={
+          <dl className="mb-4 grid grid-cols-2 gap-2">
+            <InlineStat label="Média por dia" value={formatSteps(summary.average)} unit="passos" />
+            <InlineStat label="Dias na meta" value={summary.atGoal} unit={`de ${summary.days}`} />
+          </dl>
+        }
+      >
+        <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-400" aria-label="Legenda">
+          <li className="flex items-center gap-1.5">
+            <Swatch color={STEP_TONES.reached} />
+            Meta atingida
+          </li>
+          <li className="flex items-center gap-1.5">
+            <Swatch color={STEP_TONES.below} />
+            Abaixo da meta
+          </li>
+          <li className="flex items-center gap-1.5">
+            <svg width="16" height="10" className="shrink-0" aria-hidden focusable="false">
+              <line x1="0" y1="5" x2="16" y2="5" stroke={BRAND.goldLight} strokeWidth="1.5" strokeDasharray="4 3" />
+            </svg>
+            Meta de {formatSteps(goal)}
+          </li>
+        </ul>
+      </DailyBarChart>
     </Card>
   );
 }
@@ -226,6 +293,7 @@ export default function ReportView({ entries, today = todayISO(), userId, onRegi
   const [range, setRange] = useState(14);
   const [showPreview, setShowPreview] = useState(false);
   const { cheatLimitPerWeek: cheatLimit } = useSettings();
+  const { steps } = useSteps();
   const walkPatternId = `walk-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const previewId = useId();
 
@@ -256,7 +324,7 @@ export default function ReportView({ entries, today = todayISO(), userId, onRegi
     { key: 'study', habit: HABITS.study, label: 'Estudo', days: stats.studyDays },
   ];
 
-  const exportCSV = () => downloadCSV(`dieta_${userId}_${todayISO()}.csv`, entriesToCSV(filtered));
+  const exportCSV = () => downloadCSV(`dieta_${userId}_${todayISO()}.csv`, entriesToCSV(filtered, steps));
 
   return (
     <div className="space-y-3 motion-safe:animate-fade-up">
@@ -419,6 +487,9 @@ export default function ReportView({ entries, today = todayISO(), userId, onRegi
               />
             </DailyBarChart>
           </Card>
+
+          {/* Passos (só aparece com passos sincronizados no período) */}
+          <StepsReport range={range} today={today} />
 
           {/* Peso (só aparece com alguma pesagem no período) */}
           <WeightChart entries={entries} periodEntries={filtered} />

@@ -1,4 +1,4 @@
-import { Check, ChevronLeft, ChevronRight, MessageSquareText, Pencil, Plus, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Footprints, MessageSquareText, Pencil, Plus, X } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   addMonths,
@@ -17,7 +17,10 @@ import { SLEEP_OPTIONS, STUDY_OPTIONS } from '../lib/constants.js';
 import { cx } from '../lib/cx.js';
 import { formatDayMonthLong, formatMonth, formatWeekdayName, relativeDayLabel, todayISO } from '../lib/dates.js';
 import { exerciseName, hasExercise } from '../lib/entries.js';
+import { formatSteps, stepsOf } from '../lib/steps.js';
 import { formatWeight, hasWeight } from '../lib/weight.js';
+import { useSettings } from './settings-context.js';
+import { useSteps } from './steps-context.js';
 import { BODY, BUTTON, EXERCISE_ICONS, HABITS, MISSED, SLEEP_TONES } from './theme.js';
 import { Card, IconBadge, StackedBar } from './ui.jsx';
 
@@ -90,7 +93,34 @@ function DetailRow({ habit, Icon, label, value, valueClass, muted }) {
   );
 }
 
+// Passos do dia no detalhe do calendário. Só aparece quando há passos sincronizados em algum dia
+// (quem não usa o app Android não vê a linha).
+function StepsRow({ day }) {
+  const { steps, hasSteps } = useSteps();
+  const { stepGoal } = useSettings();
+  if (!hasSteps) return null;
+  const count = stepsOf(steps, day);
+  const reached = count !== null && count >= stepGoal;
+  return (
+    <DetailRow
+      habit={HABITS.exercise}
+      Icon={reached ? Check : Footprints}
+      label="Passos"
+      value={
+        count === null
+          ? 'Sem dados'
+          : reached
+            ? `${formatSteps(count)} · meta atingida`
+            : `${formatSteps(count)} de ${formatSteps(stepGoal)}`
+      }
+      valueClass={count === null ? 'text-zinc-400' : HABITS.exercise.light}
+      muted={count === null}
+    />
+  );
+}
+
 function DayDetail({ id, day, entry, today, onEdit, onClose, ref }) {
+  const { steps } = useSteps();
   const relative = relativeDayLabel(day, today);
   const sleep = SLEEP_OPTIONS.find((o) => o.value === entry?.sleepCategory);
   const study = STUDY_OPTIONS.find((o) => o.value === entry?.studyHours);
@@ -168,6 +198,7 @@ function DayDetail({ id, day, entry, today, onEdit, onClose, ref }) {
               valueClass={entry.cheatMeal ? HABITS.cheat.light : 'text-zinc-400'}
               muted={!entry.cheatMeal}
             />
+            <StepsRow day={day} />
             {hasWeight(entry) && (
               <DetailRow habit={BODY} label="Peso" value={`${formatWeight(entry.weight)} kg`} valueClass={BODY.light} />
             )}
@@ -190,6 +221,11 @@ function DayDetail({ id, day, entry, today, onEdit, onClose, ref }) {
           <p className="mt-3 rounded-2xl bg-white/4 px-4 py-3 text-sm text-zinc-400">
             Nenhum registro neste dia. Que tal registrar agora?
           </p>
+          {stepsOf(steps, day) !== null && (
+            <ul className="mt-2 overflow-hidden rounded-2xl bg-white/4">
+              <StepsRow day={day} />
+            </ul>
+          )}
           <button type="button" onClick={() => onEdit(day)} className={cx(buttonClass, BUTTON.primary)}>
             <Plus size={18} strokeWidth={2.6} aria-hidden /> Registrar este dia
           </button>

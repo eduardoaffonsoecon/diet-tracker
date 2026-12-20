@@ -13,7 +13,7 @@
 // Tudo o que é lido (nuvem, cópia local, backup) passa por normalizeSteps: um valor com tipo
 // errado é descartado em vez de derrubar a interface.
 import { sanitizeDailySteps } from '../native/plan.js';
-import { addDays, isISODate, todayISO } from './dates.js';
+import { addDays, formatDayMonth, isISODate, toISODate, todayISO } from './dates.js';
 import { REQUEST_TIMEOUT_MS, isRetryable, request } from './http.js';
 
 export const STEPS_KEY = 'diet-steps';
@@ -63,6 +63,20 @@ export const stepsOf = (steps, date) => steps?.[date]?.count ?? null;
 
 // "8.240"
 export const formatSteps = (count) => Math.round(count).toLocaleString('pt-BR');
+
+const pad = (n) => String(n).padStart(2, '0');
+
+// Hora da última atualização dos passos de um dia, no fuso local: "Atualizado às 15:02",
+// "Atualizado ontem às 22:10" ou "Atualizado em 18/12 às 22:10". null se `iso` for inválido.
+export function updatedLabel(iso, today = todayISO()) {
+  const date = typeof iso === 'string' ? new Date(iso) : null;
+  if (!date || Number.isNaN(date.getTime())) return null;
+  const day = toISODate(date);
+  const time = `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  if (day === today) return `Atualizado às ${time}`;
+  if (day === addDays(today, -1)) return `Atualizado ontem às ${time}`;
+  return `Atualizado em ${formatDayMonth(day)} às ${time}`;
+}
 
 export function createStepsStore({
   baseUrl,

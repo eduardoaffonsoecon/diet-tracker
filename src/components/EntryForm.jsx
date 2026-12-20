@@ -7,6 +7,7 @@ import { hasExercise } from '../lib/entries.js';
 import { NOTE_MAX_LENGTH, lastWeightBefore, parseWeightInput, weightError, weightToInput } from '../lib/weight.js';
 import BodyNotesCard from './BodyNotesCard.jsx';
 import DayRing from './DayRing.jsx';
+import StepsCard from './StepsCard.jsx';
 import { BUTTON, EXERCISE_ICONS, HABITS, MISSED, SLEEP_TONES } from './theme.js';
 import { Card, ChoiceGroup, HabitCard, IconBadge, Spinner, Switch } from './ui.jsx';
 
@@ -165,6 +166,9 @@ export default function EntryForm({
         </div>
         <DayRing arcs={ringArcs} status={status} celebrate={justSaved && status === 'saved'} />
       </div>
+
+      {/* Passos do dia (Samsung Health): só leitura, fora dos campos do registro. */}
+      <StepsCard date={date} today={today} />
 
       {/* Dieta */}
       <Card>
