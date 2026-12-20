@@ -7,11 +7,24 @@ const stepButton =
 
 // Seletor numérico com − e +. O valor é anunciado a cada mudança (aria-live).
 // `label` dá nome aos botões ("Diminuir …"/"Aumentar …"); `format` muda o texto exibido.
+// `step`: de quanto em quanto o valor anda; um valor fora da grade vai para o múltiplo mais
+// próximo na direção do toque (8.200 → 8.500 ou 8.000). `valueClass`: largura do valor.
 // Nos limites, os botões ficam com aria-disabled (e não disabled) para não perder o foco do teclado.
-export default function Stepper({ value, min, max, onChange, label, format = String, accentClass }) {
+export default function Stepper({
+  value,
+  min,
+  max,
+  onChange,
+  label,
+  format = String,
+  accentClass,
+  step: size = 1,
+  valueClass = 'w-8',
+}) {
   const step = (delta) => {
-    const next = value + delta;
-    if (next >= min && next <= max) onChange(next);
+    const snapped = delta > 0 ? Math.floor(value / size) * size + size : Math.ceil(value / size) * size - size;
+    const next = Math.min(max, Math.max(min, snapped));
+    if (next !== value) onChange(next);
   };
   return (
     <div role="group" aria-label={label} className="flex shrink-0 items-center rounded-2xl bg-white/5 p-0.5">
@@ -26,7 +39,7 @@ export default function Stepper({ value, min, max, onChange, label, format = Str
       </button>
       <output
         aria-live="polite"
-        className={cx('w-8 text-center text-lg font-extrabold tabular-nums', accentClass ?? 'text-zinc-50')}
+        className={cx(valueClass, 'text-center text-lg font-extrabold tabular-nums', accentClass ?? 'text-zinc-50')}
       >
         {format(value)}
       </output>
