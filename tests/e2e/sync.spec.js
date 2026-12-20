@@ -91,3 +91,29 @@ test('na fila, um envio recusado não impede os seguintes', async ({ page }) => 
   expect((await mock.entries())[yesterday.id]).toBeUndefined();
   expect(await pendingQueue(page)).toEqual({});
 });
+
+test('excluir um dia enquanto outro está sendo salvo não traz o excluído de volta', async ({ page }) => {
+  await openApp(page);
+  const today = await todayIn(page);
+  const entries = await mock.entries();
+  const total = Object.keys(entries).length;
+  const yesterday = byDate(entries).at(-1);
+
+  // O envio de hoje fica em andamento enquanto a pessoa exclui ontem pelo histórico.
+  await mock.hold(true);
+  await page.getByRole('button', { name: 'Escapei', exact: true }).click();
+  await page.getByRole('button', { name: 'Salvar registro' }).click();
+  await expect(page.getByRole('button', { name: 'Salvando…' })).toBeVisible();
+  await page.getByRole('button', { name: 'Histórico', exact: true }).click();
+  await page.getByRole('button', { name: `Excluir registro de ${fullDate(yesterday.date)}` }).click();
+  await expect(page.getByText(`${total - 1} dias registrados`)).toBeVisible();
+
+  await mock.hold(false);
+  await expect(page.getByRole('status').filter({ hasText: 'Registro salvo' })).toBeVisible();
+  await expect(page.getByText(`${total} dias registrados`)).toBeVisible(); // hoje entrou, ontem saiu
+  await expect(page.getByRole('button', { name: `Editar registro de ${fullDate(yesterday.date)}` })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: `Editar registro de ${fullDate(today)}` })).toBeVisible();
+  const after = await mock.entries();
+  expect(after[yesterday.id]).toBeUndefined();
+  expect(after[today]).toMatchObject({ diet: false });
+});

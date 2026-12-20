@@ -327,6 +327,22 @@ test('excluir um dia exclui todas as cópias dele', async () => {
   assert.deepEqual(Object.keys(firebase.db), ['b']);
 });
 
+test('save devolve a lista do fim do envio: uma exclusão feita no meio continua valendo', async () => {
+  await store.load();
+  firebase.hold = true;
+  const saving = store.save(entry('c', '2026-01-03'));
+  const removing = store.remove('b'); // enquanto o PUT de "c" está em andamento
+  firebase.hold = false;
+  firebase.release();
+  const [saved] = await Promise.all([saving, removing]);
+  assert.deepEqual(
+    saved.entries.map((e) => e.id),
+    ['a', 'c'],
+  );
+  assert.deepEqual(saved.entries, store.entries());
+  assert.deepEqual(Object.keys(firebase.db).sort(), ['a', 'c']);
+});
+
 test('gravação concluída durante o GET do load não some da lista', async () => {
   await store.load();
   firebase.holdGets = true;

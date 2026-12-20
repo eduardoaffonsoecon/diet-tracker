@@ -267,7 +267,9 @@ export default function App() {
       updatedAt: new Date().toISOString(),
     };
     const result = await store.save(entry);
-    setEntries(result.entries);
+    // O estado do store depois do envio, não uma lista de antes dele: uma exclusão feita
+    // enquanto o envio corria não pode ser desfeita aqui.
+    setEntries(store.entries());
     setStatus(result.status);
     setSaving(false);
     // Recusado: a tela volta a mostrar o que está na nuvem.
@@ -343,7 +345,7 @@ export default function App() {
     const result = await store.saveMany(incoming, onProgress);
     const { unsynced, rejected } = result;
     if (incoming.length) {
-      setEntries(result.entries);
+      setEntries(store.entries());
       setStatus(result.status);
     }
     if (imported) await changeSettings(imported);
