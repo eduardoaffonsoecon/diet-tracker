@@ -55,8 +55,8 @@ function ExtremeTile({ label, point }) {
   return (
     <div className="rounded-2xl bg-white/4 px-3 py-2.5">
       <dt className="text-xs font-medium text-zinc-400">{label}</dt>
-      <dd className="mt-0.5 flex items-baseline justify-between gap-2">
-        <span className="text-lg font-bold tabular-nums text-zinc-100">
+      <dd className="mt-0.5 flex flex-wrap items-baseline justify-between gap-x-2">
+        <span className="whitespace-nowrap text-lg font-bold tabular-nums text-zinc-100">
           {formatWeight(point.weight)}
           <span className="ml-0.5 text-xs font-semibold text-zinc-400"> kg</span>
         </span>

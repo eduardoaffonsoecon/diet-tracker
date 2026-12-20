@@ -130,7 +130,7 @@ function Distribution({ title, options, counts, tones, total }) {
 function EmptyReport({ onRegister }) {
   return (
     <Card className="relative flex flex-col items-center overflow-hidden px-6 pb-8 pt-6 text-center">
-      <div className="relative grid place-items-center">
+      <div className="relative grid place-items-center [mask-image:linear-gradient(to_bottom,black_55%,transparent)]">
         <ActivityRings
           className="opacity-20 grayscale"
           size={184}
@@ -278,42 +278,45 @@ export default function ReportView({ entries, userId, onRegister }) {
           {/* Aderência às metas */}
           <Card className="bg-linear-to-br from-white/6 to-white/2">
             <SectionTitle>Aderência às metas</SectionTitle>
-            <div className="flex items-center gap-4">
-              <ActivityRings
-                rings={goals.map((g) => ({
-                  key: g.key,
-                  value: g.days / stats.total,
-                  color: g.habit.hex,
-                  gradient: g.habit.gradient,
-                }))}
-              >
-                <div className="leading-none">
-                  <p className="text-2xl font-extrabold tabular-nums tracking-tight text-zinc-50">
-                    {percent(stats.dietDays, stats.total)}
-                    <span className="text-sm font-bold text-zinc-300">%</span>
-                  </p>
-                  <p className="mt-1 text-[11px] font-medium text-zinc-400">dieta</p>
-                </div>
-              </ActivityRings>
-              <ul className="min-w-0 flex-1 space-y-2.5">
-                {goals.map((g) => (
-                  <li key={g.key} className="flex items-center gap-2">
-                    <span
-                      className="h-2.5 w-2.5 shrink-0 rounded-full"
-                      style={{ backgroundImage: `linear-gradient(135deg, ${g.habit.gradient.join(', ')})` }}
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-medium text-zinc-300">{g.label}</p>
-                      <p className="text-[11px] tabular-nums text-zinc-400">
-                        {g.days}/{stats.total} dias
-                      </p>
-                    </div>
-                    <span className={cx('text-lg font-extrabold tabular-nums', g.habit.text)}>
-                      {percent(g.days, stats.total)}%
-                    </span>
-                  </li>
-                ))}
-              </ul>
+            {/* Lado a lado quando cabe; em telas estreitas (320px) ou com texto ampliado, empilha. */}
+            <div className="@container">
+              <div className="flex flex-col items-center gap-4 @[18.5rem]:flex-row">
+                <ActivityRings
+                  rings={goals.map((g) => ({
+                    key: g.key,
+                    value: g.days / stats.total,
+                    color: g.habit.hex,
+                    gradient: g.habit.gradient,
+                  }))}
+                >
+                  <div className="leading-none">
+                    <p className="text-2xl font-extrabold tabular-nums tracking-tight text-zinc-50">
+                      {percent(stats.dietDays, stats.total)}
+                      <span className="text-sm font-bold text-zinc-300">%</span>
+                    </p>
+                    <p className="mt-1 text-[11px] font-medium text-zinc-400">dieta</p>
+                  </div>
+                </ActivityRings>
+                <ul className="w-full min-w-0 flex-1 space-y-2.5">
+                  {goals.map((g) => (
+                    <li key={g.key} className="flex items-center gap-2">
+                      <span
+                        className="h-2.5 w-2.5 shrink-0 rounded-full"
+                        style={{ backgroundImage: `linear-gradient(135deg, ${g.habit.gradient.join(', ')})` }}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-medium text-zinc-300">{g.label}</p>
+                        <p className="text-[11px] tabular-nums text-zinc-400">
+                          {g.days}/{stats.total} dias
+                        </p>
+                      </div>
+                      <span className={cx('text-lg font-extrabold tabular-nums', g.habit.text)}>
+                        {percent(g.days, stats.total)}%
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </div>
           </Card>
 

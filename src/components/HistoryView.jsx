@@ -10,7 +10,8 @@ import { EmptyState } from './ui.jsx';
 
 const labelOf = (options, value) => options.find((o) => o.value === value)?.label ?? value;
 
-// Etiqueta de um hábito. O texto quebra linha em vez de ser cortado (texto ampliado a 200%).
+// Etiqueta de um hábito. O texto quebra linha em vez de ser cortado (texto ampliado a 200%);
+// com pouco espaço (min-w-28, em rem), as etiquetas descem para baixo da data.
 // `spoken` é o que o leitor de tela lê no lugar do texto visível ("sono menos de 6h" em vez de "< 6 h").
 function Chip({ className, Icon, spoken, children }) {
   return (
@@ -93,13 +94,13 @@ function EntryRow({ entry, onEdit, onDelete }) {
   const chips = chipsOf(entry);
 
   return (
-    <li className="flex flex-wrap items-center rounded-3xl border border-white/6 bg-white/[0.035] transition-colors hover:bg-white/6">
+    <li className="@container flex flex-wrap items-center rounded-3xl border border-white/6 bg-white/[0.035] transition-colors hover:bg-white/6">
       {/* Sem aria-label: o nome do botão vem do conteúdo (a data visível e as etiquetas, faladas
           por extenso), precedido do verbo. Ex.: "Editar registro de Ontem 19 de dezembro: Dieta cumprida, …" */}
       <button
         type="button"
         onClick={() => onEdit(entry.date)}
-        className="flex min-w-0 flex-1 items-center gap-3 self-stretch rounded-3xl p-3 text-left"
+        className="flex min-w-0 flex-1 flex-wrap items-center gap-3 self-stretch rounded-3xl p-3 text-left"
       >
         <span className="sr-only">Editar registro de </span>
         <span
@@ -118,7 +119,7 @@ function EntryRow({ entry, onEdit, onDelete }) {
           </span>
           <span className="sr-only">de {month}:</span>
         </span>
-        <span className="flex min-w-0 flex-1 flex-wrap gap-1">
+        <span className="flex min-w-28 flex-1 flex-wrap gap-1">
           <Chip className={entry.diet ? HABITS.diet.badge : MISSED.badge} Icon={entry.diet ? Check : X}>
             Dieta{' '}
             <span className="sr-only">
@@ -148,7 +149,7 @@ function EntryRow({ entry, onEdit, onDelete }) {
         <Trash2 size={17} aria-hidden />
       </button>
 
-      {entry.note && <EntryNote note={entry.note} className="mb-3 ml-20 mr-3 basis-full" />}
+      {entry.note && <EntryNote note={entry.note} className="mx-3 mb-3 basis-full @[17rem]:ml-20" />}
     </li>
   );
 }

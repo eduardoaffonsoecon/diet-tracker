@@ -169,7 +169,7 @@ export function ActivityRings({ rings, size = 156, stroke = 10, gap = 3, classNa
   }, [drawn]);
 
   return (
-    <div className={cx('relative shrink-0', className)} style={{ width: size, height: size }} aria-hidden>
+    <div className={cx('@container relative shrink-0', className)} style={{ width: size, height: size }} aria-hidden>
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90">
         <defs>
           {rings.map((ring, i) =>
@@ -213,7 +213,10 @@ export function ActivityRings({ rings, size = 156, stroke = 10, gap = 3, classNa
           );
         })}
       </svg>
-      {children && <div className="absolute inset-0 grid place-items-center text-center">{children}</div>}
+      {/* Com o texto muito ampliado, o conteúdo central não cabe no miolo: some (o valor está no texto ao lado). */}
+      {children && (
+        <div className="absolute inset-0 hidden place-items-center text-center @[7.5rem]:grid">{children}</div>
+      )}
     </div>
   );
 }
