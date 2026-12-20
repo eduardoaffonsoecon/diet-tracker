@@ -20,12 +20,17 @@ function readMode() {
 }
 
 // Aba Histórico: alterna entre a lista de registros (HistoryView) e o calendário do mês.
-// As demais props seguem direto para a lista.
+// O título e o seletor ficam sempre no mesmo lugar da árvore: trocar de visualização
+// não remonta o seletor, e o foco continua no botão tocado. As demais props seguem para a lista.
 export default function HistoryTab({ entries, onEdit, ...listProps }) {
   const [mode, setMode] = useState(readMode);
+  // Só anima a troca de visualização; ao abrir a aba, a página inteira já entra animada.
+  const [switched, setSwitched] = useState(false);
+  const showCalendar = entries.length > 0 && mode === 'calendar';
 
   const changeMode = (next) => {
     setMode(next);
+    setSwitched(true);
     try {
       localStorage.setItem(MODE_KEY, next);
     } catch {
@@ -33,24 +38,26 @@ export default function HistoryTab({ entries, onEdit, ...listProps }) {
     }
   };
 
-  const toolbar = (
-    <div className="mb-4">
-      <Segmented label="Visualização do histórico" options={MODES} value={mode} onChange={changeMode} />
-    </div>
-  );
-
-  if (entries.length === 0 || mode === 'list') {
-    return <HistoryView {...listProps} entries={entries} onEdit={onEdit} toolbar={entries.length > 0 && toolbar} />;
-  }
-
   return (
     <div className="motion-safe:animate-fade-up">
       <PageTitle
         title="Histórico"
-        subtitle={`${entries.length} ${entries.length === 1 ? 'dia registrado' : 'dias registrados'}`}
+        subtitle={
+          entries.length > 0 && `${entries.length} ${entries.length === 1 ? 'dia registrado' : 'dias registrados'}`
+        }
       />
-      {toolbar}
-      <CalendarHeatmap entries={entries} onEdit={onEdit} />
+      {entries.length > 0 && (
+        <div className="mb-4">
+          <Segmented label="Visualização do histórico" options={MODES} value={mode} onChange={changeMode} />
+        </div>
+      )}
+      <div key={showCalendar ? 'calendar' : 'list'} className={switched ? 'motion-safe:animate-fade-up' : undefined}>
+        {showCalendar ? (
+          <CalendarHeatmap entries={entries} onEdit={onEdit} />
+        ) : (
+          <HistoryView {...listProps} entries={entries} onEdit={onEdit} />
+        )}
+      </div>
     </div>
   );
 }
