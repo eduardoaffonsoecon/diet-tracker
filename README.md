@@ -30,18 +30,18 @@ A navegação fica na parte de baixo da tela, com três abas. A engrenagem no to
 
 ### ➕ Registrar
 
-- **Faixa da semana** no topo para escolher o dia, com setas para semanas anteriores, botão **Hoje** e seletor de data. Um ponto embaixo de cada dia mostra se já existe registro: verde quando seguiu a dieta, rosa quando não.
+- **Faixa da semana** no topo para escolher o dia: os 7 dias até hoje (sem dias futuros), com setas para voltar e avançar 7 dias, botão **Hoje** e o mês, que abre o seletor de data. Embaixo de cada dia, ✓ verde quando seguiu a dieta, ✕ rosa quando não e um anel vazio sem registro.
 - **Um registro por dia.** Ao abrir um dia já registrado, o formulário carrega os dados salvos para edição.
 - **Campos:**
 
-  | Hábito           | Opções                                          |
-  | ---------------- | ----------------------------------------------- |
-  | Dieta            | Segui / Escapei                                 |
-  | Atividade física | Caminhada ou Musculação · 30 min, 45 min ou 1 h |
-  | Sono             | `< 6h`, `6-8h` ou `> 8h`                        |
-  | Estudo           | Sim/não · `< 2h`, `2-4h` ou `> 4h`              |
-  | Refeição livre   | Sim/não · o que foi comido                      |
-  | Corpo e notas    | Peso em kg · anotação do dia (opcionais)        |
+  | Hábito           | Opções                                             |
+  | ---------------- | -------------------------------------------------- |
+  | Dieta            | Segui / Escapei                                    |
+  | Atividade física | Caminhada ou Musculação · 30 min, 45 min ou 60 min |
+  | Sono             | < 6 h, 6–8 h ou > 8 h                              |
+  | Estudo           | Sim/não · < 2 h, 2–4 h ou > 4 h                    |
+  | Refeição livre   | Sim/não · o que foi comido                         |
+  | Corpo e notas    | Peso em kg · anotação do dia (opcionais)           |
 
 - **Validação:** o app avisa quando falta a duração do exercício ou o tempo de estudo.
 - **Peso e anotação** são opcionais. O peso aceita vírgula ou ponto, com uma casa decimal, de 30 a 300 kg, e o campo mostra o último peso registrado antes daquele dia. A anotação tem até 280 caracteres, com contador.
@@ -53,14 +53,14 @@ Registros do mais recente para o mais antigo, agrupados por mês, com etiquetas 
 
 O peso aparece como mais uma etiqueta, e a anotação do dia fica embaixo do registro, em até duas linhas; quando não cabe, um toque nela mostra o texto inteiro.
 
-O seletor **Lista | Calendário** troca a lista por um **calendário do mês**: verde quando seguiu a dieta, rosa quando não, ponto âmbar nos dias com refeição livre e anel no dia de hoje. Tocar num dia mostra os hábitos registrados, com os botões **Editar** ou **Registrar este dia**. Abaixo da grade fica o resumo do mês (ex.: "18 de 25 dias registrados com dieta cumprida"). A grade também funciona pelo teclado (setas, Home/End e Page Up/Page Down).
+O seletor **Lista | Calendário** troca a lista por um **calendário do mês**: verde quando seguiu a dieta, rosa com ✕ quando não, ponto laranja nos dias com refeição livre e anel no dia de hoje. Tocar num dia mostra os hábitos registrados, com os botões **Editar** ou **Registrar este dia**. Abaixo da grade fica o resumo do mês (ex.: "Dieta cumprida em 18 de 25 dias", com as refeições livres e os dias sem registro). A grade também funciona pelo teclado (setas, Home/End e Page Up/Page Down).
 
 ### 📊 Relatório
 
 - **Período:** 7, 14, 30 ou 60 dias, ou todo o histórico.
-- **Aderência às metas:** anéis com o percentual de dias na dieta, com sono ≥ 6h, com exercício e com estudo.
+- **Aderência às metas:** anéis com o percentual de dias na dieta, com sono ≥ 6 h, com exercício e com estudo.
 - **Destaques:** sequência atual comparada ao recorde (com comemoração quando ela o iguala), dieta por dia da semana e até 4 padrões automáticos do período, em frases curtas (ex.: "Nos dias com exercício você cumpre a dieta 82% das vezes, contra 54% sem.").
-- **Números principais:** sequência de dias na dieta, média de exercício, média de estudo e refeições livres por semana.
+- **Números principais:** dias registrados no período, exercício médio, estudo médio e refeições livres por semana ("—" quando o período não tem dados para a conta).
 - **Distribuições** de sono e de estudo por faixa.
 - **Gráficos por dia** de sono e de exercício, com cores por categoria e rolagem horizontal.
 - **Refeições livres por semana:** últimas 6 semanas, com destaque quando o limite (2 por padrão, ajustável) é ultrapassado.
@@ -119,8 +119,9 @@ diet-tracker/
     ├── palette.css            # Paleta de cores do Tailwind 3, mantida no Tailwind 4
     ├── components/
     │   ├── EntryForm.jsx      # Aba Registrar
+    │   ├── DayRing.jsx        # Anel do dia ao lado do título do formulário
     │   ├── BodyNotesCard.jsx  # Cartão de peso e anotação do formulário
-    │   ├── WeekStrip.jsx      # Faixa da semana do formulário
+    │   ├── WeekStrip.jsx      # Faixa com os 7 dias até hoje, acima do formulário
     │   ├── HistoryTab.jsx     # Aba Histórico: alterna entre lista e calendário
     │   ├── HistoryView.jsx    # Histórico em lista
     │   ├── EntryNote.jsx      # Anotação do dia no histórico (expande ao tocar)
@@ -137,6 +138,7 @@ diet-tracker/
     │   ├── settings-context.js # Ajustes disponíveis para os componentes (useSettings)
     │   ├── use-today.js       # Data de hoje que acompanha a virada do dia (useToday)
     │   ├── ErrorBoundary.jsx  # Tela de erro com "Recarregar" e exportação dos dados do aparelho
+    │   ├── Skeleton.jsx       # Silhueta da tela enquanto os dados ou uma aba carregam
     │   ├── ui.jsx             # Componentes visuais reutilizáveis (cartões, botões, anéis…)
     │   └── theme.js           # Cores e ícones de cada hábito
     └── lib/                   # Lógica sem interface, coberta por testes (*.test.js)
