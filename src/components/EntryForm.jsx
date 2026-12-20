@@ -1,8 +1,8 @@
 import { Check, CircleAlert, X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { cx } from '../lib/cx.js';
 import { EXERCISE_DURATIONS, EXERCISE_TYPES, SLEEP_OK, SLEEP_OPTIONS, STUDY_OPTIONS } from '../lib/constants.js';
-import { formatDayMonthLong, formatWeekdayName, relativeDayLabel } from '../lib/dates.js';
+import { formatDayMonthLong, formatWeekdayName, relativeDayLabel, todayISO } from '../lib/dates.js';
 import { NOTE_MAX_LENGTH, lastWeightBefore, parseWeightInput, weightError, weightToInput } from '../lib/weight.js';
 import BodyNotesCard from './BodyNotesCard.jsx';
 import { EXERCISE_ICONS, HABITS, SLEEP_TONES } from './theme.js';
@@ -52,13 +52,30 @@ function validate(f) {
   return null;
 }
 
-export default function EntryForm({ date, existing, entriesByDate, onDateChange, onSave, saving }) {
+export default function EntryForm({
+  date,
+  today = todayISO(),
+  existing,
+  entriesByDate,
+  onDateChange,
+  onSave,
+  onUnsavedChange,
+  saving,
+}) {
   const [fields, setFields] = useState(() => fieldsFrom(existing));
   const set = (patch) => setFields((f) => ({ ...f, ...patch }));
 
   const error = validate(fields);
-  const dirty = !existing || !sameFields(fields, fieldsFrom(existing));
-  const dayLabel = relativeDayLabel(date);
+  // Algo diferente do que está gravado (ou do formulário em branco, num dia sem registro)?
+  const unsaved = !sameFields(fields, fieldsFrom(existing));
+  const dirty = !existing || unsaved;
+  const dayLabel = relativeDayLabel(date, today);
+
+  // O App precisa saber disso na virada do dia (não troca a data de um formulário em edição).
+  useEffect(() => {
+    onUnsavedChange?.(unsaved);
+  }, [unsaved, onUnsavedChange]);
+  useEffect(() => () => onUnsavedChange?.(false), [onUnsavedChange]);
   const sleepOption = SLEEP_OPTIONS.find((o) => o.value === fields.sleepCategory);
   const studyOption = STUDY_OPTIONS.find((o) => o.value === fields.studyHours);
   const lastWeight = lastWeightBefore(entriesByDate.values(), date);
@@ -71,7 +88,7 @@ export default function EntryForm({ date, existing, entriesByDate, onDateChange,
   return (
     <form onSubmit={submit} className="space-y-3 motion-safe:animate-fade-up">
       <Card>
-        <WeekStrip date={date} onChange={onDateChange} entriesByDate={entriesByDate} />
+        <WeekStrip date={date} today={today} onChange={onDateChange} entriesByDate={entriesByDate} />
       </Card>
 
       <div className="flex items-center justify-between px-1 pt-2">

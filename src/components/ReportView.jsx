@@ -82,17 +82,17 @@ function Distribution({ title, options, counts, tones, total }) {
   );
 }
 
-export default function ReportView({ entries, userId }) {
+export default function ReportView({ entries, today = todayISO(), userId }) {
   const [range, setRange] = useState(14);
   const [showPreview, setShowPreview] = useState(false);
   const { cheatLimitPerWeek: cheatLimit } = useSettings();
 
-  const filtered = useMemo(() => filterByRange(entries, range), [entries, range]);
+  const filtered = useMemo(() => filterByRange(entries, range, today), [entries, range, today]);
   const stats = useMemo(() => summarize(filtered), [filtered]);
   // Semanas inteiras, mesmo a cortada pelo início do período (por isso todos os registros).
   const cheats = useMemo(() => weeklyCheats(filtered, cheatLimit, entries), [filtered, cheatLimit, entries]);
   const chartData = useMemo(() => toChartData(filtered), [filtered]);
-  const streak = useMemo(() => dietStreak(entries), [entries]);
+  const streak = useMemo(() => dietStreak(entries, today), [entries, today]);
 
   const goals = [
     { key: 'diet', habit: HABITS.diet, label: 'Dieta', days: stats.dietDays },
@@ -143,7 +143,7 @@ export default function ReportView({ entries, userId }) {
             </div>
           </Card>
 
-          <InsightsCard entries={filtered} allEntries={entries} />
+          <InsightsCard entries={filtered} allEntries={entries} today={today} />
 
           {/* Números principais */}
           <div className="grid grid-cols-2 gap-3">

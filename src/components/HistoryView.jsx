@@ -1,6 +1,6 @@
 import { Check, NotebookPen, Pencil, Trash2, X } from 'lucide-react';
 import { cx } from '../lib/cx.js';
-import { formatMonth, parseISODate, relativeDayLabel } from '../lib/dates.js';
+import { formatMonth, parseISODate, relativeDayLabel, todayISO } from '../lib/dates.js';
 import { formatWeight, hasWeight } from '../lib/weight.js';
 import EntryNote from './EntryNote.jsx';
 import { BODY, EXERCISE_ICONS, HABITS, SLEEP_TONES } from './theme.js';
@@ -20,9 +20,9 @@ function Chip({ className, Icon, children }) {
   );
 }
 
-function EntryRow({ entry, onEdit, onDelete }) {
+function EntryRow({ entry, today, onEdit, onDelete }) {
   const date = parseISODate(entry.date);
-  const relative = relativeDayLabel(entry.date);
+  const relative = relativeDayLabel(entry.date, today);
   const ExerciseIcon = EXERCISE_ICONS[entry.exercise] ?? HABITS.exercise.Icon;
 
   return (
@@ -97,7 +97,7 @@ function EntryRow({ entry, onEdit, onDelete }) {
   );
 }
 
-export default function HistoryView({ entries, onEdit, onDelete, onStart, toolbar }) {
+export default function HistoryView({ entries, today = todayISO(), onEdit, onDelete, onStart, toolbar }) {
   if (entries.length === 0) {
     return (
       <div className="motion-safe:animate-fade-up">
@@ -145,7 +145,7 @@ export default function HistoryView({ entries, onEdit, onDelete, onStart, toolba
             <h3 className="mb-2 px-1 text-xs font-bold uppercase tracking-widest text-zinc-500">{month.label}</h3>
             <ul className="space-y-2">
               {month.entries.map((entry) => (
-                <EntryRow key={entry.id} entry={entry} onEdit={onEdit} onDelete={onDelete} />
+                <EntryRow key={entry.id} entry={entry} today={today} onEdit={onEdit} onDelete={onDelete} />
               ))}
             </ul>
           </section>

@@ -18,6 +18,7 @@ import { FIREBASE_DATABASE_URL, USER_ID } from './config.js';
 import EntryForm from './components/EntryForm.jsx';
 import HistoryTab from './components/HistoryTab.jsx';
 import UpdatePrompt from './components/UpdatePrompt.jsx';
+import { useToday } from './components/use-today.js';
 import { SettingsContext } from './components/settings-context.js';
 import { Card, Spinner } from './components/ui.jsx';
 import { cx } from './lib/cx.js';
@@ -167,6 +168,18 @@ export default function App() {
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
   const [date, setDate] = useState(todayISO);
+  // O formulário tem alterações não salvas? (informado pelo próprio EntryForm)
+  const unsavedForm = useRef(false);
+  const trackUnsavedForm = useCallback((unsaved) => {
+    unsavedForm.current = unsaved;
+  }, []);
+  // Virada do dia com o app aberto: o formulário que estava em "hoje", sem alterações, passa
+  // para o novo dia. Com alterações não salvas, fica onde está (no dia em que foram feitas).
+  const today = useToday(
+    useCallback((previous, next) => {
+      if (!unsavedForm.current) setDate((current) => (current === previous ? next : current));
+    }, []),
+  );
   const [settings, setSettings] = useState(() => settingsStore.get());
   const [settingsPending, setSettingsPending] = useState(() => settingsStore.pendingCount());
   const [toast, setToast] = useState(null);
@@ -251,7 +264,7 @@ export default function App() {
   }, [applyLoadAll, sync]);
 
   const entriesByDate = useMemo(() => new Map(entries.map((e) => [e.date, e])), [entries]);
-  const streak = useMemo(() => dietStreak(entries), [entries]);
+  const streak = useMemo(() => dietStreak(entries, today), [entries, today]);
   const existing = entriesByDate.get(date);
 
   const saveEntry = async (fields) => {
@@ -458,19 +471,22 @@ export default function App() {
               <EntryForm
                 key={`${date}|${existing?.updatedAt ?? existing?.id ?? 'novo'}`}
                 date={date}
+                today={today}
                 existing={existing}
                 entriesByDate={entriesByDate}
                 onDateChange={setDate}
                 onSave={saveEntry}
+                onUnsavedChange={trackUnsavedForm}
                 saving={saving}
               />
             )}
             {view === 'history' && (
               <HistoryTab
                 entries={entries}
+                today={today}
                 onEdit={editDate}
                 onDelete={deleteEntry}
-                onStart={() => editDate(todayISO())}
+                onStart={() => editDate(today)}
               />
             )}
             {view === 'report' && (
@@ -481,7 +497,7 @@ export default function App() {
                   </Card>
                 }
               >
-                <ReportView entries={entries} userId={USER_ID} />
+                <ReportView entries={entries} today={today} userId={USER_ID} />
               </Suspense>
             )}
             {view === 'settings' && (

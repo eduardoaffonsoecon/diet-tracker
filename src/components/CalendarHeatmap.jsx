@@ -194,8 +194,7 @@ function DayDetail({ day, entry, today, onEdit, onClose, ref }) {
 
 // Calendário do mês com a dieta de cada dia. Tocar num dia mostra os hábitos registrados
 // e leva à edição (o mesmo caminho do histórico em lista: onEdit(data)).
-export default function CalendarHeatmap({ entries, onEdit }) {
-  const today = todayISO();
+export default function CalendarHeatmap({ entries, today = todayISO(), onEdit }) {
   const entriesByDate = useMemo(() => new Map(entries.map((e) => [e.date, e])), [entries]);
   const bounds = useMemo(() => monthBounds(entries, today), [entries, today]);
   const [month, setMonth] = useState(bounds.max);

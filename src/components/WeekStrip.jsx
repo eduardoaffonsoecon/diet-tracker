@@ -7,8 +7,7 @@ const WEEKDAYS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 
 // Faixa com os 7 dias da semana da data escolhida. O ponto embaixo do dia
 // mostra se já há registro: verde quando seguiu a dieta, rosa quando não.
-export default function WeekStrip({ date, onChange, entriesByDate }) {
-  const today = todayISO();
+export default function WeekStrip({ date, today = todayISO(), onChange, entriesByDate }) {
   const weekStart = startOfWeek(date);
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
   const canGoForward = addDays(weekStart, 7) <= today;

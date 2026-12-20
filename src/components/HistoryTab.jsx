@@ -21,7 +21,7 @@ function readMode() {
 
 // Aba Histórico: alterna entre a lista de registros (HistoryView) e o calendário do mês.
 // As demais props seguem direto para a lista.
-export default function HistoryTab({ entries, onEdit, ...listProps }) {
+export default function HistoryTab({ entries, today, onEdit, ...listProps }) {
   const [mode, setMode] = useState(readMode);
 
   const changeMode = (next) => {
@@ -40,7 +40,15 @@ export default function HistoryTab({ entries, onEdit, ...listProps }) {
   );
 
   if (entries.length === 0 || mode === 'list') {
-    return <HistoryView {...listProps} entries={entries} onEdit={onEdit} toolbar={entries.length > 0 && toolbar} />;
+    return (
+      <HistoryView
+        {...listProps}
+        entries={entries}
+        today={today}
+        onEdit={onEdit}
+        toolbar={entries.length > 0 && toolbar}
+      />
+    );
   }
 
   return (
@@ -50,7 +58,7 @@ export default function HistoryTab({ entries, onEdit, ...listProps }) {
         subtitle={`${entries.length} ${entries.length === 1 ? 'dia registrado' : 'dias registrados'}`}
       />
       {toolbar}
-      <CalendarHeatmap entries={entries} onEdit={onEdit} />
+      <CalendarHeatmap entries={entries} today={today} onEdit={onEdit} />
     </div>
   );
 }
