@@ -35,7 +35,7 @@ A navegação fica na parte de baixo da tela, com três abas. A engrenagem no to
 
 ### ➕ Registrar
 
-- **Faixa da semana** no topo para escolher o dia: os 7 dias até hoje (sem dias futuros), com setas para voltar e avançar 7 dias, botão **Hoje** e o mês, que abre o seletor de data. Embaixo de cada dia, ✓ verde quando seguiu a dieta, ✕ rosa quando não e um anel vazio sem registro.
+- **Faixa da semana** no topo para escolher o dia: os 7 dias até hoje (sem dias futuros), com setas para voltar e avançar 7 dias, botão **Hoje** e o mês, que abre o seletor de data. Embaixo de cada dia, ✓ dourado quando seguiu a dieta, ✕ rosa quando não e um anel vazio sem registro.
 - **Um registro por dia.** Ao abrir um dia já registrado, o formulário carrega os dados salvos para edição.
 - **Campos:**
 
@@ -58,7 +58,7 @@ Registros do mais recente para o mais antigo, agrupados por mês, com etiquetas 
 
 O peso aparece como mais uma etiqueta, e a anotação do dia fica embaixo do registro, em até duas linhas; quando não cabe, um toque nela mostra o texto inteiro.
 
-O seletor **Lista | Calendário** troca a lista por um **calendário do mês**: verde quando seguiu a dieta, rosa com ✕ quando não, ponto laranja nos dias com refeição livre e anel no dia de hoje. Tocar num dia mostra os hábitos registrados, com os botões **Editar** ou **Registrar este dia**. Abaixo da grade fica o resumo do mês (ex.: "Dieta cumprida em 18 de 25 dias", com as refeições livres e os dias sem registro). A grade também funciona pelo teclado (setas, Home/End e Page Up/Page Down).
+O seletor **Lista | Calendário** troca a lista por um **calendário do mês**: dourado quando seguiu a dieta, rosa com ✕ quando não, ponto coral nos dias com refeição livre e anel no dia de hoje. Tocar num dia mostra os hábitos registrados, com os botões **Editar** ou **Registrar este dia**. Abaixo da grade fica o resumo do mês (ex.: "Dieta cumprida em 18 de 25 dias", com as refeições livres e os dias sem registro). A grade também funciona pelo teclado (setas, Home/End e Page Up/Page Down).
 
 ### 📊 Relatório
 
@@ -83,6 +83,7 @@ Tela própria, aberta pela engrenagem do cabeçalho (com botão de voltar).
 
 ### Outros detalhes
 
+- Visual **preto e dourado**. Cada hábito tem uma cor própria (dieta em dourado, exercício em azul, sono em violeta, estudo em verde-água, refeição livre em coral, peso em platina), com textos em contraste de pelo menos 4,5:1 e cores que continuam distintas para quem tem daltonismo vermelho-verde.
 - Pode ser instalado na tela inicial do celular (ícone e manifesto próprios) e **abre mesmo sem internet**: um _service worker_ guarda o app no aparelho.
 - Quando sai uma versão nova, aparece o aviso **"Nova versão disponível"**; ela só entra ao tocar em **Atualizar**.
 - O indicador no canto superior direito mostra se está tudo sincronizado, se há envio pendente ou se o app está offline. Tocar nele sincroniza na hora.
@@ -120,7 +121,8 @@ diet-tracker/
     ├── main.jsx               # Ponto de entrada do React
     ├── App.jsx                # Layout, navegação, sincronização e avisos
     ├── config.js              # URL do Firebase e ID do usuário
-    ├── index.css              # Tema do Tailwind e estilos globais (tema escuro)
+    ├── index.css              # Estilos globais: fundo preto com brilho dourado, foco e animações
+    ├── theme.css              # Tema preto e dourado: escala gold, coral, superfícies e botões
     ├── palette.css            # Paleta de cores do Tailwind 3, mantida no Tailwind 4
     ├── components/
     │   ├── EntryForm.jsx      # Aba Registrar
@@ -145,7 +147,8 @@ diet-tracker/
     │   ├── ErrorBoundary.jsx  # Tela de erro com "Recarregar" e exportação dos dados do aparelho
     │   ├── Skeleton.jsx       # Silhueta da tela enquanto os dados ou uma aba carregam
     │   ├── ui.jsx             # Componentes visuais reutilizáveis (cartões, botões, anéis…)
-    │   └── theme.js           # Cores e ícones de cada hábito
+    │   ├── theme.js           # Cores da marca, dos gráficos e de cada hábito, e ícones
+    │   └── theme.test.js      # Contraste e distinção das cores (inclusive para daltonismo)
     └── lib/                   # Lógica sem interface, coberta por testes (*.test.js)
         ├── storage.js         # Firebase + cópia local + fila de envios pendentes
         ├── entries.js         # Normalização, um registro por dia e regra de exercício
@@ -299,6 +302,7 @@ O `vercel.json` define cabeçalhos de segurança para todas as rotas, cache long
 - [x] Fonte servida pelo próprio app, sem requisições a terceiros.
 - [x] ESLint, Prettier, testes de ponta a ponta e CI no GitHub Actions.
 - [x] Ajustes com metas configuráveis, backup em JSON (exportar e importar) e desfazer exclusão.
+- [x] Tema preto e dourado, com ícones novos e cores dos hábitos verificadas por testes de contraste e de daltonismo.
 
 ### A fazer
 
