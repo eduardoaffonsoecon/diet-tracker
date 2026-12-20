@@ -320,13 +320,20 @@ export default function App() {
     });
   };
 
-  const changeSettings = useCallback(async (patch) => {
-    tap();
-    const saving = settingsStore.save(patch);
-    setSettings(settingsStore.get());
-    await saving;
-    setSettingsPending(settingsStore.pendingCount());
-  }, []);
+  const changeSettings = useCallback(
+    async (patch) => {
+      tap();
+      const saving = settingsStore.save(patch);
+      setSettings(settingsStore.get());
+      const { rejected } = await saving;
+      setSettingsPending(settingsStore.pendingCount());
+      if (rejected) {
+        showToast('Não foi possível salvar os ajustes: o servidor recusou os dados', 'error');
+        sync(); // volta aos ajustes da nuvem
+      }
+    },
+    [showToast, sync],
+  );
 
   // Importação de backup (modo mesclar): grava registro a registro pelo store, nunca exclui.
   // Tudo entra na fila antes do primeiro envio, então uma recarga no meio não perde nada.

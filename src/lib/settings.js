@@ -4,15 +4,17 @@
 // em /entries.json e não apaga este nó. Uma cópia fica no localStorage ('diet-settings'), então
 // o app abre já com os ajustes certos, mesmo offline.
 //
-// Sem conexão, a alteração fica marcada como pendente ('diet-settings-pending') e é reenviada
-// na próxima sincronização. Enquanto houver alteração pendente, a versão local prevalece sobre
-// a da nuvem.
+// O envio é um PATCH só com os campos alterados neste aparelho: mudar uma meta aqui não desfaz
+// a outra, alterada em outro aparelho. Os campos ainda não confirmados pela nuvem ficam em
+// 'diet-settings-pending' (também offline) e são reenviados na próxima sincronização; enquanto
+// estiverem pendentes, o valor local prevalece sobre o da nuvem.
 //
 // Preferências do aparelho (como a vibração) não ficam aqui: veja haptics.js.
 import { CHEAT_LIMIT_PER_WEEK } from './constants.js';
+import { REQUEST_TIMEOUT_MS, isRetryable, request } from './http.js';
 
 export const SETTINGS_KEY = 'diet-settings';
-export const SETTINGS_PENDING_KEY = 'diet-settings-pending';
+export const SETTINGS_PENDING_KEY = 'diet-settings-pending'; // lista dos campos pendentes (JSON)
 
 // Cada ajuste é um inteiro com valor padrão e faixa permitida.
 export const SETTINGS_FIELDS = {
@@ -53,8 +55,10 @@ export function createSettingsStore({
   storage = globalThis.localStorage,
   fetchImpl = (...args) => globalThis.fetch(...args),
   now = () => new Date(),
+  timeoutMs = REQUEST_TIMEOUT_MS,
 }) {
   const url = `${baseUrl}/users/${encodeURIComponent(userId)}/settings.json`;
+  const FIELD_KEYS = Object.keys(SETTINGS_FIELDS);
 
   const readCache = () => {
     try {
@@ -64,19 +68,24 @@ export function createSettingsStore({
       return null;
     }
   };
-  const readPending = () => {
+  // Versões anteriores guardavam só "há pendência" ('1'): vale para todos os campos.
+  const readDirty = () => {
     try {
-      return storage.getItem(SETTINGS_PENDING_KEY) === '1';
+      const raw = storage.getItem(SETTINGS_PENDING_KEY);
+      if (!raw) return new Set();
+      const fields = raw === '1' ? FIELD_KEYS : JSON.parse(raw);
+      return new Set(Array.isArray(fields) ? fields.filter((key) => key in SETTINGS_FIELDS) : FIELD_KEYS);
     } catch {
-      return false;
+      return new Set(FIELD_KEYS);
     }
   };
 
   const cached = readCache();
   let settings = normalizeSettings(cached);
   let updatedAt = typeof cached?.updatedAt === 'string' ? cached.updatedAt : null;
-  let pending = readPending();
-  let version = 0; // muda a cada alteração local, para saber se o envio levou a versão mais nova
+  const dirty = readDirty(); // campos alterados aqui que a nuvem ainda não confirmou
+  // Sobe a cada alteração local do campo, para saber se o envio levou o valor mais novo.
+  const versions = Object.fromEntries(FIELD_KEYS.map((key) => [key, 0]));
   let flushing = null;
   let again = false;
 
@@ -87,44 +96,50 @@ export function createSettingsStore({
       // Armazenamento cheio ou bloqueado (modo privado): segue só com a memória.
     }
   };
-  const setPending = (value) => {
-    pending = value;
+  const persistDirty = () => {
     try {
-      if (value) storage.setItem(SETTINGS_PENDING_KEY, '1');
+      if (dirty.size) storage.setItem(SETTINGS_PENDING_KEY, JSON.stringify([...dirty]));
       else storage.removeItem(SETTINGS_PENDING_KEY);
     } catch {
       // idem
     }
   };
 
-  async function request(options) {
-    const response = await fetchImpl(url, options);
-    if (!response.ok) throw new Error(`Firebase respondeu ${response.status}`);
-    return response;
-  }
-
-  // Envia a versão local. Um envio por vez: alterações feitas durante o envio (toques seguidos
-  // no +/−) saem logo depois, e a nuvem termina sempre com a última versão.
+  // Envia os campos pendentes. Um envio por vez: alterações feitas durante o envio (toques
+  // seguidos no +/−) saem logo depois, e a nuvem termina sempre com a última versão.
+  // Resultado: { synced } ou, se o servidor recusar (4xx), { synced: false, rejected: true }.
   function push() {
     if (flushing) {
       again = true;
       return flushing;
     }
     flushing = (async () => {
+      let fields = [];
       try {
         do {
           again = false;
-          const sent = version;
-          await request({
-            method: 'PUT',
+          fields = [...dirty];
+          if (!fields.length) break;
+          const sent = Object.fromEntries(fields.map((key) => [key, versions[key]]));
+          await request(fetchImpl, url, {
+            method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ ...settings, updatedAt }),
+            body: JSON.stringify({
+              ...Object.fromEntries(fields.map((key) => [key, settings[key]])),
+              ...(updatedAt && { updatedAt }),
+            }),
+            timeoutMs,
           });
-          if (sent === version) setPending(false);
+          for (const key of fields) if (versions[key] === sent[key]) dirty.delete(key);
+          persistDirty();
         } while (again);
-        return true;
-      } catch {
-        return false; // sem conexão: continua pendente
+        return { synced: true };
+      } catch (error) {
+        if (isRetryable(error)) return { synced: false }; // sem conexão: continua pendente
+        // Recusado: reenviar daria o mesmo erro. O próximo load traz a versão da nuvem.
+        for (const key of fields) dirty.delete(key);
+        persistDirty();
+        return { synced: false, rejected: true };
       } finally {
         flushing = null;
       }
@@ -132,23 +147,32 @@ export function createSettingsStore({
     return flushing;
   }
 
-  const status = () => (pending ? 'pending' : 'synced');
+  const status = () => (dirty.size ? 'pending' : 'synced');
+
+  // Valores da nuvem, menos os campos em que `keepLocal` diz que a versão local é mais nova.
+  const applyRemote = (data, keepLocal) => {
+    const remote = normalizeSettings(data);
+    const kept = FIELD_KEYS.filter(keepLocal);
+    const next = Object.fromEntries(FIELD_KEYS.map((key) => [key, kept.includes(key) ? settings[key] : remote[key]]));
+    if (!sameSettings(next, settings)) settings = next;
+    if (!kept.length) updatedAt = typeof data?.updatedAt === 'string' ? data.updatedAt : null;
+    persist();
+  };
 
   return {
     get: () => settings,
-    pendingCount: () => (pending ? 1 : 0),
+    pendingCount: () => (dirty.size ? 1 : 0),
 
     // Envia o que estiver pendente e baixa a versão da nuvem. Sem conexão, fica com a cópia local.
     async load() {
-      if (pending && !(await push())) return { settings, status: 'offline' };
+      if (dirty.size) {
+        const pushed = await push();
+        if (!pushed.synced && !pushed.rejected) return { settings, status: 'offline' };
+      }
       try {
-        const data = await (await request()).json();
-        // Uma alteração feita durante o download é mais nova que ele.
-        if (!pending) {
-          settings = normalizeSettings(data);
-          updatedAt = typeof data?.updatedAt === 'string' ? data.updatedAt : null;
-          persist();
-        }
+        const data = await request(fetchImpl, url, { json: true, timeoutMs });
+        // Um campo alterado durante o download (ainda pendente) é mais novo que ele.
+        applyRemote(data, (key) => dirty.has(key));
         return { settings, status: status() };
       } catch {
         return { settings, status: 'offline' };
@@ -158,13 +182,17 @@ export function createSettingsStore({
     // A cópia local muda na hora (antes do primeiro await); o envio acontece em seguida.
     save(patch) {
       const next = normalizeSettings({ ...settings, ...patch });
-      if (sameSettings(next, settings)) return Promise.resolve({ settings, synced: !pending });
+      const changed = FIELD_KEYS.filter((key) => next[key] !== settings[key]);
+      if (!changed.length) return Promise.resolve({ settings, synced: !dirty.size });
       settings = next;
       updatedAt = now().toISOString();
-      version++;
+      for (const key of changed) {
+        versions[key]++;
+        dirty.add(key);
+      }
       persist();
-      setPending(true);
-      return push().then((synced) => ({ settings, synced }));
+      persistDirty();
+      return push().then((result) => ({ settings, ...result }));
     },
   };
 }
