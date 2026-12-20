@@ -8,6 +8,7 @@ import { dietStreak, filterByRange, summarize, toChartData, weeklyCheats } from 
 import DailyBarChart from './DailyBarChart.jsx';
 import { HABITS, SLEEP_TONES, STUDY_TONES } from './theme.js';
 import { ActivityRings, Card, EmptyState, PageTitle, Segmented, StackedBar } from './ui.jsx';
+import WeightChart from './WeightChart.jsx';
 
 const percent = (part, total) => (total ? Math.round((part / total) * 100) : 0);
 const decimal = (n) => n.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
@@ -225,6 +226,9 @@ export default function ReportView({ entries, userId }) {
               ]}
             />
           </Card>
+
+          {/* Peso (só aparece com alguma pesagem no período) */}
+          <WeightChart entries={entries} periodEntries={filtered} />
 
           {/* Refeições livres por semana */}
           {cheats.weeks.length > 0 && (
