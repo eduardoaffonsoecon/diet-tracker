@@ -88,7 +88,7 @@ function EntryRow({ entry, onEdit, onDelete }) {
   );
 }
 
-export default function HistoryView({ entries, onEdit, onDelete, onStart }) {
+export default function HistoryView({ entries, onEdit, onDelete, onStart, toolbar }) {
   if (entries.length === 0) {
     return (
       <div className="motion-safe:animate-fade-up">
@@ -129,6 +129,7 @@ export default function HistoryView({ entries, onEdit, onDelete, onStart }) {
         title="Histórico"
         subtitle={`${entries.length} ${entries.length === 1 ? 'dia registrado' : 'dias registrados'}`}
       />
+      {toolbar}
       <div className="space-y-6">
         {months.map((month) => (
           <section key={month.key}>
