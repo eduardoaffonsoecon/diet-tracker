@@ -9,19 +9,21 @@ export const EXERCISE_TYPES = [
 export const EXERCISE_DURATIONS = [
   { value: 30, label: '30 min' },
   { value: 45, label: '45 min' },
-  { value: 60, label: '1 hora' },
+  { value: 60, label: '60 min' },
 ];
 
+// Os valores (value) são os gravados nos registros e não mudam; os rótulos são só para a tela,
+// com espaço antes do "h" e meia-risca (–) nos intervalos.
 export const SLEEP_OPTIONS = [
-  { value: '<6h', label: '< 6h', hint: 'Sono insuficiente' },
-  { value: '6-8h', label: '6-8h', hint: 'Sono adequado' },
-  { value: '>8h', label: '> 8h', hint: 'Sono excelente' },
+  { value: '<6h', label: '< 6 h', hint: 'Sono insuficiente' },
+  { value: '6-8h', label: '6–8 h', hint: 'Sono adequado' },
+  { value: '>8h', label: '> 8 h', hint: 'Sono excelente' },
 ];
 
 export const STUDY_OPTIONS = [
-  { value: '<2h', label: '< 2h', hours: 1 },
-  { value: '2-4h', label: '2-4h', hours: 3 },
-  { value: '>4h', label: '> 4h', hours: 5 },
+  { value: '<2h', label: '< 2 h', hours: 1 },
+  { value: '2-4h', label: '2–4 h', hours: 3 },
+  { value: '>4h', label: '> 4 h', hours: 5 },
 ];
 
 export const SLEEP_OK = ['6-8h', '>8h'];

@@ -8,9 +8,9 @@ test('registra o dia de hoje e grava só esse registro', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Musculação' }).click();
   await page.getByRole('button', { name: '45 min' }).click();
-  await page.getByRole('button', { name: '6-8h' }).click();
+  await page.getByRole('button', { name: '6–8 h' }).click();
   await page.getByRole('switch', { name: 'Estudou hoje' }).click();
-  await page.getByRole('button', { name: '2-4h' }).click();
+  await page.getByRole('button', { name: '2–4 h' }).click();
   await page.getByRole('switch', { name: 'Teve refeição livre' }).click();
   await page.getByLabel('O que você comeu').fill('Pizza "quatro queijos"');
   await page.getByRole('button', { name: 'Salvar registro' }).click();
