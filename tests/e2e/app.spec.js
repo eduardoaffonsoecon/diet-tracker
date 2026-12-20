@@ -1,0 +1,122 @@
+import { expect, mock, openApp, test } from './fixtures.js';
+
+const formStatus = (page) => page.locator('form').getByText(/^(Novo registro|Alterações não salvas|Registro salvo)$/);
+
+test('registra o dia de hoje e grava só esse registro', async ({ page }) => {
+  await openApp(page);
+  await expect(formStatus(page)).toHaveText('Novo registro');
+
+  await page.getByRole('button', { name: 'Musculação' }).click();
+  await page.getByRole('button', { name: '45 min' }).click();
+  await page.getByRole('button', { name: '6-8h' }).click();
+  await page.getByRole('switch', { name: 'Estudou hoje' }).click();
+  await page.getByRole('button', { name: '2-4h' }).click();
+  await page.getByRole('switch', { name: 'Teve refeição livre' }).click();
+  await page.getByLabel('O que você comeu').fill('Pizza "quatro queijos"');
+  await page.getByRole('button', { name: 'Salvar registro' }).click();
+
+  await expect(page.getByRole('status')).toContainText('Registro salvo');
+  await expect(formStatus(page)).toHaveText('Registro salvo');
+
+  const saved = Object.values(await mock.entries()).find((e) => e.cheatMealDesc === 'Pizza "quatro queijos"');
+  expect(saved).toMatchObject({
+    diet: true,
+    exercise: 'Musculação',
+    exerciseMinutes: 45,
+    sleepCategory: '6-8h',
+    sleepOk: true,
+    studied: true,
+    studyHours: '2-4h',
+    cheatMeal: true,
+  });
+  const writes = (await mock.log()).filter((line) => !line.startsWith('GET'));
+  expect(writes).toEqual([`PUT /users/teste/entries/${saved.id}.json`]);
+});
+
+test('valida campos obrigatórios e zera a duração ao desmarcar o exercício', async ({ page }) => {
+  await openApp(page);
+  const save = page.getByRole('button', { name: 'Salvar registro' });
+
+  await page.getByRole('switch', { name: 'Estudou hoje' }).click();
+  await expect(page.getByText('Escolha quanto tempo você estudou.')).toBeVisible();
+  await expect(save).toBeDisabled();
+  await page.getByRole('switch', { name: 'Estudou hoje' }).click();
+
+  await page.getByRole('button', { name: 'Caminhada' }).click();
+  await page.getByRole('button', { name: '30 min' }).click();
+  await page.getByRole('button', { name: 'Caminhada' }).click(); // desmarca
+  await page.getByRole('button', { name: 'Caminhada' }).click(); // marca de novo
+  await expect(page.getByRole('button', { name: '30 min' })).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByText('Escolha a duração do exercício.')).toBeVisible();
+});
+
+test('abre um dia do histórico para edição e atualiza o mesmo registro', async ({ page }) => {
+  await openApp(page);
+  await page.getByRole('button', { name: 'Histórico', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Histórico' })).toBeVisible();
+
+  const before = await mock.entries();
+  await page.getByRole('button', { name: /^Editar registro de/ }).first().click();
+  await expect(formStatus(page)).toHaveText('Registro salvo');
+  await expect(page.getByRole('button', { name: 'Tudo salvo' })).toBeVisible();
+
+  const dietButtons = ['Segui', 'Escapei'];
+  const pressed = await page.getByRole('button', { name: 'Segui', exact: true }).getAttribute('aria-pressed');
+  await page.getByRole('button', { name: dietButtons[pressed === 'true' ? 1 : 0], exact: true }).click();
+  await expect(formStatus(page)).toHaveText('Alterações não salvas');
+  await page.getByRole('button', { name: 'Atualizar registro' }).click();
+  await expect(page.getByRole('status')).toContainText('Registro atualizado');
+
+  const after = await mock.entries();
+  expect(Object.keys(after).sort()).toEqual(Object.keys(before).sort());
+});
+
+test('exclui um registro pelo histórico', async ({ page }) => {
+  await openApp(page);
+  const count = Object.keys(await mock.entries()).length;
+  await page.getByRole('button', { name: 'Histórico', exact: true }).click();
+  await page.getByRole('button', { name: /^Excluir registro de/ }).first().click();
+  await expect(page.getByRole('status')).toContainText('Registro excluído');
+  expect(Object.keys(await mock.entries())).toHaveLength(count - 1);
+});
+
+test('relatório mostra metas, gráficos e exporta CSV', async ({ page }) => {
+  await openApp(page);
+  await page.getByRole('button', { name: 'Relatório', exact: true }).click();
+  await expect(page.getByText('Aderência às metas')).toBeVisible();
+  await expect(page.getByText('Sono por dia')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Tudo', exact: true }).click();
+  const total = Object.keys(await mock.entries()).length;
+  await expect(page.getByText(`${total} de ${total} registros no período`)).toBeVisible();
+
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Baixar CSV' }).click(),
+  ]);
+  expect(download.suggestedFilename()).toMatch(/^dieta_teste_\d{4}-\d{2}-\d{2}\.csv$/);
+});
+
+test('sem conexão guarda a alteração e envia quando a conexão volta', async ({ page }) => {
+  await openApp(page);
+  const today = await todayIn(page);
+  await mock.offline(true);
+  await page.getByRole('button', { name: 'Escapei', exact: true }).click();
+  await page.getByRole('button', { name: 'Salvar registro' }).click();
+  await expect(page.getByRole('status')).toContainText('Sem conexão');
+  await expect(page.getByRole('button', { name: /Envio pendente/ })).toBeVisible();
+  expect(Object.values(await mock.entries()).some((e) => e.date === today)).toBe(false);
+
+  await mock.offline(false);
+  await page.getByRole('button', { name: /Sincronizar agora/ }).click();
+  await expect(page.getByRole('button', { name: /^Sincronizado/ })).toBeVisible();
+  expect(Object.values(await mock.entries()).find((e) => e.date === today)).toMatchObject({ diet: false });
+});
+
+async function todayIn(page) {
+  return page.evaluate(() => {
+    const d = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  });
+}

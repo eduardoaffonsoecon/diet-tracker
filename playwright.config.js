@@ -1,0 +1,39 @@
+import { defineConfig, devices } from '@playwright/test';
+
+// Testes de ponta a ponta contra um Firebase falso (tests/e2e/mock-firebase.js).
+// O app é compilado em dist-e2e apontando para o mock; o banco real nunca é usado.
+const MOCK_PORT = 9400;
+const APP_PORT = 4173;
+
+export default defineConfig({
+  testDir: 'tests/e2e',
+  fullyParallel: false,
+  workers: 1, // o mock é compartilhado entre os testes
+  retries: process.env.CI ? 1 : 0,
+  reporter: process.env.CI ? 'github' : 'list',
+  use: {
+    baseURL: `http://localhost:${APP_PORT}`,
+    ...devices['iPhone 13'],
+    browserName: 'chromium',
+    locale: 'pt-BR',
+    timezoneId: 'America/Sao_Paulo',
+    trace: 'retain-on-failure',
+  },
+  webServer: [
+    {
+      command: `node tests/e2e/mock-firebase.js ${MOCK_PORT}`,
+      url: `http://localhost:${MOCK_PORT}/__health`,
+      reuseExistingServer: !process.env.CI,
+    },
+    {
+      command: `vite build --outDir dist-e2e --emptyOutDir && vite preview --outDir dist-e2e --port ${APP_PORT} --strictPort`,
+      url: `http://localhost:${APP_PORT}`,
+      reuseExistingServer: false,
+      timeout: 120_000,
+      env: {
+        VITE_FIREBASE_DATABASE_URL: `http://localhost:${MOCK_PORT}`,
+        VITE_USER_ID: 'teste',
+      },
+    },
+  ],
+});
