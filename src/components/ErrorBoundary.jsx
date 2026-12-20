@@ -43,14 +43,14 @@ function ErrorScreen({ error }) {
         <button
           type="button"
           onClick={() => window.location.reload()}
-          className="flex h-14 items-center justify-center gap-2 rounded-2xl bg-linear-to-r from-emerald-400 to-teal-400 text-base font-bold text-zinc-950 shadow-xl shadow-emerald-500/25 transition active:scale-[0.98]"
+          className="btn-primary flex h-14 items-center justify-center gap-2 rounded-2xl text-base font-bold transition active:scale-[0.98]"
         >
           <RefreshCw size={18} strokeWidth={2.4} aria-hidden /> Recarregar
         </button>
         <button
           type="button"
           onClick={exportData}
-          className="flex h-12 items-center justify-center gap-2 rounded-2xl bg-white/6 font-semibold text-zinc-200 transition-colors hover:bg-white/10"
+          className="btn-secondary flex h-12 items-center justify-center gap-2 rounded-2xl font-semibold transition-colors"
         >
           <Download size={18} strokeWidth={2.2} aria-hidden /> Exportar dados do aparelho
         </button>

@@ -9,14 +9,13 @@ import {
   Flame,
   History,
   Info,
-  Leaf,
   PlusCircle,
   RefreshCw,
   Settings,
   Trash2,
   X,
 } from 'lucide-react';
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { FIREBASE_DATABASE_URL, USER_ID } from './config.js';
 import EntryForm from './components/EntryForm.jsx';
 import HistoryTab from './components/HistoryTab.jsx';
@@ -149,11 +148,11 @@ function focusWhenReady(find, onFocused, timeout = 4000) {
 }
 
 // Sincronizado mostra só o ícone; pendente e offline mostram também um texto curto
-// (abaixo de 400px, só o ícone com um ponto âmbar).
+// (abaixo de 400px, só o ícone com um ponto laranja).
 const SYNC_BADGES = {
   syncing: { label: 'Sincronizando', short: null, className: 'text-zinc-300', Icon: null },
-  synced: { label: 'Sincronizado', short: null, className: 'text-emerald-300', Icon: CloudCheck },
-  pending: { label: 'Envio pendente', short: 'Pendente', className: 'text-amber-300', Icon: CloudUpload },
+  synced: { label: 'Sincronizado', short: null, className: 'text-gold-300', Icon: CloudCheck },
+  pending: { label: 'Envio pendente', short: 'Pendente', className: 'text-orange-400', Icon: CloudUpload },
   offline: { label: 'Offline', short: 'Offline', className: 'text-zinc-400', Icon: CloudOff },
 };
 
@@ -193,7 +192,7 @@ function SyncButton({ status, pending, onClick, disabled }) {
           </span>
           <span
             aria-hidden
-            className="absolute -right-0.5 -top-0.5 hidden h-2.5 w-2.5 rounded-full bg-amber-400 ring-2 ring-zinc-950 max-[400px]:block"
+            className="absolute -right-0.5 -top-0.5 hidden h-2.5 w-2.5 rounded-full bg-orange-400 ring-2 ring-ink max-[400px]:block"
           />
         </>
       )}
@@ -201,9 +200,10 @@ function SyncButton({ status, pending, onClick, disabled }) {
   );
 }
 
+// Sucesso no dourado da marca; aviso em laranja (bem distinto do dourado); erro em rosa.
 const TOAST_TONES = {
-  success: { Icon: CircleCheck, className: 'border-emerald-400/30 text-emerald-200', iconClass: 'text-emerald-300' },
-  warning: { Icon: CircleAlert, className: 'border-amber-400/30 text-amber-200', iconClass: 'text-amber-300' },
+  success: { Icon: CircleCheck, className: 'border-gold-400/30 text-gold-50', iconClass: 'text-gold-300' },
+  warning: { Icon: CircleAlert, className: 'border-orange-400/35 text-orange-100', iconClass: 'text-orange-400' },
   error: { Icon: CircleX, className: 'border-rose-400/30 text-rose-200', iconClass: 'text-rose-300' },
   neutral: { Icon: Info, className: 'border-white/10 text-zinc-100', iconClass: 'text-zinc-400' },
 };
@@ -246,7 +246,7 @@ function Toast({ toast, onAction, onClose, onPause, onResume }) {
       onFocus={() => setPause('focus', true)}
       onBlur={(event) => !event.currentTarget.contains(event.relatedTarget) && setPause('focus', false)}
       className={cx(
-        'relative flex max-w-sm items-center gap-2.5 overflow-hidden rounded-2xl border bg-zinc-900/95 pl-3.5 text-sm font-semibold shadow-2xl shadow-black/50 backdrop-blur-xl motion-safe:animate-toast-in',
+        'relative flex max-w-sm items-center gap-2.5 overflow-hidden rounded-2xl border bg-surface-raised/95 pl-3.5 text-sm font-semibold shadow-2xl shadow-black/70 backdrop-blur-xl motion-safe:animate-toast-in',
         toast.action ? 'pointer-events-auto w-full py-1.5 pr-1' : 'py-3 pr-4',
         tone.className,
       )}
@@ -280,7 +280,7 @@ function Toast({ toast, onAction, onClose, onPause, onResume }) {
           {/* Tempo restante; sem animação para quem prefere menos movimento. */}
           <span aria-hidden className="absolute inset-x-3 bottom-1 h-0.5 rounded-full bg-white/15 motion-reduce:hidden">
             <span
-              className="block h-full origin-left rounded-full bg-zinc-300 motion-safe:animate-shrink"
+              className="block h-full origin-left rounded-full bg-gold-300/80 motion-safe:animate-shrink"
               style={{ animationDuration: `${toast.duration}ms`, animationPlayState: paused ? 'paused' : 'running' }}
             />
           </span>
@@ -290,10 +290,25 @@ function Toast({ toast, onAction, onClose, onPause, onResume }) {
   );
 }
 
+// Folha dourada sobre preto, a mesma do ícone do app (public/favicon.svg), com um brilho sutil.
 function Logo() {
+  const gradientId = `logo-gold-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   return (
-    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-linear-to-br from-emerald-300 to-teal-500 text-zinc-950 shadow-lg shadow-emerald-500/20">
-      <Leaf size={20} strokeWidth={2.4} aria-hidden />
+    <span className="relative grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-[#0a0a0a] shadow-[0_0_22px_-6px] shadow-gold-400/45 ring-1 ring-inset ring-gold-400/25">
+      <svg viewBox="0 0 512 512" className="h-10 w-10" aria-hidden focusable="false">
+        <defs>
+          <linearGradient id={gradientId} gradientUnits="userSpaceOnUse" x1="112" y1="400" x2="380" y2="140">
+            <stop offset="0" stopColor="#a87b0f" />
+            <stop offset="0.5" stopColor="#d4a017" />
+            <stop offset="1" stopColor="#f7d774" />
+          </linearGradient>
+        </defs>
+        <g transform="translate(10 -14)">
+          <path d="M140 372C140 228 236 140 380 140C380 284 292 372 140 372Z" fill={`url(#${gradientId})`} />
+          <path d="M170 342L300 212" stroke="#0a0a0a" strokeWidth="20" strokeLinecap="round" />
+          <path d="M140 372L112 400" stroke={`url(#${gradientId})`} strokeWidth="26" strokeLinecap="round" />
+        </g>
+      </svg>
     </span>
   );
 }
@@ -317,10 +332,7 @@ function LoadingScreen() {
       <main className="mx-auto max-w-md px-4 pt-5">
         <Skeleton strip label="Carregando seus dados…" />
       </main>
-      <div
-        aria-hidden
-        className="pb-safe fixed inset-x-0 bottom-0 border-t border-white/6 bg-zinc-950/95 backdrop-blur-xl"
-      >
+      <div aria-hidden className="pb-safe fixed inset-x-0 bottom-0 border-t border-white/6 bg-ink/90 backdrop-blur-xl">
         <div className="mx-auto grid h-16 max-w-md grid-cols-3 place-items-center">
           {TABS.map((tab) => (
             <span key={tab.id} className="h-7 w-14 rounded-full bg-white/4 motion-safe:animate-pulse" />
@@ -338,7 +350,7 @@ function OfflineFirstRun({ title, onRetry, retrying }) {
       <PageTitle title={title} />
       <EmptyState
         Icon={CloudOff}
-        iconClass="bg-amber-400/10 text-amber-300"
+        iconClass="bg-orange-400/10 text-orange-400 ring-1 ring-inset ring-orange-400/15"
         title="Sem conexão"
         text="Seus registros aparecem assim que a internet voltar."
         action={
@@ -346,7 +358,7 @@ function OfflineFirstRun({ title, onRetry, retrying }) {
             type="button"
             onClick={retrying ? undefined : onRetry}
             aria-disabled={retrying}
-            className="flex h-11 items-center gap-2 rounded-2xl bg-white/6 px-5 font-bold text-zinc-100 transition-colors hover:bg-white/10"
+            className="btn-secondary flex h-11 items-center gap-2 rounded-2xl px-5 font-bold transition-colors"
           >
             {retrying ? <Spinner size={17} /> : <RefreshCw size={17} strokeWidth={2.4} aria-hidden />}
             Tentar de novo
@@ -732,7 +744,7 @@ export default function App() {
           <header
             className={cx(
               'sticky top-0 z-30 border-b pt-[env(safe-area-inset-top)] transition-colors duration-300 motion-reduce:transition-none [@media(max-height:32rem)]:static',
-              scrolled ? 'border-white/6 bg-zinc-950/80 backdrop-blur-xl' : 'border-transparent bg-transparent',
+              scrolled ? 'border-white/6 bg-ink/80 backdrop-blur-xl' : 'border-transparent bg-transparent',
             )}
           >
             {/* Com texto ampliado, os botões descem para uma segunda linha em vez de espremer o título. */}
@@ -742,7 +754,7 @@ export default function App() {
                 <div className="min-w-0">
                   <h1 className="text-base font-extrabold leading-tight tracking-tight wrap-break-word">{APP_NAME}</h1>
                   {streak > 0 ? (
-                    <p className="flex min-w-0 items-center gap-1 text-xs font-semibold text-orange-300">
+                    <p className="flex min-w-0 items-center gap-1 text-xs font-semibold text-gold-300">
                       <Flame
                         key={celebrateFlame ? celebration.id : 'flame'}
                         size={13}
@@ -779,7 +791,7 @@ export default function App() {
                   className={cx(
                     'grid h-11 w-11 shrink-0 place-items-center rounded-full border border-white/8 transition-colors',
                     view === 'settings'
-                      ? 'bg-emerald-400/15 text-emerald-300'
+                      ? 'border-gold-400/30 bg-gold-400/15 text-gold-300'
                       : 'bg-white/4 text-zinc-300 hover:bg-white/8 hover:text-zinc-100',
                   )}
                 >
@@ -807,7 +819,7 @@ export default function App() {
             )}
             {!offlineFirstRun && view === 'input' && (
               <div className="space-y-3">
-                <Card>
+                <Card highlight>
                   <WeekStrip date={date} today={today} onChange={changeDate} entriesByDate={entriesByDate} />
                 </Card>
                 <EntryForm
@@ -858,7 +870,7 @@ export default function App() {
 
           <nav
             aria-label="Navegação principal"
-            className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-white/6 bg-zinc-950/95 backdrop-blur-xl"
+            className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-white/6 bg-ink/90 backdrop-blur-xl"
           >
             <div className="mx-auto grid min-h-16 max-w-md grid-cols-3">
               {TABS.map(({ id, label, Icon }) => {
@@ -871,13 +883,13 @@ export default function App() {
                     aria-current={active ? 'page' : undefined}
                     className={cx(
                       'flex flex-col items-center justify-center gap-1 py-1.5 text-[11px] font-semibold transition-colors',
-                      active ? 'text-emerald-300' : 'text-zinc-400 hover:text-zinc-200',
+                      active ? 'text-gold-300' : 'text-zinc-400 hover:text-zinc-200',
                     )}
                   >
                     <span
                       className={cx(
                         'grid h-7 w-14 place-items-center rounded-full transition-colors',
-                        active && 'bg-emerald-400/15',
+                        active && 'bg-gold-400/15 ring-1 ring-inset ring-gold-400/20',
                       )}
                     >
                       <Icon size={20} strokeWidth={active ? 2.4 : 2} aria-hidden />

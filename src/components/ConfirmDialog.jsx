@@ -17,7 +17,7 @@ export default function ConfirmDialog({
   description,
   children,
   Icon,
-  iconClass = 'bg-emerald-400/15 text-emerald-300',
+  iconClass = 'bg-gold-400/15 text-gold-300',
   confirmLabel = 'Confirmar',
   cancelLabel = 'Cancelar',
   busyLabel,
@@ -99,7 +99,7 @@ export default function ConfirmDialog({
         aria-busy={busy || undefined}
         tabIndex={-1}
         className={cx(
-          'relative max-h-dvh w-full max-w-md overflow-y-auto overscroll-contain rounded-t-[2rem] border border-b-0 border-white/8 bg-zinc-900 px-5 pt-3 shadow-2xl shadow-black/60 outline-hidden',
+          'relative max-h-dvh w-full max-w-md overflow-y-auto overscroll-contain rounded-t-[2rem] border border-b-0 border-gold-400/15 bg-surface-raised px-5 pt-3 shadow-2xl shadow-black/70 outline-hidden',
           'pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:rounded-[2rem] sm:border-b sm:pb-5 sm:pt-5',
           'transition duration-300 ease-out starting:translate-y-8 starting:opacity-0 motion-reduce:transition-none',
         )}
@@ -130,7 +130,7 @@ export default function ConfirmDialog({
             type="button"
             onClick={cancel}
             disabled={busy}
-            className="h-12 flex-1 rounded-2xl bg-white/6 font-semibold text-zinc-100 transition-colors hover:bg-white/10 disabled:opacity-40"
+            className="btn-secondary h-12 flex-1 rounded-2xl font-semibold transition-colors disabled:opacity-40"
           >
             {cancelLabel}
           </button>
@@ -141,7 +141,7 @@ export default function ConfirmDialog({
               onClick={onConfirm}
               disabled={busy || confirmDisabled}
               className={cx(
-                'flex h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-linear-to-r from-emerald-400 to-teal-400 font-bold text-zinc-950 shadow-lg shadow-emerald-500/20 transition active:scale-[0.98] motion-reduce:transition-none',
+                'btn-primary flex h-12 flex-1 items-center justify-center gap-2 rounded-2xl font-bold transition active:scale-[0.98] motion-reduce:transition-none',
                 busy
                   ? 'opacity-80'
                   : 'disabled:bg-none disabled:bg-zinc-800 disabled:text-zinc-500 disabled:shadow-none disabled:active:scale-100',

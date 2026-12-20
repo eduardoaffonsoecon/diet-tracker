@@ -42,7 +42,7 @@ export default function EntryNote({ note, className }) {
           aria-expanded={expanded}
           aria-controls={`${id}-text`}
           aria-label={expanded ? 'Recolher anotação' : 'Mostrar anotação completa'}
-          className="shrink-0 self-start text-zinc-400 outline-hidden after:absolute after:inset-0 after:rounded-2xl hover:text-zinc-300 focus-visible:after:ring-2 focus-visible:after:ring-emerald-400/80"
+          className="shrink-0 self-start text-zinc-400 outline-hidden after:absolute after:inset-0 after:rounded-2xl hover:text-zinc-300 focus-visible:after:ring-2 focus-visible:after:ring-gold-300/85"
         >
           <ChevronDown
             size={16}
