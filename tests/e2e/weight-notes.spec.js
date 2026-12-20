@@ -71,12 +71,13 @@ test('registra peso e anotação e grava os campos novos no registro', async ({ 
 test('valida o peso e limita a anotação a 280 caracteres', async ({ page }) => {
   await openApp(page);
   const save = page.getByRole('button', { name: 'Salvar registro' });
-  const message = page.getByText('O peso deve ficar entre 30 e 300 kg.');
+  // O detalhe fica ao lado do campo; o rodapé (role="alert") diz só o que fazer.
+  const message = page.getByRole('alert').filter({ hasText: 'Corrija o peso para salvar.' });
 
   for (const invalid of ['25', '300,5', ',']) {
     await weightField(page).fill(invalid);
     await expect(message).toBeVisible();
-    await expect(page.getByText('Use um valor entre 30 e 300 kg')).toBeVisible();
+    await expect(page.getByText('Entre 30 e 300 kg', { exact: true })).toBeVisible();
     await expect(weightField(page)).toHaveAttribute('aria-invalid', 'true');
     await expect(save).toBeDisabled();
   }

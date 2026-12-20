@@ -12,7 +12,7 @@ const addDays = (iso, n) => {
   return d.toISOString().slice(0, 10);
 };
 
-// Os avisos são role="status"; em Ajustes, os seletores numéricos (<output>) também são.
+// Os avisos são anunciados por uma região role="status"; em Ajustes, os seletores numéricos (<output>) também são.
 const toast = (page, text) => page.getByRole('status').filter({ hasText: text });
 
 async function openSettings(page) {
@@ -25,13 +25,9 @@ async function openHistory(page) {
   await expect(page.getByRole('heading', { name: 'Histórico' })).toBeVisible();
 }
 
-// Mesmo formato do aviso de exclusão: "12 de out." (com o ano se não for o corrente).
-const shortDateIn = (page, iso) =>
-  page.evaluate((s) => {
-    const d = new Date(`${s}T12:00:00`);
-    const sameYear = d.getFullYear() === new Date().getFullYear();
-    return d.toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', ...(!sameYear && { year: 'numeric' }) });
-  }, iso);
+// Mesmo formato do aviso de exclusão: "19/12".
+const dayMonth = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+const fullDate = (iso) => `${dayMonth(iso)}/${iso.slice(0, 4)}`;
 
 test('a meta de refeições livres muda o relatório e fica salva na nuvem', async ({ page }) => {
   await openApp(page);
@@ -148,10 +144,15 @@ test('importa um backup: novos e alterados entram, nada é excluído', async ({ 
 
   const dialog = page.getByRole('dialog', { name: 'Importar backup' });
   await expect(dialog).toBeVisible();
-  await expect(dialog).toHaveAccessibleDescription(
-    '4 registros no arquivo: 2 novos, 1 vai substituir um registro existente, 1 igual.',
-  );
+  const exportedOn = await page.evaluate((iso) => new Date(iso).toLocaleDateString('pt-BR'), backup.exportedAt);
+  await expect(dialog).toHaveAccessibleDescription(`4 registros · exportado em ${exportedOn}`);
   await expect(dialog).toContainText('meu-backup.json');
+  // Os quadros usam os mesmos termos do aviso final.
+  await expect(dialog.getByRole('list', { name: 'Registros do arquivo' }).getByRole('listitem')).toHaveText([
+    '2 novos',
+    '1 atualizado',
+    '1 sem mudança',
+  ]);
   await expect(dialog.getByRole('button', { name: 'Importar' })).toBeFocused();
   // As metas do backup só são aplicadas se a pessoa pedir.
   await dialog.getByRole('switch', { name: 'Usar também as metas do backup' }).click();
@@ -203,7 +204,9 @@ test('rejeita arquivo inválido e o diálogo fecha com Esc sem gravar nada', asy
   const dialog = page.getByRole('dialog', { name: 'Importar backup' });
   await expect(dialog).toHaveAttribute('aria-modal', 'true');
   await expect(page.getByRole('alert')).toHaveCount(0);
-  await expect(dialog).toHaveAccessibleDescription(/2 registros no arquivo: 0 novos, 0 vão substituir .*, 2 iguais/);
+  // Backup sem data de exportação: a descrição traz só o total; os quadros, o resto.
+  await expect(dialog).toHaveAccessibleDescription('2 registros');
+  await expect(dialog.getByRole('listitem')).toHaveText(['0 novos', '0 atualizados', '2 sem mudança']);
   // Nada a gravar: o botão principal fica desativado e o foco começa no próprio diálogo.
   await expect(dialog.getByRole('button', { name: 'Nada a importar' })).toBeDisabled();
 
@@ -229,12 +232,14 @@ test('exclui e desfaz: o registro volta igual, com o mesmo id', async ({ page })
     .first()
     .click();
   const deleted = toast(page, 'excluído');
-  await expect(deleted).toContainText(`Registro de ${await shortDateIn(page, latest.date)} excluído`);
+  await expect(deleted).toHaveText(`Registro de ${dayMonth(latest.date)} excluído. Desfazer disponível`);
   await expect(page.getByText(`${total - 1} dias registrados`)).toBeVisible();
   await expect.poll(async () => (await mock.entries())[latest.id]).toBeUndefined();
 
-  await deleted.getByRole('button', { name: 'Desfazer' }).click();
+  await page.getByRole('button', { name: 'Desfazer' }).click();
   await expect(toast(page, 'Registro restaurado')).toBeVisible();
+  // O foco volta para o registro restaurado, em vez de cair no <body>.
+  await expect(page.getByRole('button', { name: `Excluir registro de ${fullDate(latest.date)}` })).toBeFocused();
   await expect(page.getByText(`${total} dias registrados`)).toBeVisible();
   await expect.poll(async () => (await mock.entries())[latest.id]).toEqual(latest);
   expect(await mock.entries()).toEqual(before);
@@ -257,7 +262,8 @@ test('exclui sem desfazer: o aviso some e o registro não volta', async ({ page 
     .click();
   const undo = page.getByRole('button', { name: 'Desfazer' });
   await expect(undo).toBeVisible();
-  await expect(undo).toBeHidden({ timeout: 10_000 });
+  // O aviso com "Desfazer" fica cerca de 9 segundos.
+  await expect(undo).toBeHidden({ timeout: 14_000 });
 
   expect((await mock.entries())[latest.id]).toBeUndefined();
   expect(Object.keys(await mock.entries())).toHaveLength(total - 1);
@@ -277,7 +283,7 @@ test('duas exclusões seguidas: desfazer restaura só a última', async ({ page 
   await deleteButtons.first().click();
   await deleteButtons.first().click();
   await expect(page.getByText(`${total - 2} dias registrados`)).toBeVisible();
-  await expect(toast(page, 'excluído')).toContainText(`Registro de ${await shortDateIn(page, second.date)} excluído`);
+  await expect(toast(page, 'excluído')).toContainText(`Registro de ${dayMonth(second.date)} excluído`);
 
   await page.getByRole('button', { name: 'Desfazer' }).click();
   await expect(toast(page, 'Registro restaurado')).toBeVisible();
