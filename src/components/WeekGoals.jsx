@@ -14,7 +14,7 @@ export default function WeekGoals({ days, entriesByDate }) {
   const Icon = HABITS.exercise.Icon;
 
   return (
-    <div className="mt-3 flex items-center gap-3 border-t border-white/6 pt-3">
+    <div className="mt-3 flex items-center gap-2.5 border-t border-white/6 pt-3">
       <span className={cx('grid h-7 w-7 shrink-0 place-items-center rounded-lg', HABITS.exercise.badge)}>
         <Icon size={15} strokeWidth={2.2} aria-hidden />
       </span>
@@ -25,7 +25,7 @@ export default function WeekGoals({ days, entriesByDate }) {
           {reached && ', meta cumprida'}
         </span>
       </p>
-      <span className="flex w-20 shrink-0 gap-1" aria-hidden>
+      <span className="flex w-16 shrink-0 gap-1" aria-hidden>
         {Array.from({ length: goal }, (_, i) => (
           <span
             key={i}
@@ -39,7 +39,7 @@ export default function WeekGoals({ days, entriesByDate }) {
       <span
         aria-hidden
         className={cx(
-          'flex min-w-12 items-center justify-end gap-1 text-sm font-bold tabular-nums',
+          'flex min-w-9 items-center justify-end gap-1 text-sm font-bold tabular-nums',
           reached ? 'text-sky-300' : 'text-zinc-400',
         )}
       >
