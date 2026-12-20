@@ -55,7 +55,30 @@ function seed() {
       updatedAt: `${date}T22:00:00.000Z`,
     };
   }
+  addWeightsAndNotes(entries, today);
   return { users: { [USER_ID]: { entries } } };
+}
+
+// Peso (leve tendência de queda, com ruído) em parte dos dias e anotações em alguns.
+// Usa um gerador próprio, depois do laço principal, para não mexer na sequência de rand()
+// acima: todos os outros campos continuam iguais, e os outros testes dependem deles.
+const NOTES = {
+  1: 'Treino de pernas pesado, mas rendeu. Dormi tarde por causa do trabalho e acordei com fome; segurei bem até o almoço. Amanhã: levar marmita e beber mais água.',
+  3: 'Jantar fora com a família, escolhi grelhado com salada.',
+  6: 'Reunião longa, "beliscadas" no café, mas sem doce.',
+  10: 'Dia de descanso.',
+  17: 'Comecei a medir a água: 2,5 L hoje.',
+};
+
+function addWeightsAndNotes(entries, today) {
+  let s = 2026;
+  const rand = () => (s = (s * 9301 + 49297) % 233280) / 233280;
+  const daysAgo = (date) => Math.round((Date.parse(today) - Date.parse(date)) / 86_400_000);
+  for (const entry of Object.values(entries).sort((a, b) => a.date.localeCompare(b.date))) {
+    const ago = daysAgo(entry.date);
+    if (rand() < 0.75) entry.weight = Math.round((82.6 + ago * 0.055 + (rand() - 0.5) * 0.9) * 10) / 10;
+    if (NOTES[ago]) entry.note = NOTES[ago];
+  }
 }
 
 let db = seed();
