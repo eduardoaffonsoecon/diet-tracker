@@ -358,7 +358,7 @@ O total de cada dia é somado pelo próprio Health Connect, sem contar duas veze
 | Passos (Health Connect)                            | Mostrar o total de passos de cada dia                                                        |
 | Leitura em segundo plano (Health Connect)          | Conferir os passos na hora do lembrete, com o app fechado (só aparece onde o recurso existe) |
 | Notificações (Android 13+)                         | Mostrar os lembretes de caminhada                                                            |
-| Alarmes e lembretes (opcional, nos ajustes do app) | Tocar no minuto exato; sem ela, o lembrete chega em até ~10 minutos                          |
+| Alarmes e lembretes (opcional, nos ajustes do app) | Tocar no minuto exato; sem ela, o horário é aproximado (alguns minutos depois)               |
 | Inicialização do aparelho                          | Reagendar os lembretes depois de reiniciar o celular                                         |
 
 O Health Connect exige uma política de privacidade: ela aparece numa tela do próprio app (aberta a partir das permissões do Health Connect) e no site, em [`/privacidade.html`](public/privacidade.html).
@@ -376,7 +376,7 @@ O Health Connect exige uma política de privacidade: ela aparece numa tela do pr
 - O Samsung Health envia os passos ao Health Connect de tempos em tempos, não a cada passo: o número pode ficar alguns minutos atrás do que aparece no Samsung Health.
 - Sem permissão extra, o Health Connect só entrega dados a partir de 30 dias antes da primeira permissão concedida.
 - **O lembrete condicional depende da leitura em segundo plano**, que só existe com um Health Connect recente (em geral, Android 15 ou mais novo); quando o aparelho não tem o recurso, o app nem pede essa permissão. Se a leitura falhar na hora, o lembrete aparece mesmo assim.
-- No Android 14 ou mais novo, a permissão de **Alarmes e lembretes** começa desligada para apps novos como este: o lembrete pode chegar até ~10 minutos depois do horário. Para o minuto exato, ligue em **Ajustes → Apps → Diet Tracker → Alarmes e lembretes**.
+- No Android 14 ou mais novo, a permissão de **Alarmes e lembretes** começa desligada para apps novos como este: o lembrete chega em horário aproximado (em geral, alguns minutos depois; com o celular parado e a tela apagada, pode demorar um pouco mais). Abrir o app logo depois do horário não cancela um lembrete que ainda não chegou. Para o minuto exato, ligue em **Ajustes → Apps → Diet Tracker → Alarmes e lembretes**.
 - Em celulares Samsung, se o Diet Tracker estiver em **Apps em suspensão profunda** (Ajustes → Bateria → Limites de uso em segundo plano), os lembretes podem não tocar. Coloque o app em **Apps que nunca são suspensos** ou deixe a bateria dele como **Irrestrita** (Ajustes → Apps → Diet Tracker → Bateria). "Forçar parada" também cancela os alarmes até o app ser aberto de novo.
 
 ### Desenvolvimento

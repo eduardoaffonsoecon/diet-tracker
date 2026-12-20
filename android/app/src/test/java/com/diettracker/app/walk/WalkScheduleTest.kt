@@ -8,6 +8,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.DayOfWeek
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
@@ -112,5 +113,47 @@ class WalkScheduleTest {
         assertFalse(WalkPlan.fromJson(disabled)!!.isActive)
         val noDays = JSONObject().put("enabled", true).put("days", JSONArray()).put("time", "x")
         assertFalse(WalkPlan.fromJson(noDays)!!.isActive)
+    }
+
+    // Quarta, 16/12/2026: o lembrete das 18:30 e a hora em que os alarmes são refeitos.
+    private val wednesday = LocalDate.of(2026, 12, 16)
+    private fun at(hour: Int, minute: Int) = ZonedDateTime.of(2026, 12, 16, hour, minute, 0, 0, saoPaulo)
+
+    @Test
+    fun catchUpKeepsTodaysReminderThatHasNotFiredYet() {
+        // Abriu o app às 18:33 e o lembrete das 18:30 ainda não tinha chegado: toca agora.
+        assertEquals(at(18, 30), WalkSchedule.catchUpTrigger(at(18, 33), 3, 18, 30, lastFired = null))
+        assertEquals(at(18, 30), WalkSchedule.catchUpTrigger(at(18, 33), 3, 18, 30, lastFired = wednesday.minusWeeks(1)))
+    }
+
+    @Test
+    fun catchUpSkipsTodaysReminderThatAlreadyFired() {
+        val next = WalkSchedule.catchUpTrigger(at(18, 33), 3, 18, 30, lastFired = wednesday)
+        assertEquals(ZonedDateTime.of(2026, 12, 23, 18, 30, 0, 0, saoPaulo), next)
+    }
+
+    @Test
+    fun catchUpIgnoresRemindersOlderThanTheWindow() {
+        val now = at(18, 30).plusMinutes(WalkSchedule.CATCH_UP_MINUTES + 1)
+        val next = WalkSchedule.catchUpTrigger(now, 3, 18, 30, lastFired = null)
+        assertEquals(ZonedDateTime.of(2026, 12, 23, 18, 30, 0, 0, saoPaulo), next)
+    }
+
+    @Test
+    fun catchUpBeforeTheTimeIsTheUsualNextTrigger() {
+        assertEquals(at(18, 30), WalkSchedule.catchUpTrigger(at(10, 0), 3, 18, 30, lastFired = null))
+        assertEquals(
+            WalkSchedule.nextTrigger(at(10, 0), 5, 18, 30),
+            WalkSchedule.catchUpTrigger(at(10, 0), 5, 18, 30, lastFired = null),
+        )
+    }
+
+    @Test
+    fun sameAlarmsIgnoresTheGoalSettings() {
+        val base = plan()
+        assertTrue(base.sameAlarms(base.copy(stepGoal = 12000, onlyIfBelowGoal = false)))
+        assertFalse(base.sameAlarms(base.copy(minute = 0)))
+        assertFalse(base.sameAlarms(base.copy(days = setOf(1))))
+        assertFalse(base.sameAlarms(base.copy(enabled = false)))
     }
 }

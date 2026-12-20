@@ -26,7 +26,9 @@ class WalkReminderReceiver : BroadcastReceiver() {
         if (!plan.isActive || day !in plan.days) return
 
         // Um minuto à frente, para nunca reagendar o mesmo horário que acabou de disparar.
-        WalkReminders.schedule(context, plan, day, ZonedDateTime.now().plusMinutes(1))
+        val now = ZonedDateTime.now()
+        WalkPlanStore.markFired(context, day, now.toLocalDate())
+        WalkReminders.schedule(context, plan, day, now.plusMinutes(1))
 
         val pending = goAsync()
         scope.launch {
@@ -58,7 +60,7 @@ class WalkRescheduleReceiver : BroadcastReceiver() {
             Intent.ACTION_TIMEZONE_CHANGED,
             Intent.ACTION_TIME_CHANGED,
             AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED,
-            -> WalkReminders.apply(context, WalkPlanStore.load(context))
+            -> WalkReminders.apply(context, WalkPlanStore.load(context), catchUp = true)
         }
     }
 }

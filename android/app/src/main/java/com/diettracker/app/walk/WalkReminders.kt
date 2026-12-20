@@ -26,33 +26,47 @@ object WalkReminders {
     const val ACTION_REMIND = "com.diettracker.app.action.WALK_REMINDER"
     const val EXTRA_DAY = "day"
 
-    /** Janela usada quando o app não pode agendar alarmes exatos (Android 14+ sem "Alarmes e lembretes"). */
-    private const val INEXACT_WINDOW_MS = 10 * 60 * 1000L
     private const val REQUEST_CODE_BASE = 4200
 
-    /** Substitui os alarmes pelos do plano. Devolve quantos foram agendados. */
-    fun apply(context: Context, plan: WalkPlan): Int {
+    /**
+     * Substitui os alarmes pelos do plano. Devolve quantos foram agendados. Com [catchUp] (o plano é o
+     * mesmo de antes: o app abriu, o aparelho ligou), um lembrete de hoje que o sistema ainda não
+     * entregou não se perde: veja [WalkSchedule.catchUpTrigger].
+     */
+    fun apply(context: Context, plan: WalkPlan, catchUp: Boolean = false): Int {
         cancelAll(context)
         if (!plan.isActive) return 0
         val now = ZonedDateTime.now()
-        plan.days.forEach { schedule(context, plan, it, now) }
+        plan.days.forEach { day ->
+            val trigger = if (catchUp) {
+                WalkSchedule.catchUpTrigger(now, day, plan.hour, plan.minute, WalkPlanStore.lastFired(context, day))
+            } else {
+                WalkSchedule.nextTrigger(now, day, plan.hour, plan.minute)
+            }
+            scheduleAt(context, day, trigger)
+        }
         return plan.days.size
     }
 
     /** Agenda o próximo lembrete de [jsDay] depois de [after]. */
     fun schedule(context: Context, plan: WalkPlan, jsDay: Int, after: ZonedDateTime) {
+        scheduleAt(context, jsDay, WalkSchedule.nextTrigger(after, jsDay, plan.hour, plan.minute))
+    }
+
+    private fun scheduleAt(context: Context, jsDay: Int, trigger: ZonedDateTime) {
         val alarmManager = context.getSystemService(AlarmManager::class.java) ?: return
-        val triggerAt = WalkSchedule.nextTrigger(after, jsDay, plan.hour, plan.minute).toInstant().toEpochMilli()
+        val triggerAt = trigger.toInstant().toEpochMilli()
         val intent = pendingIntent(context, jsDay, create = true) ?: return
         if (canScheduleExact(alarmManager)) {
             try {
                 alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, intent)
                 return
             } catch (_: SecurityException) {
-                // A permissão foi retirada entre a verificação e o agendamento: segue com a janela.
+                // A permissão foi retirada entre a verificação e o agendamento: segue sem horário exato.
             }
         }
-        alarmManager.setWindow(AlarmManager.RTC_WAKEUP, triggerAt, INEXACT_WINDOW_MS, intent)
+        // Sem "Alarmes e lembretes": aproximado, mas também com o celular parado (modo de economia).
+        alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, intent)
     }
 
     fun cancelAll(context: Context) {

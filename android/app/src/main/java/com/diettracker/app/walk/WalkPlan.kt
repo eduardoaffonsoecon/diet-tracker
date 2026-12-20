@@ -6,6 +6,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.text.NumberFormat
 import java.time.DayOfWeek
+import java.time.LocalDate
 import java.time.ZonedDateTime
 import java.time.temporal.TemporalAdjusters
 import java.util.Locale
@@ -26,6 +27,10 @@ data class WalkPlan(
 ) {
     /** Há lembretes para agendar? */
     val isActive: Boolean get() = enabled && days.isNotEmpty()
+
+    /** Mesmos alarmes (ligado, dias e horário)? A meta e "só abaixo da meta" valem só na hora do disparo. */
+    fun sameAlarms(other: WalkPlan): Boolean =
+        enabled == other.enabled && days == other.days && hour == other.hour && minute == other.minute
 
     val time: String get() = "%02d:%02d".format(Locale.ROOT, hour, minute)
 
@@ -81,6 +86,20 @@ object WalkPlanStore {
     fun save(context: Context, plan: WalkPlan) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString(KEY_PLAN, plan.toJson().toString()) }
     }
+
+    /** Último dia em que o lembrete de [jsDay] disparou (null se nunca). */
+    fun lastFired(context: Context, jsDay: Int): LocalDate? =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("fired_$jsDay", null)?.let {
+            try {
+                LocalDate.parse(it)
+            } catch (_: java.time.format.DateTimeParseException) {
+                null
+            }
+        }
+
+    fun markFired(context: Context, jsDay: Int, date: LocalDate) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString("fired_$jsDay", date.toString()) }
+    }
 }
 
 /** Cálculos puros dos lembretes (testados em WalkScheduleTest). */
@@ -94,6 +113,23 @@ object WalkSchedule {
         val sameWeek = after.toLocalDate().with(TemporalAdjusters.nextOrSame(day)).atTime(hour, minute).atZone(after.zone)
         if (sameWeek.isAfter(after)) return sameWeek
         return after.toLocalDate().with(TemporalAdjusters.next(day)).atTime(hour, minute).atZone(after.zone)
+    }
+
+    /**
+     * Por quanto tempo um lembrete que o sistema ainda não entregou (atrasado pelo modo de economia)
+     * continua valendo quando os alarmes são refeitos: abrir o app às 18:03 não descarta o das 18:00.
+     */
+    const val CATCH_UP_MINUTES = 60L
+
+    /**
+     * Disparo ao refazer os alarmes de um plano que não mudou: o horário de hoje que passou há menos
+     * de [CATCH_UP_MINUTES] e ainda não disparou ([lastFired]) vale (no passado, o alarme toca na
+     * hora); senão, o próximo depois de [now].
+     */
+    fun catchUpTrigger(now: ZonedDateTime, jsDay: Int, hour: Int, minute: Int, lastFired: LocalDate?): ZonedDateTime {
+        val recent = nextTrigger(now.minusMinutes(CATCH_UP_MINUTES), jsDay, hour, minute)
+        if (!recent.isAfter(now) && recent.toLocalDate() != lastFired) return recent
+        return nextTrigger(now, jsDay, hour, minute)
     }
 
     /** Se o lembrete deve aparecer, dado o plano e os passos de hoje (null quando não foi possível ler). */

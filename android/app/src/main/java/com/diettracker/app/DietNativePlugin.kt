@@ -46,8 +46,9 @@ class DietNativePlugin : Plugin() {
     override fun load() {
         WalkNotifier.ensureChannel(context)
         // Os alarmes somem se a permissão de alarmes exatos for retirada ou se o app for forçado a parar:
-        // cada abertura do app os recria a partir do plano salvo.
-        WalkReminders.apply(context, WalkPlanStore.load(context))
+        // cada abertura do app os recria a partir do plano salvo (sem perder um lembrete de agora há pouco
+        // que o sistema ainda não entregou).
+        WalkReminders.apply(context, WalkPlanStore.load(context), catchUp = true)
     }
 
     override fun handleOnDestroy() {
@@ -196,8 +197,11 @@ class DietNativePlugin : Plugin() {
             call.reject("Plano inválido: o horário deve estar no formato HH:MM.", "INVALID_PLAN")
             return
         }
+        val previous = WalkPlanStore.load(context)
         WalkPlanStore.save(context, plan)
-        val scheduled = WalkReminders.apply(context, plan)
+        // O app manda o plano a cada abertura e a cada mudança da meta: se os alarmes são os mesmos, um
+        // lembrete de hoje ainda não entregue continua valendo.
+        val scheduled = WalkReminders.apply(context, plan, catchUp = plan.sameAlarms(previous))
         launch(call) {
             call.resolve(
                 JSObject()
