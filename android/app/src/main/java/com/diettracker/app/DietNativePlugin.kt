@@ -87,7 +87,14 @@ class DietNativePlugin : Plugin() {
     fun onHealthPermissionResult(call: PluginCall?, @Suppress("UNUSED_PARAMETER") result: ActivityResult) {
         if (call == null) return
         // O resultado do pedido não diz o que já estava concedido: consulta de novo.
-        launch(call) { call.resolve(statusResult(HealthSteps.status(context).js)) }
+        launch(call) {
+            try {
+                call.resolve(statusResult(HealthSteps.status(context).js))
+            } finally {
+                // startActivityForResult guardou a chamada no bridge; já respondida, ela pode ser liberada.
+                bridge.releaseCall(call)
+            }
+        }
     }
 
     @PluginMethod
