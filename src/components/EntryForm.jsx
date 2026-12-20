@@ -1,9 +1,10 @@
 import { Check, CircleAlert, X } from 'lucide-react';
 import { useState } from 'react';
+import { cx } from '../lib/cx.js';
 import { EXERCISE_DURATIONS, EXERCISE_TYPES, SLEEP_OK, SLEEP_OPTIONS, STUDY_OPTIONS } from '../lib/constants.js';
 import { formatDayMonthLong, formatWeekdayName, relativeDayLabel } from '../lib/dates.js';
 import { EXERCISE_ICONS, HABITS, SLEEP_TONES } from './theme.js';
-import { Card, ChoiceGroup, HabitCard, IconBadge, Spinner, Switch, cx } from './ui.jsx';
+import { Card, ChoiceGroup, HabitCard, IconBadge, Spinner, Switch } from './ui.jsx';
 import WeekStrip from './WeekStrip.jsx';
 
 const fieldsFrom = (entry) => ({

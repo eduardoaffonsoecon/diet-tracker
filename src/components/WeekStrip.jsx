@@ -1,6 +1,6 @@
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
+import { cx } from '../lib/cx.js';
 import { addDays, formatMonth, parseISODate, startOfWeek, todayISO } from '../lib/dates.js';
-import { cx } from './ui.jsx';
 
 const WEEKDAYS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 

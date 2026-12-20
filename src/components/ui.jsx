@@ -1,6 +1,5 @@
 import { LoaderCircle } from 'lucide-react';
-
-export const cx = (...classes) => classes.filter(Boolean).join(' ');
+import { cx } from '../lib/cx.js';
 
 export function Card({ className, children, ...props }) {
   return (

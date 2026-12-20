@@ -1,7 +1,8 @@
 import { Check, NotebookPen, Pencil, Trash2, X } from 'lucide-react';
+import { cx } from '../lib/cx.js';
 import { formatMonth, parseISODate, relativeDayLabel } from '../lib/dates.js';
 import { EXERCISE_ICONS, HABITS, SLEEP_TONES } from './theme.js';
-import { EmptyState, PageTitle, cx } from './ui.jsx';
+import { EmptyState, PageTitle } from './ui.jsx';
 
 function Chip({ className, Icon, children }) {
   return (

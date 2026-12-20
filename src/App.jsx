@@ -4,7 +4,8 @@ import { FIREBASE_DATABASE_URL, USER_ID } from './config.js';
 import EntryForm from './components/EntryForm.jsx';
 import HistoryView from './components/HistoryView.jsx';
 import UpdatePrompt from './components/UpdatePrompt.jsx';
-import { Card, Spinner, cx } from './components/ui.jsx';
+import { Card, Spinner } from './components/ui.jsx';
+import { cx } from './lib/cx.js';
 import { formatFull, todayISO } from './lib/dates.js';
 import { dietStreak } from './lib/stats.js';
 import { createEntryStore } from './lib/storage.js';
@@ -100,20 +101,25 @@ export default function App() {
   // Primeira instalação do service worker: o app passa a abrir também sem internet.
   const notifyOfflineReady = useCallback(() => showToast('Pronto para usar offline'), [showToast]);
 
-  const sync = useCallback(async () => {
-    setStatus('syncing');
-    const result = await store.load();
+  const applyLoad = useCallback((result) => {
     setEntries(result.entries);
     setStatus(result.status);
     setLoaded(true);
   }, []);
 
+  // Envia o que ficou pendente e baixa a versão da nuvem.
+  const sync = useCallback(async () => {
+    setStatus('syncing');
+    applyLoad(await store.load());
+  }, [applyLoad]);
+
   useEffect(() => {
-    sync();
+    // Primeira carga (o estado inicial já é "sincronizando").
+    store.load().then(applyLoad);
     // Quando a conexão volta, envia o que ficou pendente.
     window.addEventListener('online', sync);
     return () => window.removeEventListener('online', sync);
-  }, [sync]);
+  }, [applyLoad, sync]);
 
   const entriesByDate = useMemo(() => new Map(entries.map((e) => [e.date, e])), [entries]);
   const streak = useMemo(() => dietStreak(entries), [entries]);

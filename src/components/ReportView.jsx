@@ -1,12 +1,13 @@
 import { BarChart3, BookOpen, Download, Eye, EyeOff, Flame, Pizza, Timer } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { cx } from '../lib/cx.js';
 import { CHEAT_LIMIT_PER_WEEK, RANGE_OPTIONS, SLEEP_OPTIONS, STUDY_OPTIONS } from '../lib/constants.js';
 import { downloadCSV, entriesToCSV } from '../lib/csv.js';
 import { formatDayMonth, todayISO } from '../lib/dates.js';
 import { dietStreak, filterByRange, summarize, toChartData, weeklyCheats } from '../lib/stats.js';
 import DailyBarChart from './DailyBarChart.jsx';
 import { HABITS, SLEEP_TONES, STUDY_TONES } from './theme.js';
-import { ActivityRings, Card, EmptyState, PageTitle, Segmented, StackedBar, cx } from './ui.jsx';
+import { ActivityRings, Card, EmptyState, PageTitle, Segmented, StackedBar } from './ui.jsx';
 
 const percent = (part, total) => (total ? Math.round((part / total) * 100) : 0);
 const decimal = (n) => n.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
