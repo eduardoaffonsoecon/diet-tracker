@@ -225,8 +225,10 @@ export default function App() {
   );
 
   const applyLoadAll = useCallback(
-    ([entriesResult, settingsResult]) => {
-      setSettings(settingsResult.settings);
+    ([entriesResult]) => {
+      // O estado do store, como nos registros: um ajuste salvo depois que o load dos ajustes
+      // terminou (enquanto o dos registros ainda corria) não pode voltar atrás.
+      setSettings(settingsStore.get());
       setSettingsPending(settingsStore.pendingCount());
       applyLoad(entriesResult);
       reportRejected(entriesResult.rejected);

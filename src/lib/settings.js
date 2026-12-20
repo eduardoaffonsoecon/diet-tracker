@@ -169,10 +169,12 @@ export function createSettingsStore({
         const pushed = await push();
         if (!pushed.synced && !pushed.rejected) return { settings, status: 'offline' };
       }
+      // Versão de cada campo antes do download: um campo alterado durante ele é mais novo que a
+      // resposta, mesmo que o envio já tenha terminado (e o campo não esteja mais pendente).
+      const before = { ...versions };
       try {
         const data = await request(fetchImpl, url, { json: true, timeoutMs });
-        // Um campo alterado durante o download (ainda pendente) é mais novo que ele.
-        applyRemote(data, (key) => dirty.has(key));
+        applyRemote(data, (key) => dirty.has(key) || versions[key] !== before[key]);
         return { settings, status: status() };
       } catch {
         return { settings, status: 'offline' };

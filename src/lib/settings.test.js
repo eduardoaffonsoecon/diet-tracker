@@ -21,12 +21,18 @@ function fakeFirebase(initial = null) {
     online: true,
     delay: 0,
     status: 200,
+    getGate: null, // promessa que segura a resposta do GET (com os dados de quando ele chegou)
     async fetch(url, { method = 'GET', body } = {}) {
       fake.calls.push(`${method} ${url.replace(BASE, '')}`);
       if (body) fake.bodies.push(JSON.parse(body));
       if (!fake.online) throw new TypeError('Failed to fetch');
       if (fake.delay) await new Promise((resolve) => setTimeout(resolve, fake.delay));
       if (fake.status !== 200) return { ok: false, status: fake.status, json: async () => ({ error: 'recusado' }) };
+      if (method === 'GET' && fake.getGate) {
+        const snapshot = structuredClone(fake.value);
+        await fake.getGate;
+        return { ok: true, status: 200, json: async () => snapshot };
+      }
       if (method === 'PUT') fake.value = JSON.parse(body);
       if (method === 'PATCH') fake.value = { ...fake.value, ...JSON.parse(body) };
       return { ok: true, status: 200, json: async () => fake.value };
@@ -265,6 +271,33 @@ test('sem pendências, a versão da nuvem (de outro aparelho) prevalece', async 
   firebase.value = { cheatLimitPerWeek: 1, exerciseDaysPerWeek: 3 };
   const { settings } = await store.load();
   assert.deepEqual(settings, { cheatLimitPerWeek: 1, exerciseDaysPerWeek: 3 });
+});
+
+test('load não desfaz um ajuste salvo enquanto o download corria', async () => {
+  firebase.value = { cheatLimitPerWeek: 2, exerciseDaysPerWeek: 0 };
+  const store = open();
+  await store.load();
+
+  let release;
+  firebase.getGate = new Promise((resolve) => (release = resolve));
+  const loading = store.load(); // GET com a versão antiga (2) a caminho
+  await new Promise((resolve) => setImmediate(resolve));
+  firebase.value = { cheatLimitPerWeek: 2, exerciseDaysPerWeek: 4 }; // outro aparelho
+  const saved = await store.save({ cheatLimitPerWeek: 3 }); // o envio termina antes do GET
+  assert.equal(saved.synced, true);
+  assert.equal(store.pendingCount(), 0);
+
+  release();
+  const { settings } = await loading;
+  firebase.getGate = null;
+  assert.equal(settings.cheatLimitPerWeek, 3);
+  assert.equal(store.get().cheatLimitPerWeek, 3);
+  assert.equal(JSON.parse(storage.getItem(SETTINGS_KEY)).cheatLimitPerWeek, 3);
+  // Os outros campos seguem a resposta; o próximo load traz o resto da nuvem.
+  assert.deepEqual(await store.load(), {
+    settings: { cheatLimitPerWeek: 3, exerciseDaysPerWeek: 4 },
+    status: 'synced',
+  });
 });
 
 test('toques seguidos: um envio por vez e a nuvem termina com o último valor', async () => {
