@@ -202,7 +202,18 @@ function handle(req, res, parts, body) {
     return json(res, node[key]);
   }
   if (req.method === 'PATCH') {
-    node[key] = { ...(node[key] ?? {}), ...JSON.parse(body) };
+    // Como no Firebase: uma chave com '/' ('walkPlan/time') altera só aquele caminho; null apaga.
+    node[key] ??= {};
+    for (const [path, child] of Object.entries(JSON.parse(body))) {
+      const steps = path.split('/');
+      let target = node[key];
+      for (const step of steps.slice(0, -1)) {
+        if (target[step] === null || typeof target[step] !== 'object') target[step] = {};
+        target = target[step];
+      }
+      if (child === null) delete target[steps.at(-1)];
+      else target[steps.at(-1)] = child;
+    }
     return json(res, node[key]);
   }
   if (req.method === 'DELETE') {

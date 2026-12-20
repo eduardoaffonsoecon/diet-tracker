@@ -296,7 +296,7 @@ function DaysRow({ days, today, onChange }) {
 }
 
 // Linha de rodapé do plano: o próximo lembrete ou o que falta para ele existir.
-function NextReminder({ plan, now, skipToday, isNative }) {
+function NextReminder({ plan, now, skipToday, isNative, notifications }) {
   let Icon = BellRing;
   let tone = 'bg-sky-400/6';
   let content;
@@ -308,6 +308,15 @@ function NextReminder({ plan, now, skipToday, isNative }) {
     Icon = TriangleAlert;
     tone = 'bg-orange-400/8';
     content = <span className="text-orange-200">Escolha pelo menos um dia para receber o lembrete</span>;
+  } else if (isNative && (notifications === 'prompt' || notifications === 'denied')) {
+    // O lembrete pode ter sido ligado no site: o celular agenda, mas sem permissão nada aparece.
+    Icon = TriangleAlert;
+    tone = 'bg-orange-400/8';
+    content = (
+      <span className="text-orange-200">
+        O lembrete está ligado, mas as notificações não estão permitidas. Permita em Notificações, logo abaixo.
+      </span>
+    );
   } else {
     const next = nextReminder(plan, now, { skipToday }) ?? nextReminder(plan, now);
     const regular = skipToday && nextReminder(plan, now);
@@ -438,7 +447,7 @@ export default function WalkSettings({ settings, onSettingsChange, notify }) {
             />
           </label>
 
-          <NextReminder plan={plan} now={now} skipToday={skipToday} isNative={isNative} />
+          <NextReminder plan={plan} now={now} skipToday={skipToday} isNative={isNative} notifications={notifications} />
         </Card>
 
         {isNative ? <DeviceStatus /> : <InstallCard />}

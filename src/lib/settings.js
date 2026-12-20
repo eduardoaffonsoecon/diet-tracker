@@ -5,7 +5,9 @@
 // o app abre já com os ajustes certos, mesmo offline.
 //
 // O envio é um PATCH só com os campos alterados neste aparelho: mudar uma meta aqui não desfaz
-// a outra, alterada em outro aparelho. Os campos ainda não confirmados pela nuvem ficam em
+// a outra, alterada em outro aparelho. O plano de caminhada vai parte por parte ('walkPlan/time',
+// 'walkPlan/days'…, a atualização em vários caminhos do Firebase): mudar o horário num aparelho
+// não desfaz os dias escolhidos em outro. Os campos ainda não confirmados pela nuvem ficam em
 // 'diet-settings-pending' (também offline) e são reenviados na próxima sincronização; enquanto
 // estiverem pendentes, o valor local prevalece sobre o da nuvem.
 //
@@ -39,6 +41,15 @@ export const DEFAULT_WALK_PLAN = Object.freeze({
 
 // Todos os ajustes guardados na nuvem: os numéricos e o plano de caminhada.
 export const SETTINGS_KEYS = [...Object.keys(SETTINGS_FIELDS), 'walkPlan'];
+
+// Campos sincronizados um a um: cada ajuste numérico e cada parte do plano de caminhada, pelo
+// caminho dela no Firebase ('walkPlan/time').
+const WALK_PREFIX = 'walkPlan/';
+const WALK_KEYS = Object.keys(DEFAULT_WALK_PLAN).map((key) => WALK_PREFIX + key);
+const FIELD_KEYS = [...Object.keys(SETTINGS_FIELDS), ...WALK_KEYS];
+const isWalkKey = (key) => key.startsWith(WALK_PREFIX);
+const fieldValue = (settings, key) =>
+  isWalkKey(key) ? settings.walkPlan[key.slice(WALK_PREFIX.length)] : settings[key];
 
 const isPlainObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 
@@ -104,7 +115,6 @@ export function createSettingsStore({
   timeoutMs = REQUEST_TIMEOUT_MS,
 }) {
   const url = `${baseUrl}/users/${encodeURIComponent(userId)}/settings.json`;
-  const FIELD_KEYS = SETTINGS_KEYS;
 
   const readCache = () => {
     try {
@@ -129,6 +139,9 @@ export function createSettingsStore({
   const cached = readCache();
   let settings = normalizeSettings(cached);
   let updatedAt = typeof cached?.updatedAt === 'string' ? cached.updatedAt : null;
+  // A nuvem já tem um plano de caminhada? Até ter, ele vai inteiro: um plano só com o horário
+  // seria lido como "nenhum dia escolhido".
+  let walkPlanInCloud = cached?.walkPlanInCloud === true;
   const dirty = readDirty(); // campos alterados aqui que a nuvem ainda não confirmou
   // Sobe a cada alteração local do campo, para saber se o envio levou o valor mais novo.
   const versions = Object.fromEntries(FIELD_KEYS.map((key) => [key, 0]));
@@ -137,7 +150,10 @@ export function createSettingsStore({
 
   const persist = () => {
     try {
-      storage.setItem(SETTINGS_KEY, JSON.stringify({ ...settings, ...(updatedAt && { updatedAt }) }));
+      storage.setItem(
+        SETTINGS_KEY,
+        JSON.stringify({ ...settings, ...(updatedAt && { updatedAt }), ...(walkPlanInCloud && { walkPlanInCloud }) }),
+      );
     } catch {
       // Armazenamento cheio ou bloqueado (modo privado): segue só com a memória.
     }
@@ -167,16 +183,23 @@ export function createSettingsStore({
           fields = [...dirty];
           if (!fields.length) break;
           const sent = Object.fromEntries(fields.map((key) => [key, versions[key]]));
+          const wholePlan = !walkPlanInCloud && fields.some(isWalkKey);
+          const body = {};
+          for (const key of fields) {
+            if (!isWalkKey(key)) body[key] = settings[key];
+            else if (!wholePlan) body[key] = fieldValue(settings, key);
+          }
+          if (wholePlan) body.walkPlan = settings.walkPlan;
+          if (updatedAt) body.updatedAt = updatedAt;
           await request(fetchImpl, url, {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              ...Object.fromEntries(fields.map((key) => [key, settings[key]])),
-              ...(updatedAt && { updatedAt }),
-            }),
+            body: JSON.stringify(body),
             timeoutMs,
           });
           for (const key of fields) if (versions[key] === sent[key]) dirty.delete(key);
+          if (wholePlan) walkPlanInCloud = true;
+          persist();
           persistDirty();
         } while (again);
         return { synced: true };
@@ -199,8 +222,13 @@ export function createSettingsStore({
   const applyRemote = (data, keepLocal) => {
     const remote = normalizeSettings(data);
     const kept = FIELD_KEYS.filter(keepLocal);
-    const next = Object.fromEntries(FIELD_KEYS.map((key) => [key, kept.includes(key) ? settings[key] : remote[key]]));
+    const pick = (key) => fieldValue(kept.includes(key) ? settings : remote, key);
+    const next = normalizeSettings({
+      ...Object.fromEntries(Object.keys(SETTINGS_FIELDS).map((key) => [key, pick(key)])),
+      walkPlan: Object.fromEntries(WALK_KEYS.map((key) => [key.slice(WALK_PREFIX.length), pick(key)])),
+    });
     if (!sameSettings(next, settings)) settings = next;
+    walkPlanInCloud = isPlainObject(data?.walkPlan);
     if (!kept.length) updatedAt = typeof data?.updatedAt === 'string' ? data.updatedAt : null;
     persist();
   };
@@ -230,7 +258,7 @@ export function createSettingsStore({
     // A cópia local muda na hora (antes do primeiro await); o envio acontece em seguida.
     save(patch) {
       const next = normalizeSettings({ ...settings, ...patch });
-      const changed = FIELD_KEYS.filter((key) => !sameValue(next[key], settings[key]));
+      const changed = FIELD_KEYS.filter((key) => !sameValue(fieldValue(next, key), fieldValue(settings, key)));
       if (!changed.length) return Promise.resolve({ settings, synced: !dirty.size });
       settings = next;
       updatedAt = now().toISOString();

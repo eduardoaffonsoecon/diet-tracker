@@ -15,6 +15,23 @@ import {
 const BASE = 'https://fake.firebaseio.test';
 const PATH = '/users/eu/settings.json';
 
+// PATCH como o do Firebase: cada chave substitui um filho, e uma chave com '/' ('walkPlan/time')
+// altera só aquele caminho. null apaga.
+function applyPatch(value, patch) {
+  const next = structuredClone(value ?? {});
+  for (const [path, child] of Object.entries(patch)) {
+    const parts = path.split('/');
+    let node = next;
+    for (const part of parts.slice(0, -1)) {
+      if (node[part] === null || typeof node[part] !== 'object') node[part] = {};
+      node = node[part];
+    }
+    if (child === null) delete node[parts.at(-1)];
+    else node[parts.at(-1)] = child;
+  }
+  return next;
+}
+
 // Firebase falso em memória para um único nó, com interruptor de conexão, atraso opcional e
 // status de erro forçado (`status`).
 function fakeFirebase(initial = null) {
@@ -38,7 +55,7 @@ function fakeFirebase(initial = null) {
         return { ok: true, status: 200, json: async () => snapshot };
       }
       if (method === 'PUT') fake.value = JSON.parse(body);
-      if (method === 'PATCH') fake.value = { ...fake.value, ...JSON.parse(body) };
+      if (method === 'PATCH') fake.value = applyPatch(fake.value, JSON.parse(body));
       return { ok: true, status: 200, json: async () => fake.value };
     },
   };
@@ -442,11 +459,60 @@ test('plano alterado offline fica pendente e vale sobre o da nuvem', async () =>
   await store.load();
   firebase.online = false;
   await store.save({ walkPlan: { ...store.get().walkPlan, enabled: true, days: [] } });
-  assert.deepEqual(JSON.parse(storage.getItem(SETTINGS_PENDING_KEY)), ['walkPlan']);
+  assert.deepEqual(JSON.parse(storage.getItem(SETTINGS_PENDING_KEY)), ['walkPlan/enabled', 'walkPlan/days']);
 
   firebase.value = { walkPlan: { enabled: false, days: [0], time: '09:00', onlyIfBelowGoal: false } };
   firebase.online = true;
   const { settings } = await open().load();
   assert.deepEqual(settings.walkPlan, { enabled: true, days: [], time: '18:00', onlyIfBelowGoal: true });
   assert.deepEqual(firebase.value.walkPlan, { enabled: true, days: [], time: '18:00', onlyIfBelowGoal: true });
+});
+
+test('plano de caminhada já na nuvem: o PATCH leva só as partes alteradas', async () => {
+  const plan = { enabled: true, days: [1, 3, 5], time: '18:00', onlyIfBelowGoal: true };
+  firebase.value = { walkPlan: plan };
+
+  // Dois aparelhos com a mesma versão do plano.
+  const phoneStorage = memoryStorage();
+  const webStorage = memoryStorage();
+  storage = phoneStorage;
+  const phone = open();
+  await phone.load();
+  storage = webStorage;
+  const web = open();
+  await web.load();
+
+  // No site, os dias e o horário mudam.
+  await web.save({ walkPlan: { ...web.get().walkPlan, days: [2, 4], time: '7:00' } });
+  assert.deepEqual(firebase.bodies.at(-1), {
+    'walkPlan/days': [2, 4],
+    'walkPlan/time': '07:00',
+    updatedAt: NOW.toISOString(),
+  });
+
+  // No celular (ainda com a cópia antiga), só "só se eu ainda não bati a meta" muda: os dias e o
+  // horário do site continuam.
+  await phone.save({ walkPlan: { ...phone.get().walkPlan, onlyIfBelowGoal: false } });
+  assert.deepEqual(firebase.bodies.at(-1), { 'walkPlan/onlyIfBelowGoal': false, updatedAt: NOW.toISOString() });
+  assert.deepEqual(firebase.value.walkPlan, { enabled: true, days: [2, 4], time: '07:00', onlyIfBelowGoal: false });
+
+  // Na próxima carga, o celular junta as duas alterações.
+  const { settings } = await phone.load();
+  assert.deepEqual(settings.walkPlan, { enabled: true, days: [2, 4], time: '07:00', onlyIfBelowGoal: false });
+  assert.equal(JSON.parse(phoneStorage.getItem(SETTINGS_KEY)).walkPlanInCloud, true);
+});
+
+test('parte do plano pendente vale sobre a nuvem; as outras partes vêm da nuvem', async () => {
+  firebase.value = { walkPlan: { enabled: false, days: [1], time: '18:00', onlyIfBelowGoal: true } };
+  const store = open();
+  await store.load();
+  firebase.online = false;
+  await store.save({ walkPlan: { ...store.get().walkPlan, enabled: true } });
+
+  // Outro aparelho muda o horário enquanto este está offline.
+  firebase.value = { walkPlan: { ...firebase.value.walkPlan, time: '06:30' } };
+  firebase.online = true;
+  const { settings } = await open().load();
+  assert.deepEqual(settings.walkPlan, { enabled: true, days: [1], time: '06:30', onlyIfBelowGoal: true });
+  assert.deepEqual(firebase.value.walkPlan, { enabled: true, days: [1], time: '06:30', onlyIfBelowGoal: true });
 });

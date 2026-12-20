@@ -378,4 +378,41 @@ test.describe('no app Android (simulado)', () => {
     await expect(section.getByRole('button', { name: 'Abrir os ajustes de notificação' })).toBeVisible();
     expect((await mock.settings())?.walkPlan).toBeUndefined();
   });
+
+  test('lembrete ligado no site, sem notificações permitidas no celular: aviso no lugar do próximo lembrete', async ({
+    page,
+  }) => {
+    await fetch(`${MOCK}/users/teste/settings.json`, {
+      method: 'PUT',
+      body: JSON.stringify({ walkPlan: { enabled: true, days: [1, 3, 5], time: '18:00', onlyIfBelowGoal: true } }),
+    });
+    await fakeAndroid(page, { health: 'granted', notifications: 'prompt' });
+    await openApp(page);
+    const section = await openSettings(page);
+    await expect(section.getByRole('switch', { name: 'Lembrete de caminhada' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    await expect(section.locator('[data-next-reminder]')).toContainText('as notificações não estão permitidas');
+    await expect.poll(async () => (await nativeState(page)).plans.at(-1)?.enabled).toBe(true);
+  });
+
+  test('ao voltar para o app, o plano alterado em outro aparelho chega aos lembretes', async ({ page }) => {
+    await fetch(`${MOCK}/users/teste/settings.json`, {
+      method: 'PUT',
+      body: JSON.stringify({ walkPlan: { enabled: true, days: [1, 3, 5], time: '18:00', onlyIfBelowGoal: true } }),
+    });
+    await fakeAndroid(page, { health: 'granted', notifications: 'granted' });
+    await openApp(page);
+    await expect.poll(async () => (await nativeState(page)).plans.at(-1)?.time).toBe('18:00');
+
+    // No site: só o horário muda (PATCH de um caminho, como o app faz).
+    await fetch(`${MOCK}/users/teste/settings.json`, {
+      method: 'PATCH',
+      body: JSON.stringify({ 'walkPlan/time': '07:00' }),
+    });
+    await page.evaluate(() => window.__native.resume());
+    await expect.poll(async () => (await nativeState(page)).plans.at(-1)?.time).toBe('07:00');
+    expect((await nativeState(page)).plans.at(-1).days).toEqual([1, 3, 5]);
+  });
 });

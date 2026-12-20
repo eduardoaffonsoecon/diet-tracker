@@ -503,6 +503,10 @@ export default function App() {
     return () => window.removeEventListener('online', sync);
   }, [applyLoadAll, sync]);
 
+  // Ao voltar para o app (ou para a aba), baixa de novo os registros e os ajustes: o plano de
+  // caminhada pode ter mudado em outro aparelho, e os lembretes do celular seguem o da nuvem.
+  useEffect(() => native.onAppResume(() => loadAll().then(applyLoadAll)), [applyLoadAll]);
+
   // Cabeçalho transparente no topo; ao rolar, ganha fundo e borda.
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
