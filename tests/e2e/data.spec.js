@@ -147,3 +147,30 @@ test('importa um backup com dois registros no mesmo dia: fica o mais recente', a
   const imported = Object.values(await mock.entries()).filter((e) => e.date === date);
   expect(imported).toEqual([newer]);
 });
+
+test('o CSV exportado protege o texto livre que a planilha leria como fórmula', async ({ page }) => {
+  const entries = await mock.entries();
+  const last = byDate(entries).at(-1);
+  Object.assign(last, {
+    cheatMeal: true,
+    cheatMealDesc: '=HYPERLINK("http://exemplo.test","clique")',
+    note: '+55 11 99999-9999 (nutri)',
+    weight: 81.5,
+    exerciseMinutes: 40,
+  });
+  await putEntries(entries);
+
+  await openApp(page);
+  await page.getByRole('button', { name: 'Relatório', exact: true }).click();
+  await page.getByRole('button', { name: '7d', exact: true }).click();
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Baixar CSV' }).click(),
+  ]);
+  const csv = await readFile(await download.path(), 'utf8');
+  const row = csv.split('\n').find((line) => line.startsWith(`"${last.date}"`));
+  expect(row).toContain(`"'=HYPERLINK(""http://exemplo.test"",""clique"")"`);
+  expect(row).toContain(`"81,5","'+55 11 99999-9999 (nutri)"`);
+  expect(row).toContain(`"40",`); // números seguem sem apóstrofo
+  expect(csv).not.toMatch(/(^|,)"[=+\-@]/m);
+});

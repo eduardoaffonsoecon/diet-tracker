@@ -6,6 +6,15 @@ HEADERS.push('Peso (kg)', 'Anotação');
 
 const yesNo = (value) => (value ? 'Sim' : 'Não');
 
+// Texto livre que começa com = + - @ (ou tab/CR) vira fórmula no Excel e no Google Planilhas:
+// "=HYPERLINK(...)" numa anotação seria executado ao abrir o arquivo. O apóstrofo no início faz a
+// planilha tratar o valor como texto. Só para texto: números (peso, minutos) não passam por aqui.
+const FORMULA_START = /^[=+\-@\t\r]/;
+export const neutralizeFormula = (value) => {
+  const text = typeof value === 'string' ? value : '';
+  return FORMULA_START.test(text) ? `'${text}` : text;
+};
+
 // Aspas dentro do texto são duplicadas, como manda o formato CSV.
 // Como todo campo vai entre aspas, vírgulas e quebras de linha (comuns nas anotações) ficam no campo.
 const quote = (value) => `"${String(value ?? '').replace(/"/g, '""')}"`;
@@ -14,15 +23,15 @@ export function entriesToCSV(entries) {
   const rows = entries.map((e) => [
     e.date,
     yesNo(e.diet),
-    e.exercise || '',
+    neutralizeFormula(e.exercise),
     e.exerciseMinutes || 0,
-    e.sleepCategory || '',
+    neutralizeFormula(e.sleepCategory),
     yesNo(e.studied),
-    e.studyHours || '',
+    neutralizeFormula(e.studyHours),
     yesNo(e.cheatMeal),
-    e.cheatMealDesc || '',
+    neutralizeFormula(e.cheatMealDesc),
     hasWeight(e) ? formatWeight(e.weight) : '',
-    e.note || '',
+    neutralizeFormula(e.note),
   ]);
   return [HEADERS, ...rows].map((row) => row.map(quote).join(',')).join('\n');
 }
