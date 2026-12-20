@@ -26,7 +26,7 @@ Aplicação web _mobile-first_ para registrar hábitos diários — dieta, ativi
 
 ## Funcionalidades
 
-A navegação fica na parte de baixo da tela, com três abas.
+A navegação fica na parte de baixo da tela, com três abas. A engrenagem no topo abre os **Ajustes**.
 
 ### ➕ Registrar
 
@@ -47,7 +47,7 @@ A navegação fica na parte de baixo da tela, com três abas.
 
 ### 📋 Histórico
 
-Registros do mais recente para o mais antigo, agrupados por mês, com etiquetas coloridas por hábito. Tocar em um registro abre o dia para edição; a lixeira exclui o registro (com confirmação).
+Registros do mais recente para o mais antigo, agrupados por mês, com etiquetas coloridas por hábito. Tocar em um registro abre o dia para edição; a lixeira exclui o registro na hora e mostra um aviso com **Desfazer** por cerca de 6 segundos, que restaura o registro exatamente como era (também offline).
 
 ### 📊 Relatório
 
@@ -56,8 +56,17 @@ Registros do mais recente para o mais antigo, agrupados por mês, com etiquetas 
 - **Números principais:** sequência de dias na dieta, média de exercício, média de estudo e refeições livres por semana.
 - **Distribuições** de sono e de estudo por faixa.
 - **Gráficos por dia** de sono e de exercício, com cores por categoria e rolagem horizontal.
-- **Refeições livres por semana:** últimas 6 semanas, com destaque quando o limite de 2 é ultrapassado.
+- **Refeições livres por semana:** últimas 6 semanas, com destaque quando o limite (2 por padrão, ajustável) é ultrapassado.
 - **Exportação CSV**, com prévia dos 5 últimos registros.
+
+### ⚙️ Ajustes
+
+Tela própria, aberta pela engrenagem do cabeçalho (com botão de voltar).
+
+- **Metas:** refeições livres por semana (0 a 7, padrão 2), usada no relatório, e dias de exercício por semana (0 a 7, padrão sem meta). Com uma meta de exercício, a faixa da semana mostra o progresso da semana. As metas ficam no Firebase, valem em todos os aparelhos e também funcionam offline.
+- **Preferências:** vibração ao tocar (ligada por padrão), ao salvar, excluir e alternar opções. Vale só para o aparelho e só funciona em navegadores com suporte (Android).
+- **Dados:** exportar backup em JSON (registros e metas), importar backup e exportar CSV de todo o histórico. A importação valida o arquivo, mostra uma prévia (novos, que vão substituir e iguais), pede confirmação e grava registro a registro, **sem nunca excluir** o que não está no arquivo. Como há um registro por dia, um registro do backup substitui o do mesmo dia.
+- **Sobre:** estado da sincronização, alterações pendentes, ID de usuário e versão do app.
 
 ### Outros detalhes
 
@@ -105,15 +114,23 @@ diet-tracker/
     │   ├── ReportView.jsx     # Aba Relatório (carregada sob demanda)
     │   ├── DailyBarChart.jsx  # Gráfico de barras por dia
     │   ├── UpdatePrompt.jsx   # Registro do service worker e aviso de nova versão
+    │   ├── SettingsView.jsx   # Tela de Ajustes (carregada sob demanda)
+    │   ├── ConfirmDialog.jsx  # Diálogo de confirmação acessível do app
+    │   ├── Stepper.jsx        # Seletor numérico −/+
+    │   ├── WeekGoals.jsx      # Progresso da meta de exercício na faixa da semana
+    │   ├── settings-context.js # Ajustes disponíveis para os componentes (useSettings)
     │   ├── ui.jsx             # Componentes visuais reutilizáveis (cartões, botões, anéis…)
     │   └── theme.js           # Cores e ícones de cada hábito
     └── lib/                   # Lógica sem interface, coberta por testes (*.test.js)
         ├── storage.js         # Firebase + cópia local + fila de envios pendentes
+        ├── settings.js        # Ajustes: padrões, validação, Firebase + cópia local + reenvio
+        ├── backup.js          # Backup em JSON: exportação, validação e plano de mesclagem
+        ├── haptics.js         # Vibração ao tocar (preferência do aparelho)
         ├── stats.js           # Filtros por período, médias, semanas, sequência, dados dos gráficos
         ├── dates.js           # Datas locais (AAAA-MM-DD)
         ├── csv.js             # Geração e download do CSV
         ├── cx.js              # Junta classes CSS
-        └── constants.js       # Opções dos campos e limite de refeições livres
+        └── constants.js       # Opções dos campos e limite padrão de refeições livres
 ```
 
 ## Como executar
@@ -148,7 +165,7 @@ VITE_FIREBASE_DATABASE_URL=https://<seu-projeto>-default-rtdb.firebaseio.com
 VITE_USER_ID=<seu-id>
 ```
 
-Quem usar o mesmo `USER_ID` (por exemplo, o(a) nutricionista) verá os mesmos dados. Os registros ficam em `/users/{USER_ID}/entries/{id}`.
+Quem usar o mesmo `USER_ID` (por exemplo, o(a) nutricionista) verá os mesmos dados. Os registros ficam em `/users/{USER_ID}/entries/{id}` e os ajustes, em `/users/{USER_ID}/settings`.
 
 As variáveis de ambiente facilitam trocar de banco, mas não escondem os valores: eles continuam visíveis no código publicado.
 
@@ -160,6 +177,7 @@ As variáveis de ambiente facilitam trocar de banco, mas não escondem os valore
 - Cada registro é gravado ou excluído **individualmente** (`PUT`/`DELETE` em `/entries/{id}.json`). Assim, um aparelho com dados antigos não apaga registros criados em outro.
 - Se a gravação falhar por falta de conexão, a alteração vai para uma **fila no `localStorage`** e o indicador mostra "Pendente". A fila é reenviada quando a internet volta, quando o app é reaberto ou quando você toca no indicador.
 - Sem conexão, o app mostra a última cópia salva no aparelho.
+- Os ajustes seguem a mesma ideia: cópia no `localStorage` (`diet-settings`) e, sem conexão, a alteração fica pendente e é reenviada na próxima sincronização.
 - O próprio app (HTML, JS, CSS, fonte) fica no cache do _service worker_, então ele também abre sem internet. As requisições ao Firebase nunca passam por esse cache.
 
 ## Modelo de dados
@@ -204,7 +222,7 @@ Exemplo de registro:
 - **Dia com exercício:** `exerciseMinutes > 0`. A média de exercício considera só esses dias.
 - **Sono adequado:** faixa `6-8h` ou `>8h`.
 - **Média de estudo:** faixas convertidas em horas aproximadas (`<2h` → 1, `2-4h` → 3, `>4h` → 5), considerando só os dias com estudo.
-- **Semanas:** começam no domingo. Uma semana fica dentro do limite quando tem **no máximo 2** refeições livres. Só entram na conta as semanas com algum registro.
+- **Semanas:** começam no domingo. Uma semana fica dentro do limite quando tem **no máximo o limite definido em Ajustes** (2 por padrão) de refeições livres. Só entram na conta as semanas com algum registro.
 - **Sequência na dieta:** dias seguidos com dieta cumprida até hoje. Se hoje ainda não foi registrado, conta a partir de ontem; um dia sem registro interrompe a sequência.
 
 ## Exportação CSV
@@ -237,11 +255,12 @@ O `vercel.json` define cabeçalhos de segurança para todas as rotas, cache long
 - [x] PWA com _service worker_: o app abre offline e avisa quando há versão nova.
 - [x] Fonte servida pelo próprio app, sem requisições a terceiros.
 - [x] ESLint, Prettier, testes de ponta a ponta e CI no GitHub Actions.
+- [x] Ajustes com metas configuráveis, backup em JSON (exportar e importar) e desfazer exclusão.
 
 ### A fazer
 
 - [ ] **Proteger o banco.** Adotar o Firebase Authentication (login com Google, por exemplo) e restringir as regras para que cada usuário acesse só `users/$uid`, com acesso somente de leitura para o(a) nutricionista. Exige mudanças no console do Firebase.
-- [ ] Visão somente leitura para o(a) nutricionista e metas configuráveis (limite de refeições livres, sono mínimo etc.).
+- [ ] Visão somente leitura para o(a) nutricionista e mais metas configuráveis (sono mínimo etc.).
 
 ## Licença
 
