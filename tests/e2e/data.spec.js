@@ -238,3 +238,35 @@ test('exercício com minutos e sem tipo aparece em todo lugar e salvar não perd
   await expect(page.getByRole('status').filter({ hasText: 'Registro atualizado' })).toBeVisible();
   expect((await mock.entries())[yesterday.id]).toMatchObject({ diet: false, exerciseMinutes: 45, exercise: null });
 });
+
+test('importar não move um registro para outro dia quando o id do arquivo é de outro dia', async ({ page }) => {
+  await openApp(page);
+  const before = await mock.entries();
+  const sorted = byDate(before);
+  const yesterday = sorted.at(-1);
+  const date = `${Number(sorted[0].date.slice(0, 4)) - 1}${sorted[0].date.slice(4)}`; // dia sem registro
+  // No arquivo, o id do registro de ontem aparece num dia antigo.
+  const fromFile = { ...yesterday, date, diet: !yesterday.diet, updatedAt: `${date}T21:00:00.000Z` };
+  const backup = { app: 'diet-tracker', version: 1, entries: [fromFile] };
+
+  await page.getByRole('button', { name: 'Ajustes' }).click();
+  await page.getByLabel(/^Importar backup/).setInputFiles({
+    name: 'ids-trocados.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(backup)),
+  });
+  const dialog = page.getByRole('dialog', { name: 'Importar backup' });
+  await expect(dialog).toHaveAccessibleDescription(/^1 registro no arquivo: 1 novo,/);
+  const start = (await mock.log()).length;
+  await dialog.getByRole('button', { name: 'Importar' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('status').filter({ hasText: 'Backup importado' })).toBeVisible();
+
+  const after = await mock.entries();
+  expect(after[yesterday.id]).toEqual(yesterday); // ontem continua igual, no mesmo dia
+  expect(after[date]).toEqual({ ...fromFile, id: date }); // o novo dia usa a data como id
+  expect(Object.keys(after)).toHaveLength(Object.keys(before).length + 1);
+  expect((await mock.log()).slice(start).filter((line) => !line.startsWith('GET'))).toEqual([
+    `PUT /users/teste/entries/${date}.json`,
+  ]);
+});

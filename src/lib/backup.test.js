@@ -212,6 +212,75 @@ test('planImport separa novos, substituições e iguais, sem nunca excluir', () 
   assert.ok(!plan.writes.some((e) => e.date === '2026-01-04'));
 });
 
+test('planImport: id do arquivo que aqui é de outro dia não move aquele registro', () => {
+  const local = entry('2026-01-01', { id: 'x' });
+  // No arquivo, o id "x" está em 05/01 (dia sem registro aqui).
+  const plan = planImport([entry('2026-01-05', { id: 'x', diet: false })], [local]);
+  assert.deepEqual(plan.replaced, []);
+  assert.deepEqual(
+    plan.added.map((e) => [e.date, e.id, e.diet]),
+    [['2026-01-05', '2026-01-05', false]], // id determinístico da data do arquivo
+  );
+  assert.ok(!plan.writes.some((e) => e.id === 'x'));
+});
+
+test('planImport: id de outro dia, mas o dia do arquivo já tem registro aqui', () => {
+  const current = [entry('2026-01-01', { id: 'x' }), entry('2026-01-05', { id: 'y' })];
+  const plan = planImport([entry('2026-01-05', { id: 'x', studied: true, studyHours: '<2h' })], current);
+  assert.deepEqual(plan.added, []);
+  // Substitui o registro de 05/01 (com o id dele); o de 01/01 fica como está.
+  assert.deepEqual(
+    plan.writes.map((e) => [e.date, e.id, e.studied]),
+    [['2026-01-05', 'y', true]],
+  );
+});
+
+test('planImport: no máximo uma gravação por registro e nunca dois no mesmo dia', () => {
+  const current = [
+    entry('2026-01-01', { id: 'a' }),
+    entry('2026-01-02', { id: 'b-velho', updatedAt: '2026-01-02T08:00:00.000Z' }),
+    entry('2026-01-02', { id: 'b', updatedAt: '2026-01-02T22:00:00.000Z' }), // cópia mais recente
+    entry('2026-01-04', { id: '2026-01-03' }), // id com a data de outro dia (dados antigos)
+  ];
+  const incoming = [
+    entry('2026-01-02', { id: 'a', diet: false }),
+    entry('2026-01-03', { id: 'b' }),
+    entry('2026-01-01', { id: 'b-velho', cheatMeal: true }),
+  ];
+  const plan = planImport(incoming, current);
+  assert.deepEqual(
+    plan.writes.map((e) => [e.date, e.id]),
+    [
+      ['2026-01-03', '2026-01-03-2'], // "b" é de 02/01 e "2026-01-03" também já existe
+      ['2026-01-01', 'a'],
+      ['2026-01-02', 'b'],
+    ],
+  );
+  const ids = plan.writes.map((e) => e.id);
+  assert.equal(new Set(ids).size, ids.length);
+  const dates = plan.writes.map((e) => e.date);
+  assert.equal(new Set(dates).size, dates.length);
+  // Cada id gravado que já existe continua no mesmo dia.
+  for (const write of plan.writes) {
+    const local = current.find((e) => e.id === write.id);
+    if (local) assert.equal(local.date, write.date);
+  }
+});
+
+test('planImport: dois registros do arquivo no mesmo dia viram uma gravação só (o mais recente)', () => {
+  const plan = planImport(
+    [
+      entry('2026-01-05', { id: 'velho', updatedAt: '2026-01-05T08:00:00.000Z' }),
+      entry('2026-01-05', { id: 'novo', updatedAt: '2026-01-05T21:00:00.000Z' }),
+    ],
+    [],
+  );
+  assert.deepEqual(
+    plan.writes.map((e) => e.id),
+    ['novo'],
+  );
+});
+
 test('planImport de um backup vazio não grava nada', () => {
   const plan = planImport([], [entry('2026-01-01')]);
   assert.deepEqual(plan, { total: 0, added: [], replaced: [], same: [], writes: [] });

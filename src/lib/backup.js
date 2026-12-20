@@ -163,23 +163,34 @@ export const sameEntry = (a, b) => comparable(a) === comparable(b);
 
 // Plano de importação: o que é novo, o que substitui um registro existente e o que já é igual.
 // `writes` é tudo o que precisa ser gravado; nada é excluído.
+//
+// O dia manda, não o id: um registro do arquivo substitui o registro local da mesma data (que
+// mantém o seu id), e um id do arquivo que aqui já pertence a outro dia nunca move aquele
+// registro. Nesse caso o registro novo ganha o id determinístico da própria data. Resultado: no
+// máximo uma gravação por registro existente e nunca dois registros no mesmo dia.
 export function planImport(incoming, current) {
-  const byId = new Map(current.map((e) => [e.id, e]));
-  const byDate = new Map();
-  for (const e of current) if (!byDate.has(e.date)) byDate.set(e.date, e);
+  const byDate = new Map(dedupeByDate(current).map((e) => [e.date, e]));
+  const taken = new Set(current.map((e) => e.id));
+  const freeId = (date) => {
+    let id = date;
+    for (let n = 2; taken.has(id); n++) id = `${date}-${n}`;
+    return id;
+  };
 
   const added = [];
   const replaced = [];
   const same = [];
-  for (const entry of incoming) {
-    const existing = byId.get(entry.id) ?? byDate.get(entry.date);
-    if (!existing) {
-      added.push(entry);
+  for (const entry of dedupeByDate(incoming)) {
+    const existing = byDate.get(entry.date);
+    if (existing) {
+      const next = existing.id === entry.id ? entry : { ...entry, id: existing.id };
+      if (sameEntry(next, existing)) same.push(next);
+      else replaced.push(next);
       continue;
     }
-    const next = existing.id === entry.id ? entry : { ...entry, id: existing.id };
-    if (sameEntry(next, existing)) same.push(next);
-    else replaced.push(next);
+    const id = taken.has(entry.id) ? freeId(entry.date) : entry.id;
+    taken.add(id);
+    added.push(id === entry.id ? entry : { ...entry, id });
   }
   return { total: incoming.length, added, replaced, same, writes: [...added, ...replaced] };
 }
