@@ -6,6 +6,7 @@ import { downloadCSV, entriesToCSV } from '../lib/csv.js';
 import { formatDayMonth, todayISO } from '../lib/dates.js';
 import { dietStreak, filterByRange, summarize, toChartData, weeklyCheats } from '../lib/stats.js';
 import DailyBarChart from './DailyBarChart.jsx';
+import InsightsCard from './InsightsCard.jsx';
 import { HABITS, SLEEP_TONES, STUDY_TONES } from './theme.js';
 import { ActivityRings, Card, EmptyState, PageTitle, Segmented, StackedBar } from './ui.jsx';
 
@@ -137,6 +138,8 @@ export default function ReportView({ entries, userId }) {
               </ul>
             </div>
           </Card>
+
+          <InsightsCard entries={filtered} allEntries={entries} />
 
           {/* Números principais */}
           <div className="grid grid-cols-2 gap-3">
