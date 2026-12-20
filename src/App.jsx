@@ -10,6 +10,7 @@ import {
   Leaf,
   PlusCircle,
   Settings,
+  TriangleAlert,
   Undo2,
 } from 'lucide-react';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -20,7 +21,7 @@ import UpdatePrompt from './components/UpdatePrompt.jsx';
 import { SettingsContext } from './components/settings-context.js';
 import { Card, Spinner } from './components/ui.jsx';
 import { cx } from './lib/cx.js';
-import { parseISODate, todayISO } from './lib/dates.js';
+import { formatDayMonth, parseISODate, todayISO } from './lib/dates.js';
 import { tap, tapOnToggle } from './lib/haptics.js';
 import { createSettingsStore } from './lib/settings.js';
 import { dietStreak } from './lib/stats.js';
@@ -34,6 +35,7 @@ const store = createEntryStore({ baseUrl: FIREBASE_DATABASE_URL, userId: USER_ID
 const settingsStore = createSettingsStore({ baseUrl: FIREBASE_DATABASE_URL, userId: USER_ID });
 
 const UNDO_TOAST_MS = 6000;
+const ERROR_TOAST_MS = 8000;
 
 // "12 de out." (com o ano quando não é o corrente)
 const shortDate = (iso) =>
@@ -44,6 +46,17 @@ const shortDate = (iso) =>
   });
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+// Gravação recusada pelo servidor (4xx): reenviar daria o mesmo erro, então a alteração sai da
+// fila e a pessoa fica sabendo. Ex.: "Não foi possível salvar o registro de 12/10: …".
+function rejectionMessage(rejected) {
+  if (rejected.length > 1) return `Não foi possível gravar ${rejected.length} alterações: o servidor recusou os dados`;
+  const [{ type, date }] = rejected;
+  const day = date ? ` de ${formatDayMonth(date)}` : '';
+  return type === 'delete'
+    ? `Não foi possível excluir o registro${day}: o servidor recusou a exclusão`
+    : `Não foi possível salvar o registro${day}: o servidor recusou os dados`;
+}
 
 // Registros e ajustes, em paralelo.
 const loadAll = () => Promise.all([store.load(), settingsStore.load()]);
@@ -84,8 +97,14 @@ function SyncButton({ status, pending, onClick, disabled }) {
   );
 }
 
+const TOAST_TONES = {
+  success: { Icon: CircleCheck, className: 'border-emerald-400/30 bg-zinc-900/95 text-emerald-200' },
+  warning: { Icon: CircleAlert, className: 'border-amber-400/30 bg-zinc-900/95 text-amber-200' },
+  error: { Icon: TriangleAlert, className: 'border-rose-400/30 bg-zinc-900/95 text-rose-200' },
+};
+
 // Aviso flutuante. Com `action`, ganha um botão (ex.: "Desfazer") e fica parado enquanto
-// o ponteiro ou o foco estiverem nele.
+// o ponteiro ou o foco estiverem nele. Erros são anunciados na hora (role="alert").
 function Toast({ toast, onAction, onPause, onResume }) {
   const actionRef = useRef(null);
   const focusAction = Boolean(toast?.focusAction);
@@ -95,11 +114,11 @@ function Toast({ toast, onAction, onPause, onResume }) {
   }, [toast?.id, focusAction]);
 
   if (!toast) return null;
-  const Icon = toast.tone === 'warning' ? CircleAlert : CircleCheck;
+  const { Icon, className } = TOAST_TONES[toast.tone] ?? TOAST_TONES.success;
   return (
     <div
       key={toast.id}
-      role="status"
+      role={toast.tone === 'error' ? 'alert' : 'status'}
       onPointerEnter={onPause}
       onPointerLeave={onResume}
       onFocus={onPause}
@@ -107,9 +126,7 @@ function Toast({ toast, onAction, onPause, onResume }) {
       className={cx(
         'flex max-w-sm items-center gap-2 rounded-2xl border px-4 py-3 text-sm font-semibold shadow-2xl backdrop-blur-xl motion-safe:animate-toast-in',
         toast.action && 'pointer-events-auto w-full py-1.5 pr-1.5',
-        toast.tone === 'warning'
-          ? 'border-amber-400/30 bg-zinc-900/95 text-amber-200'
-          : 'border-emerald-400/30 bg-zinc-900/95 text-emerald-200',
+        className,
       )}
     >
       <Icon size={18} className="shrink-0" aria-hidden />
@@ -172,7 +189,7 @@ export default function App() {
     (text, tone = 'success', options = {}) => {
       const id = ++toastSeq.current;
       setToast({ id, text, tone, ...options });
-      hideToastIn(options.duration ?? (options.action ? UNDO_TOAST_MS : 3200));
+      hideToastIn(options.duration ?? (options.action ? UNDO_TOAST_MS : tone === 'error' ? ERROR_TOAST_MS : 3200));
       return id;
     },
     [hideToastIn],
@@ -197,13 +214,24 @@ export default function App() {
     setLoaded(true);
   }, []);
 
+  // Avisa das gravações recusadas pelo servidor. Devolve true se havia alguma.
+  const reportRejected = useCallback(
+    (rejected) => {
+      if (!rejected?.length) return false;
+      showToast(rejectionMessage(rejected), 'error');
+      return true;
+    },
+    [showToast],
+  );
+
   const applyLoadAll = useCallback(
     ([entriesResult, settingsResult]) => {
       setSettings(settingsResult.settings);
       setSettingsPending(settingsStore.pendingCount());
       applyLoad(entriesResult);
+      reportRejected(entriesResult.rejected);
     },
-    [applyLoad],
+    [applyLoad, reportRejected],
   );
 
   // Envia o que ficou pendente e baixa a versão da nuvem.
@@ -240,7 +268,9 @@ export default function App() {
     setEntries(result.entries);
     setStatus(result.status);
     setSaving(false);
-    if (result.synced) showToast(existing ? 'Registro atualizado' : 'Registro salvo');
+    // Recusado: a tela volta a mostrar o que está na nuvem.
+    if (reportRejected(result.rejected)) sync();
+    else if (result.synced) showToast(existing ? 'Registro atualizado' : 'Registro salvo');
     else showToast('Sem conexão: salvo no aparelho, envio quando a internet voltar', 'warning');
   };
 
@@ -257,7 +287,8 @@ export default function App() {
     // DELETE do mesmo registro terminar, então ele nunca chega ao Firebase antes da exclusão.
     const result = await store.save(entry);
     setStatus(result.status);
-    if (result.synced) showToast('Registro restaurado');
+    if (reportRejected(result.rejected)) sync();
+    else if (result.synced) showToast('Registro restaurado');
     else showToast('Sem conexão: restaurado no aparelho, envio quando a internet voltar', 'warning');
   };
 
@@ -283,7 +314,8 @@ export default function App() {
     });
     removal.then((result) => {
       setStatus(result.status);
-      if (!result.synced)
+      if (reportRejected(result.rejected)) sync();
+      else if (!result.synced)
         updateToast(toastId, { tone: 'warning', detail: 'Sem conexão: envio quando a internet voltar' });
     });
   };
@@ -300,7 +332,7 @@ export default function App() {
   // Tudo entra na fila antes do primeiro envio, então uma recarga no meio não perde nada.
   const importBackup = async ({ entries: incoming, settings: imported, added, replaced }, onProgress) => {
     const result = await store.saveMany(incoming, onProgress);
-    const { unsynced } = result;
+    const { unsynced, rejected } = result;
     if (incoming.length) {
       setEntries(result.entries);
       setStatus(result.status);
@@ -308,7 +340,13 @@ export default function App() {
     if (imported) await changeSettings(imported);
     else tap();
 
-    if (unsynced) {
+    if (rejected.length) {
+      showToast(
+        `Backup importado em parte: ${plural(rejected.length, 'registro recusado', 'registros recusados')} pelo servidor`,
+        'error',
+      );
+      sync(); // a tela volta a mostrar o que está na nuvem
+    } else if (unsynced) {
       showToast(
         `Backup importado no aparelho: ${plural(unsynced, 'envio pendente', 'envios pendentes')} até a internet voltar`,
         'warning',

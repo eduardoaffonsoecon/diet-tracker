@@ -14,6 +14,13 @@ export class HttpError extends Error {
   }
 }
 
+// Vale reenviar? Falha de rede, tempo esgotado e erro do servidor (5xx), sim. Um 4xx (dados ou
+// caminho recusados, permissão negada) se repetiria igual a cada tentativa; 408 e 429 são exceções,
+// porque o servidor só pediu para esperar.
+const RETRY_STATUS = new Set([408, 425, 429]);
+export const isRetryable = (error) =>
+  !(error instanceof HttpError) || error.status >= 500 || RETRY_STATUS.has(error.status);
+
 // AbortSignal.timeout() quando existe (navegadores atuais e Node); senão, AbortController + setTimeout.
 export function timeoutSignal(ms) {
   if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {

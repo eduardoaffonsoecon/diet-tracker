@@ -3,6 +3,10 @@ import { expect, mock, openApp, test } from './fixtures.js';
 // Sincronização: fila de envios, recargas no meio do caminho e respostas do servidor.
 
 const writes = async () => (await mock.log()).filter((line) => !line.startsWith('GET'));
+const byDate = (entries) => Object.values(entries).sort((a, b) => a.date.localeCompare(b.date));
+const dayMonth = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+const fullDate = (iso) => `${dayMonth(iso)}/${iso.slice(0, 4)}`;
+const pendingQueue = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('diet-pending') ?? '{}'));
 
 async function todayIn(page) {
   return page.evaluate(() => {
@@ -34,4 +38,56 @@ test('recarregar com o envio em andamento não perde a alteração', async ({ pa
   await expect(page.getByRole('button', { name: /^Sincronizado/ })).toBeVisible();
   expect(Object.values(await mock.entries()).find((e) => e.date === today)).toMatchObject({ diet: false });
   expect(await page.evaluate(() => localStorage.getItem('diet-pending'))).toBe('{}');
+});
+
+test('o servidor recusa a gravação: aviso de erro e nada fica preso na fila', async ({ page }) => {
+  await openApp(page);
+  const today = await todayIn(page);
+  await mock.reject(400, `/entries/${today}`);
+
+  await page.getByRole('button', { name: 'Escapei', exact: true }).click();
+  await page.getByRole('button', { name: 'Salvar registro' }).click();
+  await expect(page.getByRole('alert')).toHaveText(
+    `Não foi possível salvar o registro de ${dayMonth(today)}: o servidor recusou os dados`,
+  );
+  // A tela volta a mostrar o que está na nuvem, e a fila não guarda o envio recusado.
+  await expect(page.getByRole('button', { name: /^Sincronizado/ })).toBeVisible();
+  await expect(page.locator('form').getByText('Novo registro')).toBeVisible();
+  expect(await pendingQueue(page)).toEqual({});
+  expect(Object.values(await mock.entries()).some((e) => e.date === today)).toBe(false);
+
+  // Quando o servidor volta a aceitar, salvar funciona normalmente.
+  await mock.reject(null);
+  await page.getByRole('button', { name: 'Escapei', exact: true }).click();
+  await page.getByRole('button', { name: 'Salvar registro' }).click();
+  await expect(page.getByRole('status')).toContainText('Registro salvo');
+});
+
+test('na fila, um envio recusado não impede os seguintes', async ({ page }) => {
+  await openApp(page);
+  const today = await todayIn(page);
+  const yesterday = byDate(await mock.entries()).at(-1);
+
+  // Sem conexão: salva hoje e exclui ontem; os dois ficam na fila.
+  await mock.offline(true);
+  await page.getByRole('button', { name: 'Escapei', exact: true }).click();
+  await page.getByRole('button', { name: 'Salvar registro' }).click();
+  await expect(page.getByRole('status')).toContainText('Sem conexão');
+  await page.getByRole('button', { name: 'Histórico', exact: true }).click();
+  await page.getByRole('button', { name: `Excluir registro de ${fullDate(yesterday.date)}` }).click();
+  await expect(page.getByRole('button', { name: /2 envios pendentes/ })).toBeVisible();
+
+  // A conexão volta, mas o servidor recusa o registro de hoje (o primeiro da fila).
+  await mock.offline(false);
+  await mock.reject(400, `/entries/${today}`);
+  await page.getByRole('button', { name: /Sincronizar agora/ }).click();
+  await expect(page.getByRole('alert')).toContainText(`Não foi possível salvar o registro de ${dayMonth(today)}`);
+  await expect(page.getByRole('button', { name: /^Sincronizado/ })).toBeVisible();
+
+  expect(await writes()).toEqual([
+    `PUT /users/teste/entries/${today}.json`,
+    `DELETE /users/teste/entries/${yesterday.id}.json`,
+  ]);
+  expect((await mock.entries())[yesterday.id]).toBeUndefined();
+  expect(await pendingQueue(page)).toEqual({});
 });

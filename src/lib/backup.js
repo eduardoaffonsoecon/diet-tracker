@@ -27,7 +27,8 @@ export function createBackup(entries, settings, exportedAt = new Date()) {
 }
 
 // Campos conhecidos e seus tipos. null e ausência são sempre aceitos (o Firebase não guarda null).
-// Campos desconhecidos (de versões mais novas do app) são mantidos como vieram.
+// Campos desconhecidos (de versões mais novas do app) são mantidos só se forem texto, número ou
+// booleano; objetos e listas desconhecidos são descartados.
 const FIELD_TYPES = {
   diet: 'boolean',
   exercise: 'string',
@@ -41,15 +42,43 @@ const FIELD_TYPES = {
   updatedAt: 'string',
 };
 
-// Chaves do Firebase não podem ter . $ # [ ] / nem caracteres de controle.
+const KNOWN_FIELDS = new Set(['id', 'date', 'weight', 'note', ...Object.keys(FIELD_TYPES)]);
+
+// Chaves do Firebase (ids e nomes de campo, em qualquer nível): até 768 bytes em UTF-8, sem
+// . $ # [ ] / nem caracteres de controle. Fora disso o servidor recusa a gravação (400).
+export const MAX_KEY_BYTES = 768;
 // eslint-disable-next-line no-control-regex
-const VALID_ID = /^[^.$#[\]/\u0000-\u001f\u007f]{1,200}$/;
+const FORBIDDEN_KEY_CHARS = /[.$#[\]/\u0000-\u001f\u007f]/;
+const encoder = new TextEncoder();
+export const isValidKey = (key) =>
+  typeof key === 'string' &&
+  key.length > 0 &&
+  !FORBIDDEN_KEY_CHARS.test(key) &&
+  encoder.encode(key).length <= MAX_KEY_BYTES;
 
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 
+// Primeira chave inválida dentro do valor (objetos e listas, em qualquer nível), ou undefined.
+function invalidKey(value) {
+  const children = Array.isArray(value) ? value : isObject(value) ? Object.values(value) : [];
+  if (isObject(value)) {
+    const key = Object.keys(value).find((k) => !isValidKey(k));
+    if (key !== undefined) return key;
+  }
+  for (const child of children) {
+    const key = invalidKey(child);
+    if (key !== undefined) return key;
+  }
+  return undefined;
+}
+
+const shorten = (text, max = 30) => (text.length > max ? `${text.slice(0, max)}…` : text);
+
 function entryProblem(entry) {
   if (!isObject(entry)) return 'não é um registro';
-  if (typeof entry.id !== 'string' || !VALID_ID.test(entry.id)) return 'id ausente ou inválido';
+  if (!isValidKey(entry.id)) return 'id ausente ou inválido';
+  const badKey = invalidKey(entry);
+  if (badKey !== undefined) return `nome de campo inválido ("${shorten(badKey)}")`;
   if (!isISODate(entry.date)) return 'data ausente ou fora do formato AAAA-MM-DD';
   for (const [field, type] of Object.entries(FIELD_TYPES)) {
     const value = entry[field];
@@ -68,6 +97,10 @@ function entryProblem(entry) {
   }
   return null;
 }
+
+const isScalar = (value) => ['string', 'number', 'boolean'].includes(typeof value);
+const withoutUnknownObjects = (entry) =>
+  Object.fromEntries(Object.entries(entry).filter(([key, value]) => KNOWN_FIELDS.has(key) || isScalar(value)));
 
 const fail = (error) => ({ ok: false, error });
 
@@ -97,9 +130,10 @@ export function parseBackup(text) {
   for (const [index, entry] of entries.entries()) {
     const problem = entryProblem(entry);
     if (problem) return fail(`Registro ${index + 1} inválido: ${problem}.`);
-    if (ids.has(entry.id)) return fail(`Registro ${index + 1} inválido: id repetido (${entry.id}).`);
+    if (ids.has(entry.id)) return fail(`Registro ${index + 1} inválido: id repetido (${shorten(entry.id)}).`);
     ids.add(entry.id);
   }
+  entries = entries.map(withoutUnknownObjects);
 
   // Um registro por dia, como no app: se o arquivo tiver mais de um na mesma data (backup feito
   // quando a nuvem tinha duplicatas), fica o mais recente e a prévia avisa quantos ficaram de fora.

@@ -8,6 +8,9 @@
 //   POST /__hold?v=1|0     segura as gravações (PUT/PATCH/DELETE) sem responder nem gravar, como
 //                          uma requisição em andamento; com v=0, processa as que ainda estão
 //                          abertas (as que o navegador cancelou, ao recarregar, são descartadas)
+//   POST /__reject?status=400&match=texto
+//                          recusa com esse status as gravações cujo caminho contém o texto
+//                          (sem status, volta a aceitar tudo)
 //   GET  /__db             estado atual do banco
 //   GET  /__log            requisições recebidas
 import http from 'node:http';
@@ -88,6 +91,7 @@ let db = seed();
 let offline = false;
 let hold = false;
 let held = [];
+let reject = null; // { status, match }
 let log = [];
 
 const releaseHeld = () => {
@@ -111,6 +115,7 @@ http
       db = seed();
       offline = false;
       hold = false;
+      reject = null;
       for (const { res } of held.splice(0)) res.socket?.destroy();
       log = [];
       return json(res, { ok: true });
@@ -119,6 +124,11 @@ http
       hold = url.searchParams.get('v') === '1';
       if (!hold) releaseHeld();
       return json(res, { hold });
+    }
+    if (url.pathname === '/__reject') {
+      const status = Number(url.searchParams.get('status'));
+      reject = status ? { status, match: url.searchParams.get('match') ?? '' } : null;
+      return json(res, { reject });
     }
     if (url.pathname === '/__offline') {
       offline = url.searchParams.get('v') === '1';
@@ -142,6 +152,10 @@ http
     let body = '';
     req.on('data', (chunk) => (body += chunk));
     req.on('end', () => {
+      if (reject && req.method !== 'GET' && url.pathname.includes(reject.match)) {
+        res.statusCode = reject.status;
+        return json(res, { error: 'Permission denied' }); // como as regras do Firebase recusam
+      }
       if (hold && req.method !== 'GET') {
         held.push({ res, run: () => handle(req, res, parts, body) });
         return;

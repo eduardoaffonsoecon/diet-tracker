@@ -127,6 +127,44 @@ test('parseBackup aceita mais de um registro no mesmo dia e fica com o mais rece
   assert.equal(parseBackup(file({ entries: [other] })).backup.duplicates, 0);
 });
 
+test('parseBackup rejeita chaves que o Firebase recusaria, em qualquer nível', () => {
+  const ok = entry('2026-01-01');
+  for (const key of ['a.b', 'a$b', 'a#b', 'a[b', 'a]b', 'a/b', 'a\u0001b']) {
+    assert.equal(
+      errorOf(file({ entries: [{ ...ok, [key]: 1 }] })),
+      `Registro 1 inválido: nome de campo inválido ("${key}").`,
+      key,
+    );
+    assert.match(errorOf(file({ entries: [{ ...ok, extra: { ok: [{ [key]: true }] } }] })), /nome de campo inválido/);
+  }
+  // Ids: até 768 bytes em UTF-8 (não caracteres).
+  assert.equal(parseBackup(file({ entries: [{ ...ok, id: 'a'.repeat(768) }] })).ok, true);
+  assert.equal(
+    errorOf(file({ entries: [{ ...ok, id: 'a'.repeat(769) }] })),
+    'Registro 1 inválido: id ausente ou inválido.',
+  );
+  assert.equal(
+    errorOf(file({ entries: [{ ...ok, id: 'á'.repeat(385) }] })),
+    'Registro 1 inválido: id ausente ou inválido.',
+  );
+  assert.match(errorOf(file({ entries: { 'x.y': { date: '2026-01-05' } } })), /id ausente ou inválido/);
+});
+
+test('parseBackup descarta campos desconhecidos que não são texto, número ou booleano', () => {
+  const result = parseBackup(
+    file({
+      entries: [entry('2026-01-01', { extraTexto: 'ok', extraNumero: 2, extraObjeto: { a: 1 }, extraLista: [1] })],
+    }),
+  );
+  assert.equal(result.ok, true);
+  const [imported] = result.backup.entries;
+  assert.equal(imported.extraTexto, 'ok');
+  assert.equal(imported.extraNumero, 2);
+  assert.equal('extraObjeto' in imported, false);
+  assert.equal('extraLista' in imported, false);
+  assert.equal(imported.exercise, null); // campos conhecidos continuam, mesmo null
+});
+
 test('sameEntry ignora updatedAt e trata null como ausente', () => {
   const a = entry('2026-01-01');
   const fromFirebase = { id: a.id, date: a.date, diet: true, exerciseMinutes: 0, sleepCategory: '6-8h' };

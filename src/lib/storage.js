@@ -7,6 +7,8 @@
 // Toda alteração entra primeiro na fila do localStorage ('diet-pending') e só depois é enviada;
 // sai da fila quando o Firebase confirma. Assim, nada se perde se a página recarregar (ou o
 // sistema fechar o app) com o envio em andamento: a fila é reenviada na próxima sincronização.
+// Só falhas de rede, tempo esgotado e erros 5xx ficam na fila. Um 4xx (o servidor recusou os
+// dados) sai da fila e volta como `rejected`, para a interface avisar; não trava os outros envios.
 //
 // Tudo o que é lido (nuvem, cópia local, fila) passa por normalizeEntry: um campo com tipo
 // errado vindo de outro aparelho ou de um backup antigo não pode derrubar a interface.
@@ -15,7 +17,7 @@
 // registro na mesma data (duas abas, dois aparelhos ou o app antigo), a interface mostra só o
 // mais recente; os outros são excluídos quando aquele dia é salvo ou excluído, nunca só por carregar.
 import { dedupeByDate, normalizeEntries, normalizeEntry } from './entries.js';
-import { REQUEST_TIMEOUT_MS, request } from './http.js';
+import { REQUEST_TIMEOUT_MS, isRetryable, request } from './http.js';
 
 const CACHE_KEY = 'diet-entries'; // mesmo nome usado pelas versões anteriores
 const PENDING_KEY = 'diet-pending';
@@ -93,8 +95,10 @@ export function createEntryStore({
   // substitui a anterior (só o estado final importa).
   const enqueue = (id, op) => {
     const pending = readPending();
-    pending[id] = { ...op, queuedAt: `${Date.now()}-${seq++}` };
+    const queuedAt = `${Date.now()}-${seq++}`;
+    pending[id] = { ...op, queuedAt };
     writePending(pending);
+    return queuedAt;
   };
 
   // Remove da fila a operação enviada, a menos que outra mais nova do mesmo registro
@@ -118,25 +122,35 @@ export function createEntryStore({
   };
 
   // Envia a operação que estiver na fila para o registro (sempre a mais recente).
-  // Devolve true se o Firebase confirmou ou se não havia mais nada a enviar.
+  // Resultado: 'sent' (confirmado, ou nada mais a enviar), 'retry' (continua na fila) ou
+  // 'rejected' (o servidor recusou: sai da fila, com os dados para o aviso na tela).
   const sendQueued = (id) =>
     serialize(id, async () => {
       const op = readPending()[id];
-      if (!op) return true;
+      if (!op) return { outcome: 'sent' };
       try {
         await send(id, op);
         dequeue(id, op.queuedAt);
-        return true;
-      } catch {
-        return false; // sem conexão ou tempo esgotado: continua na fila
+        return { outcome: 'sent' };
+      } catch (error) {
+        if (isRetryable(error)) return { outcome: 'retry' }; // sem conexão, tempo esgotado ou 5xx
+        dequeue(id, op.queuedAt);
+        if (recent.get(id)?.queuedAt === op.queuedAt) recent.delete(id); // um load não deve reaplicá-la
+        const date = op.entry?.date ?? op.date ?? null;
+        return { outcome: 'rejected', rejection: { id, type: op.type, date, status: error.status } };
       }
     });
 
-  async function flushPending(ids = Object.keys(readPending())) {
-    for (const id of ids) {
-      if (!(await sendQueued(id))) return false; // sem conexão: tenta de novo na próxima sincronização
+  // Envia a fila inteira. Um envio recusado (4xx) não impede os seguintes; sem conexão, para
+  // no primeiro erro e tenta de novo na próxima sincronização. Devolve os envios recusados.
+  async function flushPending() {
+    const rejected = [];
+    for (const id of Object.keys(readPending())) {
+      const { outcome, rejection } = await sendQueued(id);
+      if (outcome === 'retry') break;
+      if (outcome === 'rejected') rejected.push(rejection);
     }
-    return true;
+    return rejected;
   }
 
   const applyPending = (entries) => {
@@ -166,8 +180,8 @@ export function createEntryStore({
   // Aplica as operações na memória e na fila (parte síncrona, antes de qualquer envio).
   function commit(ops) {
     for (const [id, op] of ops) {
-      enqueue(id, op);
-      recent.set(id, { generation: ++generation, op });
+      const queuedAt = enqueue(id, op);
+      recent.set(id, { generation: ++generation, op, queuedAt });
     }
     setCurrent(applyOps(current, ops));
   }
@@ -182,11 +196,16 @@ export function createEntryStore({
     for (const [id, change] of recent) if (change.generation <= oldest) recent.delete(id);
   };
 
+  // synced: tudo confirmado; rejected: envios recusados pelo servidor (fora da fila).
+  const summarize = (results) => {
+    const rejected = results.filter((r) => r.outcome === 'rejected').map((r) => r.rejection);
+    const waiting = results.some((r) => r.outcome === 'retry');
+    return { entries: view, synced: !waiting && !rejected.length, rejected, status: waiting ? 'pending' : status() };
+  };
+
   async function commitAndSend(ops) {
     commit(ops);
-    const results = await Promise.all(ops.map(([id]) => sendQueued(id)));
-    const synced = results.every(Boolean);
-    return { entries: view, synced, status: synced ? status() : 'pending' };
+    return summarize(await Promise.all(ops.map(([id]) => sendQueued(id))));
   }
 
   // Gravar um dia também exclui as outras cópias dessa data: a pessoa acabou de confirmar o
@@ -212,16 +231,17 @@ export function createEntryStore({
     async load() {
       const startedAt = generation;
       activeLoads.push(startedAt);
+      let rejected = [];
       try {
-        await flushPending();
+        rejected = await flushPending();
         const data = await request(fetchImpl, `${entriesUrl}.json`, { json: true, timeoutMs });
         const remote = Object.entries(data && typeof data === 'object' ? data : {})
           .map(([key, entry]) => normalizeEntry(entry, key))
           .filter(Boolean);
         const merged = applyOps(applyPending(remote), changesSince(startedAt));
-        return { entries: setCurrent(merged), status: status() };
+        return { entries: setCurrent(merged), status: status(), rejected };
       } catch {
-        return { entries: setCurrent(applyPending(readCache(storage))), status: 'offline' };
+        return { entries: setCurrent(applyPending(readCache(storage))), status: 'offline', rejected };
       } finally {
         activeLoads.splice(activeLoads.indexOf(startedAt), 1);
         pruneRecent();
@@ -241,22 +261,21 @@ export function createEntryStore({
     },
 
     // Importação: todos os registros entram na fila antes do primeiro envio e são enviados um
-    // a um. Sem conexão, para no primeiro erro (o resto continua na fila).
+    // a um. Sem conexão, para no primeiro erro (o resto continua na fila); um registro recusado
+    // pelo servidor não impede os seguintes.
     async saveMany(entries, onProgress = () => {}) {
       const groups = entries.map(saveOps);
       commit(groups.flat());
+      const results = [];
       let done = 0;
-      let synced = true;
       for (const ops of groups) {
-        for (const [id] of ops) if (synced && !(await sendQueued(id))) synced = false;
+        for (const [id] of ops) {
+          if (results.some((r) => r.outcome === 'retry')) break;
+          results.push(await sendQueued(id));
+        }
         onProgress(++done);
       }
-      return {
-        entries: view,
-        synced,
-        unsynced: entries.filter((e) => readPending()[e.id]).length,
-        status: synced ? status() : 'pending',
-      };
+      return { ...summarize(results), unsynced: entries.filter((e) => readPending()[e.id]).length };
     },
   };
 }

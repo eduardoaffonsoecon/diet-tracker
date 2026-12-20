@@ -17,6 +17,7 @@ function fakeFirebase(initial = {}) {
     online: true,
     hold: false,
     holdGets: false,
+    fail: {}, // id → status com que o servidor recusa gravações daquele registro
     release: () => held.splice(0).forEach((resume) => resume()),
     async fetch(url, { method = 'GET', body, signal } = {}) {
       calls.push(`${method} ${url.replace(BASE, '')}`);
@@ -34,6 +35,8 @@ function fakeFirebase(initial = {}) {
       }
       if (!fake.online) throw new TypeError('Failed to fetch');
       const ok = (data) => ({ ok: true, status: 200, json: async () => data });
+      const failure = method !== 'GET' && fake.fail[decodeURIComponent(url.slice(PREFIX.length + 1, -5))];
+      if (failure) return { ok: false, status: failure, json: async () => ({ error: 'Permission denied' }) };
       if (url === `${PREFIX}.json`) return ok(Object.keys(snapshot).length ? snapshot : null);
       const id = decodeURIComponent(url.slice(PREFIX.length + 1, -'.json'.length));
       if (method === 'PUT') db[id] = JSON.parse(body);
@@ -235,7 +238,7 @@ test('importação põe tudo na fila antes do primeiro envio e, sem conexão, pa
   assert.deepEqual(queuedAtFirstSend, ['x', 'y', 'z']);
   assert.equal(firebase.calls.filter((c) => c.startsWith('PUT')).length, 1);
   assert.deepEqual(progress, [1, 2, 3]);
-  assert.deepEqual(result, { entries: result.entries, synced: false, unsynced: 3, status: 'pending' });
+  assert.deepEqual(result, { entries: result.entries, synced: false, rejected: [], unsynced: 3, status: 'pending' });
   assert.deepEqual(
     result.entries.map((e) => e.id),
     ['b', 'a', 'x', 'y', 'z'],
@@ -360,4 +363,75 @@ test('alteração local de antes do load não se sobrepõe a uma mudança mais n
   firebase.db.a = entry('a', '2026-01-02', { diet: true, note: 'editado em outro aparelho' });
   const { entries } = await store.load();
   assert.equal(entries.find((e) => e.id === 'a').note, 'editado em outro aparelho');
+});
+
+test('o servidor recusa a gravação (4xx): sai da fila e volta como recusada', async () => {
+  await store.load();
+  firebase.fail.c = 400;
+  const result = await store.save(entry('c', '2026-01-03'));
+  assert.equal(result.synced, false);
+  assert.deepEqual(result.rejected, [{ id: 'c', type: 'upsert', date: '2026-01-03', status: 400 }]);
+  assert.equal(result.status, 'synced'); // nada ficou pendente
+  assert.equal(store.pendingCount(), 0);
+
+  firebase.fail.a = 401; // regras do banco recusando
+  const removal = await store.remove('a');
+  assert.deepEqual(removal.rejected, [{ id: 'a', type: 'delete', date: '2026-01-02', status: 401 }]);
+  assert.equal(store.pendingCount(), 0);
+});
+
+test('erro 5xx, 408 e 429 ficam na fila para tentar de novo', async () => {
+  await store.load();
+  for (const [id, status] of [
+    ['c', 500],
+    ['d', 503],
+    ['e', 408],
+    ['f', 429],
+  ]) {
+    firebase.fail[id] = status;
+    const result = await store.save(entry(id, `2026-01-1${id.charCodeAt(0) - 96}`));
+    assert.equal(result.synced, false, id);
+    assert.deepEqual(result.rejected, []);
+    assert.equal(result.status, 'pending');
+  }
+  assert.equal(store.pendingCount(), 4);
+});
+
+test('na fila, um envio recusado não trava os seguintes; sem conexão, para', async () => {
+  await store.load();
+  firebase.online = false;
+  await store.save(entry('c', '2026-01-03'));
+  await store.remove('a');
+  await store.save(entry('d', '2026-01-04'));
+  assert.equal(store.pendingCount(), 3);
+
+  firebase.online = true;
+  firebase.fail.c = 400;
+  const { rejected, status } = await store.load();
+  assert.deepEqual(rejected, [{ id: 'c', type: 'upsert', date: '2026-01-03', status: 400 }]);
+  assert.equal(status, 'synced');
+  assert.deepEqual(Object.keys(firebase.db).sort(), ['b', 'd']);
+  assert.equal(store.pendingCount(), 0);
+
+  // Sem conexão a fila para no primeiro erro, e nada é descartado.
+  firebase.online = false;
+  await store.save(entry('e', '2026-01-05'));
+  await store.save(entry('f', '2026-01-06'));
+  const calls = firebase.calls.length;
+  const offline = await store.load();
+  assert.equal(offline.status, 'offline');
+  assert.equal(firebase.calls.length - calls, 2); // um PUT e o GET
+  assert.equal(store.pendingCount(), 2);
+});
+
+test('importação: registros recusados são informados e os outros seguem', async () => {
+  await store.load();
+  firebase.fail.y = 400;
+  const result = await store.saveMany([entry('x', '2026-02-01'), entry('y', '2026-02-02'), entry('z', '2026-02-03')]);
+  assert.deepEqual(
+    result.rejected.map((r) => r.id),
+    ['y'],
+  );
+  assert.equal(result.unsynced, 0);
+  assert.deepEqual(Object.keys(firebase.db).sort(), ['a', 'b', 'x', 'z']);
 });
