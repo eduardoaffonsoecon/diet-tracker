@@ -5,7 +5,7 @@ import { reactRefresh } from 'eslint-plugin-react-refresh';
 import globals from 'globals';
 
 export default defineConfig([
-  globalIgnores(['dist', 'dist-e2e*', 'test-results', 'playwright-report', '.claude']),
+  globalIgnores(['dist', 'dist-e2e*', 'test-results', 'playwright-report', '.claude', 'android']),
   {
     files: ['**/*.{js,jsx}'],
     extends: [js.configs.recommended],
@@ -22,8 +22,8 @@ export default defineConfig([
     languageOptions: { globals: globals.browser },
   },
   {
-    // Configurações, testes unitários (node --test) e testes E2E rodam no Node.
-    files: ['*.config.js', 'src/**/*.test.js', 'tests/**/*.js'],
+    // Configurações, scripts, testes unitários (node --test) e testes E2E rodam no Node.
+    files: ['*.config.js', 'src/**/*.test.js', 'tests/**/*.js', 'scripts/**/*.js'],
     languageOptions: { globals: globals.node },
   },
   {

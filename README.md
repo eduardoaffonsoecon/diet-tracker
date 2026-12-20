@@ -27,6 +27,7 @@ Aplicação web _mobile-first_ para registrar hábitos diários — dieta, ativi
 - [Regras de cálculo dos relatórios](#regras-de-cálculo-dos-relatórios)
 - [Exportação CSV](#exportação-csv)
 - [Deploy](#deploy)
+- [App Android](#app-android)
 - [Próximos passos](#próximos-passos)
 
 ## Funcionalidades
@@ -103,6 +104,7 @@ Tela própria, aberta pela engrenagem do cabeçalho (com botão de voltar).
 | PWA / offline      | [`vite-plugin-pwa`](https://vite-pwa-org.netlify.app/) (Workbox)                                                                                    |
 | Persistência       | [Firebase Realtime Database](https://firebase.google.com/docs/database) (API REST via `fetch`) + `localStorage`                                     |
 | Testes             | Executor nativo do Node (`node --test`) e [Playwright](https://playwright.dev/) contra um Firebase falso                                            |
+| App Android        | [Capacitor 9](https://capacitorjs.com/) + plugin próprio em Kotlin (Health Connect e `AlarmManager`)                                                |
 | Qualidade          | ESLint, Prettier e GitHub Actions (`.github/workflows/ci.yml`)                                                                                      |
 
 Não há SDK do Firebase nem backend próprio: o app se comunica diretamente com o endpoint REST do banco.
@@ -114,7 +116,11 @@ diet-tracker/
 ├── index.html                 # HTML de entrada e meta tags para celular
 ├── vite.config.js             # Vite, Tailwind e PWA (manifesto e service worker)
 ├── vercel.json                # Cabeçalhos de segurança e de cache na Vercel
-├── public/                    # Favicon e ícones do app
+├── capacitor.config.json      # App Android (Capacitor): id, nome, fundo e barras do sistema
+├── android/                   # Projeto Android nativo, com o plugin DietNative em Kotlin
+├── assets/icon.svg            # Fonte do ícone e da splash do app Android
+├── scripts/                   # generate-android-assets.js (ícones e splash do Android)
+├── public/                    # Favicon, ícones do app e política de privacidade
 ├── tests/e2e/                 # Testes de ponta a ponta (Playwright) e o Firebase falso
 ├── docs/screenshots/          # Capturas usadas neste README
 └── src/
@@ -124,6 +130,7 @@ diet-tracker/
     ├── index.css              # Estilos globais: fundo preto com brilho dourado, foco e animações
     ├── theme.css              # Tema preto e dourado: escala gold, coral, superfícies e botões
     ├── palette.css            # Paleta de cores do Tailwind 3, mantida no Tailwind 4
+    ├── native/                # Ponte com o app Android (index.js) e validação dos dados (plan.js)
     ├── components/
     │   ├── EntryForm.jsx      # Aba Registrar
     │   ├── DayRing.jsx        # Anel do dia ao lado do título do formulário
@@ -137,7 +144,7 @@ diet-tracker/
     │   ├── InsightsCard.jsx   # Card "Destaques" do relatório
     │   ├── DailyBarChart.jsx  # Gráfico de barras por dia
     │   ├── WeightChart.jsx    # Seção de peso do relatório
-    │   ├── UpdatePrompt.jsx   # Registro do service worker e aviso de nova versão
+    │   ├── UpdatePrompt.jsx   # Registro do service worker e aviso de nova versão (fora do app Android)
     │   ├── SettingsView.jsx   # Tela de Ajustes (carregada sob demanda)
     │   ├── ConfirmDialog.jsx  # Diálogo de confirmação acessível do app
     │   ├── Stepper.jsx        # Seletor numérico −/+
@@ -284,6 +291,107 @@ O arquivo é gerado em UTF-8 com BOM, para que os acentos apareçam corretamente
 O app é publicado na Vercel a partir do GitHub. `npm run build` gera um site estático em `dist/`, que também pode ir para qualquer outra hospedagem estática (Firebase Hosting, Netlify, GitHub Pages etc.). Se o app for servido em um subcaminho (por exemplo, `usuario.github.io/diet-tracker/`), configure a opção [`base`](https://vitejs.dev/config/shared-options.html#base) no `vite.config.js` e ajuste `start_url`, `scope` e `id` do manifesto, que fica no `vite.config.js`.
 
 O `vercel.json` define cabeçalhos de segurança para todas as rotas, cache longo para os arquivos de `/assets` (que têm _hash_ no nome) e `no-cache` para `index.html`, `sw.js` e o manifesto, para que as atualizações cheguem logo.
+
+## App Android
+
+O Diet Tracker também é um app Android (APK), feito com [Capacitor 9](https://capacitorjs.com/): é o mesmo site, empacotado dentro do app (abre sem internet), mais uma camada nativa que:
+
+- lê os **passos diários** do Samsung Health por meio do [Health Connect](https://developer.android.com/health-and-fitness/guides/health-connect);
+- agenda **lembretes de caminhada** nos dias da semana e no horário escolhidos, que podem tocar só quando a meta de passos do dia ainda não foi batida.
+
+O site na Vercel continua igual. Dentro do app, o _service worker_ do PWA não é registrado (os arquivos já vêm no APK) e o aviso de "Pronto para usar offline" não aparece.
+
+### Instalar
+
+1. No celular, abra **<https://github.com/eduardoaffonsoecon/diet-tracker/releases/latest/download/diet-tracker.apk>** e baixe o arquivo. O link aponta sempre para a versão mais nova da `main`.
+2. Abra o `diet-tracker.apk` baixado. Na primeira vez, o Android avisa que o app vem de uma fonte desconhecida: toque em **Configurações**, ligue **Permitir desta fonte** para o navegador (ou para o Meus Arquivos), volte e toque em **Instalar**.
+3. Para atualizar, baixe de novo pelo mesmo link e instale por cima. Se o APK tiver sido gerado sem os [secrets de assinatura](#assinatura-do-apk), desinstale a versão anterior antes.
+
+Cada execução do workflow **Android** no GitHub Actions também deixa o APK como artefato `diet-tracker.apk` (inclusive nos branches `claude/**`). O release da `main` traz o mesmo passo a passo.
+
+### Passos do Samsung Health
+
+O Diet Tracker não lê o Samsung Health diretamente: o Samsung Health envia os passos para o Health Connect, e o app lê de lá.
+
+1. No **Samsung Health**: **Ajustes → Health Connect**, e permita que ele envie os **passos**. No Android 14 ou mais novo, o Health Connect já faz parte do sistema; no Android 13 ou anterior, ele é um app da Play Store, e o Diet Tracker leva até a página de instalação.
+2. No **Diet Tracker**, permita a leitura de **passos** quando ele pedir e, se aparecer, a **leitura em segundo plano** (usada pelos lembretes).
+3. Para rever ou retirar as permissões: **Health Connect → Permissões de apps → Diet Tracker**.
+
+O total de cada dia é somado pelo próprio Health Connect, sem contar duas vezes os passos registrados ao mesmo tempo pelo celular e pelo relógio. A interface grava o total diário em `/users/{id}/steps/{AAAA-MM-DD}` (`{ count, source: 'health-connect', updatedAt }`).
+
+### Permissões
+
+| Permissão                                          | Para quê                                                                                     |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Passos (Health Connect)                            | Mostrar o total de passos de cada dia                                                        |
+| Leitura em segundo plano (Health Connect)          | Conferir os passos na hora do lembrete, com o app fechado (só aparece onde o recurso existe) |
+| Notificações (Android 13+)                         | Mostrar os lembretes de caminhada                                                            |
+| Alarmes e lembretes (opcional, nos ajustes do app) | Tocar no minuto exato; sem ela, o lembrete chega em até ~10 minutos                          |
+| Inicialização do aparelho                          | Reagendar os lembretes depois de reiniciar o celular                                         |
+
+O Health Connect exige uma política de privacidade: ela aparece numa tela do próprio app (aberta a partir das permissões do Health Connect) e no site, em [`/privacidade.html`](public/privacidade.html).
+
+### Lembretes de caminhada
+
+- Um alarme por dia da semana escolhido, no horário escolhido. Cada um, ao tocar, agenda o da semana seguinte; os alarmes também são refeitos ao reiniciar o celular, ao atualizar o app, ao mudar o fuso ou a hora e a cada abertura do app.
+- A notificação "**Hora da caminhada 👟**" mostra os passos de hoje e quanto falta para a meta, quando o app consegue ler (por exemplo, "Você está em 3.240 passos. Faltam 4.760 para a meta."). Tocar nela abre o app.
+- Com a opção de avisar **só abaixo da meta**, o app lê os passos na hora do lembrete e não avisa se a meta já foi batida. Isso depende da permissão de leitura em segundo plano; sem ela, o lembrete sempre aparece.
+- O plano fica salvo no aparelho (o app nativo guarda a última versão enviada pela interface).
+
+### Limitações
+
+- **Os passos sincronizam ao abrir o app** (ou quando ele volta para a tela). Não há envio ao banco em segundo plano.
+- O Samsung Health envia os passos ao Health Connect de tempos em tempos, não a cada passo: o número pode ficar alguns minutos atrás do que aparece no Samsung Health.
+- Sem permissão extra, o Health Connect só entrega dados a partir de 30 dias antes da primeira permissão concedida.
+- **O lembrete condicional depende da leitura em segundo plano**, que só existe com um Health Connect recente (em geral, Android 15 ou mais novo); quando o aparelho não tem o recurso, o app nem pede essa permissão. Se a leitura falhar na hora, o lembrete aparece mesmo assim.
+- No Android 14 ou mais novo, a permissão de **Alarmes e lembretes** começa desligada para apps novos como este: o lembrete pode chegar até ~10 minutos depois do horário. Para o minuto exato, ligue em **Ajustes → Apps → Diet Tracker → Alarmes e lembretes**.
+- Em celulares Samsung, se o Diet Tracker estiver em **Apps em suspensão profunda** (Ajustes → Bateria → Limites de uso em segundo plano), os lembretes podem não tocar. Coloque o app em **Apps que nunca são suspensos** ou deixe a bateria dele como **Irrestrita** (Ajustes → Apps → Diet Tracker → Bateria). "Forçar parada" também cancela os alarmes até o app ser aberto de novo.
+
+### Desenvolvimento
+
+**Pré-requisitos:** Node.js 24 ou superior (o CLI do Capacitor 9 exige; o site continua funcionando no 22), JDK 21 e o Android SDK (platform 37; o Gradle baixa as build-tools), indicado por `ANDROID_HOME` ou por `sdk.dir` em `android/local.properties`.
+
+```bash
+npm run android:sync           # build do site e cópia para o projeto Android (cap sync android)
+npm run android:build          # sync + APK de debug em android/app/build/outputs/apk/debug/
+npm run android:build:release  # sync + APK de release (assinado só com as variáveis abaixo)
+npx cap open android           # abre o projeto no Android Studio
+(cd android && ./gradlew :app:testDebugUnitTest)  # testes JVM dos lembretes
+node scripts/generate-android-assets.js           # refaz ícones e splash a partir de assets/icon.svg
+```
+
+A interface fala com o Android só por [`src/native/index.js`](src/native/index.js), cujo comentário no topo descreve o contrato. No navegador, as mesmas funções respondem com valores seguros (`isNativeApp()` é `false`, status `'unavailable'`, nenhum passo e nenhum lembrete). O lado nativo fica em `android/app/src/main/java/com/diettracker/app/`:
+
+| Arquivo                           | O que faz                                                                 |
+| --------------------------------- | ------------------------------------------------------------------------- |
+| `DietNativePlugin.kt`             | Plugin Capacitor `DietNative`: métodos chamados por `src/native/index.js` |
+| `health/HealthSteps.kt`           | Disponibilidade, permissões e passos agregados por dia no Health Connect  |
+| `health/PrivacyPolicyActivity.kt` | Política de privacidade exigida pelo Health Connect                       |
+| `walk/WalkPlan.kt`                | Plano salvo no aparelho, cálculo do próximo alarme e texto da notificação |
+| `walk/WalkReminders.kt`           | Alarmes (`AlarmManager`), canal e notificação                             |
+| `walk/WalkReceivers.kt`           | Disparo do lembrete e reagendamento (reinício, atualização, fuso, hora)   |
+
+### Assinatura do APK
+
+O Android só instala uma versão nova por cima da anterior se as duas forem assinadas com a mesma chave. O workflow `.github/workflows/android.yml` assina o release com estes _secrets_ do repositório (**Settings → Secrets and variables → Actions**):
+
+| Secret                      | O que é                                                          |
+| --------------------------- | ---------------------------------------------------------------- |
+| `ANDROID_KEYSTORE_BASE64`   | O arquivo do keystore (`.jks`) codificado em base64              |
+| `ANDROID_KEYSTORE_PASSWORD` | A senha do keystore                                              |
+| `ANDROID_KEY_ALIAS`         | O nome (alias) da chave dentro do keystore                       |
+| `ANDROID_KEY_PASSWORD`      | A senha da chave (no formato padrão PKCS12, a mesma do keystore) |
+
+Para criar a chave uma única vez (guarde o `.jks` e as senhas fora do git: sem eles, não dá mais para atualizar por cima):
+
+```bash
+keytool -genkeypair -v -keystore diet-tracker-release.jks -alias diet-tracker \
+  -keyalg RSA -keysize 4096 -validity 10000
+base64 -w0 diet-tracker-release.jks > keystore.b64   # no macOS: base64 -i diet-tracker-release.jks -o keystore.b64
+gh secret set ANDROID_KEYSTORE_BASE64 < keystore.b64  # ou cole o conteúdo no GitHub
+```
+
+Sem os quatro _secrets_, cada build é assinado com uma chave temporária criada no próprio job: o APK funciona, mas para instalar uma versão nova é preciso desinstalar a anterior (o resumo do job avisa). Para assinar localmente, use as variáveis de ambiente `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` e `ANDROID_KEY_PASSWORD` antes de `npm run android:build:release`.
 
 ## Próximos passos
 

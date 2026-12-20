@@ -1,0 +1,161 @@
+name: Android
+
+# Gera o APK do app Android (Capacitor) a cada mudança no app. Na main, publica também um GitHub
+# Release marcado como "latest", com o link fixo:
+# https://github.com/eduardoaffonsoecon/diet-tracker/releases/latest/download/diet-tracker.apk
+on:
+  push:
+    branches:
+      - main
+      - 'claude/**'
+    paths:
+      - 'src/**'
+      - 'android/**'
+      - 'public/**'
+      - 'assets/**'
+      - 'index.html'
+      - 'package*.json'
+      - 'capacitor.config.*'
+      - 'vite.config.js'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write # para criar o release na main
+
+concurrency:
+  group: android-${{ github.ref }}
+  # Na main, um release em andamento nunca é interrompido.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  apk:
+    name: APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      VERSION_CODE: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v7
+
+      # O CLI do Capacitor 9 exige Node 24 (o restante do projeto roda no 22 do .nvmrc).
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - run: npm ci
+
+      - name: Versão
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          echo "VERSION_NAME=${version}.${VERSION_CODE}" >> "$GITHUB_ENV"
+
+      - name: Build do site
+        run: npm run build
+
+      - name: Copiar o site para o projeto Android
+        run: npx cap sync android
+
+      - name: Android SDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.0" "build-tools;36.0.0" > /dev/null
+
+      - name: Gerar o APK (testes e assembleRelease)
+        id: build
+        working-directory: android
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/release.jks"
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
+            export ANDROID_KEYSTORE_PASSWORD="$KEYSTORE_PASSWORD" ANDROID_KEY_ALIAS="$KEY_ALIAS" ANDROID_KEY_PASSWORD="$KEY_PASSWORD"
+            echo "signing=release" >> "$GITHUB_OUTPUT"
+          else
+            # Sem os secrets: chave descartável, criada só para este build.
+            keytool -genkeypair -noprompt -keystore "$ANDROID_KEYSTORE_PATH" -storetype PKCS12 \
+              -alias diet-tracker-ci -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass android -keypass android -dname "CN=Diet Tracker (build ${VERSION_CODE})"
+            export ANDROID_KEYSTORE_PASSWORD=android ANDROID_KEY_ALIAS=diet-tracker-ci ANDROID_KEY_PASSWORD=android
+            echo "signing=temporary" >> "$GITHUB_OUTPUT"
+          fi
+          ./gradlew :app:testDebugUnitTest :app:assembleRelease \
+            -PversionCode="$VERSION_CODE" -PversionName="$VERSION_NAME"
+          rm -f "$ANDROID_KEYSTORE_PATH"
+          mkdir -p "$RUNNER_TEMP/apk"
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/apk/diet-tracker.apk"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$RUNNER_TEMP/apk/diet-tracker.apk"
+
+      - name: Resumo
+        env:
+          SIGNING: ${{ steps.build.outputs.signing }}
+        run: |
+          {
+            echo "## Diet Tracker ${VERSION_NAME} (build ${VERSION_CODE})"
+            echo
+            echo "APK: artefato \`diet-tracker.apk\` deste job."
+            if [ "$SIGNING" = "temporary" ]; then
+              echo
+              echo "> [!WARNING]"
+              echo "> APK assinado com uma chave temporária, criada só para este build: para instalar,"
+              echo "> desinstale antes a versão anterior. Atualizar por cima só funciona com os secrets"
+              echo "> \`ANDROID_KEYSTORE_BASE64\`, \`ANDROID_KEYSTORE_PASSWORD\`, \`ANDROID_KEY_ALIAS\` e"
+              echo "> \`ANDROID_KEY_PASSWORD\` (ver o README)."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: diet-tracker.apk
+          path: ${{ runner.temp }}/apk/diet-tracker.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publicar o release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SIGNING: ${{ steps.build.outputs.signing }}
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          tag="android-v${VERSION_CODE}"
+          notes="$RUNNER_TEMP/notes.md"
+          {
+            echo "App Android do Diet Tracker, versão ${VERSION_NAME} (build ${VERSION_CODE}, commit ${GITHUB_SHA::7})."
+            echo
+            echo "## Como instalar"
+            echo
+            echo "1. No celular, abra ${REPO_URL}/releases/latest/download/diet-tracker.apk e baixe o arquivo."
+            echo "2. Abra o \`diet-tracker.apk\` baixado (pela notificação do download ou pelo app Meus Arquivos)."
+            echo "3. Se o Android avisar que o app é de fonte desconhecida, toque em **Configurações** e ligue"
+            echo "   **Permitir desta fonte** para o navegador ou o Meus Arquivos. Depois volte e toque em **Instalar**."
+            echo "4. Abra o Diet Tracker. Para os passos, ligue antes no Samsung Health: **Ajustes → Health Connect**"
+            echo "   (sincronizar os passos); depois, no Diet Tracker, permita a leitura de passos quando ele pedir."
+            echo
+            echo "## Atualizações"
+            echo
+            if [ "$SIGNING" = "temporary" ]; then
+              echo "Este APK foi assinado com uma chave temporária: **desinstale a versão anterior antes de instalar**"
+              echo "(os registros ficam no banco e voltam ao abrir o app)."
+            else
+              echo "Instale por cima da versão anterior: os dados e as permissões continuam."
+            fi
+          } > "$notes"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            gh release upload "$tag" "$RUNNER_TEMP/apk/diet-tracker.apk" --clobber
+            gh release edit "$tag" --latest --notes-file "$notes"
+          else
+            gh release create "$tag" "$RUNNER_TEMP/apk/diet-tracker.apk" \
+              --title "Diet Tracker Android ${VERSION_NAME}" --notes-file "$notes" --latest --target "$GITHUB_SHA"
+          fi

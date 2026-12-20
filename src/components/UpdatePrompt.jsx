@@ -1,6 +1,7 @@
 import { Sparkles, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
+import { isNativeApp } from '../native/index.js';
 import { Spinner } from './ui.jsx';
 
 // Com o app aberto por muito tempo (por exemplo, instalado na tela inicial), procura versões novas a cada hora.
@@ -11,7 +12,14 @@ const UPDATE_CHECK_INTERVAL = 60 * 60 * 1000;
 // Deve ser montado uma única vez: cada montagem registra o service worker de novo.
 // O aviso fica embaixo, junto dos outros avisos (acima da navegação), fecha com Esc e, enquanto
 // aparece, reserva espaço no fim da página (data-update-prompt no <html>, ver index.css).
-export default function UpdatePrompt({ onOfflineReady }) {
+export default function UpdatePrompt(props) {
+  // No app Android os arquivos já vêm dentro do APK: sem service worker (nada de cache velho)
+  // e sem o aviso de "Pronto para usar offline".
+  if (isNativeApp()) return null;
+  return <WebUpdatePrompt {...props} />;
+}
+
+function WebUpdatePrompt({ onOfflineReady }) {
   const [updating, setUpdating] = useState(false);
   const panelRef = useRef(null);
   const {

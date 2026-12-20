@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Marca: preto e dourado (assets/icon.svg). -->
+    <color name="app_background">#0A0A0A</color>
+    <color name="gold">#D4A017</color>
+    <color name="gold_light">#F7D774</color>
+    <color name="text_primary">#F5F5F4</color>
+    <color name="text_secondary">#A8A29E</color>
+</resources>
