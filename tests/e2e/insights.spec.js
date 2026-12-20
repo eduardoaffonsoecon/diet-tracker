@@ -1,4 +1,4 @@
-import { HABITS } from '../../src/components/theme.js';
+import { HABITS, MISSED } from '../../src/components/theme.js';
 import { addDays } from '../../src/lib/dates.js';
 import { bestStreak, buildInsights, formatDayRange } from '../../src/lib/insights.js';
 import { dietStreak, filterByRange } from '../../src/lib/stats.js';
@@ -49,6 +49,11 @@ function expectTone(rgba, hex) {
   expect(a).toBeGreaterThan(0);
   hexRGB(hex).forEach((channel, i) => expect(Math.abs([r, g, b][i] - channel)).toBeLessThanOrEqual(6));
 }
+// Mesma verificação, esperando a transição de cor do botão terminar.
+const toneDistance = async (locator, hex) => {
+  const [r, g, b] = await backgroundRGBA(locator);
+  return Math.max(...hexRGB(hex).map((channel, i) => Math.abs([r, g, b][i] - channel)));
+};
 
 async function todayIn(page) {
   return page.evaluate(() => {
@@ -97,22 +102,23 @@ test('calendário navega entre o primeiro mês com registro e o mês atual', asy
 
   const previous = page.getByRole('button', { name: 'Mês anterior' });
   const next = page.getByRole('button', { name: 'Próximo mês' });
+  // Nos limites as setas ficam aria-disabled (e continuam focáveis), não disabled.
   await expect(monthHeading(page)).toHaveText(monthTitle(today));
-  await expect(next).toBeDisabled();
+  await expect(next).toHaveAttribute('aria-disabled', 'true');
   await expect(page.locator('[aria-current="date"]')).toHaveAttribute('data-day', today);
 
   for (let i = 0; i < steps; i++) {
-    await expect(previous).toBeEnabled();
+    await expect(previous).toHaveAttribute('aria-disabled', 'false');
     await previous.click();
   }
   await expect(monthHeading(page)).toHaveText(monthTitle(entries[0].date));
-  await expect(previous).toBeDisabled();
+  await expect(previous).toHaveAttribute('aria-disabled', 'true');
   await expect(day(page, entries[0].date)).toHaveAttribute('data-status', entries[0].diet ? 'diet' : 'missed');
 
   // "Hoje" volta direto para o mês atual.
   await page.getByRole('button', { name: 'Hoje', exact: true }).click();
   await expect(monthHeading(page)).toHaveText(monthTitle(today));
-  await expect(next).toBeDisabled();
+  await expect(next).toHaveAttribute('aria-disabled', 'true');
 
   // Teclado: as setas movem o foco entre os dias e Page Up troca de mês.
   await day(page, today).focus();
@@ -141,15 +147,18 @@ test('calendário mostra as cores e o rótulo de cada dia do seed', async ({ pag
     await expect(cell).toBeVisible();
     await expect(cell).toHaveAttribute('data-day', entry.date);
     await expect(cell).toHaveAttribute('data-status', entry.diet ? 'diet' : 'missed');
-    expectTone(await backgroundRGBA(cell), entry.diet ? HABITS.diet.hex : HABITS.cheat.hex);
+    expectTone(await backgroundRGBA(cell), entry.diet ? HABITS.diet.hex : MISSED.hex);
     await expect(cell.locator('[data-cheat]')).toHaveCount(entry.cheatMeal ? 1 : 0);
+    // Marca que não depende de cor: só os dias não cumpridos têm o X.
+    await expect(cell.locator('[data-missed-mark]')).toHaveCount(entry.diet ? 0 : 1);
   }
 
-  // Refeição livre: ponto âmbar.
+  // Refeição livre: ponto laranja (a cor do hábito, diferente do rosa de "não cumprida").
   const cheat = entries.findLast((e) => e.cheatMeal);
   await backToToday(page);
   await showMonthOf(page, cheat.date, today);
-  expectTone(await backgroundRGBA(day(page, cheat.date).locator('[data-cheat]')), '#fbbf24');
+  expectTone(await backgroundRGBA(day(page, cheat.date).locator('[data-cheat]')), HABITS.cheat.hex);
+  expect(HABITS.cheat.hex).toBe('#fb923c');
 
   // Hoje (ainda sem registro no seed) e dias futuros.
   await backToToday(page);
@@ -162,10 +171,68 @@ test('calendário mostra as cores e o rótulo de cada dia do seed', async ({ pag
   const inMonth = entries.filter((e) => e.date.slice(0, 7) === today.slice(0, 7));
   if (inMonth.length > 0) {
     const kept = inMonth.filter((e) => e.diet).length;
-    await expect(
-      page.getByText(new RegExp(`^${kept} de ${inMonth.length} dias? registrados? com dieta cumprida$`)),
-    ).toBeVisible();
+    await expect(page.getByText(new RegExp(`^Dieta cumprida em ${kept} de ${inMonth.length} dias?$`))).toBeVisible();
   }
+});
+
+test('dia do calendário controla o detalhe: aria-expanded, Esc fecha e o foco volta', async ({ page }) => {
+  await openCalendar(page);
+  const today = await todayIn(page);
+  const entries = await seedEntries();
+  const yesterday = entries.at(-1);
+  await showMonthOf(page, yesterday.date, today);
+
+  const cell = day(page, yesterday.date);
+  await expect(cell).toHaveAttribute('aria-expanded', 'false');
+  const detailId = await cell.getAttribute('aria-controls');
+  expect(detailId).toBeTruthy();
+  await cell.click();
+  await expect(cell).toHaveAttribute('aria-expanded', 'true');
+  const detail = page.getByRole('region', { name: /^Detalhes de / });
+  await expect(detail).toHaveAttribute('id', detailId);
+
+  // Esc dentro do painel fecha o detalhe e devolve o foco ao dia.
+  await detail.getByRole('button', { name: 'Fechar detalhes' }).focus();
+  await page.keyboard.press('Escape');
+  await expect(detail).toHaveCount(0);
+  await expect(cell).toBeFocused();
+  await expect(cell).toHaveAttribute('aria-expanded', 'false');
+
+  // Dia sem registro selecionado: tile neutro (zinc-700), não um bloco branco.
+  const dates = new Set(entries.map((e) => e.date));
+  let gap = addDays(today, -2);
+  while (dates.has(gap)) gap = addDays(gap, -1);
+  await backToToday(page);
+  await showMonthOf(page, gap, today);
+  await day(page, gap).click();
+  await expect.poll(() => toneDistance(day(page, gap), '#3f3f46')).toBeLessThanOrEqual(6);
+});
+
+test('setas do mês e "Hoje" não perdem o foco', async ({ page }) => {
+  await openCalendar(page);
+  const today = await todayIn(page);
+  const previous = page.getByRole('button', { name: 'Mês anterior' });
+  const next = page.getByRole('button', { name: 'Próximo mês' });
+
+  // No mês atual, "Próximo mês" está aria-disabled: Enter não faz nada e o foco fica nele.
+  await next.focus();
+  await page.keyboard.press('Enter');
+  await expect(next).toBeFocused();
+  await expect(monthHeading(page)).toHaveText(monthTitle(today));
+
+  // Voltar um mês mantém o foco na seta; "Hoje" aparece.
+  await previous.focus();
+  await page.keyboard.press('Enter');
+  await expect(monthHeading(page)).toHaveText(monthTitle(previousMonthStart(today)));
+  await expect(previous).toBeFocused();
+
+  // "Hoje" some ao voltar ao mês atual: o foco vai para o dia de hoje na grade.
+  const todayButton = page.getByRole('button', { name: 'Hoje', exact: true });
+  await todayButton.focus();
+  await page.keyboard.press('Enter');
+  await expect(todayButton).toHaveCount(0);
+  await expect(monthHeading(page)).toHaveText(monthTitle(today));
+  await expect(day(page, today)).toBeFocused();
 });
 
 test('detalhe do dia leva à edição, e um dia vazio leva ao registro', async ({ page }) => {

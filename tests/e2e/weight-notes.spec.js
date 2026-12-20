@@ -11,6 +11,12 @@ const kg = (n) => n.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumF
 const change = (n) => (Math.round(n * 10) === 0 ? '0,0' : `${n > 0 ? '+' : '−'}${kg(Math.abs(n))}`);
 const dayMonth = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 const fullDate = (iso) => `${dayMonth(iso)}/${iso.slice(0, 4)}`;
+// Botão de edição de um registro do histórico: o nome vem do conteúdo da linha,
+// ex.: "Editar registro de Ontem 19 de dezembro: Dieta cumprida, …".
+const editName = (iso) => {
+  const month = new Date(`${iso}T12:00:00`).toLocaleDateString('pt-BR', { month: 'long' });
+  return new RegExp(`^Editar registro de \\S+ ${Number(iso.slice(8))} de ${month}:`);
+};
 const addDays = (iso, n) => {
   const d = new Date(`${iso}T12:00:00Z`);
   d.setUTCDate(d.getUTCDate() + n);
@@ -112,7 +118,7 @@ test('editar o peso marca alterações e apagar os campos os remove do registro'
   const input = before.weight.toLocaleString('pt-BR');
 
   await page.getByRole('button', { name: 'Histórico', exact: true }).click();
-  await page.getByRole('button', { name: `Editar registro de ${fullDate(before.date)}` }).click();
+  await page.getByRole('button', { name: editName(before.date) }).click();
   await expect(weightField(page)).toHaveValue(input);
   await expect(noteField(page)).toHaveValue(before.note);
   await expect(formStatus(page)).toHaveText('Registro salvo');
@@ -145,14 +151,19 @@ test('histórico mostra o peso como etiqueta e a anotação, que expande ao toca
   const shortNote = byDate(entries).findLast((e) => e.note && e.note.length < 30);
   const row = (entry) =>
     page.getByRole('listitem').filter({
-      has: page.getByRole('button', { name: `Editar registro de ${fullDate(entry.date)}` }),
+      has: page.getByRole('button', { name: editName(entry.date) }),
     });
 
   await page.getByRole('button', { name: 'Histórico', exact: true }).click();
 
   // Uma etiqueta de peso por registro com peso; registros antigos, sem peso, continuam iguais.
   await expect(page.getByText(/^\d+,\d kg$/)).toHaveCount(weighed(entries).length);
-  if (longNote.weight) await expect(row(longNote).getByText(`${kg(longNote.weight)} kg`)).toBeVisible();
+  if (longNote.weight) {
+    await expect(row(longNote).getByText(`${kg(longNote.weight)} kg`, { exact: true })).toBeVisible();
+    await expect(row(longNote).getByRole('button', { name: editName(longNote.date) })).toHaveAccessibleName(
+      new RegExp(`peso ${kg(longNote.weight)} kg$`),
+    );
+  }
 
   const text = row(longNote).getByText(longNote.note);
   await expect(text).toBeVisible();
@@ -196,7 +207,9 @@ test('relatório mostra a seção de peso com resumo, média móvel e CSV', asyn
   // Duas linhas (peso e média), um ponto por pesagem, legenda e tooltip.
   await expect(section.locator('.recharts-line')).toHaveCount(2);
   await expect(section.locator('.recharts-line-dots circle')).toHaveCount(points.length);
-  await expect(section.getByText('Média de 7 dias', { exact: true })).toBeVisible();
+  // A legenda (a tabela sr-only do gráfico também tem uma coluna "Média de 7 dias").
+  await expect(section.getByRole('columnheader', { name: 'Média de 7 dias' })).toHaveCount(1);
+  await expect(section.getByText('Média de 7 dias', { exact: true }).last()).toBeVisible();
   const lastDot = section.locator('.recharts-line-dots circle').last();
   await lastDot.scrollIntoViewIfNeeded();
   const box = await lastDot.boundingBox();

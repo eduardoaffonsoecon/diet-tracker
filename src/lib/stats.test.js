@@ -95,3 +95,42 @@ test('toChartData não transforma sono vazio em "> 8h"', () => {
   assert.equal(withSleep.sleepValue, 5);
   assert.equal(withoutSleep.sleepValue, null);
 });
+
+test('toChartData preenche com null os dias sem registro entre o primeiro e o último', () => {
+  const data = toChartData([
+    entry('2026-01-30', { sleepCategory: '6-8h', exercise: 'Caminhada', exerciseMinutes: 30 }),
+    entry('2026-02-02', { sleepCategory: '>8h' }),
+  ]);
+  assert.deepEqual(
+    data.map((d) => d.date),
+    ['2026-01-30', '2026-01-31', '2026-02-01', '2026-02-02'],
+  );
+  assert.deepEqual(
+    data.map((d) => d.recorded),
+    [true, false, false, true],
+  );
+  assert.deepEqual(data[1], {
+    date: '2026-01-31',
+    recorded: false,
+    exercise: null,
+    exerciseMinutes: null,
+    sleepCategory: '',
+    sleepValue: null,
+  });
+  assert.equal(data[0].exerciseMinutes, 30);
+  assert.equal(data[3].exerciseMinutes, 0); // registrado sem exercício: 0, não null
+  assert.equal(data[3].sleepValue, 9);
+});
+
+test('toChartData ordena por data, aceita um só registro e lista vazia', () => {
+  assert.deepEqual(toChartData([]), []);
+  assert.deepEqual(
+    toChartData([entry('2026-03-05'), entry('2026-03-03')]).map((d) => [d.date, d.recorded]),
+    [
+      ['2026-03-03', true],
+      ['2026-03-04', false],
+      ['2026-03-05', true],
+    ],
+  );
+  assert.equal(toChartData([entry('2026-03-05')]).length, 1);
+});

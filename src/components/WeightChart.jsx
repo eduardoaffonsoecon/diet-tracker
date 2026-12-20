@@ -1,7 +1,7 @@
 import { ArrowDownRight, ArrowRight, ArrowUpRight } from 'lucide-react';
 import { useId, useMemo } from 'react';
 import { CartesianGrid, Line, LineChart, Tooltip, XAxis, YAxis } from 'recharts';
-import { formatDayMonth, formatFull } from '../lib/dates.js';
+import { formatDayMonth, formatFull, formatWeekdayName } from '../lib/dates.js';
 import {
   MOVING_AVERAGE_DAYS,
   dayTicks,
@@ -18,7 +18,7 @@ import { Card } from './ui.jsx';
 const AVERAGE_COLOR = '#d4d4d8';
 // Cor do cartão sobre o fundo, usada no anel em volta dos pontos.
 const SURFACE = '#131316';
-const AXIS_TICK = { fill: '#71717a', fontSize: 10 };
+const AXIS_TICK = { fill: '#a1a1aa', fontSize: 11 };
 const AVERAGE_LABEL = `Média de ${MOVING_AVERAGE_DAYS} dias`;
 // Acima disso os pontos se sobrepõem no celular: fica só a linha (o ponto aparece no toque).
 const MAX_DOTS = 20;
@@ -55,12 +55,12 @@ function ExtremeTile({ label, point }) {
   return (
     <div className="rounded-2xl bg-white/4 px-3 py-2.5">
       <dt className="text-xs font-medium text-zinc-400">{label}</dt>
-      <dd className="mt-0.5 flex items-baseline justify-between gap-2">
-        <span className="text-lg font-bold tabular-nums text-zinc-100">
+      <dd className="mt-0.5 flex flex-wrap items-baseline justify-between gap-x-2">
+        <span className="whitespace-nowrap text-lg font-bold tabular-nums text-zinc-100">
           {formatWeight(point.weight)}
           <span className="ml-0.5 text-xs font-semibold text-zinc-400"> kg</span>
         </span>
-        <span className="text-xs tabular-nums text-zinc-500">{formatDayMonth(point.date)}</span>
+        <span className="text-xs tabular-nums text-zinc-400">{formatDayMonth(point.date)}</span>
       </dd>
     </div>
   );
@@ -70,6 +70,7 @@ function ExtremeTile({ label, point }) {
 // Não aparece quando o período não tem nenhuma pesagem.
 export default function WeightChart({ entries, periodEntries }) {
   const titleId = useId();
+  const captionId = useId();
   const { points, summary } = useMemo(() => weightReport(entries, periodEntries), [entries, periodEntries]);
   if (!summary) return null;
 
@@ -85,7 +86,7 @@ export default function WeightChart({ entries, periodEntries }) {
         <h3 id={titleId} className="font-bold text-zinc-100">
           Peso
         </h3>
-        <span className="text-xs text-zinc-500">
+        <span className="text-xs text-zinc-400">
           {count} {count === 1 ? 'pesagem' : 'pesagens'} no período
         </span>
       </div>
@@ -96,7 +97,7 @@ export default function WeightChart({ entries, periodEntries }) {
             {formatWeight(current.weight)}
             <span className="ml-1 text-base font-bold text-zinc-400">kg</span>
           </p>
-          <p className="text-xs text-zinc-500">Atual · {formatDayMonth(current.date)}</p>
+          <p className="text-xs text-zinc-400">Atual · {formatDayMonth(current.date)}</p>
         </div>
         <div className="text-right">
           <p className="inline-flex items-center gap-1 rounded-full bg-white/6 px-2.5 py-1 text-sm font-bold tabular-nums text-zinc-200">
@@ -113,7 +114,7 @@ export default function WeightChart({ entries, periodEntries }) {
               </>
             )}
           </p>
-          <p className="mt-1 text-xs text-zinc-500">
+          <p className="mt-1 text-xs text-zinc-400">
             {hasLine ? `Variação desde ${formatDayMonth(first.date)}` : 'Variação no período'}
           </p>
         </div>
@@ -121,13 +122,15 @@ export default function WeightChart({ entries, periodEntries }) {
 
       {hasLine ? (
         <figure className="mt-4">
-          <figcaption className="sr-only">
+          <figcaption id={captionId} className="sr-only">
             Gráfico do peso de {formatDayMonth(first.date)} a {formatDayMonth(current.date)}, de {kg(first.weight)} a{' '}
             {kg(current.weight)}, com a {AVERAGE_LABEL.toLowerCase()}.
           </figcaption>
-          <div className="-mx-1">
+          {/* O gráfico é uma imagem nomeada pela legenda; os valores de cada pesagem estão na tabela. */}
+          <div className="-mx-1" role="img" aria-labelledby={captionId}>
             <LineChart
               responsive
+              accessibilityLayer={false}
               data={points}
               style={{ width: '100%', height: 184 }}
               margin={{ top: 8, right: 8, bottom: 0, left: 0 }}
@@ -181,7 +184,30 @@ export default function WeightChart({ entries, periodEntries }) {
               />
             </LineChart>
           </div>
-          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-400">
+          {/* Num div sr-only: a <table> não encolhe a 1px e alargaria a página no celular. */}
+          <div className="sr-only">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Data</th>
+                  <th scope="col">Peso</th>
+                  <th scope="col">{AVERAGE_LABEL}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {points.map((point) => (
+                  <tr key={point.date}>
+                    <th scope="row">
+                      {formatWeekdayName(point.date)}, {formatFull(point.date)}
+                    </th>
+                    <td>{kg(point.weight)}</td>
+                    <td>{kg(point.average)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-400" aria-hidden>
             <span className="flex items-center gap-1.5">
               <Swatch color={BODY.hex} /> Peso
             </span>
@@ -191,7 +217,7 @@ export default function WeightChart({ entries, periodEntries }) {
           </div>
         </figure>
       ) : (
-        <p className="mt-4 rounded-2xl border border-dashed border-white/10 px-4 py-3 text-center text-xs text-zinc-500">
+        <p className="mt-4 text-balance rounded-2xl border border-dashed border-white/10 px-4 py-3 text-center text-xs text-zinc-400">
           Só uma pesagem no período. Registre o peso em outros dias para ver a evolução.
         </p>
       )}

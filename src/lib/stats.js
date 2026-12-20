@@ -74,12 +74,29 @@ export function dietStreak(entries, today = todayISO()) {
 
 const SLEEP_CHART_VALUE = { '<6h': 5, '6-8h': 7, '>8h': 9 };
 
+// Um ponto por dia, do primeiro ao último registro, em ordem. Dias sem registro entram com
+// valores null (recorded: false) para o eixo não pular datas.
 // Dias sem sono informado ficam sem barra (null), em vez de aparecer como "> 8h".
-export const toChartData = (entries) =>
-  entries.map((e) => ({
-    date: e.date,
-    exercise: e.exercise,
-    exerciseMinutes: e.exerciseMinutes || 0,
-    sleepCategory: e.sleepCategory,
-    sleepValue: SLEEP_CHART_VALUE[e.sleepCategory] ?? null,
-  }));
+export function toChartData(entries) {
+  if (entries.length === 0) return [];
+  const byDate = new Map(entries.map((e) => [e.date, e]));
+  const dates = [...byDate.keys()].sort();
+  const last = dates.at(-1);
+  const data = [];
+  for (let date = dates[0]; date <= last; date = addDays(date, 1)) {
+    const e = byDate.get(date);
+    data.push(
+      e
+        ? {
+            date,
+            recorded: true,
+            exercise: e.exercise,
+            exerciseMinutes: e.exerciseMinutes || 0,
+            sleepCategory: e.sleepCategory,
+            sleepValue: SLEEP_CHART_VALUE[e.sleepCategory] ?? null,
+          }
+        : { date, recorded: false, exercise: null, exerciseMinutes: null, sleepCategory: '', sleepValue: null },
+    );
+  }
+  return data;
+}

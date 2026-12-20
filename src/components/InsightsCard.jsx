@@ -16,7 +16,7 @@ import { cx } from '../lib/cx.js';
 import { todayISO } from '../lib/dates.js';
 import { bestStreak, buildInsights, formatDayRange, weekdayPattern } from '../lib/insights.js';
 import { dietStreak } from '../lib/stats.js';
-import { HABITS } from './theme.js';
+import { HABITS, MISSED } from './theme.js';
 import { Card } from './ui.jsx';
 
 const WEEKDAY_INITIALS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
@@ -29,7 +29,7 @@ const INSIGHT_STYLES = {
   study: { Icon: BookOpen, className: HABITS.study.badge },
   weekday: { Icon: CalendarDays, className: HABITS.diet.badge },
   trendUp: { Icon: TrendingUp, className: HABITS.diet.badge },
-  trendDown: { Icon: TrendingDown, className: 'bg-orange-400/15 text-orange-300' },
+  trendDown: { Icon: TrendingDown, className: MISSED.badge },
 };
 
 const days = (n) => `${n} ${n === 1 ? 'dia' : 'dias'}`;
@@ -50,13 +50,13 @@ function StreakStat({ Icon, iconClass, label, value, hint }) {
         <span className={cx('grid h-8 w-8 shrink-0 place-items-center rounded-xl', iconClass)}>
           <Icon size={16} strokeWidth={2.2} />
         </span>
-        <span className="truncate text-xs font-medium text-zinc-400">{label}</span>
+        <span className="min-w-0 text-xs font-medium leading-tight text-zinc-400">{label}</span>
       </div>
       <p className="mt-2 text-2xl font-extrabold tabular-nums tracking-tight text-zinc-50">
         {value}
         <span className="ml-1 text-sm font-bold text-zinc-400">{value === 1 ? 'dia' : 'dias'}</span>
       </p>
-      {hint && <p className="mt-0.5 text-xs leading-snug text-zinc-400">{hint}</p>}
+      {hint && <p className="mt-0.5 text-balance text-xs leading-snug text-zinc-400">{hint}</p>}
     </div>
   );
 }
@@ -65,7 +65,7 @@ function WeekdayBars({ pattern }) {
   const best = Math.max(...pattern.map((d) => d.rate ?? -1));
   return (
     <div>
-      <p className="mb-2 text-xs font-bold uppercase tracking-widest text-zinc-400">Dieta por dia da semana</p>
+      <p className="mb-2 text-[11px] font-bold uppercase tracking-widest text-zinc-400">Dieta por dia da semana</p>
       <ul className="grid grid-cols-7 gap-1.5">
         {pattern.map((d) => (
           <li key={d.weekday} className="flex flex-col items-center gap-1">
@@ -77,7 +77,7 @@ function WeekdayBars({ pattern }) {
             <span
               aria-hidden
               className={cx(
-                'text-[0.65rem] font-semibold tabular-nums',
+                'text-[11px] font-semibold tabular-nums',
                 d.rate === best ? 'text-emerald-300' : 'text-zinc-400',
               )}
             >
@@ -93,7 +93,7 @@ function WeekdayBars({ pattern }) {
                 }}
               />
             </span>
-            <span aria-hidden className="text-[0.68rem] font-semibold text-zinc-400">
+            <span aria-hidden className="text-[11px] font-semibold text-zinc-400">
               {WEEKDAY_INITIALS[d.weekday]}
             </span>
           </li>

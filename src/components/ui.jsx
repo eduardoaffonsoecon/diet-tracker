@@ -1,4 +1,5 @@
 import { LoaderCircle } from 'lucide-react';
+import { useEffect, useId, useState } from 'react';
 import { cx } from '../lib/cx.js';
 
 export function Card({ className, children, ...props }) {
@@ -184,43 +185,74 @@ export function PageTitle({ title, subtitle, right }) {
   );
 }
 
-// Anéis concêntricos de progresso (0 a 1), do mais externo para o mais interno.
-export function ActivityRings({ rings, size = 148, stroke = 11, gap = 3 }) {
+const prefersReducedMotion = () =>
+  typeof window !== 'undefined' && (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
+
+// Anéis concêntricos de progresso (0 a 1), do mais externo para o mais interno, cada um com
+// um degradê (ring.gradient = [claro, escuro]; sem ele, a cor sólida ring.color).
+// Entram desenhando a partir de zero; com "reduzir movimento", já aparecem completos e nada anima.
+// O conteúdo (children) fica no centro. É decorativo: os valores precisam estar no texto ao lado.
+export function ActivityRings({ rings, size = 156, stroke = 10, gap = 3, className, children }) {
   const center = size / 2;
+  const id = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const [drawn, setDrawn] = useState(prefersReducedMotion);
+
+  useEffect(() => {
+    if (drawn) return;
+    const frame = requestAnimationFrame(() => setDrawn(true));
+    return () => cancelAnimationFrame(frame);
+  }, [drawn]);
+
   return (
-    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="shrink-0 -rotate-90" aria-hidden>
-      {rings.map((ring, i) => {
-        const radius = center - stroke / 2 - i * (stroke + gap);
-        const circumference = 2 * Math.PI * radius;
-        const value = Math.min(Math.max(ring.value, 0), 1);
-        return (
-          <g key={ring.key ?? i}>
-            <circle
-              cx={center}
-              cy={center}
-              r={radius}
-              fill="none"
-              stroke={ring.color}
-              strokeOpacity={0.16}
-              strokeWidth={stroke}
-            />
-            <circle
-              cx={center}
-              cy={center}
-              r={radius}
-              fill="none"
-              stroke={ring.color}
-              strokeWidth={stroke}
-              strokeLinecap="round"
-              strokeDasharray={circumference}
-              strokeDashoffset={circumference * (1 - value)}
-              style={{ transition: 'stroke-dashoffset 0.8s cubic-bezier(0.2, 0.8, 0.2, 1)' }}
-              opacity={value > 0 ? 1 : 0}
-            />
-          </g>
-        );
-      })}
-    </svg>
+    <div className={cx('@container relative shrink-0', className)} style={{ width: size, height: size }} aria-hidden>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90">
+        <defs>
+          {rings.map((ring, i) =>
+            ring.gradient ? (
+              <linearGradient key={ring.key ?? i} id={`${id}-ring-${i}`} x1="0" y1="1" x2="1" y2="0">
+                <stop offset="0%" stopColor={ring.gradient[0]} />
+                <stop offset="100%" stopColor={ring.gradient[1]} />
+              </linearGradient>
+            ) : null,
+          )}
+        </defs>
+        {rings.map((ring, i) => {
+          const radius = center - stroke / 2 - i * (stroke + gap);
+          const circumference = 2 * Math.PI * radius;
+          const value = drawn ? Math.min(Math.max(ring.value, 0), 1) : 0;
+          return (
+            <g key={ring.key ?? i}>
+              <circle
+                cx={center}
+                cy={center}
+                r={radius}
+                fill="none"
+                stroke={ring.color}
+                strokeOpacity={0.16}
+                strokeWidth={stroke}
+              />
+              <circle
+                cx={center}
+                cy={center}
+                r={radius}
+                fill="none"
+                stroke={ring.gradient ? `url(#${id}-ring-${i})` : ring.color}
+                strokeWidth={stroke}
+                strokeLinecap="round"
+                strokeDasharray={circumference}
+                strokeDashoffset={circumference * (1 - value)}
+                className="transition-[stroke-dashoffset,opacity] duration-[900ms] ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none"
+                opacity={value > 0 ? 1 : 0}
+              />
+            </g>
+          );
+        })}
+      </svg>
+      {/* Com o texto muito ampliado, o conteúdo central não cabe no miolo: some (o valor está no texto ao lado). */}
+      {children && (
+        <div className="absolute inset-0 hidden place-items-center text-center @[7.5rem]:grid">{children}</div>
+      )}
+    </div>
   );
 }
 
