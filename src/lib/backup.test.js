@@ -55,6 +55,7 @@ test('parseBackup aceita registros no formato do Firebase e backup sem ajustes',
   const result = parseBackup(file({ entries: { abc: { date: '2026-01-05', diet: false } } }));
   assert.equal(result.ok, true);
   assert.deepEqual(result.backup.entries, [{ id: 'abc', date: '2026-01-05', diet: false }]);
+  assert.equal(result.backup.duplicates, 0);
   assert.equal(result.backup.settings, null);
   assert.equal(result.backup.exportedAt, null);
 });
@@ -113,10 +114,17 @@ test('parseBackup aponta o registro inválido', () => {
     errorOf(file({ entries: [ok, { ...ok, date: '2026-01-02' }] })),
     `Registro 2 inválido: id repetido (${ok.id}).`,
   );
-  assert.equal(
-    errorOf(file({ entries: [ok, { ...ok, id: 'outro' }] })),
-    'O arquivo tem mais de um registro em 01/01/2026.',
-  );
+});
+
+test('parseBackup aceita mais de um registro no mesmo dia e fica com o mais recente', () => {
+  const older = entry('2026-01-01', { diet: false });
+  const newer = entry('2026-01-01', { id: '2026-01-01', updatedAt: '2026-01-02T09:00:00.000Z' });
+  const other = entry('2026-01-02');
+  const result = parseBackup(file({ entries: [newer, other, older] }));
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.backup.entries, [newer, other]);
+  assert.equal(result.backup.duplicates, 1);
+  assert.equal(parseBackup(file({ entries: [other] })).backup.duplicates, 0);
 });
 
 test('sameEntry ignora updatedAt e trata null como ausente', () => {

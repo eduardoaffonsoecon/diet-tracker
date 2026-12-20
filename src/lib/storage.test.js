@@ -264,3 +264,58 @@ test('dados malformados da nuvem e da cópia local chegam normalizados, sem grav
   const offline = createEntryStore({ baseUrl: BASE, userId: 'eu', storage, fetchImpl: firebase.fetch });
   assert.deepEqual((await offline.load()).entries, [{ id: 'x', date: '2026-01-06' }]);
 });
+
+test('registros duplicados no mesmo dia: a lista mostra o mais recente e carregar não exclui nada', async () => {
+  firebase.db['2026-01-02-velho'] = entry('2026-01-02-velho', '2026-01-02', { updatedAt: '2026-01-02T08:00:00.000Z' });
+  firebase.db.a = entry('a', '2026-01-02', { diet: false, updatedAt: '2026-01-02T22:00:00.000Z' });
+  const { entries } = await store.load();
+  assert.deepEqual(
+    entries.map((e) => e.id),
+    ['b', 'a'],
+  );
+  assert.deepEqual(store.entries(), entries);
+  assert.deepEqual(
+    firebase.calls.filter((c) => !c.startsWith('GET')),
+    [],
+  );
+  // A cópia local guarda tudo (inclusive a duplicata), para saber o que excluir ao salvar offline.
+  assert.equal(JSON.parse(storage.getItem('diet-entries')).length, 3);
+});
+
+test('salvar um dia exclui as outras cópias daquela data', async () => {
+  firebase.db['2026-01-02-velho'] = entry('2026-01-02-velho', '2026-01-02');
+  await store.load();
+  const result = await store.save(entry('a', '2026-01-02', { cheatMeal: true, updatedAt: '2026-01-03T00:00:00Z' }));
+  assert.equal(result.synced, true);
+  assert.deepEqual(firebase.calls.slice(-2), [
+    'PUT /users/eu/entries/a.json',
+    'DELETE /users/eu/entries/2026-01-02-velho.json',
+  ]);
+  assert.deepEqual(Object.keys(firebase.db).sort(), ['a', 'b']);
+  assert.deepEqual(
+    result.entries.map((e) => e.id),
+    ['b', 'a'],
+  );
+});
+
+test('sem conexão, salvar o dia também põe na fila a exclusão das cópias', async () => {
+  firebase.db['2026-01-02-velho'] = entry('2026-01-02-velho', '2026-01-02');
+  await store.load();
+  firebase.online = false;
+  await store.save(entry('2026-01-02', '2026-01-02', { diet: false }));
+  assert.deepEqual(Object.keys(pendingIn(storage)).sort(), ['2026-01-02', '2026-01-02-velho', 'a']);
+  firebase.online = true;
+  await store.load();
+  assert.deepEqual(Object.keys(firebase.db).sort(), ['2026-01-02', 'b']);
+});
+
+test('excluir um dia exclui todas as cópias dele', async () => {
+  firebase.db['2026-01-02-velho'] = entry('2026-01-02-velho', '2026-01-02');
+  await store.load();
+  const result = await store.remove('a');
+  assert.deepEqual(
+    result.entries.map((e) => e.id),
+    ['b'],
+  );
+  assert.deepEqual(Object.keys(firebase.db), ['b']);
+});

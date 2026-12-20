@@ -126,6 +126,14 @@ function ImportPreview({ plan, backup, applySettings, onApplySettingsChange, cur
         Nada é excluído: os registros que não estão no arquivo continuam como estão.
       </p>
 
+      {backup.duplicates > 0 && (
+        <p className="flex gap-2 rounded-2xl bg-amber-400/8 px-3 py-2.5 text-xs leading-snug text-amber-200/90">
+          <Info size={16} className="mt-px shrink-0 text-amber-300" aria-hidden />
+          {plural(backup.duplicates, 'registro repetido', 'registros repetidos')} no mesmo dia{' '}
+          {backup.duplicates === 1 ? 'ficou' : 'ficaram'} de fora: vale só o mais recente de cada dia.
+        </p>
+      )}
+
       {settingsDiffer && (
         <label className="flex items-center gap-3 rounded-2xl bg-white/5 px-3 py-2.5">
           <span className="min-w-0 flex-1">

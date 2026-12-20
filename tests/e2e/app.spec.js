@@ -19,6 +19,8 @@ test('registra o dia de hoje e grava só esse registro', async ({ page }) => {
   await expect(formStatus(page)).toHaveText('Registro salvo');
 
   const saved = Object.values(await mock.entries()).find((e) => e.cheatMealDesc === 'Pizza "quatro queijos"');
+  // Registro novo: a data é o id (duas abas ou dois aparelhos não criam dois registros no dia).
+  expect(saved.id).toBe(await todayIn(page));
   expect(saved).toMatchObject({
     diet: true,
     exercise: 'Musculação',

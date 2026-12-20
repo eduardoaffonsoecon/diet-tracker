@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { normalizeEntries, normalizeEntry } from './entries.js';
+import { dedupeByDate, isNewer, normalizeEntries, normalizeEntry } from './entries.js';
 
 const valid = {
   id: '2026-01-10',
@@ -74,4 +74,25 @@ test('normalizeEntry recusa o que não é registro e usa o id recebido', () => {
     normalizeEntries([valid, 'lixo', { date: 'x' }]).map((e) => e.id),
     [valid.id],
   );
+});
+
+test('dedupeByDate deixa um registro por dia: o de updatedAt mais recente', () => {
+  const day = (id, date, updatedAt) => ({ id, date, ...(updatedAt && { updatedAt }) });
+  const entries = [
+    day('2026-01-02-1', '2026-01-02', '2026-01-02T22:00:00.000Z'),
+    day('2026-01-02-2', '2026-01-02', '2026-01-03T08:00:00.000Z'), // editado depois: ganha
+    day('2026-01-01', '2026-01-01', '2026-01-01T10:00:00.000Z'),
+    day('2026-01-01-9', '2026-01-01'), // sem updatedAt: perde para quem tem
+    day('b', '2026-01-03', '2026-01-03T10:00:00Z'),
+    day('a', '2026-01-03', '2026-01-03T10:00:00.000Z'), // mesmo instante: vale o id maior
+    day('x', '2026-01-04'),
+    day('y', '2026-01-04'), // nenhum tem updatedAt: vale o id maior
+  ];
+  assert.deepEqual(
+    dedupeByDate(entries).map((e) => e.id),
+    ['2026-01-01', '2026-01-02-2', 'b', 'y'],
+  );
+  // A ordem de entrada não muda o vencedor.
+  assert.deepEqual(dedupeByDate([...entries].reverse()), dedupeByDate(entries));
+  assert.equal(isNewer(day('a', 'd', 'lixo'), day('b', 'd')), false); // data inválida conta como ausente
 });

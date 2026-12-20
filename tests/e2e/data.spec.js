@@ -82,3 +82,68 @@ test('um erro inesperado mostra a tela de erro, que exporta os dados e recarrega
   await openHistory(page);
   await expect(page.getByText(`${total} dias registrados`)).toBeVisible();
 });
+
+test('dois registros no mesmo dia aparecem como um só, e salvar o dia exclui o antigo', async ({ page }) => {
+  const entries = await mock.entries();
+  const total = Object.keys(entries).length;
+  const last = byDate(entries).at(-1);
+  // Outra aba (ou o app antigo) criou um segundo registro para o mesmo dia, depois.
+  const copy = {
+    ...last,
+    id: `${last.date}-1800000000000`,
+    diet: !last.diet,
+    updatedAt: `${last.date}T23:30:00.000Z`,
+  };
+  entries[copy.id] = copy;
+  await putEntries(entries);
+  const setupRequests = (await mock.log()).length;
+
+  await openApp(page);
+  await openHistory(page);
+  await expect(page.getByText(`${total} dias registrados`)).toBeVisible();
+  await expect(page.getByRole('button', { name: `Editar registro de ${fullDate(last.date)}` })).toHaveCount(1);
+  await page.getByRole('button', { name: 'Relatório', exact: true }).click();
+  await page.getByRole('button', { name: 'Tudo', exact: true }).click();
+  await expect(page.getByText(`${total} de ${total} registros no período`)).toBeVisible();
+  expect(Object.keys(await mock.entries())).toHaveLength(total + 1); // carregar não exclui nada
+
+  // O dia abre com o registro mais recente; ao salvar, a cópia antiga é excluída.
+  await openHistory(page);
+  await page.getByRole('button', { name: `Editar registro de ${fullDate(last.date)}` }).click();
+  await expect(page.getByRole('button', { name: 'Segui', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    String(copy.diet),
+  );
+  await page.getByLabel('Anotação do dia').fill('Revisado');
+  await page.getByRole('button', { name: 'Atualizar registro' }).click();
+  await expect(page.getByRole('status')).toContainText('Registro atualizado');
+
+  const writes = (await mock.log()).slice(setupRequests).filter((line) => !line.startsWith('GET'));
+  expect(writes).toEqual([`PUT /users/teste/entries/${copy.id}.json`, `DELETE /users/teste/entries/${last.id}.json`]);
+  const sameDay = Object.values(await mock.entries()).filter((e) => e.date === last.date);
+  expect(sameDay).toEqual([expect.objectContaining({ id: copy.id, diet: copy.diet, note: 'Revisado' })]);
+});
+
+test('importa um backup com dois registros no mesmo dia: fica o mais recente', async ({ page }) => {
+  await openApp(page);
+  const first = byDate(await mock.entries())[0];
+  const date = `${Number(first.date.slice(0, 4)) - 1}${first.date.slice(4)}`; // um ano antes: dia novo
+  const older = { id: `${date}-1600000000000`, date, diet: false, updatedAt: `${date}T10:00:00.000Z` };
+  const newer = { id: `${date}-1600000999999`, date, diet: true, updatedAt: `${date}T21:00:00.000Z` };
+  const backup = { app: 'diet-tracker', version: 1, entries: [older, newer] };
+
+  await page.getByRole('button', { name: 'Ajustes' }).click();
+  await page.getByLabel(/^Importar backup/).setInputFiles({
+    name: 'duplicado.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(backup)),
+  });
+  const dialog = page.getByRole('dialog', { name: 'Importar backup' });
+  await expect(dialog).toHaveAccessibleDescription(/^1 registro no arquivo: 1 novo,/);
+  await expect(dialog).toContainText('1 registro repetido no mesmo dia ficou de fora');
+  await dialog.getByRole('button', { name: 'Importar' }).click();
+  await expect(dialog).toBeHidden();
+
+  const imported = Object.values(await mock.entries()).filter((e) => e.date === date);
+  expect(imported).toEqual([newer]);
+});

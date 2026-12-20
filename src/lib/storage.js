@@ -10,7 +10,11 @@
 //
 // Tudo o que é lido (nuvem, cópia local, fila) passa por normalizeEntry: um campo com tipo
 // errado vindo de outro aparelho ou de um backup antigo não pode derrubar a interface.
-import { normalizeEntries, normalizeEntry } from './entries.js';
+//
+// Um registro por dia: registros novos usam a própria data como id. Se a nuvem tiver mais de um
+// registro na mesma data (duas abas, dois aparelhos ou o app antigo), a interface mostra só o
+// mais recente; os outros são excluídos quando aquele dia é salvo ou excluído, nunca só por carregar.
+import { dedupeByDate, normalizeEntries, normalizeEntry } from './entries.js';
 import { REQUEST_TIMEOUT_MS, request } from './http.js';
 
 const CACHE_KEY = 'diet-entries'; // mesmo nome usado pelas versões anteriores
@@ -39,7 +43,8 @@ export function createEntryStore({
   const entriesUrl = `${baseUrl}/users/${encodeURIComponent(userId)}/entries`;
   const entryUrl = (id) => `${entriesUrl}/${encodeURIComponent(id)}.json`;
 
-  let current = [];
+  let current = []; // todos os registros conhecidos, inclusive mais de um no mesmo dia
+  let view = []; // um por dia (o mais recente), em ordem de data: o que a interface mostra
   let seq = 0;
   const chains = new Map(); // id → envio em andamento daquele registro
 
@@ -63,8 +68,9 @@ export function createEntryStore({
   const writePending = (pending) => writeJSON(PENDING_KEY, pending);
   const setCurrent = (entries) => {
     current = sortByDate(entries);
+    view = dedupeByDate(current);
     writeJSON(CACHE_KEY, current);
-    return current;
+    return view;
   };
 
   const send = (id, op) =>
@@ -157,14 +163,23 @@ export function createEntryStore({
     commit(ops);
     const results = await Promise.all(ops.map(([id]) => sendQueued(id)));
     const synced = results.every(Boolean);
-    return { entries: current, synced, status: synced ? status() : 'pending' };
+    return { entries: view, synced, status: synced ? status() : 'pending' };
   }
+
+  // Gravar um dia também exclui as outras cópias dessa data: a pessoa acabou de confirmar o
+  // conteúdo do dia. O PUT vem primeiro, para que o dia nunca fique sem registro na nuvem.
+  const saveOps = (entry) => [
+    [entry.id, { type: 'upsert', entry }],
+    ...current
+      .filter((e) => e.date === entry.date && e.id !== entry.id)
+      .map((e) => [e.id, { type: 'delete', date: e.date }]),
+  ];
 
   return {
     pendingCount,
 
-    // Registros atuais (memória), já com as alterações locais.
-    entries: () => current,
+    // Registros atuais (memória, um por dia), já com as alterações locais.
+    entries: () => view,
 
     // Envia o que estiver na fila e baixa a versão da nuvem.
     // Sem conexão, devolve a cópia local.
@@ -183,25 +198,29 @@ export function createEntryStore({
 
     // A memória e a fila mudam na hora (antes do primeiro await); o envio acontece em seguida.
     save(entry) {
-      return commitAndSend([[entry.id, { type: 'upsert', entry }]]);
+      return commitAndSend(saveOps(entry));
     },
 
+    // Exclui o registro e as outras cópias do mesmo dia (senão uma delas apareceria no lugar).
     remove(id) {
-      return commitAndSend([[id, { type: 'delete' }]]);
+      const date = current.find((e) => e.id === id)?.date;
+      const copies = date ? current.filter((e) => e.date === date && e.id !== id).map((e) => e.id) : [];
+      return commitAndSend([id, ...copies].map((key) => [key, { type: 'delete', ...(date && { date }) }]));
     },
 
     // Importação: todos os registros entram na fila antes do primeiro envio e são enviados um
     // a um. Sem conexão, para no primeiro erro (o resto continua na fila).
     async saveMany(entries, onProgress = () => {}) {
-      commit(entries.map((entry) => [entry.id, { type: 'upsert', entry }]));
+      const groups = entries.map(saveOps);
+      commit(groups.flat());
       let done = 0;
       let synced = true;
-      for (const entry of entries) {
-        if (synced && !(await sendQueued(entry.id))) synced = false;
+      for (const ops of groups) {
+        for (const [id] of ops) if (synced && !(await sendQueued(id))) synced = false;
         onProgress(++done);
       }
       return {
-        entries: current,
+        entries: view,
         synced,
         unsynced: entries.filter((e) => readPending()[e.id]).length,
         status: synced ? status() : 'pending',

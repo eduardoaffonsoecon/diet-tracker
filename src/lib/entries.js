@@ -42,3 +42,29 @@ export function normalizeEntry(raw, id = raw?.id) {
 
 export const normalizeEntries = (list) =>
   Array.isArray(list) ? list.map((entry) => normalizeEntry(entry)).filter(Boolean) : [];
+
+// Um registro por dia. Duas abas, dois aparelhos ou o app antigo (que cria ids com a hora)
+// podem deixar mais de um registro na mesma data; para a interface, vale o mais recente.
+const updatedTime = (entry) => {
+  const time = Date.parse(entry.updatedAt);
+  return Number.isFinite(time) ? time : null;
+};
+
+// `a` é mais recente que `b`? Sem updatedAt perde para quem tem; em empate, vale o id maior.
+export function isNewer(a, b) {
+  const ta = updatedTime(a);
+  const tb = updatedTime(b);
+  if ((ta === null) !== (tb === null)) return ta !== null;
+  if (ta !== tb) return ta > tb;
+  return a.id > b.id;
+}
+
+// Um registro por data (o mais recente), em ordem de data.
+export function dedupeByDate(entries) {
+  const byDate = new Map();
+  for (const entry of entries) {
+    const kept = byDate.get(entry.date);
+    if (!kept || isNewer(entry, kept)) byDate.set(entry.date, entry);
+  }
+  return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
+}

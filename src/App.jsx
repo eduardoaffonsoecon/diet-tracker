@@ -228,7 +228,9 @@ export default function App() {
     const entry = {
       ...existing,
       ...fields,
-      id: existing?.id ?? `${date}-${Date.now()}`,
+      // Registro novo: a própria data é o id, então duas abas ou dois aparelhos gravam no mesmo
+      // nó em vez de criar dois registros no mesmo dia. Registros antigos mantêm o id que têm.
+      id: existing?.id ?? date,
       date,
       updatedAt: new Date().toISOString(),
     };

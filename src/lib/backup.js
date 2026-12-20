@@ -4,8 +4,9 @@
 // Cada registro do arquivo é novo, substitui um existente ou é igual a ele (e não é regravado).
 // Como o app guarda um registro por dia, um registro do arquivo substitui o existente com o
 // mesmo id ou, se não houver, o do mesmo dia (mantendo o id existente, sem criar duplicatas).
+// Um arquivo com mais de um registro no mesmo dia é aceito: fica o mais recente de cada dia.
 import { isISODate } from './dates.js';
-import { isValidWeight } from './entries.js';
+import { dedupeByDate, isValidWeight } from './entries.js';
 import { normalizeSettings } from './settings.js';
 import { NOTE_MAX_LENGTH, WEIGHT_MAX, WEIGHT_MIN } from './weight.js';
 
@@ -45,8 +46,6 @@ const FIELD_TYPES = {
 const VALID_ID = /^[^.$#[\]/\u0000-\u001f\u007f]{1,200}$/;
 
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
-
-const brDate = (iso) => iso.split('-').reverse().join('/');
 
 function entryProblem(entry) {
   if (!isObject(entry)) return 'não é um registro';
@@ -95,22 +94,23 @@ export function parseBackup(text) {
   if (!Array.isArray(entries)) return fail('O backup não tem a lista de registros.');
 
   const ids = new Set();
-  const dates = new Set();
   for (const [index, entry] of entries.entries()) {
     const problem = entryProblem(entry);
     if (problem) return fail(`Registro ${index + 1} inválido: ${problem}.`);
     if (ids.has(entry.id)) return fail(`Registro ${index + 1} inválido: id repetido (${entry.id}).`);
-    if (dates.has(entry.date)) return fail(`O arquivo tem mais de um registro em ${brDate(entry.date)}.`);
     ids.add(entry.id);
-    dates.add(entry.date);
   }
 
+  // Um registro por dia, como no app: se o arquivo tiver mais de um na mesma data (backup feito
+  // quando a nuvem tinha duplicatas), fica o mais recente e a prévia avisa quantos ficaram de fora.
+  const unique = dedupeByDate(entries);
   return {
     ok: true,
     backup: {
       exportedAt: typeof data.exportedAt === 'string' ? data.exportedAt : null,
-      entries: [...entries].sort((a, b) => a.date.localeCompare(b.date)),
+      entries: unique,
       settings: isObject(data.settings) ? normalizeSettings(data.settings) : null,
+      duplicates: entries.length - unique.length,
     },
   };
 }
