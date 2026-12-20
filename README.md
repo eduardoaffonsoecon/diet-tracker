@@ -53,10 +53,13 @@ Registros do mais recente para o mais antigo, agrupados por mês, com etiquetas 
 
 O peso aparece como mais uma etiqueta, e a anotação do dia fica embaixo do registro, em até duas linhas; quando não cabe, um toque nela mostra o texto inteiro.
 
+O seletor **Lista | Calendário** troca a lista por um **calendário do mês**: verde quando seguiu a dieta, rosa quando não, ponto âmbar nos dias com refeição livre e anel no dia de hoje. Tocar num dia mostra os hábitos registrados, com os botões **Editar** ou **Registrar este dia**. Abaixo da grade fica o resumo do mês (ex.: "18 de 25 dias registrados com dieta cumprida"). A grade também funciona pelo teclado (setas, Home/End e Page Up/Page Down).
+
 ### 📊 Relatório
 
 - **Período:** 7, 14, 30 ou 60 dias, ou todo o histórico.
 - **Aderência às metas:** anéis com o percentual de dias na dieta, com sono ≥ 6h, com exercício e com estudo.
+- **Destaques:** sequência atual comparada ao recorde (com comemoração quando ela o iguala), dieta por dia da semana e até 4 padrões automáticos do período, em frases curtas (ex.: "Nos dias com exercício você cumpre a dieta 82% das vezes, contra 54% sem.").
 - **Números principais:** sequência de dias na dieta, média de exercício, média de estudo e refeições livres por semana.
 - **Distribuições** de sono e de estudo por faixa.
 - **Gráficos por dia** de sono e de exercício, com cores por categoria e rolagem horizontal.
@@ -107,9 +110,12 @@ diet-tracker/
     │   ├── EntryForm.jsx      # Aba Registrar
     │   ├── BodyNotesCard.jsx  # Cartão de peso e anotação do formulário
     │   ├── WeekStrip.jsx      # Faixa da semana do formulário
-    │   ├── HistoryView.jsx    # Aba Histórico
+    │   ├── HistoryTab.jsx     # Aba Histórico: alterna entre lista e calendário
+    │   ├── HistoryView.jsx    # Histórico em lista
     │   ├── EntryNote.jsx      # Anotação do dia no histórico (expande ao tocar)
+    │   ├── CalendarHeatmap.jsx # Histórico em calendário mensal
     │   ├── ReportView.jsx     # Aba Relatório (carregada sob demanda)
+    │   ├── InsightsCard.jsx   # Card "Destaques" do relatório
     │   ├── DailyBarChart.jsx  # Gráfico de barras por dia
     │   ├── WeightChart.jsx    # Seção de peso do relatório
     │   ├── UpdatePrompt.jsx   # Registro do service worker e aviso de nova versão
@@ -119,6 +125,8 @@ diet-tracker/
         ├── storage.js         # Firebase + cópia local + fila de envios pendentes
         ├── stats.js           # Filtros por período, médias, semanas, sequência, dados dos gráficos
         ├── weight.js          # Peso e anotação: validação, formatação, média móvel, resumo
+        ├── insights.js        # Recorde, dieta por dia da semana e padrões automáticos
+        ├── calendar.js        # Grade do mês, navegação e rótulos acessíveis do calendário
         ├── dates.js           # Datas locais (AAAA-MM-DD)
         ├── csv.js             # Geração e download do CSV
         ├── cx.js              # Junta classes CSS
@@ -218,6 +226,8 @@ Exemplo de registro:
 - **Peso:** a variação é a última pesagem do período menos a primeira. A média móvel de cada dia considera as pesagens dos 7 dias corridos que terminam nele (inclusive as de antes do período); dias sem pesagem não entram na conta.
 - **Semanas:** começam no domingo. Uma semana fica dentro do limite quando tem **no máximo 2** refeições livres. Só entram na conta as semanas com algum registro.
 - **Sequência na dieta:** dias seguidos com dieta cumprida até hoje. Se hoje ainda não foi registrado, conta a partir de ontem; um dia sem registro interrompe a sequência.
+- **Recorde:** a maior sequência de dias seguidos com dieta cumprida em todo o histórico (um dia sem registro também interrompe). Em caso de empate, vale a mais recente.
+- **Padrões automáticos (Destaques):** usam só o período escolhido. Comparam o percentual de dieta cumprida nos dias com e sem exercício, com e sem estudo e depois de noites com e sem sono adequado (o sono registrado num dia é o da noite anterior; dias sem sono informado ficam de fora); o melhor e o pior dia da semana; e as últimas 2 semanas contra as 2 anteriores. Um padrão só aparece com pelo menos 5 dias em cada grupo (4 ocorrências de cada dia da semana) e diferença de pelo menos 10 pontos percentuais. Os mais fortes vêm primeiro, no máximo 4.
 
 ## Exportação CSV
 

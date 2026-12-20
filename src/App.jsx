@@ -13,7 +13,7 @@ import {
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FIREBASE_DATABASE_URL, USER_ID } from './config.js';
 import EntryForm from './components/EntryForm.jsx';
-import HistoryView from './components/HistoryView.jsx';
+import HistoryTab from './components/HistoryTab.jsx';
 import UpdatePrompt from './components/UpdatePrompt.jsx';
 import { Card, Spinner } from './components/ui.jsx';
 import { cx } from './lib/cx.js';
@@ -216,7 +216,7 @@ export default function App() {
               />
             )}
             {view === 'history' && (
-              <HistoryView
+              <HistoryTab
                 entries={entries}
                 onEdit={editDate}
                 onDelete={deleteEntry}
