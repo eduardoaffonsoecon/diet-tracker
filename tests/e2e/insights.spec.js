@@ -1,7 +1,8 @@
-import { HABITS, MISSED } from '../../src/components/theme.js';
+import { CHART, HABITS, MISSED } from '../../src/components/theme.js';
 import { addDays } from '../../src/lib/dates.js';
 import { bestStreak, buildInsights, formatDayRange } from '../../src/lib/insights.js';
 import { dietStreak, filterByRange } from '../../src/lib/stats.js';
+import { normalizeSteps } from '../../src/lib/steps.js';
 import { expect, MOCK, mock, openApp, test } from './fixtures.js';
 
 // Os valores esperados saem do seed do mock (44 dias relativos a hoje), nunca de números fixos.
@@ -153,12 +154,13 @@ test('calendário mostra as cores e o rótulo de cada dia do seed', async ({ pag
     await expect(cell.locator('[data-missed-mark]')).toHaveCount(entry.diet ? 0 : 1);
   }
 
-  // Refeição livre: ponto laranja (a cor do hábito, diferente do rosa de "não cumprida").
+  // Refeição livre: ponto coral (a cor do hábito, diferente do dourado da dieta e do rosa de "não cumprida").
   const cheat = entries.findLast((e) => e.cheatMeal);
   await backToToday(page);
   await showMonthOf(page, cheat.date, today);
   expectTone(await backgroundRGBA(day(page, cheat.date).locator('[data-cheat]')), HABITS.cheat.hex);
-  expect(HABITS.cheat.hex).toBe('#fb923c');
+  expect(HABITS.cheat.hex).not.toBe(HABITS.diet.hex);
+  expect(HABITS.cheat.hex).not.toBe(MISSED.hex);
 
   // Hoje (ainda sem registro no seed) e dias futuros.
   await backToToday(page);
@@ -198,14 +200,14 @@ test('dia do calendário controla o detalhe: aria-expanded, Esc fecha e o foco v
   await expect(cell).toBeFocused();
   await expect(cell).toHaveAttribute('aria-expanded', 'false');
 
-  // Dia sem registro selecionado: tile neutro (zinc-700), não um bloco branco.
+  // Dia sem registro selecionado: tile grafite neutro (zinc-700), não um bloco branco nem dourado.
   const dates = new Set(entries.map((e) => e.date));
   let gap = addDays(today, -2);
   while (dates.has(gap)) gap = addDays(gap, -1);
   await backToToday(page);
   await showMonthOf(page, gap, today);
   await day(page, gap).click();
-  await expect.poll(() => toneDistance(day(page, gap), '#3f3f46')).toBeLessThanOrEqual(6);
+  await expect.poll(() => toneDistance(day(page, gap), CHART.empty)).toBeLessThanOrEqual(6);
 });
 
 test('setas do mês e "Hoje" não perdem o foco', async ({ page }) => {
@@ -303,6 +305,8 @@ test('relatório mostra destaques com o recorde e os padrões do período', asyn
   const record = bestStreak(entries);
   const current = dietStreak(entries, today);
   expect(record.length).toBeGreaterThan(0);
+  // Os passos do seed entram nos padrões, com a meta padrão de 8.000.
+  const steps = normalizeSteps(await mock.steps());
 
   await page.getByRole('button', { name: 'Relatório', exact: true }).click();
   const card = page.getByRole('region', { name: 'Destaques' });
@@ -313,13 +317,15 @@ test('relatório mostra destaques com o recorde e os padrões do período', asyn
   );
   await expect(card.getByText('Você está no seu recorde!')).toHaveCount(current >= record.length ? 1 : 0);
 
-  // Os padrões usam só o período escolhido; o recorde, todos os registros.
+  // Os padrões usam só o período escolhido; o recorde, todos os registros. Em "Tudo", o seed
+  // mostra também o padrão dos passos.
   for (const [range, button] of [
     [14, '14d'],
     ['all', 'Tudo'],
   ]) {
     await page.getByRole('button', { name: button, exact: true }).click();
-    const expected = buildInsights(filterByRange(entries, range, today), today);
+    const expected = buildInsights(filterByRange(entries, range, today), today, { steps, stepGoal: 8000 });
+    if (range === 'all') expect(expected.map((insight) => insight.id)).toContain('steps');
     const list = card.getByRole('list', { name: 'Padrões do período' });
     if (expected.length === 0) {
       await expect(card.getByText(/Registre mais alguns dias/)).toBeVisible();

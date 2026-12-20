@@ -8,6 +8,7 @@ import {
   FileDown,
   FileSpreadsheet,
   FileUp,
+  Footprints,
   Info,
   RefreshCw,
   ShieldCheck,
@@ -15,7 +16,7 @@ import {
   UserRound,
   Vibrate,
 } from 'lucide-react';
-import { useId, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   MAX_BACKUP_BYTES,
   backupFilename,
@@ -29,10 +30,15 @@ import { cx } from '../lib/cx.js';
 import { todayISO } from '../lib/dates.js';
 import { hapticsEnabled, setHapticsEnabled } from '../lib/haptics.js';
 import { SETTINGS_FIELDS, sameSettings } from '../lib/settings.js';
+import { formatSteps, planStepsImport } from '../lib/steps.js';
+import { describeDays } from '../lib/walk.js';
 import ConfirmDialog from './ConfirmDialog.jsx';
+import { GOLD_ICON, RowIcon, RowText, Section, pressableRow, rowClass } from './settings-ui.jsx';
 import Stepper from './Stepper.jsx';
+import { useSteps } from './steps-context.js';
 import { HABITS } from './theme.js';
 import { Card, Spinner, Switch } from './ui.jsx';
+import WalkSettings from './WalkSettings.jsx';
 
 // Versão do package.json, injetada pelo Vite (vite.config.js → define).
 const APP_VERSION = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev';
@@ -41,47 +47,10 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 const SYNC_STATES = {
   syncing: { label: 'Sincronizando…', className: 'text-zinc-300', Icon: null },
-  synced: { label: 'Tudo sincronizado', className: 'text-emerald-300', Icon: CloudCheck },
-  pending: { label: 'Envio pendente', className: 'text-amber-300', Icon: CloudUpload },
+  synced: { label: 'Tudo sincronizado', className: 'text-gold-300', Icon: CloudCheck },
+  pending: { label: 'Envio pendente', className: 'text-orange-400', Icon: CloudUpload },
   offline: { label: 'Offline', className: 'text-zinc-400', Icon: CloudOff },
 };
-
-const rowClass = 'flex min-h-16 w-full items-center gap-2.5 px-3.5 py-3 text-left';
-const pressableRow = cx(
-  rowClass,
-  'transition-colors hover:bg-white/4 active:bg-white/6 focus-visible:outline-offset-[-2px] motion-reduce:transition-none',
-);
-
-function Section({ title, children }) {
-  const id = useId();
-  return (
-    <section aria-labelledby={id}>
-      <h3 id={id} className="mb-2 px-1 text-[11px] font-bold uppercase tracking-widest text-zinc-400">
-        {title}
-      </h3>
-      {children}
-    </section>
-  );
-}
-
-function RowIcon({ Icon, className }) {
-  return (
-    <span className={cx('grid h-10 w-10 shrink-0 place-items-center rounded-xl', className)}>
-      <Icon size={19} strokeWidth={2.2} aria-hidden />
-    </span>
-  );
-}
-
-function RowText({ title, hint, id }) {
-  return (
-    <span className="min-w-0 flex-1">
-      <span id={id} className="block font-semibold leading-tight text-zinc-100">
-        {title}
-      </span>
-      {hint && <span className="mt-0.5 block text-xs leading-snug text-zinc-400">{hint}</span>}
-    </span>
-  );
-}
 
 // `label` nomeia o seletor para leitores de tela ("Aumentar refeições livres por semana");
 // o título visível fica curto para caber numa linha no celular.
@@ -103,15 +72,41 @@ function GoalRow({ habit, field, title, hint, label, value, onChange }) {
   );
 }
 
-function ImportPreview({ plan, backup, applySettings, onApplySettingsChange, currentSettings, progress }) {
+// Resumo das metas de um backup. O arquivo pode trazer só parte delas (backups de antes de um
+// ajuste existir não têm aquele campo).
+function describeBackupSettings(settings) {
+  const parts = [];
+  if (settings.cheatLimitPerWeek !== undefined) {
+    parts.push(`${plural(settings.cheatLimitPerWeek, 'refeição livre', 'refeições livres')} por semana`);
+  }
+  if (settings.exerciseDaysPerWeek !== undefined) {
+    parts.push(
+      settings.exerciseDaysPerWeek
+        ? `${plural(settings.exerciseDaysPerWeek, 'dia', 'dias')} de exercício por semana`
+        : 'sem meta de exercício',
+    );
+  }
+  if (settings.stepGoal !== undefined) parts.push(`meta de ${formatSteps(settings.stepGoal)} passos`);
+  if (settings.walkPlan) {
+    const { enabled, days, time } = settings.walkPlan;
+    parts.push(
+      enabled && days.length ? `caminhada: ${describeDays(days)}, às ${time}` : 'lembrete de caminhada desligado',
+    );
+  }
+  return parts.join(' · ');
+}
+
+function ImportPreview({ plan, stepsPlan, backup, applySettings, onApplySettingsChange, currentSettings, progress }) {
   const count = (list, one, many) => ({ value: list.length, label: list.length === 1 ? one : many });
   // Mesmos termos do aviso depois da importação.
   const tiles = [
-    { key: 'added', ...count(plan.added, 'novo', 'novos'), className: 'text-emerald-300' },
-    { key: 'replaced', ...count(plan.replaced, 'atualizado', 'atualizados'), className: 'text-amber-300' },
+    { key: 'added', ...count(plan.added, 'novo', 'novos'), className: 'text-gold-300' },
+    { key: 'replaced', ...count(plan.replaced, 'atualizado', 'atualizados'), className: 'text-orange-400' },
     { key: 'same', ...count(plan.same, 'sem mudança', 'sem mudança'), className: 'text-zinc-200' },
   ];
-  const settingsDiffer = backup.settings && !sameSettings(backup.settings, currentSettings);
+  const settingsDiffer =
+    backup.settings && !sameSettings(backup.settings, currentSettings, Object.keys(backup.settings));
+  const stepChanges = stepsPlan.added.length + stepsPlan.replaced.length;
 
   return (
     <div className="space-y-3">
@@ -124,14 +119,26 @@ function ImportPreview({ plan, backup, applySettings, onApplySettingsChange, cur
         ))}
       </ul>
 
-      <p className="flex gap-2 rounded-2xl bg-emerald-400/8 px-3 py-2.5 text-xs leading-snug text-emerald-200/90">
-        <ShieldCheck size={16} className="mt-px shrink-0 text-emerald-300" aria-hidden />
+      <p className="flex gap-2 rounded-2xl bg-gold-400/8 px-3 py-2.5 text-xs leading-snug text-gold-100/90">
+        <ShieldCheck size={16} className="mt-px shrink-0 text-gold-300" aria-hidden />
         Nada é excluído: os registros que não estão no arquivo continuam como estão.
       </p>
 
+      {stepsPlan.total > 0 && (
+        <p className="flex gap-2 rounded-2xl bg-sky-400/8 px-3 py-2.5 text-xs leading-snug text-sky-100/90">
+          <Footprints size={16} className="mt-px shrink-0 text-sky-300" aria-hidden />
+          <span>
+            Passos de {plural(stepsPlan.total, 'dia', 'dias')}:{' '}
+            {stepChanges
+              ? `${plural(stepChanges, 'dia novo ou diferente', 'dias novos ou diferentes')} entram no lugar dos atuais.`
+              : 'iguais aos que já estão aqui.'}
+          </span>
+        </p>
+      )}
+
       {backup.duplicates > 0 && (
-        <p className="flex gap-2 rounded-2xl bg-amber-400/8 px-3 py-2.5 text-xs leading-snug text-amber-200/90">
-          <Info size={16} className="mt-px shrink-0 text-amber-300" aria-hidden />
+        <p className="flex gap-2 rounded-2xl bg-orange-400/8 px-3 py-2.5 text-xs leading-snug text-orange-100/90">
+          <Info size={16} className="mt-px shrink-0 text-orange-400" aria-hidden />
           {plural(backup.duplicates, 'registro repetido', 'registros repetidos')} no mesmo dia{' '}
           {backup.duplicates === 1 ? 'ficou' : 'ficaram'} de fora: vale só o mais recente de cada dia.
         </p>
@@ -141,13 +148,7 @@ function ImportPreview({ plan, backup, applySettings, onApplySettingsChange, cur
         <label className="flex items-center gap-3 rounded-2xl bg-white/5 px-3 py-2.5">
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-semibold text-zinc-100">Usar também as metas do backup</span>
-            <span className="block text-xs text-zinc-400">
-              {plural(backup.settings.cheatLimitPerWeek, 'refeição livre', 'refeições livres')} ·{' '}
-              {backup.settings.exerciseDaysPerWeek
-                ? plural(backup.settings.exerciseDaysPerWeek, 'dia', 'dias') + ' de exercício'
-                : 'sem meta de exercício'}{' '}
-              por semana
-            </span>
+            <span className="block text-xs text-zinc-400">{describeBackupSettings(backup.settings)}</span>
           </span>
           <Switch label="Usar também as metas do backup" checked={applySettings} onChange={onApplySettingsChange} />
         </label>
@@ -164,7 +165,7 @@ function ImportPreview({ plan, backup, applySettings, onApplySettingsChange, cur
             className="h-2 overflow-hidden rounded-full bg-white/8"
           >
             <div
-              className="h-full rounded-full bg-linear-to-r from-emerald-400 to-teal-400 transition-[width] duration-200 motion-reduce:transition-none"
+              className="h-full rounded-full bg-linear-to-r from-gold-500 via-gold-400 to-gold-200 transition-[width] duration-200 motion-reduce:transition-none"
               style={{ width: `${progress.total ? (progress.done / progress.total) * 100 : 100}%` }}
             />
           </div>
@@ -196,8 +197,10 @@ export default function SettingsView({
   const [preview, setPreview] = useState(null); // { fileName, exportedAt, entries, settings }
   const [applySettings, setApplySettings] = useState(false);
   const [progress, setProgress] = useState(null);
+  const { steps } = useSteps();
 
   const plan = useMemo(() => preview && planImport(preview.entries, entries), [preview, entries]);
+  const stepsPlan = useMemo(() => preview && planStepsImport(preview.steps ?? {}, steps), [preview, steps]);
   const sync = SYNC_STATES[status] ?? SYNC_STATES.synced;
 
   const toggleHaptics = (on) => {
@@ -206,11 +209,15 @@ export default function SettingsView({
   };
 
   const exportBackup = () => {
-    downloadJSON(backupFilename(todayISO()), createBackup(entries, settings));
-    notify(`Backup exportado com ${plural(entries.length, 'registro', 'registros')}`);
+    downloadJSON(backupFilename(todayISO()), createBackup(entries, settings, new Date(), steps));
+    const stepDays = Object.keys(steps).length;
+    notify(
+      `Backup exportado com ${plural(entries.length, 'registro', 'registros')}` +
+        (stepDays ? ` e passos de ${plural(stepDays, 'dia', 'dias')}` : ''),
+    );
   };
 
-  const exportCSV = () => downloadCSV(`dieta_${userId}_${todayISO()}.csv`, entriesToCSV(entries));
+  const exportCSV = () => downloadCSV(`dieta_${userId}_${todayISO()}.csv`, entriesToCSV(entries, steps));
 
   const chooseFile = async (event) => {
     const input = event.currentTarget;
@@ -246,6 +253,7 @@ export default function SettingsView({
         {
           entries: writes,
           settings: applySettings ? preview.settings : null,
+          steps: stepsPlan.writes,
           added: plan.added.length,
           replaced: plan.replaced.length,
         },
@@ -257,7 +265,7 @@ export default function SettingsView({
     }
   };
 
-  const nothingToImport = plan && plan.writes.length === 0;
+  const nothingToImport = plan && plan.writes.length === 0 && Object.keys(stepsPlan.writes).length === 0;
   const exportedAt = preview?.exportedAt && new Date(preview.exportedAt);
   const exportedOn = exportedAt && !Number.isNaN(exportedAt.getTime()) && exportedAt.toLocaleDateString('pt-BR');
 
@@ -280,7 +288,7 @@ export default function SettingsView({
           >
             Ajustes
           </h2>
-          <p className="text-sm text-zinc-400">Metas, preferências e backup</p>
+          <p className="text-sm text-zinc-400">Metas, caminhada, preferências e backup</p>
         </div>
       </div>
 
@@ -307,11 +315,13 @@ export default function SettingsView({
         </Card>
       </Section>
 
+      <WalkSettings settings={settings} onSettingsChange={onSettingsChange} notify={notify} />
+
       <Section title="Preferências">
         <Card className="overflow-hidden p-0!">
           {/* O rótulo cobre a linha inteira: tocar em qualquer ponto alterna o switch. */}
           <label className={cx(rowClass, 'cursor-pointer')}>
-            <RowIcon Icon={Vibrate} className="bg-violet-400/15 text-violet-300" />
+            <RowIcon Icon={Vibrate} className={GOLD_ICON} />
             <RowText
               title="Vibração ao tocar"
               hint={
@@ -328,15 +338,15 @@ export default function SettingsView({
       <Section title="Dados">
         <Card className="divide-y divide-white/6 overflow-hidden p-0!">
           <button type="button" onClick={exportBackup} className={pressableRow}>
-            <RowIcon Icon={FileDown} className={HABITS.diet.badge} />
-            <RowText title="Exportar backup (JSON)" hint="Todos os registros e as metas em um arquivo" />
+            <RowIcon Icon={FileDown} className={GOLD_ICON} />
+            <RowText title="Exportar backup (JSON)" hint="Registros, passos e metas em um arquivo" />
             <ChevronRight size={18} className="shrink-0 text-zinc-600" aria-hidden />
           </button>
 
           <label
             className={cx(
               pressableRow,
-              'relative cursor-pointer has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-emerald-400/80',
+              'relative cursor-pointer has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-gold-300/85',
             )}
           >
             <input
@@ -346,13 +356,13 @@ export default function SettingsView({
               aria-describedby={importError ? 'import-error' : undefined}
               className="sr-only"
             />
-            <RowIcon Icon={FileUp} className="bg-sky-400/15 text-sky-300" />
+            <RowIcon Icon={FileUp} className={GOLD_ICON} />
             <RowText title="Importar backup" hint="Mescla com os registros atuais, sem apagar nada" />
             <ChevronRight size={18} className="shrink-0 text-zinc-600" aria-hidden />
           </label>
 
           <button type="button" onClick={exportCSV} className={pressableRow}>
-            <RowIcon Icon={FileSpreadsheet} className="bg-amber-400/15 text-amber-300" />
+            <RowIcon Icon={FileSpreadsheet} className={GOLD_ICON} />
             <RowText title="Exportar CSV" hint="Todo o histórico, para abrir em planilhas" />
             <ChevronRight size={18} className="shrink-0 text-zinc-600" aria-hidden />
           </button>
@@ -420,11 +430,15 @@ export default function SettingsView({
       <ConfirmDialog
         open={Boolean(preview)}
         Icon={FileUp}
-        iconClass="bg-sky-400/15 text-sky-300"
+        iconClass={GOLD_ICON}
         title="Importar backup"
         description={
           plan &&
-          [plural(plan.total, 'registro', 'registros'), exportedOn && `exportado em ${exportedOn}`]
+          [
+            (plan.total > 0 || stepsPlan.total === 0) && plural(plan.total, 'registro', 'registros'),
+            stepsPlan.total > 0 && `passos de ${plural(stepsPlan.total, 'dia', 'dias')}`,
+            exportedOn && `exportado em ${exportedOn}`,
+          ]
             .filter(Boolean)
             .join(' · ')
         }
@@ -440,6 +454,7 @@ export default function SettingsView({
             <p className="mb-3 truncate text-xs text-zinc-400">{preview.fileName}</p>
             <ImportPreview
               plan={plan}
+              stepsPlan={stepsPlan}
               backup={preview}
               applySettings={applySettings}
               onApplySettingsChange={setApplySettings}

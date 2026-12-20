@@ -1,31 +1,57 @@
-// Ajustes do app (metas), sincronizados entre aparelhos.
+// Ajustes do app (metas e plano de caminhada), sincronizados entre aparelhos.
 //
 // Ficam em /users/{userId}/settings.json no Firebase, fora de /entries: o app antigo só escreve
 // em /entries.json e não apaga este nó. Uma cópia fica no localStorage ('diet-settings'), então
 // o app abre já com os ajustes certos, mesmo offline.
 //
 // O envio é um PATCH só com os campos alterados neste aparelho: mudar uma meta aqui não desfaz
-// a outra, alterada em outro aparelho. Os campos ainda não confirmados pela nuvem ficam em
+// a outra, alterada em outro aparelho. O plano de caminhada vai parte por parte ('walkPlan/time',
+// 'walkPlan/days'…, a atualização em vários caminhos do Firebase): mudar o horário num aparelho
+// não desfaz os dias escolhidos em outro. Os campos ainda não confirmados pela nuvem ficam em
 // 'diet-settings-pending' (também offline) e são reenviados na próxima sincronização; enquanto
 // estiverem pendentes, o valor local prevalece sobre o da nuvem.
 //
 // Preferências do aparelho (como a vibração) não ficam aqui: veja haptics.js.
+import { normalizeTime } from '../native/plan.js';
 import { CHEAT_LIMIT_PER_WEEK } from './constants.js';
 import { REQUEST_TIMEOUT_MS, isRetryable, request } from './http.js';
 
 export const SETTINGS_KEY = 'diet-settings';
 export const SETTINGS_PENDING_KEY = 'diet-settings-pending'; // lista dos campos pendentes (JSON)
+// Os únicos ajustes das versões que marcavam a pendência só com '1'.
+const LEGACY_FIELDS = ['cheatLimitPerWeek', 'exerciseDaysPerWeek'];
 
-// Cada ajuste é um inteiro com valor padrão e faixa permitida.
+// Ajustes numéricos: um inteiro com valor padrão e faixa permitida (`step`: passo do seletor).
 export const SETTINGS_FIELDS = {
   cheatLimitPerWeek: { default: CHEAT_LIMIT_PER_WEEK, min: 0, max: 7 },
   // 0 = sem meta: nada muda na tela até a pessoa definir uma.
   exerciseDaysPerWeek: { default: 0, min: 0, max: 7 },
+  // Meta diária de passos (lidos do Samsung Health pelo app Android).
+  stepGoal: { default: 8000, min: 1000, max: 30000, step: 500 },
 };
 
-export const DEFAULT_SETTINGS = Object.freeze(
-  Object.fromEntries(Object.entries(SETTINGS_FIELDS).map(([key, field]) => [key, field.default])),
-);
+// Plano de caminhada: dias da semana (0 = domingo … 6 = sábado), horário do lembrete e se ele só
+// deve tocar quando a meta de passos do dia ainda não foi batida. Desligado por padrão.
+export const DEFAULT_WALK_PLAN = Object.freeze({
+  enabled: false,
+  days: Object.freeze([1, 3, 5]),
+  time: '18:00',
+  onlyIfBelowGoal: true,
+});
+
+// Todos os ajustes guardados na nuvem: os numéricos e o plano de caminhada.
+export const SETTINGS_KEYS = [...Object.keys(SETTINGS_FIELDS), 'walkPlan'];
+
+// Campos sincronizados um a um: cada ajuste numérico e cada parte do plano de caminhada, pelo
+// caminho dela no Firebase ('walkPlan/time').
+const WALK_PREFIX = 'walkPlan/';
+const WALK_KEYS = Object.keys(DEFAULT_WALK_PLAN).map((key) => WALK_PREFIX + key);
+const FIELD_KEYS = [...Object.keys(SETTINGS_FIELDS), ...WALK_KEYS];
+const isWalkKey = (key) => key.startsWith(WALK_PREFIX);
+const fieldValue = (settings, key) =>
+  isWalkKey(key) ? settings.walkPlan[key.slice(WALK_PREFIX.length)] : settings[key];
+
+const isPlainObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 const toNumber = (value) => {
   if (typeof value === 'number') return value;
@@ -33,10 +59,25 @@ const toNumber = (value) => {
   return NaN;
 };
 
+// Plano de caminhada com tipos seguros. Sem plano (ou com um valor que não é objeto), vale o padrão.
+// O Firebase guarda listas como objetos ({ "0": 1, "1": 3 }) e não guarda lista vazia: um plano
+// sem `days` é um plano sem dias escolhidos, e não o padrão.
+export function normalizeWalkPlan(raw) {
+  if (!isPlainObject(raw)) return { ...DEFAULT_WALK_PLAN, days: [...DEFAULT_WALK_PLAN.days] };
+  const list = Array.isArray(raw.days) ? raw.days : isPlainObject(raw.days) ? Object.values(raw.days) : [];
+  const days = [...new Set(list.map(toNumber).filter((day) => Number.isInteger(day) && day >= 0 && day <= 6))];
+  return {
+    enabled: raw.enabled === true,
+    days: days.sort((a, b) => a - b),
+    time: normalizeTime(raw.time) ?? DEFAULT_WALK_PLAN.time,
+    onlyIfBelowGoal: typeof raw.onlyIfBelowGoal === 'boolean' ? raw.onlyIfBelowGoal : DEFAULT_WALK_PLAN.onlyIfBelowGoal,
+  };
+}
+
 // Completa com os padrões o que falta ou é inválido e limita cada valor à sua faixa.
 // Chaves desconhecidas são descartadas.
 export function normalizeSettings(raw) {
-  const source = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  const source = isPlainObject(raw) ? raw : {};
   const settings = {};
   for (const [key, field] of Object.entries(SETTINGS_FIELDS)) {
     const value = toNumber(source[key]);
@@ -44,10 +85,26 @@ export function normalizeSettings(raw) {
       ? Math.min(field.max, Math.max(field.min, Math.round(value)))
       : field.default;
   }
+  settings.walkPlan = normalizeWalkPlan(source.walkPlan);
   return settings;
 }
 
-export const sameSettings = (a, b) => Object.keys(SETTINGS_FIELDS).every((key) => a[key] === b[key]);
+// Só os ajustes presentes em `raw`, já validados (ou null se não houver nenhum). Serve para o
+// backup: um arquivo de antes de um ajuste existir não traz de volta o valor padrão dele.
+export function pickSettings(raw) {
+  if (!isPlainObject(raw)) return null;
+  const settings = normalizeSettings(raw);
+  const keys = SETTINGS_KEYS.filter((key) => raw[key] !== undefined && raw[key] !== null);
+  return keys.length ? Object.fromEntries(keys.map((key) => [key, settings[key]])) : null;
+}
+
+export const DEFAULT_SETTINGS = Object.freeze(normalizeSettings());
+
+// Os números se comparam direto; o plano de caminhada, pelo conteúdo.
+const sameValue = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
+
+// Compara os ajustes nas chaves dadas (por padrão, em todas).
+export const sameSettings = (a, b, keys = SETTINGS_KEYS) => keys.every((key) => sameValue(a?.[key], b?.[key]));
 
 export function createSettingsStore({
   baseUrl,
@@ -58,7 +115,6 @@ export function createSettingsStore({
   timeoutMs = REQUEST_TIMEOUT_MS,
 }) {
   const url = `${baseUrl}/users/${encodeURIComponent(userId)}/settings.json`;
-  const FIELD_KEYS = Object.keys(SETTINGS_FIELDS);
 
   const readCache = () => {
     try {
@@ -68,13 +124,13 @@ export function createSettingsStore({
       return null;
     }
   };
-  // Versões anteriores guardavam só "há pendência" ('1'): vale para todos os campos.
+  // Versões anteriores guardavam só "há pendência" ('1'): vale para os campos que existiam então.
   const readDirty = () => {
     try {
       const raw = storage.getItem(SETTINGS_PENDING_KEY);
       if (!raw) return new Set();
-      const fields = raw === '1' ? FIELD_KEYS : JSON.parse(raw);
-      return new Set(Array.isArray(fields) ? fields.filter((key) => key in SETTINGS_FIELDS) : FIELD_KEYS);
+      const fields = raw === '1' ? LEGACY_FIELDS : JSON.parse(raw);
+      return new Set(Array.isArray(fields) ? fields.filter((key) => FIELD_KEYS.includes(key)) : FIELD_KEYS);
     } catch {
       return new Set(FIELD_KEYS);
     }
@@ -83,6 +139,9 @@ export function createSettingsStore({
   const cached = readCache();
   let settings = normalizeSettings(cached);
   let updatedAt = typeof cached?.updatedAt === 'string' ? cached.updatedAt : null;
+  // A nuvem já tem um plano de caminhada? Até ter, ele vai inteiro: um plano só com o horário
+  // seria lido como "nenhum dia escolhido".
+  let walkPlanInCloud = cached?.walkPlanInCloud === true;
   const dirty = readDirty(); // campos alterados aqui que a nuvem ainda não confirmou
   // Sobe a cada alteração local do campo, para saber se o envio levou o valor mais novo.
   const versions = Object.fromEntries(FIELD_KEYS.map((key) => [key, 0]));
@@ -91,7 +150,10 @@ export function createSettingsStore({
 
   const persist = () => {
     try {
-      storage.setItem(SETTINGS_KEY, JSON.stringify({ ...settings, ...(updatedAt && { updatedAt }) }));
+      storage.setItem(
+        SETTINGS_KEY,
+        JSON.stringify({ ...settings, ...(updatedAt && { updatedAt }), ...(walkPlanInCloud && { walkPlanInCloud }) }),
+      );
     } catch {
       // Armazenamento cheio ou bloqueado (modo privado): segue só com a memória.
     }
@@ -121,16 +183,23 @@ export function createSettingsStore({
           fields = [...dirty];
           if (!fields.length) break;
           const sent = Object.fromEntries(fields.map((key) => [key, versions[key]]));
+          const wholePlan = !walkPlanInCloud && fields.some(isWalkKey);
+          const body = {};
+          for (const key of fields) {
+            if (!isWalkKey(key)) body[key] = settings[key];
+            else if (!wholePlan) body[key] = fieldValue(settings, key);
+          }
+          if (wholePlan) body.walkPlan = settings.walkPlan;
+          if (updatedAt) body.updatedAt = updatedAt;
           await request(fetchImpl, url, {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              ...Object.fromEntries(fields.map((key) => [key, settings[key]])),
-              ...(updatedAt && { updatedAt }),
-            }),
+            body: JSON.stringify(body),
             timeoutMs,
           });
           for (const key of fields) if (versions[key] === sent[key]) dirty.delete(key);
+          if (wholePlan) walkPlanInCloud = true;
+          persist();
           persistDirty();
         } while (again);
         return { synced: true };
@@ -153,8 +222,13 @@ export function createSettingsStore({
   const applyRemote = (data, keepLocal) => {
     const remote = normalizeSettings(data);
     const kept = FIELD_KEYS.filter(keepLocal);
-    const next = Object.fromEntries(FIELD_KEYS.map((key) => [key, kept.includes(key) ? settings[key] : remote[key]]));
+    const pick = (key) => fieldValue(kept.includes(key) ? settings : remote, key);
+    const next = normalizeSettings({
+      ...Object.fromEntries(Object.keys(SETTINGS_FIELDS).map((key) => [key, pick(key)])),
+      walkPlan: Object.fromEntries(WALK_KEYS.map((key) => [key.slice(WALK_PREFIX.length), pick(key)])),
+    });
     if (!sameSettings(next, settings)) settings = next;
+    walkPlanInCloud = isPlainObject(data?.walkPlan);
     if (!kept.length) updatedAt = typeof data?.updatedAt === 'string' ? data.updatedAt : null;
     persist();
   };
@@ -184,7 +258,7 @@ export function createSettingsStore({
     // A cópia local muda na hora (antes do primeiro await); o envio acontece em seguida.
     save(patch) {
       const next = normalizeSettings({ ...settings, ...patch });
-      const changed = FIELD_KEYS.filter((key) => next[key] !== settings[key]);
+      const changed = FIELD_KEYS.filter((key) => !sameValue(fieldValue(next, key), fieldValue(settings, key)));
       if (!changed.length) return Promise.resolve({ settings, synced: !dirty.size });
       settings = next;
       updatedAt = now().toISOString();

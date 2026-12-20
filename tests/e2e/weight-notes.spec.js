@@ -212,7 +212,10 @@ test('relatório mostra a seção de peso com resumo, média móvel e CSV', asyn
   await expect(section.getByText('Média de 7 dias', { exact: true }).last()).toBeVisible();
   const lastDot = section.locator('.recharts-line-dots circle').last();
   await lastDot.scrollIntoViewIfNeeded();
-  const box = await lastDot.boundingBox();
+  // Ao rolar, o cabeçalho muda de fundo e o Recharts recria os pontos: o ponto antigo pode sair do
+  // DOM entre a busca e a medida. Espera o ponto (novo) ter posição antes de passar o mouse.
+  let box = null;
+  await expect.poll(async () => (box = await lastDot.boundingBox())).not.toBeNull();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   const tooltip = section.locator('.recharts-tooltip-wrapper');
   await expect(tooltip).toContainText(fullDate(current.date));
@@ -228,7 +231,7 @@ test('relatório mostra a seção de peso com resumo, média móvel e CSV', asyn
     page.getByRole('button', { name: 'Baixar CSV' }).click(),
   ]);
   const csv = await readFile(await download.path(), 'utf8');
-  expect(csv.split('\n')[0]).toMatch(/,"Peso \(kg\)","Anotação"$/);
+  expect(csv.split('\n')[0]).toMatch(/,"Peso \(kg\)","Anotação","Passos"$/);
   const quoted = byDate(entries).find((e) => e.note?.includes('"'));
   expect(csv).toContain(`"${kg(quoted.weight)}","${quoted.note.replaceAll('"', '""')}"`);
 });

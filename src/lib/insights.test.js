@@ -210,3 +210,71 @@ test('buildInsights sem dados suficientes devolve lista vazia', () => {
   assert.deepEqual(buildInsights([], FAR), []);
   assert.deepEqual(buildInsights(days('2026-03-01', 6), FAR), []);
 });
+
+// Passos por dia: `count(i)` define os passos do i-ésimo dia a partir de start.
+const stepsFor = (start, n, count) =>
+  Object.fromEntries(Array.from({ length: n }, (_, i) => [addDays(start, i), { count: count(i) }]));
+
+test('passos: compara a dieta nos dias com e sem a meta de passos', () => {
+  // 6 dias na meta (todos na dieta) e 6 abaixo (metade na dieta).
+  const entries = days('2026-05-01', 12, (i) => ({ diet: i < 6 || i % 2 === 0 }));
+  const steps = stepsFor('2026-05-01', 12, (i) => (i < 6 ? 9000 + i : 3000));
+  const insight = buildInsights(entries, FAR, { steps, stepGoal: 8000 }).find((x) => x.id === 'steps');
+  assert.deepEqual(insight, {
+    id: 'steps',
+    tone: 'positive',
+    text: 'Nos dias em que você bate a meta de passos, cumpre a dieta 100% das vezes, contra 50% nos outros.',
+    score: 50,
+  });
+
+  // Ao contrário: a dieta vai melhor nos dias abaixo da meta.
+  const reversed = stepsFor('2026-05-01', 12, (i) => (i < 6 ? 3000 : 9000));
+  const attention = buildInsights(entries, FAR, { steps: reversed, stepGoal: 8000 }).find((x) => x.id === 'steps');
+  assert.equal(attention.tone, 'attention');
+  assert.equal(
+    attention.text,
+    'Mesmo nos dias abaixo da meta de passos você cumpre a dieta 100% das vezes, contra 50% quando bate a meta.',
+  );
+});
+
+test('passos: só com amostra suficiente, diferença relevante e meta definida', () => {
+  const entries = days('2026-05-01', 12, (i) => ({ diet: i < 6 || i % 2 === 0 }));
+  const has = (steps, stepGoal = 8000, list = entries) =>
+    buildInsights(list, FAR, { steps, stepGoal }).some((x) => x.id === 'steps');
+
+  assert.equal(has(stepsFor('2026-05-01', 12, (i) => (i < 6 ? 9000 : 3000))), true);
+  // Sem passos, sem meta ou sem o argumento: nada muda nos destaques de antes.
+  assert.equal(has({}), false);
+  assert.equal(
+    has(
+      stepsFor('2026-05-01', 12, (i) => (i < 6 ? 9000 : 3000)),
+      0,
+    ),
+    false,
+  );
+  assert.equal(
+    buildInsights(entries, FAR).some((x) => x.id === 'steps'),
+    false,
+  );
+  // Só 4 dias com passos abaixo da meta: amostra pequena.
+  assert.equal(has(stepsFor('2026-05-01', 10, (i) => (i < 6 ? 9000 : 3000))), false);
+  // Dias sem registro não contam, mesmo com passos.
+  assert.equal(
+    has(
+      stepsFor('2026-05-01', 12, (i) => (i < 6 ? 9000 : 3000)),
+      8000,
+      entries.slice(0, 9),
+    ),
+    false,
+  );
+  // Diferença pequena (todos na dieta).
+  const allDiet = days('2026-05-01', 12);
+  assert.equal(
+    has(
+      stepsFor('2026-05-01', 12, (i) => (i < 6 ? 9000 : 3000)),
+      8000,
+      allDiet,
+    ),
+    false,
+  );
+});

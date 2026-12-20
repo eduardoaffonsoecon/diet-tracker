@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 import { dayLabel } from '../lib/calendar.js';
 import { cx } from '../lib/cx.js';
 import { addDays, formatMonth, parseISODate, startOfWeek, todayISO } from '../lib/dates.js';
+import { HABITS, MISSED } from './theme.js';
 import WeekGoals from './WeekGoals.jsx';
 
 const WEEKDAYS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
@@ -43,7 +44,7 @@ function DayMark({ entry, selected }) {
       aria-hidden
       size={12}
       strokeWidth={3.5}
-      className={cx(selected ? 'text-zinc-950' : entry.diet ? 'text-emerald-400' : 'text-rose-400')}
+      className={cx(selected ? 'text-zinc-950' : entry.diet ? HABITS.diet.text : MISSED.text)}
     />
   );
 }
@@ -106,7 +107,7 @@ export default function WeekStrip({ date, today = todayISO(), onChange, entriesB
           aria-label={`Escolher data, ${longDate(date)}`}
           className="-ml-2 flex min-h-11 max-w-fit min-w-0 flex-[1_1_7rem] items-center gap-2 rounded-full px-2 text-left text-sm font-semibold text-zinc-200 transition-colors hover:bg-white/6"
         >
-          <CalendarDays size={16} className="shrink-0 text-emerald-400" aria-hidden />
+          <CalendarDays size={16} className="shrink-0 text-gold-400" aria-hidden />
           <span className="truncate">{monthLabel(date, today)}</span>
           <ChevronDown size={14} strokeWidth={2.6} className="shrink-0 text-zinc-400" aria-hidden />
         </button>
@@ -125,7 +126,7 @@ export default function WeekStrip({ date, today = todayISO(), onChange, entriesB
             <button
               type="button"
               onClick={goToday}
-              className="relative mr-1 h-8 rounded-full bg-emerald-400/15 px-3 text-xs font-bold text-emerald-300 transition-colors before:absolute before:inset-x-0 before:-inset-y-1.5 before:content-[''] hover:bg-emerald-400/25"
+              className="relative mr-1 h-8 rounded-full bg-gold-400/15 px-3 text-xs font-bold text-gold-300 transition-colors before:absolute before:inset-x-0 before:-inset-y-1.5 before:content-[''] hover:bg-gold-400/25"
             >
               Hoje
             </button>
@@ -170,9 +171,9 @@ export default function WeekStrip({ date, today = todayISO(), onChange, entriesB
               className={cx(
                 'flex min-w-fit flex-1 flex-col items-center gap-1 rounded-2xl px-1 py-2 transition-all duration-150 motion-reduce:transition-none',
                 selected
-                  ? 'bg-linear-to-b from-emerald-300 to-emerald-500 text-zinc-950 shadow-lg shadow-emerald-500/25'
+                  ? 'bg-linear-to-b from-gold-200 via-gold-400 to-gold-500 text-zinc-950 shadow-lg shadow-gold-500/25'
                   : day === today
-                    ? 'bg-white/4 text-emerald-300 ring-1 ring-emerald-400/40 ring-inset'
+                    ? 'bg-white/4 text-gold-300 ring-1 ring-gold-400/40 ring-inset'
                     : 'text-zinc-200 hover:bg-white/6',
               )}
             >

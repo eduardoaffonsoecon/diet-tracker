@@ -1,12 +1,15 @@
-import { Check, NotebookPen, Trash2, X } from 'lucide-react';
+import { Check, Footprints, NotebookPen, Trash2, X } from 'lucide-react';
 import { spokenRange } from '../lib/calendar.js';
 import { SLEEP_OPTIONS, STUDY_OPTIONS } from '../lib/constants.js';
 import { cx } from '../lib/cx.js';
 import { formatMonth, parseISODate, relativeDayLabel, todayISO } from '../lib/dates.js';
 import { exerciseName, hasExercise } from '../lib/entries.js';
+import { formatSteps, stepsOf } from '../lib/steps.js';
 import { formatWeight, hasWeight } from '../lib/weight.js';
 import EntryNote from './EntryNote.jsx';
-import { BODY, EXERCISE_ICONS, HABITS, MISSED, SLEEP_TONES } from './theme.js';
+import { useSettings } from './settings-context.js';
+import { useSteps } from './steps-context.js';
+import { BODY, BUTTON, EXERCISE_ICONS, HABITS, MISSED, SLEEP_TONES } from './theme.js';
 import { EmptyState } from './ui.jsx';
 
 const labelOf = (options, value) => options.find((o) => o.value === value)?.label ?? value;
@@ -38,8 +41,19 @@ function Chip({ className, Icon, spoken, children }) {
 }
 
 // Etiquetas do registro, na ordem da tela, com o texto falado de cada uma.
-function chipsOf(entry) {
+// `steps`: passos do dia (Samsung Health), ou null; meta batida, etiqueta cheia com ✓.
+function chipsOf(entry, steps, stepGoal) {
   const chips = [];
+  if (steps !== null) {
+    const reached = steps >= stepGoal;
+    chips.push({
+      key: 'steps',
+      className: reached ? HABITS.exercise.badge : 'bg-white/6 text-sky-300',
+      Icon: reached ? Check : Footprints,
+      text: `${formatSteps(steps)} passos`,
+      spoken: `${formatSteps(steps)} passos${reached ? ', meta de passos atingida' : ''}`,
+    });
+  }
   if (hasExercise(entry)) {
     chips.push({
       key: 'exercise',
@@ -89,13 +103,15 @@ function chipsOf(entry) {
 }
 
 function EntryRow({ entry, today, onEdit, onDelete }) {
+  const { steps } = useSteps();
+  const { stepGoal } = useSettings();
   const date = parseISODate(entry.date);
   const relative = relativeDayLabel(entry.date, today);
   const month = date.toLocaleDateString('pt-BR', { month: 'long' });
-  const chips = chipsOf(entry);
+  const chips = chipsOf(entry, stepsOf(steps, entry.date), stepGoal);
 
   return (
-    <li className="@container flex flex-wrap items-center rounded-3xl border border-white/6 bg-white/[0.035] transition-colors hover:bg-white/6">
+    <li className="@container flex flex-wrap items-center rounded-3xl border border-white/6 bg-surface transition-colors hover:border-gold-400/15 hover:bg-surface-raised">
       {/* Sem aria-label: o nome do botão vem do conteúdo (a data visível e as etiquetas, faladas
           por extenso), precedido do verbo. Ex.: "Editar registro de Ontem 19 de dezembro: Dieta cumprida, …" */}
       <button
@@ -107,15 +123,13 @@ function EntryRow({ entry, today, onEdit, onDelete }) {
         <span
           className={cx(
             'flex w-14 shrink-0 flex-col items-center justify-center rounded-2xl py-2',
-            entry.diet ? 'bg-emerald-400/10' : 'bg-rose-400/10',
+            entry.diet ? 'bg-gold-400/10 ring-1 ring-inset ring-gold-400/15' : 'bg-rose-400/10',
           )}
         >
           <span className="text-[11px] font-bold uppercase tracking-wide text-zinc-400">
             {relative ?? date.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '')}
           </span>
-          <span
-            className={cx('text-xl font-extrabold tabular-nums', entry.diet ? 'text-emerald-300' : 'text-rose-300')}
-          >
+          <span className={cx('text-xl font-extrabold tabular-nums', entry.diet ? HABITS.diet.light : MISSED.light)}>
             {date.getDate()}
           </span>
           <span className="sr-only">de {month}:</span>
@@ -164,11 +178,7 @@ export default function HistoryView({ entries, today = todayISO(), onEdit, onDel
         title="Nenhum registro ainda"
         text="Registre seu primeiro dia para começar a acompanhar seus hábitos."
         action={
-          <button
-            type="button"
-            onClick={onStart}
-            className="rounded-2xl bg-linear-to-r from-emerald-400 to-teal-400 px-5 py-3 font-bold text-zinc-950 shadow-lg shadow-emerald-500/20"
-          >
+          <button type="button" onClick={onStart} className={cx(BUTTON.primary, 'rounded-2xl px-5 py-3 font-bold')}>
             Registrar hoje
           </button>
         }

@@ -15,13 +15,13 @@ import {
 import { BODY } from './theme.js';
 import { HabitCard } from './ui.jsx';
 
-// Borda e anel de foco ficam rosa quando o valor é inválido (só uma cor por vez, para o CSS não brigar).
+// Borda e anel de foco dourados; rosa quando o valor é inválido (só uma cor por vez, para o CSS não brigar).
 const fieldClass = (invalid) =>
   cx(
     'w-full rounded-2xl border bg-white/5 px-4 py-3 text-base text-zinc-100 transition-colors placeholder:text-zinc-400 focus:ring-2 focus:outline-hidden',
     invalid
       ? 'border-rose-400/70 focus:border-rose-400 focus:ring-rose-400/25'
-      : 'border-white/6 focus:border-fuchsia-400/70 focus:ring-fuchsia-400/20',
+      : 'border-white/6 focus:border-gold-400/70 focus:ring-gold-400/20',
   );
 
 const labelClass = 'mb-2 block text-[11px] font-bold uppercase tracking-widest text-zinc-400';
@@ -53,7 +53,7 @@ export default function BodyNotesCard({ weight, note, lastWeight, onChange }) {
     <HabitCard
       habit={BODY}
       summary={summary || 'Peso e anotação do dia'}
-      summaryClass={summary ? 'text-fuchsia-300' : undefined}
+      summaryClass={summary ? BODY.text : undefined}
     >
       <div>
         <label htmlFor={`${id}-weight`} className={labelClass}>
@@ -121,7 +121,7 @@ export default function BodyNotesCard({ weight, note, lastWeight, onChange }) {
           id={`${id}-note-count`}
           className={cx(
             'mt-1.5 px-1 text-right text-xs tabular-nums',
-            remaining <= 20 ? 'font-semibold text-amber-300' : 'text-zinc-400',
+            remaining <= 20 ? 'font-semibold text-orange-400' : 'text-zinc-400',
           )}
         >
           <span aria-hidden>

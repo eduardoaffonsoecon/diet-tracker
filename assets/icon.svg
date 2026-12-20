@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!--
+    Ícone do Diet Tracker: folha dourada sobre um quadrado arredondado preto.
+    Fonte dos ícones e da splash do app Android (scripts/generate-android-assets.js):
+    o script usa o <rect id="background"> e o <g id="leaf"> separadamente.
+  -->
+  <defs>
+    <linearGradient id="gold" gradientUnits="userSpaceOnUse" x1="760" y1="236" x2="250" y2="800">
+      <stop offset="0" stop-color="#f7d774" />
+      <stop offset="0.5" stop-color="#d4a017" />
+      <stop offset="1" stop-color="#a87b0f" />
+    </linearGradient>
+    <!-- Nervuras recortadas da folha (deixam ver o fundo). -->
+    <mask id="veins" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+      <rect width="1024" height="1024" fill="#fff" />
+      <g fill="none" stroke="#000" stroke-linecap="round">
+        <path d="M330 690 Q 500 540 722 298" stroke-width="30" />
+        <path d="M455 574 Q 466 512 496 461 M561 469 Q 572 420 593 380" stroke-width="22" />
+        <path d="M455 574 Q 516 562 568 533 M561 469 Q 610 458 650 436" stroke-width="22" />
+      </g>
+    </mask>
+  </defs>
+  <rect id="background" width="1024" height="1024" rx="228" fill="#0a0a0a" />
+  <g id="leaf">
+    <path d="M300 720 C184 510 448 304 770 250 C716 572 510 836 300 720 Z" fill="url(#gold)" mask="url(#veins)" />
+    <path d="M300 720 L 236 784" fill="none" stroke="url(#gold)" stroke-width="34" stroke-linecap="round" />
+  </g>
+</svg>

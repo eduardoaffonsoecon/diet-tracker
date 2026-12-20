@@ -2,14 +2,35 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import {
   DEFAULT_SETTINGS,
+  SETTINGS_FIELDS,
   SETTINGS_KEY,
   SETTINGS_PENDING_KEY,
   createSettingsStore,
   normalizeSettings,
+  normalizeWalkPlan,
+  pickSettings,
+  sameSettings,
 } from './settings.js';
 
 const BASE = 'https://fake.firebaseio.test';
 const PATH = '/users/eu/settings.json';
+
+// PATCH como o do Firebase: cada chave substitui um filho, e uma chave com '/' ('walkPlan/time')
+// altera só aquele caminho. null apaga.
+function applyPatch(value, patch) {
+  const next = structuredClone(value ?? {});
+  for (const [path, child] of Object.entries(patch)) {
+    const parts = path.split('/');
+    let node = next;
+    for (const part of parts.slice(0, -1)) {
+      if (node[part] === null || typeof node[part] !== 'object') node[part] = {};
+      node = node[part];
+    }
+    if (child === null) delete node[parts.at(-1)];
+    else node[parts.at(-1)] = child;
+  }
+  return next;
+}
 
 // Firebase falso em memória para um único nó, com interruptor de conexão, atraso opcional e
 // status de erro forçado (`status`).
@@ -34,7 +55,7 @@ function fakeFirebase(initial = null) {
         return { ok: true, status: 200, json: async () => snapshot };
       }
       if (method === 'PUT') fake.value = JSON.parse(body);
-      if (method === 'PATCH') fake.value = { ...fake.value, ...JSON.parse(body) };
+      if (method === 'PATCH') fake.value = applyPatch(fake.value, JSON.parse(body));
       return { ok: true, status: 200, json: async () => fake.value };
     },
   };
@@ -51,6 +72,9 @@ function memoryStorage() {
   };
 }
 
+// Ajustes completos: os padrões com os valores dados.
+const withDefaults = (fields) => ({ ...DEFAULT_SETTINGS, ...fields });
+
 let firebase;
 let storage;
 const NOW = new Date('2026-03-01T12:00:00.000Z');
@@ -63,22 +87,91 @@ beforeEach(() => {
 });
 
 test('normalizeSettings completa com os padrões e limita os valores', () => {
-  assert.deepEqual(normalizeSettings(undefined), { cheatLimitPerWeek: 2, exerciseDaysPerWeek: 0 });
-  assert.deepEqual(normalizeSettings('lixo'), DEFAULT_SETTINGS);
-  assert.deepEqual(normalizeSettings([3]), DEFAULT_SETTINGS);
-  assert.deepEqual(normalizeSettings({ cheatLimitPerWeek: 12, exerciseDaysPerWeek: -3 }), {
-    cheatLimitPerWeek: 7,
-    exerciseDaysPerWeek: 0,
-  });
-  assert.deepEqual(normalizeSettings({ cheatLimitPerWeek: 2.6, exerciseDaysPerWeek: '4' }), {
-    cheatLimitPerWeek: 3,
-    exerciseDaysPerWeek: 4,
-  });
-  assert.deepEqual(normalizeSettings({ cheatLimitPerWeek: 'abc', exerciseDaysPerWeek: true, extra: 1 }), {
+  assert.deepEqual(normalizeSettings(undefined), {
     cheatLimitPerWeek: 2,
     exerciseDaysPerWeek: 0,
+    stepGoal: 8000,
+    walkPlan: { enabled: false, days: [1, 3, 5], time: '18:00', onlyIfBelowGoal: true },
   });
+  assert.deepEqual(normalizeSettings('lixo'), DEFAULT_SETTINGS);
+  assert.deepEqual(normalizeSettings([3]), DEFAULT_SETTINGS);
+  assert.deepEqual(
+    normalizeSettings({ cheatLimitPerWeek: 12, exerciseDaysPerWeek: -3 }),
+    withDefaults({ cheatLimitPerWeek: 7, exerciseDaysPerWeek: 0 }),
+  );
+  assert.deepEqual(
+    normalizeSettings({ cheatLimitPerWeek: 2.6, exerciseDaysPerWeek: '4' }),
+    withDefaults({ cheatLimitPerWeek: 3, exerciseDaysPerWeek: 4 }),
+  );
+  assert.deepEqual(
+    normalizeSettings({ cheatLimitPerWeek: 'abc', exerciseDaysPerWeek: true, extra: 1 }),
+    withDefaults({ cheatLimitPerWeek: 2, exerciseDaysPerWeek: 0 }),
+  );
   assert.deepEqual(normalizeSettings({ cheatLimitPerWeek: null, exerciseDaysPerWeek: Infinity }), DEFAULT_SETTINGS);
+});
+
+test('meta de passos: inteiro de 1.000 a 30.000, padrão 8.000', () => {
+  assert.equal(normalizeSettings({ stepGoal: 10_000 }).stepGoal, 10_000);
+  assert.equal(normalizeSettings({ stepGoal: '7500' }).stepGoal, 7500);
+  assert.equal(normalizeSettings({ stepGoal: 6250.4 }).stepGoal, 6250);
+  assert.equal(normalizeSettings({ stepGoal: 100 }).stepGoal, 1000);
+  assert.equal(normalizeSettings({ stepGoal: 1e9 }).stepGoal, 30_000);
+  assert.equal(normalizeSettings({ stepGoal: 'muito' }).stepGoal, 8000);
+  assert.equal(SETTINGS_FIELDS.stepGoal.step, 500);
+});
+
+test('normalizeWalkPlan valida dias, horário e opções', () => {
+  assert.deepEqual(normalizeWalkPlan(undefined), DEFAULT_SETTINGS.walkPlan);
+  assert.deepEqual(normalizeWalkPlan('lixo'), DEFAULT_SETTINGS.walkPlan);
+  // O padrão devolvido é uma cópia: alterar a lista não muda o padrão.
+  normalizeWalkPlan(null).days.push(6);
+  assert.deepEqual(DEFAULT_SETTINGS.walkPlan.days, [1, 3, 5]);
+
+  assert.deepEqual(normalizeWalkPlan({ enabled: true, days: [5, 1, 5, 9, -1, 2.5, '3'], time: '7:05' }), {
+    enabled: true,
+    days: [1, 3, 5],
+    time: '07:05',
+    onlyIfBelowGoal: true,
+  });
+  // Formato do Firebase para listas e lista vazia (que o Firebase não guarda).
+  assert.deepEqual(normalizeWalkPlan({ enabled: true, days: { 0: 6, 1: 0 }, time: '06:30' }).days, [0, 6]);
+  assert.deepEqual(normalizeWalkPlan({ enabled: false, time: '18:00', onlyIfBelowGoal: false }), {
+    enabled: false,
+    days: [],
+    time: '18:00',
+    onlyIfBelowGoal: false,
+  });
+  // Tipos errados viram valores seguros.
+  assert.deepEqual(normalizeWalkPlan({ enabled: 'sim', days: 'seg', time: '25:00', onlyIfBelowGoal: 1 }), {
+    enabled: false,
+    days: [],
+    time: '18:00',
+    onlyIfBelowGoal: true,
+  });
+});
+
+test('pickSettings fica só com os ajustes presentes, já validados', () => {
+  assert.equal(pickSettings(null), null);
+  assert.equal(pickSettings({}), null);
+  assert.equal(pickSettings({ lixo: 1 }), null);
+  assert.deepEqual(pickSettings({ cheatLimitPerWeek: 9, exerciseDaysPerWeek: 2 }), {
+    cheatLimitPerWeek: 7,
+    exerciseDaysPerWeek: 2,
+  });
+  assert.deepEqual(pickSettings({ stepGoal: 9000, walkPlan: { enabled: true, days: [2], time: '6:00' } }), {
+    stepGoal: 9000,
+    walkPlan: { enabled: true, days: [2], time: '06:00', onlyIfBelowGoal: true },
+  });
+});
+
+test('sameSettings compara o plano de caminhada pelo conteúdo', () => {
+  const a = normalizeSettings({ walkPlan: { enabled: true, days: [1, 3], time: '18:00' } });
+  const b = normalizeSettings({ walkPlan: { enabled: true, days: [3, 1], time: '18:00' } });
+  assert.notEqual(a.walkPlan, b.walkPlan);
+  assert.equal(sameSettings(a, b), true);
+  assert.equal(sameSettings(a, { ...b, walkPlan: { ...b.walkPlan, time: '18:30' } }), false);
+  // Só nas chaves pedidas.
+  assert.equal(sameSettings(a, { ...a, stepGoal: 9000 }, ['cheatLimitPerWeek', 'walkPlan']), true);
 });
 
 test('sem ajustes salvos usa os padrões e não grava nada', async () => {
@@ -93,20 +186,20 @@ test('sem ajustes salvos usa os padrões e não grava nada', async () => {
 test('load baixa os ajustes da nuvem, valida e guarda a cópia local', async () => {
   firebase.value = { cheatLimitPerWeek: 3, exerciseDaysPerWeek: 99, updatedAt: '2026-02-01T00:00:00.000Z' };
   const { settings } = await open().load();
-  assert.deepEqual(settings, { cheatLimitPerWeek: 3, exerciseDaysPerWeek: 7 });
+  const expected = withDefaults({ cheatLimitPerWeek: 3, exerciseDaysPerWeek: 7 });
+  assert.deepEqual(settings, expected);
   assert.deepEqual(JSON.parse(storage.getItem(SETTINGS_KEY)), {
-    cheatLimitPerWeek: 3,
-    exerciseDaysPerWeek: 7,
+    ...expected,
     updatedAt: '2026-02-01T00:00:00.000Z',
   });
 
   // Ao reabrir, a cópia local já vale antes de qualquer requisição.
   firebase.online = false;
   const reopened = open();
-  assert.deepEqual(reopened.get(), { cheatLimitPerWeek: 3, exerciseDaysPerWeek: 7 });
+  assert.deepEqual(reopened.get(), expected);
   const offline = await reopened.load();
   assert.equal(offline.status, 'offline');
-  assert.deepEqual(offline.settings, { cheatLimitPerWeek: 3, exerciseDaysPerWeek: 7 });
+  assert.deepEqual(offline.settings, expected);
 });
 
 test('cópia local corrompida volta aos padrões', () => {
@@ -121,7 +214,7 @@ test('save muda na hora e grava só o campo alterado (PATCH), já validado', asy
   assert.equal(store.get().cheatLimitPerWeek, 7); // antes de a rede responder
   const { settings, synced } = await saving;
   assert.equal(synced, true);
-  assert.deepEqual(settings, { cheatLimitPerWeek: 7, exerciseDaysPerWeek: 0 });
+  assert.deepEqual(settings, withDefaults({ cheatLimitPerWeek: 7, exerciseDaysPerWeek: 0 }));
   assert.deepEqual(firebase.calls.slice(-1), [`PATCH ${PATH}`]);
   assert.deepEqual(firebase.value, { cheatLimitPerWeek: 7, updatedAt: NOW.toISOString() });
   assert.equal(store.pendingCount(), 0);
@@ -138,7 +231,7 @@ test('alteração aqui não desfaz o campo alterado em outro aparelho', async ()
   assert.deepEqual(firebase.bodies.at(-1), { cheatLimitPerWeek: 3, updatedAt: NOW.toISOString() });
   assert.deepEqual(firebase.value, { cheatLimitPerWeek: 3, exerciseDaysPerWeek: 5, updatedAt: NOW.toISOString() });
   const { settings } = await store.load();
-  assert.deepEqual(settings, { cheatLimitPerWeek: 3, exerciseDaysPerWeek: 5 });
+  assert.deepEqual(settings, withDefaults({ cheatLimitPerWeek: 3, exerciseDaysPerWeek: 5 }));
 });
 
 test('offline: os campos pendentes ficam guardados e só eles são reenviados', async () => {
@@ -156,7 +249,7 @@ test('offline: os campos pendentes ficam guardados e só eles são reenviados', 
   const { settings, status } = await reopened.load();
   assert.equal(status, 'synced');
   // O campo pendente daqui vale (é a alteração mais nova); o outro vem da nuvem.
-  assert.deepEqual(settings, { cheatLimitPerWeek: 4, exerciseDaysPerWeek: 3 });
+  assert.deepEqual(settings, withDefaults({ cheatLimitPerWeek: 4, exerciseDaysPerWeek: 3 }));
   assert.deepEqual(firebase.bodies.at(-1), { cheatLimitPerWeek: 4, updatedAt: NOW.toISOString() });
   assert.deepEqual(firebase.calls.slice(-2), [`PATCH ${PATH}`, `GET ${PATH}`]);
   assert.equal(storage.getItem(SETTINGS_PENDING_KEY), null);
@@ -270,7 +363,7 @@ test('sem pendências, a versão da nuvem (de outro aparelho) prevalece', async 
   await store.save({ cheatLimitPerWeek: 4 });
   firebase.value = { cheatLimitPerWeek: 1, exerciseDaysPerWeek: 3 };
   const { settings } = await store.load();
-  assert.deepEqual(settings, { cheatLimitPerWeek: 1, exerciseDaysPerWeek: 3 });
+  assert.deepEqual(settings, withDefaults({ cheatLimitPerWeek: 1, exerciseDaysPerWeek: 3 }));
 });
 
 test('load não desfaz um ajuste salvo enquanto o download corria', async () => {
@@ -295,7 +388,7 @@ test('load não desfaz um ajuste salvo enquanto o download corria', async () => 
   assert.equal(JSON.parse(storage.getItem(SETTINGS_KEY)).cheatLimitPerWeek, 3);
   // Os outros campos seguem a resposta; o próximo load traz o resto da nuvem.
   assert.deepEqual(await store.load(), {
-    settings: { cheatLimitPerWeek: 3, exerciseDaysPerWeek: 4 },
+    settings: withDefaults({ cheatLimitPerWeek: 3, exerciseDaysPerWeek: 4 }),
     status: 'synced',
   });
 });
@@ -325,4 +418,101 @@ test('toques seguidos: um envio por vez e a nuvem termina com o último valor', 
   assert.ok(results.every((r) => r.synced));
   assert.equal(firebase.value.cheatLimitPerWeek, 5);
   assert.equal(serial.pendingCount(), 0);
+});
+
+test('plano de caminhada e meta de passos: PATCH só do que mudou, com o plano inteiro', async () => {
+  firebase.value = { cheatLimitPerWeek: 3 };
+  const store = open();
+  await store.load();
+
+  const plan = { ...store.get().walkPlan, enabled: true, days: [2, 4], time: '7:30' };
+  await store.save({ walkPlan: plan });
+  assert.deepEqual(firebase.bodies.at(-1), {
+    walkPlan: { enabled: true, days: [2, 4], time: '07:30', onlyIfBelowGoal: true },
+    updatedAt: NOW.toISOString(),
+  });
+
+  // O mesmo plano (com os dias em outra ordem) não gera envio.
+  const calls = firebase.calls.length;
+  await store.save({ walkPlan: { ...plan, days: [4, 2], time: '07:30' } });
+  assert.equal(firebase.calls.length, calls);
+
+  await store.save({ stepGoal: 9500 });
+  assert.deepEqual(firebase.bodies.at(-1), { stepGoal: 9500, updatedAt: NOW.toISOString() });
+  assert.deepEqual(firebase.value, {
+    cheatLimitPerWeek: 3,
+    walkPlan: { enabled: true, days: [2, 4], time: '07:30', onlyIfBelowGoal: true },
+    stepGoal: 9500,
+    updatedAt: NOW.toISOString(),
+  });
+
+  // Outro aparelho lê o plano (o Firebase devolve a lista como objeto quando ela tem buracos).
+  firebase.value = { ...firebase.value, walkPlan: { ...firebase.value.walkPlan, days: { 0: 2, 1: 4 } } };
+  storage = memoryStorage();
+  const { settings } = await open().load();
+  assert.deepEqual(settings.walkPlan, { enabled: true, days: [2, 4], time: '07:30', onlyIfBelowGoal: true });
+  assert.equal(settings.stepGoal, 9500);
+});
+
+test('plano alterado offline fica pendente e vale sobre o da nuvem', async () => {
+  const store = open();
+  await store.load();
+  firebase.online = false;
+  await store.save({ walkPlan: { ...store.get().walkPlan, enabled: true, days: [] } });
+  assert.deepEqual(JSON.parse(storage.getItem(SETTINGS_PENDING_KEY)), ['walkPlan/enabled', 'walkPlan/days']);
+
+  firebase.value = { walkPlan: { enabled: false, days: [0], time: '09:00', onlyIfBelowGoal: false } };
+  firebase.online = true;
+  const { settings } = await open().load();
+  assert.deepEqual(settings.walkPlan, { enabled: true, days: [], time: '18:00', onlyIfBelowGoal: true });
+  assert.deepEqual(firebase.value.walkPlan, { enabled: true, days: [], time: '18:00', onlyIfBelowGoal: true });
+});
+
+test('plano de caminhada já na nuvem: o PATCH leva só as partes alteradas', async () => {
+  const plan = { enabled: true, days: [1, 3, 5], time: '18:00', onlyIfBelowGoal: true };
+  firebase.value = { walkPlan: plan };
+
+  // Dois aparelhos com a mesma versão do plano.
+  const phoneStorage = memoryStorage();
+  const webStorage = memoryStorage();
+  storage = phoneStorage;
+  const phone = open();
+  await phone.load();
+  storage = webStorage;
+  const web = open();
+  await web.load();
+
+  // No site, os dias e o horário mudam.
+  await web.save({ walkPlan: { ...web.get().walkPlan, days: [2, 4], time: '7:00' } });
+  assert.deepEqual(firebase.bodies.at(-1), {
+    'walkPlan/days': [2, 4],
+    'walkPlan/time': '07:00',
+    updatedAt: NOW.toISOString(),
+  });
+
+  // No celular (ainda com a cópia antiga), só "só se eu ainda não bati a meta" muda: os dias e o
+  // horário do site continuam.
+  await phone.save({ walkPlan: { ...phone.get().walkPlan, onlyIfBelowGoal: false } });
+  assert.deepEqual(firebase.bodies.at(-1), { 'walkPlan/onlyIfBelowGoal': false, updatedAt: NOW.toISOString() });
+  assert.deepEqual(firebase.value.walkPlan, { enabled: true, days: [2, 4], time: '07:00', onlyIfBelowGoal: false });
+
+  // Na próxima carga, o celular junta as duas alterações.
+  const { settings } = await phone.load();
+  assert.deepEqual(settings.walkPlan, { enabled: true, days: [2, 4], time: '07:00', onlyIfBelowGoal: false });
+  assert.equal(JSON.parse(phoneStorage.getItem(SETTINGS_KEY)).walkPlanInCloud, true);
+});
+
+test('parte do plano pendente vale sobre a nuvem; as outras partes vêm da nuvem', async () => {
+  firebase.value = { walkPlan: { enabled: false, days: [1], time: '18:00', onlyIfBelowGoal: true } };
+  const store = open();
+  await store.load();
+  firebase.online = false;
+  await store.save({ walkPlan: { ...store.get().walkPlan, enabled: true } });
+
+  // Outro aparelho muda o horário enquanto este está offline.
+  firebase.value = { walkPlan: { ...firebase.value.walkPlan, time: '06:30' } };
+  firebase.online = true;
+  const { settings } = await open().load();
+  assert.deepEqual(settings.walkPlan, { enabled: true, days: [1], time: '06:30', onlyIfBelowGoal: true });
+  assert.deepEqual(firebase.value.walkPlan, { enabled: true, days: [1], time: '06:30', onlyIfBelowGoal: true });
 });

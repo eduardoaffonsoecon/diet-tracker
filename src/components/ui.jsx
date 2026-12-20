@@ -2,10 +2,15 @@ import { LoaderCircle } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import { cx } from '../lib/cx.js';
 
-export function Card({ className, children, ...props }) {
+// Cartão grafite sobre o fundo preto. `highlight`: cartão de destaque, com um fio dourado fino.
+export function Card({ className, highlight = false, children, ...props }) {
   return (
     <section
-      className={cx('rounded-3xl border border-white/6 bg-white/[0.035] p-4 shadow-xl shadow-black/20', className)}
+      className={cx(
+        'rounded-3xl border bg-surface p-4 shadow-xl shadow-black/40',
+        highlight ? 'card-gold' : 'border-white/6',
+        className,
+      )}
       {...props}
     >
       {children}
@@ -47,7 +52,7 @@ export function HabitCard({ habit, title = habit.label, summary, summaryClass, r
 // Interruptor. O visual tem 32px de altura; o ::before estende a área de toque para 44px.
 // Desligado, o trilho ganha um contorno (contraste não textual); em cores forçadas, contorno e
 // botão usam as cores do sistema.
-export function Switch({ checked, onChange, label, activeClass = 'bg-emerald-400' }) {
+export function Switch({ checked, onChange, label, activeClass = 'bg-gold-400' }) {
   return (
     <button
       type="button"
@@ -137,7 +142,7 @@ export function Segmented({ options, value, onChange, label }) {
             className={cx(
               'relative min-h-9 flex-1 rounded-xl px-1 py-2 text-sm font-semibold transition-all duration-150 motion-reduce:transition-none',
               "before:absolute before:inset-x-0 before:-inset-y-1 before:content-['']",
-              selected ? 'bg-zinc-100 text-zinc-950 shadow-sm' : 'text-zinc-400 hover:text-zinc-200',
+              selected ? 'bg-gold-100 text-zinc-950 shadow-sm shadow-black/40' : 'text-zinc-400 hover:text-zinc-200',
             )}
           >
             {option.label}
@@ -152,7 +157,13 @@ export function Spinner({ size = 18, className }) {
   return <LoaderCircle size={size} className={cx('animate-spin', className)} aria-hidden />;
 }
 
-export function EmptyState({ Icon, title, text, action, iconClass = 'bg-emerald-400/10 text-emerald-300' }) {
+export function EmptyState({
+  Icon,
+  title,
+  text,
+  action,
+  iconClass = 'bg-gold-400/10 text-gold-300 ring-1 ring-inset ring-gold-400/15',
+}) {
   return (
     <Card className="flex flex-col items-center px-6 py-10 text-center">
       <span className={cx('mb-4 grid h-16 w-16 place-items-center rounded-3xl', iconClass)}>

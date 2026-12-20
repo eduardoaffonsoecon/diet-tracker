@@ -11,14 +11,15 @@ import {
   weightAxis,
   weightReport,
 } from '../lib/weight.js';
-import { BODY } from './theme.js';
+import { cx } from '../lib/cx.js';
+import { BODY, CHART, SURFACE } from './theme.js';
 import { Card } from './ui.jsx';
 
-// A média móvel é contexto para a linha do peso: tom neutro, sem competir com a cor do hábito.
-const AVERAGE_COLOR = '#d4d4d8';
-// Cor do cartão sobre o fundo, usada no anel em volta dos pontos.
-const SURFACE = '#131316';
-const AXIS_TICK = { fill: '#a1a1aa', fontSize: 11 };
+// A média móvel é contexto para a linha do peso (platina): cinza médio e tracejado, sem competir
+// com ela e distinto dela também sem cor. zinc-500, 4:1 sobre o cartão.
+const AVERAGE_COLOR = '#71717a';
+const AVERAGE_DASH = '5 4';
+const AXIS_TICK = { fill: CHART.axis, fontSize: 11 };
 const AVERAGE_LABEL = `Média de ${MOVING_AVERAGE_DAYS} dias`;
 // Acima disso os pontos se sobrepõem no celular: fica só a linha (o ponto aparece no toque).
 const MAX_DOTS = 20;
@@ -27,7 +28,9 @@ const kg = (value) => `${formatWeight(value)} kg`;
 
 function Swatch({ color, line }) {
   return line ? (
-    <span className="h-0.5 w-3 rounded-full" style={{ backgroundColor: color }} />
+    <svg width="14" height="2" className="shrink-0" aria-hidden focusable="false">
+      <line x1="0" y1="1" x2="14" y2="1" stroke={color} strokeWidth="2" strokeDasharray="4 2" />
+    </svg>
   ) : (
     <span className="h-2 w-2 rounded-full" style={{ backgroundColor: color }} />
   );
@@ -37,7 +40,7 @@ function WeightTooltip({ active, payload }) {
   if (!active || !payload?.length) return null;
   const point = payload[0].payload;
   return (
-    <div className="rounded-xl border border-white/10 bg-zinc-900/95 px-3 py-2 text-xs shadow-xl backdrop-blur-sm">
+    <div className={cx(CHART.tooltip, 'backdrop-blur-sm')}>
       <p className="font-semibold text-zinc-200">{formatFull(point.date)}</p>
       <p className="mt-0.5 flex items-center gap-1.5 text-zinc-400">
         <Swatch color={BODY.hex} /> Peso:{' '}
@@ -95,7 +98,7 @@ export default function WeightChart({ entries, periodEntries }) {
         <div>
           <p className="text-3xl font-extrabold tracking-tight text-zinc-50">
             {formatWeight(current.weight)}
-            <span className="ml-1 text-base font-bold text-zinc-400">kg</span>
+            <span className="ml-1 text-base font-bold text-gold-200/70">kg</span>
           </p>
           <p className="text-xs text-zinc-400">Atual · {formatDayMonth(current.date)}</p>
         </div>
@@ -135,7 +138,7 @@ export default function WeightChart({ entries, periodEntries }) {
               style={{ width: '100%', height: 184 }}
               margin={{ top: 8, right: 8, bottom: 0, left: 0 }}
             >
-              <CartesianGrid vertical={false} stroke="rgba(255,255,255,0.06)" />
+              <CartesianGrid vertical={false} stroke={CHART.grid} />
               <XAxis
                 dataKey="day"
                 type="number"
@@ -143,7 +146,7 @@ export default function WeightChart({ entries, periodEntries }) {
                 ticks={ticks}
                 tickFormatter={(day) => formatDayMonth(fromDayNumber(day))}
                 tick={AXIS_TICK}
-                axisLine={{ stroke: 'rgba(255,255,255,0.08)' }}
+                axisLine={{ stroke: CHART.axisLine }}
                 tickLine={false}
                 tickMargin={8}
                 padding={{ left: 12, right: 12 }}
@@ -158,7 +161,7 @@ export default function WeightChart({ entries, periodEntries }) {
                 width={30}
               />
               <Tooltip
-                cursor={{ stroke: 'rgba(255,255,255,0.15)', strokeWidth: 1 }}
+                cursor={{ stroke: CHART.cursor, strokeWidth: 1 }}
                 content={<WeightTooltip />}
                 isAnimationActive={false}
               />
@@ -167,6 +170,7 @@ export default function WeightChart({ entries, periodEntries }) {
                 type="monotone"
                 stroke={AVERAGE_COLOR}
                 strokeWidth={2}
+                strokeDasharray={AVERAGE_DASH}
                 strokeLinecap="round"
                 dot={false}
                 activeDot={false}
@@ -178,8 +182,8 @@ export default function WeightChart({ entries, periodEntries }) {
                 stroke={BODY.hex}
                 strokeWidth={2}
                 strokeLinejoin="round"
-                dot={count <= MAX_DOTS ? { r: 4, fill: BODY.hex, stroke: SURFACE, strokeWidth: 2 } : false}
-                activeDot={{ r: 5, fill: BODY.hex, stroke: SURFACE, strokeWidth: 2 }}
+                dot={count <= MAX_DOTS ? { r: 4, fill: BODY.hex, stroke: SURFACE.card, strokeWidth: 2 } : false}
+                activeDot={{ r: 5, fill: BODY.hex, stroke: SURFACE.card, strokeWidth: 2 }}
                 isAnimationActive={false}
               />
             </LineChart>

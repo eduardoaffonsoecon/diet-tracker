@@ -5,9 +5,15 @@
 // Como o app guarda um registro por dia, um registro do arquivo substitui o existente com o
 // mesmo id ou, se não houver, o do mesmo dia (mantendo o id existente, sem criar duplicatas).
 // Um arquivo com mais de um registro no mesmo dia é aceito: fica o mais recente de cada dia.
+//
+// Os passos (lidos do Samsung Health pelo app Android) vão em `steps`, no mesmo formato do
+// Firebase ({ 'AAAA-MM-DD': { count, source, updatedAt } }), e também se casam pela data.
+// Os ajustes do arquivo valem só os que ele traz: um backup de antes da meta de passos não a
+// devolve ao padrão.
 import { isISODate } from './dates.js';
 import { dedupeByDate, isValidWeight } from './entries.js';
-import { normalizeSettings } from './settings.js';
+import { normalizeSettings, pickSettings } from './settings.js';
+import { normalizeStepDay } from './steps.js';
 import { NOTE_MAX_LENGTH, WEIGHT_MAX, WEIGHT_MIN } from './weight.js';
 
 export const BACKUP_APP = 'diet-tracker';
@@ -16,13 +22,15 @@ export const MAX_BACKUP_BYTES = 5 * 1024 * 1024;
 
 export const backupFilename = (date) => `diet-tracker-backup-${date}.json`;
 
-export function createBackup(entries, settings, exportedAt = new Date()) {
+// `steps` só entra no arquivo quando há algum dia com passos.
+export function createBackup(entries, settings, exportedAt = new Date(), steps = {}) {
   return {
     app: BACKUP_APP,
     version: BACKUP_VERSION,
     exportedAt: exportedAt.toISOString(),
     entries,
     settings: normalizeSettings(settings),
+    ...(steps && Object.keys(steps).length > 0 && { steps }),
   };
 }
 
@@ -104,6 +112,19 @@ const withoutUnknownObjects = (entry) =>
 
 const fail = (error) => ({ ok: false, error });
 
+// Passos do arquivo validados, ou { error }. Sem `steps`, nenhum passo.
+function parseSteps(raw) {
+  if (raw === undefined || raw === null) return { steps: {} };
+  if (!isObject(raw)) return { error: 'Os passos do backup não estão no formato esperado.' };
+  const steps = {};
+  for (const [date, value] of Object.entries(raw)) {
+    const day = isISODate(date) ? normalizeStepDay(value) : null;
+    if (!day) return { error: `Passos inválidos em "${shorten(date)}".` };
+    steps[date] = day;
+  }
+  return { steps };
+}
+
 // Lê e valida o conteúdo de um arquivo de backup.
 // Devolve { ok: true, backup: { exportedAt, entries, settings } } ou { ok: false, error }.
 export function parseBackup(text) {
@@ -135,6 +156,9 @@ export function parseBackup(text) {
   }
   entries = entries.map(withoutUnknownObjects);
 
+  const { steps, error } = parseSteps(data.steps);
+  if (error) return fail(error);
+
   // Um registro por dia, como no app: se o arquivo tiver mais de um na mesma data (backup feito
   // quando a nuvem tinha duplicatas), fica o mais recente e a prévia avisa quantos ficaram de fora.
   const unique = dedupeByDate(entries);
@@ -143,7 +167,8 @@ export function parseBackup(text) {
     backup: {
       exportedAt: typeof data.exportedAt === 'string' ? data.exportedAt : null,
       entries: unique,
-      settings: isObject(data.settings) ? normalizeSettings(data.settings) : null,
+      settings: pickSettings(data.settings),
+      steps,
       duplicates: entries.length - unique.length,
     },
   };

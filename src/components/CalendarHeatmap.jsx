@@ -1,4 +1,4 @@
-import { Check, ChevronLeft, ChevronRight, MessageSquareText, Pencil, Plus, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Footprints, MessageSquareText, Pencil, Plus, X } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   addMonths,
@@ -17,8 +17,11 @@ import { SLEEP_OPTIONS, STUDY_OPTIONS } from '../lib/constants.js';
 import { cx } from '../lib/cx.js';
 import { formatDayMonthLong, formatMonth, formatWeekdayName, relativeDayLabel, todayISO } from '../lib/dates.js';
 import { exerciseName, hasExercise } from '../lib/entries.js';
+import { formatSteps, stepsOf } from '../lib/steps.js';
 import { formatWeight, hasWeight } from '../lib/weight.js';
-import { BODY, EXERCISE_ICONS, HABITS, MISSED, SLEEP_TONES } from './theme.js';
+import { useSettings } from './settings-context.js';
+import { useSteps } from './steps-context.js';
+import { BODY, BUTTON, EXERCISE_ICONS, HABITS, MISSED, SLEEP_TONES } from './theme.js';
 import { Card, IconBadge, StackedBar } from './ui.jsx';
 
 const WEEKDAYS = [
@@ -31,16 +34,19 @@ const WEEKDAYS = [
   { short: 'Sáb', name: 'sábado' },
 ];
 
-// Cores de cada estado do dia, nos tons de theme.js (dieta em verde, não cumprida em rosa).
-// Verde e rosa têm a mesma luminância e se confundem com daltonismo: os dias não cumpridos
-// também levam um X no canto (MissedMark), repetido na legenda.
+// Cores de cada estado do dia, nos tons de theme.js (dieta cumprida em dourado translúcido, não
+// cumprida em rosa). Dourado e rosa se aproximam com daltonismo: os dias não cumpridos também
+// levam um X no canto (MissedMark), repetido na legenda.
 const DAY_STYLES = {
   diet: {
-    idle: 'bg-emerald-400/25 text-emerald-100 hover:bg-emerald-400/35',
-    selected: 'bg-emerald-400 text-zinc-950 shadow-lg shadow-emerald-500/30',
+    idle: 'bg-gold-400/25 text-gold-50 hover:bg-gold-400/35',
+    // Fio dourado na borda: o translúcido lê como ouro, e não como marrom, sobre o preto.
+    edge: 'ring-1 ring-inset ring-gold-300/25',
+    selected: 'bg-gold-400 text-zinc-950 shadow-lg shadow-gold-500/30',
   },
   missed: {
     idle: 'bg-rose-400/30 text-rose-100 hover:bg-rose-400/40',
+    edge: 'ring-1 ring-inset ring-rose-300/15',
     selected: 'bg-rose-400 text-zinc-950 shadow-lg shadow-rose-500/30',
   },
   empty: {
@@ -52,9 +58,9 @@ const DAY_STYLES = {
 
 const TILE_SWATCH = 'relative grid h-4 w-4 place-items-center rounded-[5px]';
 const LEGEND = [
-  { label: 'Dieta cumprida', swatch: cx(TILE_SWATCH, 'bg-emerald-400/25') },
-  { label: 'Não cumprida', swatch: cx(TILE_SWATCH, 'bg-rose-400/30'), mark: true },
-  { label: 'Refeição livre', swatch: 'mx-[5px] h-1.5 w-1.5 rounded-full bg-orange-400' },
+  { label: 'Dieta cumprida', swatch: cx(TILE_SWATCH, 'bg-gold-400/25', DAY_STYLES.diet.edge) },
+  { label: 'Não cumprida', swatch: cx(TILE_SWATCH, 'bg-rose-400/30', DAY_STYLES.missed.edge), mark: true },
+  { label: 'Refeição livre', swatch: 'mx-[5px] h-1.5 w-1.5 rounded-full bg-coral-400' },
   { label: 'Sem registro', swatch: cx(TILE_SWATCH, 'bg-white/5') },
 ];
 
@@ -87,7 +93,34 @@ function DetailRow({ habit, Icon, label, value, valueClass, muted }) {
   );
 }
 
+// Passos do dia no detalhe do calendário. Só aparece quando há passos sincronizados em algum dia
+// (quem não usa o app Android não vê a linha).
+function StepsRow({ day }) {
+  const { steps, hasSteps } = useSteps();
+  const { stepGoal } = useSettings();
+  if (!hasSteps) return null;
+  const count = stepsOf(steps, day);
+  const reached = count !== null && count >= stepGoal;
+  return (
+    <DetailRow
+      habit={HABITS.exercise}
+      Icon={reached ? Check : Footprints}
+      label="Passos"
+      value={
+        count === null
+          ? 'Sem dados'
+          : reached
+            ? `${formatSteps(count)} · meta atingida`
+            : `${formatSteps(count)} de ${formatSteps(stepGoal)}`
+      }
+      valueClass={count === null ? 'text-zinc-400' : HABITS.exercise.light}
+      muted={count === null}
+    />
+  );
+}
+
 function DayDetail({ id, day, entry, today, onEdit, onClose, ref }) {
+  const { steps } = useSteps();
   const relative = relativeDayLabel(day, today);
   const sleep = SLEEP_OPTIONS.find((o) => o.value === entry?.sleepCategory);
   const study = STUDY_OPTIONS.find((o) => o.value === entry?.studyHours);
@@ -96,6 +129,7 @@ function DayDetail({ id, day, entry, today, onEdit, onClose, ref }) {
 
   return (
     <Card
+      highlight
       ref={ref}
       id={id}
       aria-label={`Detalhes de ${formatDayMonthLong(day, today)}`}
@@ -133,14 +167,14 @@ function DayDetail({ id, day, entry, today, onEdit, onClose, ref }) {
               Icon={entry.diet ? Check : X}
               label="Dieta"
               value={entry.diet ? 'Cumprida' : 'Não cumprida'}
-              valueClass={entry.diet ? 'text-emerald-300' : 'text-rose-300'}
+              valueClass={entry.diet ? HABITS.diet.light : MISSED.light}
             />
             <DetailRow
               habit={HABITS.exercise}
               Icon={EXERCISE_ICONS[entry.exercise] ?? HABITS.exercise.Icon}
               label="Exercício"
               value={hasExercise(entry) ? `${exerciseName(entry)} · ${entry.exerciseMinutes} min` : 'Nenhum'}
-              valueClass={hasExercise(entry) ? 'text-sky-300' : 'text-zinc-400'}
+              valueClass={hasExercise(entry) ? HABITS.exercise.light : 'text-zinc-400'}
               muted={!hasExercise(entry)}
             />
             <DetailRow
@@ -154,23 +188,19 @@ function DayDetail({ id, day, entry, today, onEdit, onClose, ref }) {
               habit={HABITS.study}
               label="Estudo"
               value={entry.studied ? (study?.label ?? 'Sim') : 'Não estudou'}
-              valueClass={entry.studied ? 'text-amber-300' : 'text-zinc-400'}
+              valueClass={entry.studied ? HABITS.study.light : 'text-zinc-400'}
               muted={!entry.studied}
             />
             <DetailRow
               habit={HABITS.cheat}
               label="Refeição livre"
               value={entry.cheatMeal ? entry.cheatMealDesc || 'Sim' : 'Nenhuma'}
-              valueClass={entry.cheatMeal ? 'text-orange-300' : 'text-zinc-400'}
+              valueClass={entry.cheatMeal ? HABITS.cheat.light : 'text-zinc-400'}
               muted={!entry.cheatMeal}
             />
+            <StepsRow day={day} />
             {hasWeight(entry) && (
-              <DetailRow
-                habit={BODY}
-                label="Peso"
-                value={`${formatWeight(entry.weight)} kg`}
-                valueClass="text-fuchsia-300"
-              />
+              <DetailRow habit={BODY} label="Peso" value={`${formatWeight(entry.weight)} kg`} valueClass={BODY.light} />
             )}
           </ul>
           {entry.note && (
@@ -182,11 +212,7 @@ function DayDetail({ id, day, entry, today, onEdit, onClose, ref }) {
               </span>
             </p>
           )}
-          <button
-            type="button"
-            onClick={() => onEdit(day)}
-            className={cx(buttonClass, 'bg-white/6 text-zinc-100 hover:bg-white/10')}
-          >
+          <button type="button" onClick={() => onEdit(day)} className={cx(buttonClass, BUTTON.secondary)}>
             <Pencil size={17} strokeWidth={2.4} aria-hidden /> Editar
           </button>
         </>
@@ -195,14 +221,12 @@ function DayDetail({ id, day, entry, today, onEdit, onClose, ref }) {
           <p className="mt-3 rounded-2xl bg-white/4 px-4 py-3 text-sm text-zinc-400">
             Nenhum registro neste dia. Que tal registrar agora?
           </p>
-          <button
-            type="button"
-            onClick={() => onEdit(day)}
-            className={cx(
-              buttonClass,
-              'bg-linear-to-r from-emerald-400 to-teal-400 text-zinc-950 shadow-lg shadow-emerald-500/20',
-            )}
-          >
+          {stepsOf(steps, day) !== null && (
+            <ul className="mt-2 overflow-hidden rounded-2xl bg-white/4">
+              <StepsRow day={day} />
+            </ul>
+          )}
+          <button type="button" onClick={() => onEdit(day)} className={cx(buttonClass, BUTTON.primary)}>
             <Plus size={18} strokeWidth={2.6} aria-hidden /> Registrar este dia
           </button>
         </>
@@ -301,9 +325,9 @@ export default function CalendarHeatmap({ entries, today = todayISO(), onEdit })
               <button
                 type="button"
                 onClick={goToToday}
-                className="flex h-11 items-center rounded-full px-1 text-xs font-semibold text-emerald-300"
+                className="flex h-11 items-center rounded-full px-1 text-xs font-semibold text-gold-300"
               >
-                <span className="rounded-full bg-emerald-400/15 px-3 py-1 hover:bg-emerald-400/25">Hoje</span>
+                <span className="rounded-full bg-gold-400/15 px-3 py-1 hover:bg-gold-400/25">Hoje</span>
               </button>
             )}
             <button
@@ -370,7 +394,7 @@ export default function CalendarHeatmap({ entries, today = todayISO(), onEdit })
                         className={cx(
                           'relative flex aspect-square min-h-11 w-full items-center justify-center rounded-xl text-sm font-bold tabular-nums transition-all duration-150 motion-safe:active:scale-95',
                           DAY_STYLES[status][isSelected ? 'selected' : 'idle'],
-                          day === today && 'ring-2 ring-inset ring-zinc-50/85',
+                          day === today ? 'ring-2 ring-inset ring-zinc-50/85' : !isSelected && DAY_STYLES[status].edge,
                         )}
                       >
                         {Number(day.slice(8))}
@@ -385,7 +409,7 @@ export default function CalendarHeatmap({ entries, today = todayISO(), onEdit })
                             aria-hidden
                             className={cx(
                               'absolute bottom-1.5 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full',
-                              isSelected ? 'bg-zinc-950/70' : 'bg-orange-400',
+                              isSelected ? 'bg-zinc-950/70' : 'bg-coral-400',
                             )}
                           />
                         )}
@@ -416,7 +440,7 @@ export default function CalendarHeatmap({ entries, today = todayISO(), onEdit })
           {summary.recorded > 0 ? (
             <>
               <p className="text-balance text-sm text-zinc-300">
-                Dieta cumprida em <b className="text-emerald-300">{summary.dietDays}</b> de{' '}
+                Dieta cumprida em <b className={HABITS.diet.light}>{summary.dietDays}</b> de{' '}
                 {plural(summary.recorded, 'dia', 'dias')}
               </p>
               <div className="mt-2">
