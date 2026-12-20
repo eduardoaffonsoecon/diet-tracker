@@ -2,16 +2,19 @@ import {
   BarChart3,
   CircleAlert,
   CircleCheck,
+  CircleX,
   CloudCheck,
   CloudOff,
   CloudUpload,
   Flame,
   History,
+  Info,
   Leaf,
   PlusCircle,
   RefreshCw,
   Settings,
-  Undo2,
+  Trash2,
+  X,
 } from 'lucide-react';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FIREBASE_DATABASE_URL, USER_ID } from './config.js';
@@ -22,7 +25,7 @@ import UpdatePrompt from './components/UpdatePrompt.jsx';
 import { SettingsContext } from './components/settings-context.js';
 import { EmptyState, PageTitle, Spinner } from './components/ui.jsx';
 import { cx } from './lib/cx.js';
-import { parseISODate, todayISO } from './lib/dates.js';
+import { formatDayMonth, formatFull, todayISO } from './lib/dates.js';
 import { tap, tapOnToggle } from './lib/haptics.js';
 import { createSettingsStore } from './lib/settings.js';
 import { dietStreak } from './lib/stats.js';
@@ -35,15 +38,9 @@ const SettingsView = lazy(() => import('./components/SettingsView.jsx'));
 const store = createEntryStore({ baseUrl: FIREBASE_DATABASE_URL, userId: USER_ID });
 const settingsStore = createSettingsStore({ baseUrl: FIREBASE_DATABASE_URL, userId: USER_ID });
 
-const UNDO_TOAST_MS = 6000;
-
-// "12 de out." (com o ano quando não é o corrente)
-const shortDate = (iso) =>
-  parseISODate(iso).toLocaleDateString('pt-BR', {
-    day: 'numeric',
-    month: 'short',
-    ...(iso.slice(0, 4) !== todayISO().slice(0, 4) && { year: 'numeric' }),
-  });
+// Aviso com ação (ex.: "Desfazer"): fica mais tempo, com uma barra que mostra o tempo restante.
+const UNDO_TOAST_MS = 9000;
+const TOAST_MS = 3200;
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
@@ -189,49 +186,90 @@ function SyncButton({ status, pending, onClick, disabled }) {
   );
 }
 
-// Aviso flutuante. Com `action`, ganha um botão (ex.: "Desfazer") e fica parado enquanto
-// o ponteiro ou o foco estiverem nele.
-function Toast({ toast, onAction, onPause, onResume }) {
+const TOAST_TONES = {
+  success: { Icon: CircleCheck, className: 'border-emerald-400/30 text-emerald-200', iconClass: 'text-emerald-300' },
+  warning: { Icon: CircleAlert, className: 'border-amber-400/30 text-amber-200', iconClass: 'text-amber-300' },
+  error: { Icon: CircleX, className: 'border-rose-400/30 text-rose-200', iconClass: 'text-rose-300' },
+  neutral: { Icon: Info, className: 'border-white/10 text-zinc-100', iconClass: 'text-zinc-400' },
+};
+
+// Texto lido pela região aria-live (sempre montada); com ação, avisa que ela está disponível.
+const toastAnnouncement = (toast) =>
+  [toast.text, toast.detail, toast.action && `${toast.action.label} disponível`].filter(Boolean).join('. ');
+
+// Aviso flutuante, acima da navegação. Com `action`, ganha o botão da ação (ex.: "Desfazer"),
+// um botão de fechar e uma barra de tempo; o tempo (e a barra) param enquanto o ponteiro ou o
+// foco estiverem nele. Quem anuncia o texto é a região aria-live do App, não o próprio aviso.
+function Toast({ toast, onAction, onClose, onPause, onResume }) {
   const actionRef = useRef(null);
-  const focusAction = Boolean(toast?.focusAction);
+  const pausedBy = useRef({ hover: false, focus: false });
+  const [paused, setPaused] = useState(false);
+  const focusAction = Boolean(toast.focusAction);
+
   // Exclusão feita pelo teclado: o botão excluído some, então o foco vai para o "Desfazer".
   useEffect(() => {
     if (focusAction) actionRef.current?.focus();
-  }, [toast?.id, focusAction]);
+  }, [focusAction]);
 
-  if (!toast) return null;
-  const Icon = toast.tone === 'warning' ? CircleAlert : CircleCheck;
+  const setPause = (reason, on) => {
+    const before = pausedBy.current.hover || pausedBy.current.focus;
+    pausedBy.current[reason] = on;
+    const after = pausedBy.current.hover || pausedBy.current.focus;
+    if (after === before) return;
+    setPaused(after);
+    if (after) onPause();
+    else onResume();
+  };
+
+  const tone = TOAST_TONES[toast.tone] ?? TOAST_TONES.success;
+  const Icon = toast.Icon ?? tone.Icon;
   return (
     <div
-      key={toast.id}
-      role="status"
-      onPointerEnter={onPause}
-      onPointerLeave={onResume}
-      onFocus={onPause}
-      onBlur={onResume}
+      data-toast
+      onPointerEnter={() => setPause('hover', true)}
+      onPointerLeave={() => setPause('hover', false)}
+      onFocus={() => setPause('focus', true)}
+      onBlur={(event) => !event.currentTarget.contains(event.relatedTarget) && setPause('focus', false)}
       className={cx(
-        'flex max-w-sm items-center gap-2 rounded-2xl border px-4 py-3 text-sm font-semibold shadow-2xl backdrop-blur-xl motion-safe:animate-toast-in',
-        toast.action && 'pointer-events-auto w-full py-1.5 pr-1.5',
-        toast.tone === 'warning'
-          ? 'border-amber-400/30 bg-zinc-900/95 text-amber-200'
-          : 'border-emerald-400/30 bg-zinc-900/95 text-emerald-200',
+        'relative flex max-w-sm items-center gap-2.5 overflow-hidden rounded-2xl border bg-zinc-900/95 pl-3.5 text-sm font-semibold shadow-2xl shadow-black/50 backdrop-blur-xl motion-safe:animate-toast-in',
+        toast.action ? 'pointer-events-auto w-full py-1.5 pr-1' : 'py-3 pr-4',
+        tone.className,
       )}
     >
-      <Icon size={18} className="shrink-0" aria-hidden />
-      <span className="min-w-0 flex-1">
+      <Icon size={18} strokeWidth={2.2} className={cx('shrink-0', tone.iconClass)} aria-hidden />
+      <p className="min-w-0 flex-1 text-balance leading-snug">
         {toast.text}
         {toast.detail && <span className="block text-xs font-medium text-zinc-400">{toast.detail}</span>}
-      </span>
+      </p>
       {toast.action && (
-        <button
-          ref={actionRef}
-          type="button"
-          onClick={onAction}
-          className="flex h-11 shrink-0 items-center gap-1.5 rounded-xl px-3 font-bold text-zinc-50 transition-colors hover:bg-white/8 active:bg-white/12"
-        >
-          {toast.action.Icon && <toast.action.Icon size={16} strokeWidth={2.4} aria-hidden />}
-          {toast.action.label}
-        </button>
+        <>
+          <span className="flex shrink-0 items-center">
+            <button
+              ref={actionRef}
+              type="button"
+              onClick={onAction}
+              className="flex h-11 items-center gap-1.5 rounded-xl px-2.5 font-bold text-zinc-50 transition-colors hover:bg-white/8 active:bg-white/12"
+            >
+              {toast.action.Icon && <toast.action.Icon size={16} strokeWidth={2.4} aria-hidden />}
+              {toast.action.label}
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Fechar aviso"
+              className="grid h-11 w-11 place-items-center rounded-full text-zinc-400 transition-colors hover:bg-white/8 hover:text-zinc-100"
+            >
+              <X size={18} strokeWidth={2.4} aria-hidden />
+            </button>
+          </span>
+          {/* Tempo restante; sem animação para quem prefere menos movimento. */}
+          <span aria-hidden className="absolute inset-x-3 bottom-1 h-0.5 rounded-full bg-white/15 motion-reduce:hidden">
+            <span
+              className="block h-full origin-left rounded-full bg-zinc-300 motion-safe:animate-shrink"
+              style={{ animationDuration: `${toast.duration}ms`, animationPlayState: paused ? 'paused' : 'running' }}
+            />
+          </span>
+        </>
       )}
     </div>
   );
@@ -315,6 +353,8 @@ export default function App() {
   const [settingsPending, setSettingsPending] = useState(() => settingsStore.pendingCount());
   const [toast, setToast] = useState(null);
   const toastTimer = useRef(null);
+  const toastDeadline = useRef(0);
+  const toastRemaining = useRef(0);
   const toastSeq = useRef(0);
   const entriesRef = useRef(entries);
   const returnView = useRef('input');
@@ -333,15 +373,26 @@ export default function App() {
 
   const hideToastIn = useCallback((ms) => {
     clearTimeout(toastTimer.current);
+    toastDeadline.current = Date.now() + ms;
     toastTimer.current = setTimeout(() => setToast(null), ms);
   }, []);
 
-  // options: { action: { label, Icon, onClick }, detail, duration, focusAction }. Devolve o id do aviso.
+  // Pausa (ponteiro ou foco no aviso) e retoma de onde parou, como a barra de tempo.
+  const pauseToast = useCallback(() => {
+    clearTimeout(toastTimer.current);
+    toastRemaining.current = Math.max(0, toastDeadline.current - Date.now());
+  }, []);
+  const resumeToast = useCallback(() => hideToastIn(Math.max(toastRemaining.current, 1500)), [hideToastIn]);
+
+  // tone: 'success' | 'warning' | 'error' | 'neutral'.
+  // options: { action: { label, Icon, onClick, focusAfter }, detail, duration, focusAction, Icon }.
+  // Devolve o id do aviso.
   const showToast = useCallback(
     (text, tone = 'success', options = {}) => {
       const id = ++toastSeq.current;
-      setToast({ id, text, tone, ...options });
-      hideToastIn(options.duration ?? (options.action ? UNDO_TOAST_MS : 3200));
+      const duration = options.duration ?? (options.action ? UNDO_TOAST_MS : TOAST_MS);
+      setToast({ id, text, tone, ...options, duration });
+      hideToastIn(duration);
       return id;
     },
     [hideToastIn],
@@ -458,7 +509,7 @@ export default function App() {
     tap();
     hideToast();
     if (entriesRef.current.some((e) => e.date === entry.date && e.id !== entry.id)) {
-      showToast(`Não deu para desfazer: já há outro registro em ${shortDate(entry.date)}`, 'warning');
+      showToast(`Não deu para desfazer: já há outro registro em ${formatDayMonth(entry.date)}`, 'warning');
       return;
     }
     setEntries((list) => sortByDate([...list.filter((e) => e.id !== entry.id), entry]));
@@ -478,16 +529,20 @@ export default function App() {
     setEntries((list) => list.filter((e) => e.id !== entry.id));
     const removal = store.remove(entry.id);
     let undone = false;
-    const toastId = showToast(`Registro de ${shortDate(entry.date)} excluído`, 'success', {
+    const toastId = showToast(`Registro de ${formatDayMonth(entry.date)} excluído`, 'neutral', {
+      Icon: Trash2,
       focusAction: viaKeyboard,
       action: {
         label: 'Desfazer',
-        Icon: Undo2,
         onClick: () => {
           if (undone) return;
           undone = true;
           undoDelete(entry, removal);
         },
+        // Depois de desfazer, o foco volta para o registro restaurado (ou para o título da tela).
+        focusAfter: () =>
+          document.querySelector(`main [aria-label^="Excluir"][aria-label$="${formatFull(entry.date)}"]`) ??
+          document.querySelector(`main [aria-label$="${formatFull(entry.date)}"]`),
       },
     });
     removal.then((result) => {
@@ -580,6 +635,29 @@ export default function App() {
   // Primeira abertura offline: no lugar do conteúdo da aba, um aviso (Ajustes continua acessível).
   const offlineFirstRun = firstRun && status === 'offline' && entries.length === 0 && view !== 'settings';
   const celebrateFlame = Boolean(celebration?.streakUp);
+
+  // Fechar o aviso ou usar a ação dele tira o aviso da tela: se o foco estava ali, ele vai para
+  // um lugar sensato em vez de cair no <body>.
+  const toastHasFocus = () => Boolean(document.activeElement?.closest?.('[data-toast]'));
+  const closeToast = () => {
+    const refocus = toastHasFocus();
+    hideToast();
+    if (refocus) focusWhenReady(pageTitle);
+  };
+  const runToastAction = () => {
+    const action = toast?.action;
+    if (!action) return;
+    const refocus = toastHasFocus() || document.activeElement === document.body;
+    action.onClick();
+    if (refocus) setTimeout(() => focusWhenReady(() => action.focusAfter?.() ?? pageTitle()));
+  };
+
+  // Os avisos ficam acima da navegação; na aba Registrar, também acima do botão salvar.
+  const toastBottom = !loaded
+    ? 'bottom-[calc(1rem+env(safe-area-inset-bottom))]'
+    : view === 'input' && !offlineFirstRun
+      ? 'bottom-[calc(9.5rem+env(safe-area-inset-bottom))] [@media(max-height:700px)]:bottom-[calc(8rem+env(safe-area-inset-bottom))] [@media(max-height:32rem)]:bottom-[calc(4.75rem+env(safe-area-inset-bottom))]'
+      : 'bottom-[calc(4.75rem+env(safe-area-inset-bottom))]';
 
   return (
     <SettingsContext value={settings}>
@@ -743,14 +821,25 @@ export default function App() {
       )}
 
       {/* Avisos flutuantes. Ficam fora do layout para que o UpdatePrompt seja montado uma única vez. */}
-      <div className="pointer-events-none fixed inset-x-0 top-[calc(4.75rem+env(safe-area-inset-top))] z-40 flex flex-col items-center px-4">
+      <div
+        data-toast-stack
+        className={cx('pointer-events-none fixed inset-x-0 z-40 flex flex-col items-center px-2', toastBottom)}
+      >
         <UpdatePrompt onOfflineReady={notifyOfflineReady} />
-        <Toast
-          toast={toast}
-          onAction={() => toast?.action?.onClick()}
-          onPause={() => clearTimeout(toastTimer.current)}
-          onResume={() => toast && hideToastIn(toast.action ? 3000 : 1500)}
-        />
+        {toast && (
+          <Toast
+            key={toast.id}
+            toast={toast}
+            onAction={runToastAction}
+            onClose={closeToast}
+            onPause={pauseToast}
+            onResume={resumeToast}
+          />
+        )}
+      </div>
+      {/* Região sempre montada: só o conteúdo muda, para o leitor de tela anunciar cada aviso. */}
+      <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+        {toast && <span key={toast.id}>{toastAnnouncement(toast)}</span>}
       </div>
     </SettingsContext>
   );
