@@ -69,7 +69,7 @@ export default function EntryForm({ date, existing, entriesByDate, onDateChange,
         <span
           className={cx(
             'rounded-full px-3 py-1 text-xs font-semibold',
-            !existing && 'bg-white/[0.06] text-zinc-300',
+            !existing && 'bg-white/6 text-zinc-300',
             existing && dirty && 'bg-amber-400/15 text-amber-300',
             existing && !dirty && 'bg-emerald-400/15 text-emerald-300',
           )}
@@ -201,15 +201,15 @@ export default function EntryForm({ date, existing, entriesByDate, onDateChange,
             placeholder="Ex.: pizza, hambúrguer, sobremesa…"
             aria-label="O que você comeu"
             maxLength={120}
-            className="w-full rounded-2xl border border-white/[0.06] bg-white/[0.05] px-4 py-3 text-base text-zinc-100 placeholder:text-zinc-500 focus:border-rose-400/60 focus:outline-none motion-safe:animate-fade-up"
+            className="w-full rounded-2xl border border-white/6 bg-white/5 px-4 py-3 text-base text-zinc-100 placeholder:text-zinc-500 focus:border-rose-400/60 focus:outline-hidden motion-safe:animate-fade-up"
           />
         )}
       </HabitCard>
 
       {/* Botão fixo logo acima da navegação, com fundo para não sobrepor o conteúdo */}
-      <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 -mx-4 bg-gradient-to-t from-[#09090b] via-[#09090b]/95 to-transparent px-4 pb-4 pt-6">
+      <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 -mx-4 bg-linear-to-t from-[#09090b] via-[#09090b]/95 to-transparent px-4 pb-4 pt-6">
         {error && (
-          <p className="mb-2 flex items-center justify-center gap-1.5 rounded-xl bg-amber-400/10 py-2 text-sm font-medium text-amber-300 backdrop-blur">
+          <p className="mb-2 flex items-center justify-center gap-1.5 rounded-xl bg-amber-400/10 py-2 text-sm font-medium text-amber-300 backdrop-blur-sm">
             <CircleAlert size={16} aria-hidden /> {error}
           </p>
         )}
@@ -219,8 +219,8 @@ export default function EntryForm({ date, existing, entriesByDate, onDateChange,
           className={cx(
             'flex h-14 w-full items-center justify-center gap-2 rounded-2xl text-base font-bold transition-all duration-150 active:scale-[0.98]',
             dirty
-              ? 'bg-gradient-to-r from-emerald-400 to-teal-400 text-zinc-950 shadow-xl shadow-emerald-500/25 disabled:opacity-50'
-              : 'bg-zinc-800/90 text-emerald-300 backdrop-blur',
+              ? 'bg-linear-to-r from-emerald-400 to-teal-400 text-zinc-950 shadow-xl shadow-emerald-500/25 disabled:opacity-50'
+              : 'bg-zinc-800/90 text-emerald-300 backdrop-blur-sm',
           )}
         >
           {saving ? (

@@ -1,48 +1,84 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+/* Só a pasta src contém classes do Tailwind; README, docs e testes ficam de fora. */
+@import 'tailwindcss' source('.');
+@import './palette.css';
 
-:root {
-  color-scheme: dark;
-}
+@theme {
+  --font-sans:
+    'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 
-html {
-  -webkit-text-size-adjust: 100%;
-}
+  --animate-fade-up: fade-up 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-toast-in: toast-in 0.25s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 
-body {
-  margin: 0;
-  min-height: 100vh;
-  min-height: 100dvh;
-  background-color: #09090b;
-  background-image: radial-gradient(900px 480px at 50% -160px, rgba(16, 185, 129, 0.16), transparent 70%);
-  background-repeat: no-repeat;
-  -webkit-tap-highlight-color: transparent;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
-
-button:focus-visible,
-input:focus-visible {
-  outline: 2px solid rgb(52 211 153 / 0.8);
-  outline-offset: 2px;
-}
-
-@layer utilities {
-  .pb-safe {
-    padding-bottom: env(safe-area-inset-bottom);
+  @keyframes fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
   }
 
-  .thin-scrollbar {
-    scrollbar-width: thin;
-    scrollbar-color: #3f3f46 transparent;
+  @keyframes toast-in {
+    from {
+      opacity: 0;
+      transform: translateY(12px) scale(0.98);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+
+@layer base {
+  :root {
+    color-scheme: dark;
   }
 
-  .thin-scrollbar::-webkit-scrollbar {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    min-height: 100dvh;
+    background-color: #09090b;
+    background-image: radial-gradient(900px 480px at 50% -160px, rgba(16, 185, 129, 0.16), transparent 70%);
+    background-repeat: no-repeat;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* O Tailwind 4 deixou de usar o cursor de "mãozinha" nos botões; mantém o comportamento anterior. */
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
+  }
+
+  button:focus-visible,
+  input:focus-visible {
+    outline: 2px solid rgb(52 211 153 / 0.8);
+    outline-offset: 2px;
+  }
+}
+
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+@utility thin-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: #3f3f46 transparent;
+
+  &::-webkit-scrollbar {
     height: 4px;
   }
 
-  .thin-scrollbar::-webkit-scrollbar-thumb {
+  &::-webkit-scrollbar-thumb {
     background: #3f3f46;
     border-radius: 4px;
   }

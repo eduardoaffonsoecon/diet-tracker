@@ -38,7 +38,7 @@ function SyncButton({ status, pending, onClick, disabled }) {
       title={`${label} · toque para sincronizar`}
       aria-label={`${label}. Sincronizar agora`}
       className={cx(
-        'flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/[0.08] bg-white/[0.04] text-xs font-semibold transition-colors hover:bg-white/[0.08] disabled:cursor-default',
+        'flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/8 bg-white/4 text-xs font-semibold transition-colors hover:bg-white/8 disabled:cursor-default',
         badge.short ? 'px-3' : 'w-10 justify-center',
         badge.className,
       )}
@@ -74,7 +74,7 @@ function Toast({ toast }) {
 function LoadingScreen() {
   return (
     <div className="flex min-h-screen flex-col items-center justify-center gap-4 text-zinc-400">
-      <span className="grid h-16 w-16 animate-pulse place-items-center rounded-3xl bg-gradient-to-br from-emerald-300 to-teal-500 text-zinc-950 shadow-2xl shadow-emerald-500/30">
+      <span className="grid h-16 w-16 animate-pulse place-items-center rounded-3xl bg-linear-to-br from-emerald-300 to-teal-500 text-zinc-950 shadow-2xl shadow-emerald-500/30">
         <Leaf size={30} strokeWidth={2.2} />
       </span>
       <p className="text-sm font-medium">Carregando seus dados…</p>
@@ -157,10 +157,10 @@ export default function App() {
 
   return (
     <div className="min-h-screen text-zinc-100">
-      <header className="sticky top-0 z-30 border-b border-white/[0.05] bg-zinc-950/90 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
+      <header className="sticky top-0 z-30 border-b border-white/5 bg-zinc-950/90 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-md items-center justify-between gap-3 px-4">
           <div className="flex min-w-0 items-center gap-3">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-emerald-300 to-teal-500 text-zinc-950 shadow-lg shadow-emerald-500/20">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-linear-to-br from-emerald-300 to-teal-500 text-zinc-950 shadow-lg shadow-emerald-500/20">
               <Leaf size={20} strokeWidth={2.4} aria-hidden />
             </span>
             <div className="min-w-0">
@@ -216,7 +216,7 @@ export default function App() {
 
       <nav
         aria-label="Navegação principal"
-        className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-white/[0.06] bg-zinc-950/95 backdrop-blur-xl"
+        className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-white/6 bg-zinc-950/95 backdrop-blur-xl"
       >
         <div className="mx-auto grid h-16 max-w-md grid-cols-3">
           {TABS.map(({ id, label, Icon }) => {

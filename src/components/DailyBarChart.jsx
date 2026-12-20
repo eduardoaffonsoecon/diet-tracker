@@ -6,7 +6,7 @@ function ChartTooltip({ active, payload, describe }) {
   if (!active || !payload?.length) return null;
   const point = payload[0].payload;
   return (
-    <div className="rounded-xl border border-white/10 bg-zinc-900/95 px-3 py-2 text-xs shadow-xl backdrop-blur">
+    <div className="rounded-xl border border-white/10 bg-zinc-900/95 px-3 py-2 text-xs shadow-xl backdrop-blur-sm">
       <p className="font-semibold text-zinc-200">{formatFull(point.date)}</p>
       <p className="text-zinc-400">{describe(point)}</p>
     </div>

@@ -50,7 +50,7 @@ export default function WeekStrip({ date, onChange, entriesByDate }) {
             type="button"
             onClick={() => onChange(addDays(date, -7))}
             aria-label="Semana anterior"
-            className="grid h-8 w-8 place-items-center rounded-full text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-100"
+            className="grid h-8 w-8 place-items-center rounded-full text-zinc-400 hover:bg-white/6 hover:text-zinc-100"
           >
             <ChevronLeft size={18} />
           </button>
@@ -59,7 +59,7 @@ export default function WeekStrip({ date, onChange, entriesByDate }) {
             onClick={() => onChange(addDays(date, 7) > today ? today : addDays(date, 7))}
             disabled={!canGoForward}
             aria-label="Próxima semana"
-            className="grid h-8 w-8 place-items-center rounded-full text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-100 disabled:opacity-30 disabled:hover:bg-transparent"
+            className="grid h-8 w-8 place-items-center rounded-full text-zinc-400 hover:bg-white/6 hover:text-zinc-100 disabled:opacity-30 disabled:hover:bg-transparent"
           >
             <ChevronRight size={18} />
           </button>
@@ -82,10 +82,10 @@ export default function WeekStrip({ date, onChange, entriesByDate }) {
               className={cx(
                 'flex flex-col items-center gap-1 rounded-2xl py-2 transition-all duration-150',
                 selected
-                  ? 'bg-gradient-to-b from-emerald-300 to-emerald-500 text-zinc-950 shadow-lg shadow-emerald-500/25'
+                  ? 'bg-linear-to-b from-emerald-300 to-emerald-500 text-zinc-950 shadow-lg shadow-emerald-500/25'
                   : day === today
-                    ? 'bg-white/[0.04] text-emerald-300 ring-1 ring-inset ring-emerald-400/40'
-                    : 'text-zinc-300 hover:bg-white/[0.06]',
+                    ? 'bg-white/4 text-emerald-300 ring-1 ring-inset ring-emerald-400/40'
+                    : 'text-zinc-300 hover:bg-white/6',
                 future && 'opacity-30',
               )}
             >

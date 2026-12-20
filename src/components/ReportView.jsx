@@ -108,7 +108,7 @@ export default function ReportView({ entries, userId }) {
       ) : (
         <>
           {/* Aderência às metas */}
-          <Card className="bg-gradient-to-br from-white/[0.06] to-white/[0.02]">
+          <Card className="bg-linear-to-br from-white/6 to-white/2">
             <SectionTitle>Aderência às metas</SectionTitle>
             <div className="flex items-center gap-5">
               <ActivityRings
@@ -234,7 +234,7 @@ export default function ReportView({ entries, userId }) {
                         key={week.weekStart}
                         className={cx(
                           'rounded-2xl px-3 py-2.5',
-                          over ? 'bg-rose-500/10 ring-1 ring-inset ring-rose-400/40' : 'bg-white/[0.04]',
+                          over ? 'bg-rose-500/10 ring-1 ring-inset ring-rose-400/40' : 'bg-white/4',
                         )}
                       >
                         <div className="flex items-center justify-between">
@@ -288,15 +288,15 @@ export default function ReportView({ entries, userId }) {
                 type="button"
                 onClick={() => setShowPreview((v) => !v)}
                 aria-expanded={showPreview}
-                className="flex h-12 items-center justify-center gap-2 rounded-2xl bg-white/[0.06] px-4 font-semibold text-zinc-200 hover:bg-white/[0.1]"
+                className="flex h-12 items-center justify-center gap-2 rounded-2xl bg-white/6 px-4 font-semibold text-zinc-200 hover:bg-white/10"
               >
                 {showPreview ? <EyeOff size={18} /> : <Eye size={18} />} Prévia
               </button>
             </div>
             {showPreview && (
-              <div className="thin-scrollbar mt-3 overflow-x-auto rounded-2xl border border-white/[0.06] motion-safe:animate-fade-up">
+              <div className="thin-scrollbar mt-3 overflow-x-auto rounded-2xl border border-white/6 motion-safe:animate-fade-up">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-white/[0.05] text-zinc-400">
+                  <thead className="bg-white/5 text-zinc-400">
                     <tr>
                       {['Data', 'Dieta', 'Exercício', 'Min', 'Sono', 'Estudo', 'Livre'].map((h) => (
                         <th key={h} className="whitespace-nowrap px-3 py-2 font-semibold">
@@ -310,7 +310,7 @@ export default function ReportView({ entries, userId }) {
                       .slice(-5)
                       .reverse()
                       .map((e) => (
-                        <tr key={e.id} className="border-t border-white/[0.04]">
+                        <tr key={e.id} className="border-t border-white/4">
                           <td className="whitespace-nowrap px-3 py-2 tabular-nums">{formatDayMonth(e.date)}</td>
                           <td className="px-3 py-2">{e.diet ? 'Sim' : 'Não'}</td>
                           <td className="px-3 py-2">{e.exercise || '–'}</td>
@@ -322,7 +322,7 @@ export default function ReportView({ entries, userId }) {
                       ))}
                   </tbody>
                 </table>
-                <p className="border-t border-white/[0.04] px-3 py-2 text-[0.7rem] text-zinc-500">
+                <p className="border-t border-white/4 px-3 py-2 text-[0.7rem] text-zinc-500">
                   Últimos 5 de {filtered.length} registros do período
                 </p>
               </div>

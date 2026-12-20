@@ -18,7 +18,7 @@ function EntryRow({ entry, onEdit, onDelete }) {
   const ExerciseIcon = EXERCISE_ICONS[entry.exercise] ?? HABITS.exercise.Icon;
 
   return (
-    <li className="flex items-stretch gap-1 rounded-3xl border border-white/[0.06] bg-white/[0.035] transition-colors hover:bg-white/[0.06]">
+    <li className="flex items-stretch gap-1 rounded-3xl border border-white/6 bg-white/[0.035] transition-colors hover:bg-white/6">
       <button
         type="button"
         onClick={() => onEdit(entry.date)}
@@ -50,7 +50,7 @@ function EntryRow({ entry, onEdit, onDelete }) {
           )}
           {entry.sleepCategory && (
             <Chip
-              className={cx('bg-white/[0.06]', SLEEP_TONES[entry.sleepCategory]?.text)}
+              className={cx('bg-white/6', SLEEP_TONES[entry.sleepCategory]?.text)}
               Icon={HABITS.sleep.Icon}
             >
               {entry.sleepCategory}
@@ -96,7 +96,7 @@ export default function HistoryView({ entries, onEdit, onDelete, onStart }) {
             <button
               type="button"
               onClick={onStart}
-              className="rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-400 px-5 py-3 font-bold text-zinc-950 shadow-lg shadow-emerald-500/20"
+              className="rounded-2xl bg-linear-to-r from-emerald-400 to-teal-400 px-5 py-3 font-bold text-zinc-950 shadow-lg shadow-emerald-500/20"
             >
               Registrar hoje
             </button>

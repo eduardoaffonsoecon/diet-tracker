@@ -5,7 +5,7 @@ export const cx = (...classes) => classes.filter(Boolean).join(' ');
 export function Card({ className, children, ...props }) {
   return (
     <section
-      className={cx('rounded-3xl border border-white/[0.06] bg-white/[0.035] p-4 shadow-xl shadow-black/20', className)}
+      className={cx('rounded-3xl border border-white/6 bg-white/[0.035] p-4 shadow-xl shadow-black/20', className)}
       {...props}
     >
       {children}
@@ -82,10 +82,10 @@ export function ChoiceGroup({ options, value, onChange, emptyValue = '', activeC
             onClick={() => onChange(selected ? emptyValue : option.value)}
             className={cx(
               'flex flex-1 items-center justify-center gap-2 rounded-2xl font-semibold transition-all duration-150 active:scale-[0.97]',
-              size === 'lg' ? 'min-h-[3.5rem] text-[0.95rem]' : 'min-h-[2.75rem] text-sm',
+              size === 'lg' ? 'min-h-14 text-[0.95rem]' : 'min-h-11 text-sm',
               selected
                 ? cx(option.activeClass ?? activeClass, 'shadow-lg shadow-black/30')
-                : 'bg-white/[0.05] text-zinc-300 hover:bg-white/[0.09]',
+                : 'bg-white/5 text-zinc-300 hover:bg-white/9',
             )}
           >
             {Icon && <Icon size={18} strokeWidth={2.2} aria-hidden />}
@@ -99,7 +99,7 @@ export function ChoiceGroup({ options, value, onChange, emptyValue = '', activeC
 
 export function Segmented({ options, value, onChange, label }) {
   return (
-    <div role="group" aria-label={label} className="flex rounded-2xl bg-white/[0.05] p-1">
+    <div role="group" aria-label={label} className="flex rounded-2xl bg-white/5 p-1">
       {options.map((option) => {
         const selected = value === option.value;
         return (
@@ -110,7 +110,7 @@ export function Segmented({ options, value, onChange, label }) {
             onClick={() => onChange(option.value)}
             className={cx(
               'flex-1 rounded-xl py-2 text-sm font-semibold transition-all duration-150',
-              selected ? 'bg-zinc-100 text-zinc-950 shadow' : 'text-zinc-400 hover:text-zinc-200',
+              selected ? 'bg-zinc-100 text-zinc-950 shadow-sm' : 'text-zinc-400 hover:text-zinc-200',
             )}
           >
             {option.label}
@@ -186,7 +186,7 @@ export function ActivityRings({ rings, size = 148, stroke = 11, gap = 3 }) {
 export function StackedBar({ segments, label }) {
   const total = segments.reduce((sum, s) => sum + s.value, 0);
   return (
-    <div className="flex h-3 w-full overflow-hidden rounded-full bg-white/[0.06]" role="img" aria-label={label}>
+    <div className="flex h-3 w-full overflow-hidden rounded-full bg-white/6" role="img" aria-label={label}>
       {total > 0 &&
         segments.map((s) =>
           s.value > 0 ? (
