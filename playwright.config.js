@@ -17,6 +17,8 @@ export default defineConfig({
     browserName: 'chromium',
     locale: 'pt-BR',
     timezoneId: 'America/Sao_Paulo',
+    // O service worker do PWA atenderia as requisições antes do Playwright; só o teste offline o libera.
+    serviceWorkers: 'block',
     trace: 'retain-on-failure',
   },
   webServer: [
