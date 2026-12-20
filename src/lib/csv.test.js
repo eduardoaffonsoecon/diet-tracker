@@ -42,8 +42,8 @@ const oldEntry = {
 test('entriesToCSV escapa aspas e preenche campos vazios', () => {
   const csv = entriesToCSV([oldEntry]);
   const [header, row] = csv.split('\n');
-  assert.equal(header.split(',').length, 11);
-  assert.equal(row, '"2026-01-10","Não","","0","","Não","","Sim","Pizza ""quatro queijos"", com borda","",""');
+  assert.equal(header.split(',').length, 12);
+  assert.equal(row, '"2026-01-10","Não","","0","","Não","","Sim","Pizza ""quatro queijos"", com borda","","",""');
 });
 
 test('entriesToCSV inclui peso e anotação no final, com vírgulas, aspas e quebras de linha', () => {
@@ -54,11 +54,11 @@ test('entriesToCSV inclui peso e anotação no final, com vírgulas, aspas e que
     { ...oldEntry, date: '2026-01-12', weight: 80 },
   ]);
   const [header, withoutWeight, withNote, roundWeight] = parseCSV(csv);
-  assert.deepEqual(header.slice(-3), ['Descrição', 'Peso (kg)', 'Anotação']);
-  assert.deepEqual(withoutWeight.slice(-2), ['', '']);
-  assert.equal(withNote.length, 11);
-  assert.deepEqual(withNote.slice(-2), ['82,4', note]);
-  assert.deepEqual(roundWeight.slice(-2), ['80,0', '']);
+  assert.deepEqual(header.slice(-4), ['Descrição', 'Peso (kg)', 'Anotação', 'Passos']);
+  assert.deepEqual(withoutWeight.slice(-3), ['', '', '']);
+  assert.equal(withNote.length, 12);
+  assert.deepEqual(withNote.slice(-3), ['82,4', note, '']);
+  assert.deepEqual(roundWeight.slice(-3), ['80,0', '', '']);
   assert.equal(parseCSV(csv).length, 4);
 });
 
@@ -103,5 +103,17 @@ test('entriesToCSV protege todo texto livre contra fórmulas, sem mexer nos núm
     '\'=HYPERLINK("http://exemplo.test","clique")',
     '82,4',
     "'@lembrete\n=1+1 no meio não é fórmula",
+    '',
   ]);
+});
+
+test('entriesToCSV traz os passos do dia na última coluna', () => {
+  const steps = { '2026-01-10': { count: 8240, source: 'health-connect' }, '2026-01-12': { count: 0 } };
+  const csv = entriesToCSV([oldEntry, { ...oldEntry, date: '2026-01-11' }, { ...oldEntry, date: '2026-01-12' }], steps);
+  const [header, ...rows] = parseCSV(csv);
+  assert.equal(header.at(-1), 'Passos');
+  assert.deepEqual(
+    rows.map((row) => row.at(-1)),
+    ['8240', '', '0'],
+  );
 });
