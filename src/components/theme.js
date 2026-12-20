@@ -55,6 +55,7 @@ export const MISSED = {
   hex: '#fb7185',
   text: 'text-rose-400',
   badge: 'bg-rose-400/15 text-rose-300',
+  solid: 'bg-rose-400 text-zinc-950',
 };
 
 // Peso e anotação do dia: não são metas, por isso ficam fora de HABITS, mas seguem o mesmo padrão.

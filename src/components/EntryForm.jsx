@@ -7,7 +7,7 @@ import { hasExercise } from '../lib/entries.js';
 import { NOTE_MAX_LENGTH, lastWeightBefore, parseWeightInput, weightError, weightToInput } from '../lib/weight.js';
 import BodyNotesCard from './BodyNotesCard.jsx';
 import DayRing from './DayRing.jsx';
-import { EXERCISE_ICONS, HABITS, SLEEP_TONES } from './theme.js';
+import { EXERCISE_ICONS, HABITS, MISSED, SLEEP_TONES } from './theme.js';
 import { Card, ChoiceGroup, HabitCard, IconBadge, Spinner, Switch } from './ui.jsx';
 
 // Campos de texto do formulário: o registro já chega normalizado (lib/entries.js), mas um valor
@@ -185,7 +185,7 @@ export default function EntryForm({
             onChange={(diet) => set({ diet })}
             options={[
               { value: true, label: 'Segui', Icon: Check, activeClass: HABITS.diet.solid },
-              { value: false, label: 'Escapei', Icon: X, activeClass: 'bg-rose-400 text-zinc-950' },
+              { value: false, label: 'Escapei', Icon: X, activeClass: MISSED.solid },
             ]}
           />
         </div>
