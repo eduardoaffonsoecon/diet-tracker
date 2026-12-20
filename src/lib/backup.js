@@ -1,0 +1,158 @@
+// Backup em JSON: exportação, validação do arquivo e plano de importação (mesclagem).
+//
+// A importação nunca exclui nada: registros que não estão no arquivo continuam como estão.
+// Cada registro do arquivo é novo, substitui um existente ou é igual a ele (e não é regravado).
+// Como o app guarda um registro por dia, um registro do arquivo substitui o existente com o
+// mesmo id ou, se não houver, o do mesmo dia (mantendo o id existente, sem criar duplicatas).
+import { normalizeSettings } from './settings.js';
+
+export const BACKUP_APP = 'diet-tracker';
+export const BACKUP_VERSION = 1;
+export const MAX_BACKUP_BYTES = 5 * 1024 * 1024;
+
+export const backupFilename = (date) => `diet-tracker-backup-${date}.json`;
+
+export function createBackup(entries, settings, exportedAt = new Date()) {
+  return {
+    app: BACKUP_APP,
+    version: BACKUP_VERSION,
+    exportedAt: exportedAt.toISOString(),
+    entries,
+    settings: normalizeSettings(settings),
+  };
+}
+
+// Campos conhecidos e seus tipos. null e ausência são sempre aceitos (o Firebase não guarda null).
+// Campos desconhecidos (de versões mais novas do app) são mantidos como vieram.
+const FIELD_TYPES = {
+  diet: 'boolean',
+  exercise: 'string',
+  exerciseMinutes: 'number',
+  sleepCategory: 'string',
+  sleepOk: 'boolean',
+  cheatMeal: 'boolean',
+  cheatMealDesc: 'string',
+  studied: 'boolean',
+  studyHours: 'string',
+  updatedAt: 'string',
+};
+
+// Chaves do Firebase não podem ter . $ # [ ] / nem caracteres de controle.
+// eslint-disable-next-line no-control-regex
+const VALID_ID = /^[^.$#[\]/\u0000-\u001f\u007f]{1,200}$/;
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+
+const isValidDate = (s) => {
+  if (typeof s !== 'string' || !ISO_DATE.test(s)) return false;
+  const [y, m, d] = s.split('-').map(Number);
+  const date = new Date(Date.UTC(y, m - 1, d));
+  return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d;
+};
+
+const brDate = (iso) => iso.split('-').reverse().join('/');
+
+function entryProblem(entry) {
+  if (!isObject(entry)) return 'não é um registro';
+  if (typeof entry.id !== 'string' || !VALID_ID.test(entry.id)) return 'id ausente ou inválido';
+  if (!isValidDate(entry.date)) return 'data ausente ou fora do formato AAAA-MM-DD';
+  for (const [field, type] of Object.entries(FIELD_TYPES)) {
+    const value = entry[field];
+    if (value !== undefined && value !== null && typeof value !== type) return `campo "${field}" com valor inválido`;
+  }
+  if (entry.exerciseMinutes != null && !(entry.exerciseMinutes >= 0 && entry.exerciseMinutes <= 24 * 60)) {
+    return 'campo "exerciseMinutes" fora da faixa';
+  }
+  return null;
+}
+
+const fail = (error) => ({ ok: false, error });
+
+// Lê e valida o conteúdo de um arquivo de backup.
+// Devolve { ok: true, backup: { exportedAt, entries, settings } } ou { ok: false, error }.
+export function parseBackup(text) {
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    return fail('O arquivo não é um JSON válido.');
+  }
+  if (!isObject(data) || data.app !== BACKUP_APP) return fail('Este arquivo não é um backup do Diet Tracker.');
+  if (!Number.isInteger(data.version) || data.version < 1) return fail('Versão de backup desconhecida.');
+  if (data.version > BACKUP_VERSION) {
+    return fail(`O backup é de uma versão mais nova do app (v${data.version}). Atualize o app e tente de novo.`);
+  }
+
+  // Aceita a lista do app ou o formato do Firebase ({ id: registro }).
+  let entries = data.entries;
+  if (isObject(entries)) {
+    entries = Object.entries(entries).map(([id, entry]) => (isObject(entry) ? { ...entry, id } : entry));
+  }
+  if (!Array.isArray(entries)) return fail('O backup não tem a lista de registros.');
+
+  const ids = new Set();
+  const dates = new Set();
+  for (const [index, entry] of entries.entries()) {
+    const problem = entryProblem(entry);
+    if (problem) return fail(`Registro ${index + 1} inválido: ${problem}.`);
+    if (ids.has(entry.id)) return fail(`Registro ${index + 1} inválido: id repetido (${entry.id}).`);
+    if (dates.has(entry.date)) return fail(`O arquivo tem mais de um registro em ${brDate(entry.date)}.`);
+    ids.add(entry.id);
+    dates.add(entry.date);
+  }
+
+  return {
+    ok: true,
+    backup: {
+      exportedAt: typeof data.exportedAt === 'string' ? data.exportedAt : null,
+      entries: [...entries].sort((a, b) => a.date.localeCompare(b.date)),
+      settings: isObject(data.settings) ? normalizeSettings(data.settings) : null,
+    },
+  };
+}
+
+// Compara o conteúdo de dois registros. null e ausência são equivalentes (o Firebase descarta null),
+// e updatedAt não conta: só muda a data da última gravação.
+const comparable = (entry) =>
+  JSON.stringify(
+    Object.keys(entry)
+      .filter((key) => key !== 'updatedAt' && entry[key] !== null && entry[key] !== undefined)
+      .sort()
+      .map((key) => [key, entry[key]]),
+  );
+
+export const sameEntry = (a, b) => comparable(a) === comparable(b);
+
+// Plano de importação: o que é novo, o que substitui um registro existente e o que já é igual.
+// `writes` é tudo o que precisa ser gravado; nada é excluído.
+export function planImport(incoming, current) {
+  const byId = new Map(current.map((e) => [e.id, e]));
+  const byDate = new Map();
+  for (const e of current) if (!byDate.has(e.date)) byDate.set(e.date, e);
+
+  const added = [];
+  const replaced = [];
+  const same = [];
+  for (const entry of incoming) {
+    const existing = byId.get(entry.id) ?? byDate.get(entry.date);
+    if (!existing) {
+      added.push(entry);
+      continue;
+    }
+    const next = existing.id === entry.id ? entry : { ...entry, id: existing.id };
+    if (sameEntry(next, existing)) same.push(next);
+    else replaced.push(next);
+  }
+  return { total: incoming.length, added, replaced, same, writes: [...added, ...replaced] };
+}
+
+export function downloadJSON(filename, data) {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

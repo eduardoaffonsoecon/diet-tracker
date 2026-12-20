@@ -1,0 +1,151 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { backupFilename, createBackup, parseBackup, planImport, sameEntry } from './backup.js';
+
+const entry = (date, fields = {}) => ({
+  id: `${date}-1700000000000`,
+  date,
+  diet: true,
+  exercise: null,
+  exerciseMinutes: 0,
+  sleepCategory: '6-8h',
+  sleepOk: true,
+  cheatMeal: false,
+  cheatMealDesc: null,
+  studied: false,
+  studyHours: null,
+  updatedAt: `${date}T22:00:00.000Z`,
+  ...fields,
+});
+
+const file = (data) => JSON.stringify({ app: 'diet-tracker', version: 1, entries: [], ...data });
+const errorOf = (text) => {
+  const result = parseBackup(text);
+  assert.equal(result.ok, false);
+  return result.error;
+};
+
+test('createBackup monta o arquivo com registros e ajustes validados', () => {
+  const entries = [entry('2026-01-01')];
+  const backup = createBackup(entries, { cheatLimitPerWeek: 3, lixo: 1 }, new Date('2026-02-03T10:00:00.000Z'));
+  assert.deepEqual(backup, {
+    app: 'diet-tracker',
+    version: 1,
+    exportedAt: '2026-02-03T10:00:00.000Z',
+    entries,
+    settings: { cheatLimitPerWeek: 3, exerciseDaysPerWeek: 0 },
+  });
+  assert.equal(backupFilename('2026-02-03'), 'diet-tracker-backup-2026-02-03.json');
+});
+
+test('parseBackup aceita o que o próprio app exporta', () => {
+  const entries = [entry('2026-01-02'), entry('2026-01-01', { notes: 'campo de versão mais nova' })];
+  const result = parseBackup(JSON.stringify(createBackup(entries, { exerciseDaysPerWeek: 4 })));
+  assert.equal(result.ok, true);
+  assert.deepEqual(
+    result.backup.entries.map((e) => e.date),
+    ['2026-01-01', '2026-01-02'],
+  );
+  assert.equal(result.backup.entries[0].notes, 'campo de versão mais nova'); // campos desconhecidos são mantidos
+  assert.deepEqual(result.backup.settings, { cheatLimitPerWeek: 2, exerciseDaysPerWeek: 4 });
+  assert.match(result.backup.exportedAt, /^\d{4}-\d{2}-\d{2}T/);
+});
+
+test('parseBackup aceita registros no formato do Firebase e backup sem ajustes', () => {
+  const result = parseBackup(file({ entries: { abc: { date: '2026-01-05', diet: false } } }));
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.backup.entries, [{ id: 'abc', date: '2026-01-05', diet: false }]);
+  assert.equal(result.backup.settings, null);
+  assert.equal(result.backup.exportedAt, null);
+});
+
+test('parseBackup rejeita arquivos que não são backups do app', () => {
+  assert.equal(errorOf('{não é json'), 'O arquivo não é um JSON válido.');
+  assert.equal(errorOf('[]'), 'Este arquivo não é um backup do Diet Tracker.');
+  assert.equal(
+    errorOf(JSON.stringify({ app: 'outro', version: 1, entries: [] })),
+    'Este arquivo não é um backup do Diet Tracker.',
+  );
+  assert.equal(errorOf(file({ version: '1' })), 'Versão de backup desconhecida.');
+  assert.match(errorOf(file({ version: 2 })), /versão mais nova do app \(v2\)/);
+  assert.equal(errorOf(file({ entries: 'nada' })), 'O backup não tem a lista de registros.');
+});
+
+test('parseBackup aponta o registro inválido', () => {
+  const ok = entry('2026-01-01');
+  assert.equal(errorOf(file({ entries: [ok, 'texto'] })), 'Registro 2 inválido: não é um registro.');
+  assert.equal(errorOf(file({ entries: [{ ...ok, id: undefined }] })), 'Registro 1 inválido: id ausente ou inválido.');
+  assert.equal(errorOf(file({ entries: [{ ...ok, id: 'a/b' }] })), 'Registro 1 inválido: id ausente ou inválido.');
+  assert.equal(
+    errorOf(file({ entries: [{ ...ok, date: '2026-02-30' }] })),
+    'Registro 1 inválido: data ausente ou fora do formato AAAA-MM-DD.',
+  );
+  assert.equal(
+    errorOf(file({ entries: [{ ...ok, diet: 'sim' }] })),
+    'Registro 1 inválido: campo "diet" com valor inválido.',
+  );
+  assert.equal(
+    errorOf(file({ entries: [{ ...ok, exerciseMinutes: -5 }] })),
+    'Registro 1 inválido: campo "exerciseMinutes" fora da faixa.',
+  );
+  assert.equal(
+    errorOf(file({ entries: [ok, { ...ok, date: '2026-01-02' }] })),
+    `Registro 2 inválido: id repetido (${ok.id}).`,
+  );
+  assert.equal(
+    errorOf(file({ entries: [ok, { ...ok, id: 'outro' }] })),
+    'O arquivo tem mais de um registro em 01/01/2026.',
+  );
+});
+
+test('sameEntry ignora updatedAt e trata null como ausente', () => {
+  const a = entry('2026-01-01');
+  const fromFirebase = { id: a.id, date: a.date, diet: true, exerciseMinutes: 0, sleepCategory: '6-8h' };
+  Object.assign(fromFirebase, { sleepOk: true, cheatMeal: false, studied: false });
+  assert.equal(sameEntry(a, { ...fromFirebase, updatedAt: 'outra data' }), true);
+  assert.equal(sameEntry(a, { ...a, diet: false }), false);
+  assert.equal(sameEntry(a, { ...a, notes: 'nova' }), false);
+});
+
+test('planImport separa novos, substituições e iguais, sem nunca excluir', () => {
+  const current = [
+    entry('2026-01-01'),
+    entry('2026-01-02'),
+    entry('2026-01-03', { id: 'id-local' }),
+    entry('2026-01-04'), // não está no backup: continua como está
+  ];
+  const incoming = [
+    entry('2026-01-01'), // igual
+    entry('2026-01-02', { diet: false }), // muda o mesmo id
+    entry('2026-01-03', { id: 'id-do-backup', studied: true, studyHours: '<2h' }), // mesmo dia, outro id
+    entry('2026-01-05'), // novo
+  ];
+  const plan = planImport(incoming, current);
+  assert.equal(plan.total, 4);
+  assert.deepEqual(
+    plan.added.map((e) => e.date),
+    ['2026-01-05'],
+  );
+  assert.deepEqual(
+    plan.replaced.map((e) => [e.date, e.id]),
+    [
+      ['2026-01-02', entry('2026-01-02').id],
+      ['2026-01-03', 'id-local'], // mantém o id existente: um registro por dia
+    ],
+  );
+  assert.equal(plan.replaced[1].studyHours, '<2h');
+  assert.deepEqual(
+    plan.same.map((e) => e.date),
+    ['2026-01-01'],
+  );
+  assert.deepEqual(
+    plan.writes.map((e) => e.date),
+    ['2026-01-05', '2026-01-02', '2026-01-03'],
+  );
+  assert.ok(!plan.writes.some((e) => e.date === '2026-01-04'));
+});
+
+test('planImport de um backup vazio não grava nada', () => {
+  const plan = planImport([], [entry('2026-01-01')]);
+  assert.deepEqual(plan, { total: 0, added: [], replaced: [], same: [], writes: [] });
+});
