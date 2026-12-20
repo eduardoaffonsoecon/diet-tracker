@@ -4,4 +4,10 @@
     <string name="title_activity_main">Diet Tracker</string>
     <string name="package_name">com.diettracker.app</string>
     <string name="custom_url_scheme">com.diettracker.app</string>
+
+    <!-- Política de privacidade (mesmo texto de public/privacidade.html). -->
+    <string name="privacy_title">Privacidade e dados de saúde</string>
+    <string name="privacy_body">O Diet Tracker é um app pessoal para registrar dieta, exercício, sono, estudo e passos.\n\n<b>Passos do Health Connect</b>\n• O app pede só a permissão de ler passos. Se você permitir, ele também lê os passos em segundo plano, para conferir a meta na hora do lembrete de caminhada.\n• Os passos são lidos apenas para mostrar o seu total diário no Diet Tracker.\n• O app grava somente o total de passos de cada dia no banco de dados do próprio usuário (o mesmo Firebase onde ficam os outros registros do app). Nenhum outro dado de saúde é lido, e nada é gravado no Health Connect.\n• Os dados não são vendidos, não são usados para anúncios e não são enviados a terceiros. Quem tem o seu ID de usuário (por exemplo, quem acompanha a sua dieta) vê os mesmos registros que você.\n\n<b>Lembretes de caminhada</b>\nOs lembretes são agendados no próprio aparelho, nos dias e no horário que você escolher.\n\n<b>Como retirar a permissão</b>\nAbra o Health Connect → Permissões de apps → Diet Tracker e desligue o acesso. Os totais já gravados continuam no seu banco até você apagá-los.</string>
+    <string name="privacy_updated">Última atualização: dezembro de 2026.</string>
+    <string name="privacy_close">Entendi</string>
 </resources>

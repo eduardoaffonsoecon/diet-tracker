@@ -2,10 +2,25 @@ apply plugin: 'com.android.application'
 
 def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
 def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayoutVersion
+def androidxCoreVersion = rootProject.ext.androidxCoreVersion
+def androidxActivityVersion = rootProject.ext.androidxActivityVersion
 def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
+def healthConnectVersion = rootProject.ext.healthConnectVersion
+def kotlinCoroutinesVersion = rootProject.ext.kotlinCoroutinesVersion
 def junitVersion = rootProject.ext.junitVersion
+def orgJsonVersion = rootProject.ext.orgJsonVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
+
+// Versão: versionName vem do package.json; o CI passa -PversionCode=<run number> e
+// -PversionName=<versão>.<run number> (.github/workflows/android.yml).
+def packageJson = new groovy.json.JsonSlurper().parse(file('../../package.json'))
+def appVersionCode = (findProperty('versionCode') ?: '1') as Integer
+def appVersionName = (findProperty('versionName') ?: packageJson.version) as String
+
+// Assinatura do release: só quando o keystore é informado (variáveis de ambiente do CI ou -P).
+// Sem ele, assembleRelease gera um APK não assinado (app-release-unsigned.apk).
+def releaseKeystore = System.getenv('ANDROID_KEYSTORE_PATH') ?: findProperty('androidKeystorePath')
 
 android {
     namespace = "com.diettracker.app"
@@ -13,8 +28,9 @@ android {
     defaultConfig {
         applicationId "com.diettracker.app"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
-        versionName "1.0"
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode appVersionCode
+        versionName appVersionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -22,11 +38,32 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        if (releaseKeystore) {
+            release {
+                storeFile file(releaseKeystore)
+                storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD') ?: findProperty('androidKeystorePassword')
+                keyAlias System.getenv('ANDROID_KEY_ALIAS') ?: findProperty('androidKeyAlias')
+                keyPassword System.getenv('ANDROID_KEY_PASSWORD') ?: findProperty('androidKeyPassword')
+            }
+        }
+    }
     buildTypes {
         release {
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (releaseKeystore) {
+                signingConfig signingConfigs.release
+            }
         }
+    }
+    testOptions {
+        unitTests.returnDefaultValues = true
+    }
+    lint {
+        // O lint roda no CI (lintRelease) e para o build em erros; avisos ficam no relatório.
+        abortOnError = true
+        checkReleaseBuilds = true
     }
 }
 
@@ -34,9 +71,14 @@ dependencies {
     implementation fileTree(include: ['*.jar'], dir: 'libs')
     implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-ktx:$androidxCoreVersion"
+    implementation "androidx.activity:activity-ktx:$androidxActivityVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation "androidx.health.connect:connect-client:$healthConnectVersion"
+    implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:$kotlinCoroutinesVersion"
     implementation project(':capacitor-android')
     testImplementation "junit:junit:$junitVersion"
+    testImplementation "org.json:json:$orgJsonVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
 }

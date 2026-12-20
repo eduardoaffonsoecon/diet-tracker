@@ -1,6 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- O Health Connect é um app separado até o Android 13: o app precisa poder vê-lo. -->
+    <queries>
+        <package android:name="com.google.android.apps.healthdata" />
+    </queries>
+
+    <!-- Permissions -->
+
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- Passos do Health Connect (o Samsung Health envia os dados para ele). -->
+    <uses-permission android:name="android.permission.health.READ_STEPS" />
+    <!-- Ler os passos com o app fechado, para o lembrete só tocar abaixo da meta. -->
+    <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND" />
+
+    <!-- Lembretes de caminhada. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Alarmes no horário exato quando a pessoa permitir ("Alarmes e lembretes"); sem ela, janela de ~10 min. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
@@ -24,6 +44,47 @@
 
         </activity>
 
+        <!-- Política de privacidade exigida pelo Health Connect (Android 13 ou anterior). -->
+        <activity
+            android:name=".health.PrivacyPolicyActivity"
+            android:exported="true"
+            android:label="@string/privacy_title"
+            android:theme="@style/AppTheme.Privacy">
+            <intent-filter>
+                <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+            </intent-filter>
+        </activity>
+
+        <!-- A mesma política no Android 14+, aberta pelo sistema a partir das permissões de saúde. -->
+        <activity-alias
+            android:name="ViewPermissionUsageActivity"
+            android:exported="true"
+            android:permission="android.permission.START_VIEW_PERMISSION_USAGE"
+            android:targetActivity=".health.PrivacyPolicyActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Disparo de cada lembrete de caminhada (alarme do próprio app). -->
+        <receiver
+            android:name=".walk.WalkReminderReceiver"
+            android:exported="false" />
+
+        <!-- Reagenda os lembretes quando o sistema apaga ou desloca os alarmes. -->
+        <receiver
+            android:name=".walk.WalkRescheduleReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -35,7 +96,4 @@
         </provider>
     </application>
 
-    <!-- Permissions -->
-
-    <uses-permission android:name="android.permission.INTERNET" />
 </manifest>
