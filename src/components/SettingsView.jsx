@@ -435,7 +435,7 @@ export default function SettingsView({
         description={
           plan &&
           [
-            plural(plan.total, 'registro', 'registros'),
+            (plan.total > 0 || stepsPlan.total === 0) && plural(plan.total, 'registro', 'registros'),
             stepsPlan.total > 0 && `passos de ${plural(stepsPlan.total, 'dia', 'dias')}`,
             exportedOn && `exportado em ${exportedOn}`,
           ]
