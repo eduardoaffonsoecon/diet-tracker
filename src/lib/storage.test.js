@@ -5,16 +5,29 @@ import { createEntryStore } from './storage.js';
 const BASE = 'https://fake.firebaseio.test';
 const PREFIX = `${BASE}/users/eu/entries`;
 
-// Firebase falso em memória, com interruptor de conexão.
+// Firebase falso em memória, com interruptor de conexão. Com `hold`, as gravações ficam
+// paradas até release() (simula uma requisição em andamento); o sinal de tempo limite é respeitado.
 function fakeFirebase(initial = {}) {
   const db = { ...initial };
   const calls = [];
+  const held = [];
   const fake = {
     db,
     calls,
     online: true,
-    async fetch(url, { method = 'GET', body } = {}) {
+    hold: false,
+    release: () => held.splice(0).forEach((resume) => resume()),
+    async fetch(url, { method = 'GET', body, signal } = {}) {
       calls.push(`${method} ${url.replace(BASE, '')}`);
+      if (fake.hold && method !== 'GET') {
+        // O timer só mantém o processo vivo enquanto a requisição está parada
+        // (o AbortSignal.timeout do Node não segura o laço de eventos sozinho).
+        const keepAlive = setTimeout(() => {}, 60_000);
+        await new Promise((resolve, reject) => {
+          held.push(resolve);
+          signal?.addEventListener('abort', () => reject(signal.reason));
+        }).finally(() => clearTimeout(keepAlive));
+      }
       if (!fake.online) throw new TypeError('Failed to fetch');
       const ok = (data) => ({ ok: true, status: 200, json: async () => data });
       if (url === `${PREFIX}.json`) return ok(Object.keys(db).length ? { ...db } : null);
@@ -36,6 +49,8 @@ function memoryStorage() {
 }
 
 const entry = (id, date, fields = {}) => ({ id, date, diet: true, ...fields });
+const pendingIn = (storage) => JSON.parse(storage.getItem('diet-pending') ?? '{}');
+const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 let firebase;
 let storage;
@@ -132,4 +147,98 @@ test('banco vazio retorna lista vazia', async () => {
   const { entries, status } = await empty.load();
   assert.deepEqual(entries, []);
   assert.equal(status, 'synced');
+});
+
+test('a alteração entra na fila antes do envio e sobrevive a uma recarga no meio do PUT', async () => {
+  await store.load();
+  firebase.hold = true;
+  store.save(entry('c', '2026-01-03', { diet: false })); // o envio nunca termina nesta "aba"
+  assert.deepEqual(pendingIn(storage).c.entry, entry('c', '2026-01-03', { diet: false }));
+  assert.equal(store.pendingCount(), 1);
+
+  // A página recarrega com o PUT em andamento: uma nova sessão envia a fila.
+  const reopened = createEntryStore({ baseUrl: BASE, userId: 'eu', storage, fetchImpl: firebase.fetch });
+  firebase.hold = false;
+  const { status, entries } = await reopened.load();
+  assert.equal(status, 'synced');
+  assert.equal(firebase.db.c.diet, false);
+  assert.ok(entries.some((e) => e.id === 'c'));
+  assert.equal(reopened.pendingCount(), 0);
+  firebase.release();
+});
+
+test('envio sem resposta estoura o tempo limite e continua na fila', async () => {
+  const slow = createEntryStore({ baseUrl: BASE, userId: 'eu', storage, fetchImpl: firebase.fetch, timeoutMs: 20 });
+  await slow.load();
+  firebase.hold = true;
+  const result = await slow.save(entry('c', '2026-01-03'));
+  assert.equal(result.synced, false);
+  assert.equal(result.status, 'pending');
+  assert.equal(slow.pendingCount(), 1);
+  assert.equal(firebase.db.c, undefined);
+});
+
+test('sucesso só tira da fila a versão enviada; envios do mesmo registro saem em ordem', async () => {
+  await store.load();
+  firebase.hold = true;
+  const first = store.save(entry('a', '2026-01-02', { diet: false }));
+  const second = store.save(entry('a', '2026-01-02', { diet: false, cheatMeal: true }));
+  await tick();
+  // Um envio por vez: o segundo PUT espera o primeiro terminar.
+  assert.deepEqual(firebase.calls.slice(-1), ['PUT /users/eu/entries/a.json']);
+  assert.equal(firebase.calls.filter((c) => c.startsWith('PUT')).length, 1);
+  firebase.hold = false;
+  firebase.release();
+  assert.equal((await first).synced, true);
+  assert.equal((await second).synced, true);
+  assert.equal(firebase.db.a.cheatMeal, true);
+  assert.equal(store.pendingCount(), 0);
+});
+
+test('desfazer logo depois de excluir: o PUT só sai depois do DELETE', async () => {
+  await store.load();
+  firebase.hold = true;
+  const removal = store.remove('a');
+  await tick(); // o DELETE já saiu e está em andamento quando a pessoa toca em "Desfazer"
+  const restore = store.save(entry('a', '2026-01-02'));
+  assert.equal(pendingIn(storage).a.type, 'upsert'); // a restauração substitui a exclusão na fila
+  await tick();
+  assert.deepEqual(firebase.calls.slice(-1), ['DELETE /users/eu/entries/a.json']);
+  firebase.hold = false;
+  firebase.release();
+  await Promise.all([removal, restore]);
+  assert.deepEqual(
+    firebase.calls.filter((c) => !c.startsWith('GET')),
+    ['DELETE /users/eu/entries/a.json', 'PUT /users/eu/entries/a.json'],
+  );
+  assert.deepEqual(firebase.db.a, entry('a', '2026-01-02'));
+});
+
+test('importação põe tudo na fila antes do primeiro envio e, sem conexão, para no primeiro erro', async () => {
+  await store.load();
+  const incoming = [entry('x', '2026-02-01'), entry('y', '2026-02-02'), entry('z', '2026-02-03')];
+  let queuedAtFirstSend = null;
+  const original = firebase.fetch;
+  const fetchImpl = (url, options) => {
+    if (options?.method === 'PUT' && !queuedAtFirstSend) queuedAtFirstSend = Object.keys(pendingIn(storage)).sort();
+    return original(url, options);
+  };
+  const importer = createEntryStore({ baseUrl: BASE, userId: 'eu', storage, fetchImpl });
+  await importer.load();
+  firebase.online = false;
+  const progress = [];
+  const result = await importer.saveMany(incoming, (done) => progress.push(done));
+  assert.deepEqual(queuedAtFirstSend, ['x', 'y', 'z']);
+  assert.equal(firebase.calls.filter((c) => c.startsWith('PUT')).length, 1);
+  assert.deepEqual(progress, [1, 2, 3]);
+  assert.deepEqual(result, { entries: result.entries, synced: false, unsynced: 3, status: 'pending' });
+  assert.deepEqual(
+    result.entries.map((e) => e.id),
+    ['b', 'a', 'x', 'y', 'z'],
+  );
+
+  firebase.online = true;
+  await importer.load();
+  assert.deepEqual(Object.keys(firebase.db).sort(), ['a', 'b', 'x', 'y', 'z']);
+  assert.equal(importer.pendingCount(), 0);
 });

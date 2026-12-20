@@ -241,7 +241,7 @@ export default function App() {
   };
 
   // Desfaz uma exclusão: grava de novo o registro exatamente como era (mesmo id e campos).
-  const undoDelete = async (entry, removal) => {
+  const undoDelete = async (entry) => {
     tap();
     hideToast();
     if (entriesRef.current.some((e) => e.date === entry.date && e.id !== entry.id)) {
@@ -249,8 +249,8 @@ export default function App() {
       return;
     }
     setEntries((list) => sortByDate([...list.filter((e) => e.id !== entry.id), entry]));
-    // A exclusão termina antes: assim o PUT nunca chega ao Firebase antes do DELETE.
-    await removal;
+    // Entra na fila na hora (sobrevive a uma recarga); o store só envia o PUT depois que o
+    // DELETE do mesmo registro terminar, então ele nunca chega ao Firebase antes da exclusão.
     const result = await store.save(entry);
     setStatus(result.status);
     if (result.synced) showToast('Registro restaurado');
@@ -273,7 +273,7 @@ export default function App() {
         onClick: () => {
           if (undone) return;
           undone = true;
-          undoDelete(entry, removal);
+          undoDelete(entry);
         },
       },
     });
@@ -293,17 +293,13 @@ export default function App() {
   }, []);
 
   // Importação de backup (modo mesclar): grava registro a registro pelo store, nunca exclui.
+  // Tudo entra na fila antes do primeiro envio, então uma recarga no meio não perde nada.
   const importBackup = async ({ entries: incoming, settings: imported, added, replaced }, onProgress) => {
-    let last = null;
-    let unsynced = 0;
-    for (const [index, entry] of incoming.entries()) {
-      last = await store.save(entry);
-      if (!last.synced) unsynced++;
-      onProgress(index + 1);
-    }
-    if (last) {
-      setEntries(last.entries);
-      setStatus(last.status);
+    const result = await store.saveMany(incoming, onProgress);
+    const { unsynced } = result;
+    if (incoming.length) {
+      setEntries(result.entries);
+      setStatus(result.status);
     }
     if (imported) await changeSettings(imported);
     else tap();

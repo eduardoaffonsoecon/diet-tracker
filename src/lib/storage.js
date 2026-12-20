@@ -4,8 +4,10 @@
 // Antes, a coleção inteira era regravada a cada alteração, e uma cópia desatualizada
 // (aparelho offline ou duas abas abertas) podia apagar registros da nuvem.
 //
-// Quando a gravação falha, a operação vai para uma fila no localStorage e é reenviada
-// na próxima sincronização, em vez de se perder ao recarregar a página.
+// Toda alteração entra primeiro na fila do localStorage ('diet-pending') e só depois é enviada;
+// sai da fila quando o Firebase confirma. Assim, nada se perde se a página recarregar (ou o
+// sistema fechar o app) com o envio em andamento: a fila é reenviada na próxima sincronização.
+import { REQUEST_TIMEOUT_MS, request } from './http.js';
 
 const CACHE_KEY = 'diet-entries'; // mesmo nome usado pelas versões anteriores
 const PENDING_KEY = 'diet-pending';
@@ -17,12 +19,14 @@ export function createEntryStore({
   userId,
   storage = globalThis.localStorage,
   fetchImpl = (...args) => globalThis.fetch(...args),
+  timeoutMs = REQUEST_TIMEOUT_MS,
 }) {
   const entriesUrl = `${baseUrl}/users/${encodeURIComponent(userId)}/entries`;
   const entryUrl = (id) => `${entriesUrl}/${encodeURIComponent(id)}.json`;
 
   let current = [];
   let seq = 0;
+  const chains = new Map(); // id → envio em andamento daquele registro
 
   const readJSON = (key, fallback) => {
     try {
@@ -48,40 +52,64 @@ export function createEntryStore({
     return current;
   };
 
-  async function request(url, options) {
-    const response = await fetchImpl(url, options);
-    if (!response.ok) throw new Error(`Firebase respondeu ${response.status}`);
-    return response;
-  }
-
   const send = (id, op) =>
     op.type === 'delete'
-      ? request(entryUrl(id), { method: 'DELETE' })
-      : request(entryUrl(id), {
+      ? request(fetchImpl, entryUrl(id), { method: 'DELETE', timeoutMs })
+      : request(fetchImpl, entryUrl(id), {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(op.entry),
+          timeoutMs,
         });
+
+  // Grava a operação na fila antes de qualquer envio. Uma operação nova do mesmo registro
+  // substitui a anterior (só o estado final importa).
+  const enqueue = (id, op) => {
+    const pending = readPending();
+    pending[id] = { ...op, queuedAt: `${Date.now()}-${seq++}` };
+    writePending(pending);
+  };
 
   // Remove da fila a operação enviada, a menos que outra mais nova do mesmo registro
   // tenha entrado enquanto o envio acontecia.
   const dequeue = (id, queuedAt) => {
     const pending = readPending();
-    if (pending[id] && (queuedAt === undefined || pending[id].queuedAt === queuedAt)) {
+    if (pending[id] && pending[id].queuedAt === queuedAt) {
       delete pending[id];
       writePending(pending);
     }
   };
 
-  async function flushPending() {
-    for (const [id, op] of Object.entries(readPending())) {
+  // Envios do mesmo registro saem um de cada vez, na ordem das alterações: um PUT nunca
+  // chega ao Firebase antes do DELETE que veio antes dele (ex.: excluir e desfazer).
+  const serialize = (id, task) => {
+    const next = (chains.get(id) ?? Promise.resolve()).then(task, task);
+    chains.set(id, next);
+    const cleanup = () => chains.get(id) === next && chains.delete(id);
+    next.then(cleanup, cleanup);
+    return next;
+  };
+
+  // Envia a operação que estiver na fila para o registro (sempre a mais recente).
+  // Devolve true se o Firebase confirmou ou se não havia mais nada a enviar.
+  const sendQueued = (id) =>
+    serialize(id, async () => {
+      const op = readPending()[id];
+      if (!op) return true;
       try {
         await send(id, op);
         dequeue(id, op.queuedAt);
+        return true;
       } catch {
-        break; // sem conexão: tenta de novo na próxima sincronização
+        return false; // sem conexão ou tempo esgotado: continua na fila
       }
+    });
+
+  async function flushPending(ids = Object.keys(readPending())) {
+    for (const id of ids) {
+      if (!(await sendQueued(id))) return false; // sem conexão: tenta de novo na próxima sincronização
     }
+    return true;
   }
 
   const applyPending = (entries) => {
@@ -96,48 +124,70 @@ export function createEntryStore({
   const pendingCount = () => Object.keys(readPending()).length;
   const status = () => (pendingCount() ? 'pending' : 'synced');
 
-  async function sendOrQueue(id, op) {
-    try {
-      await send(id, op);
-      dequeue(id); // uma operação antiga do mesmo registro ficou obsoleta
-      return true;
-    } catch {
-      const pending = readPending();
-      pending[id] = { ...op, queuedAt: `${Date.now()}-${seq++}` };
-      writePending(pending);
-      return false;
+  // Aplica as operações na memória e na fila (parte síncrona, antes de qualquer envio).
+  function commit(ops) {
+    const byId = new Map(current.map((e) => [e.id, e]));
+    for (const [id, op] of ops) {
+      enqueue(id, op);
+      if (op.type === 'delete') byId.delete(id);
+      else byId.set(id, op.entry);
     }
+    setCurrent([...byId.values()]);
+  }
+
+  async function commitAndSend(ops) {
+    commit(ops);
+    const results = await Promise.all(ops.map(([id]) => sendQueued(id)));
+    const synced = results.every(Boolean);
+    return { entries: current, synced, status: synced ? status() : 'pending' };
   }
 
   return {
     pendingCount,
+
+    // Registros atuais (memória), já com as alterações locais.
+    entries: () => current,
 
     // Envia o que estiver na fila e baixa a versão da nuvem.
     // Sem conexão, devolve a cópia local.
     async load() {
       await flushPending();
       try {
-        const response = await request(`${entriesUrl}.json`);
-        const data = (await response.json()) || {};
+        const data = (await request(fetchImpl, `${entriesUrl}.json`, { json: true, timeoutMs })) || {};
         const remote = Object.entries(data)
           .filter(([, entry]) => entry && typeof entry.date === 'string')
           .map(([key, entry]) => ({ ...entry, id: key }));
         return { entries: setCurrent(applyPending(remote)), status: status() };
       } catch {
-        return { entries: setCurrent(readJSON(CACHE_KEY, [])), status: 'offline' };
+        return { entries: setCurrent(applyPending(readJSON(CACHE_KEY, []))), status: 'offline' };
       }
     },
 
-    async save(entry) {
-      const entries = setCurrent([...current.filter((e) => e.id !== entry.id), entry]);
-      const synced = await sendOrQueue(entry.id, { type: 'upsert', entry });
-      return { entries, synced, status: synced ? status() : 'pending' };
+    // A memória e a fila mudam na hora (antes do primeiro await); o envio acontece em seguida.
+    save(entry) {
+      return commitAndSend([[entry.id, { type: 'upsert', entry }]]);
     },
 
-    async remove(id) {
-      const entries = setCurrent(current.filter((e) => e.id !== id));
-      const synced = await sendOrQueue(id, { type: 'delete' });
-      return { entries, synced, status: synced ? status() : 'pending' };
+    remove(id) {
+      return commitAndSend([[id, { type: 'delete' }]]);
+    },
+
+    // Importação: todos os registros entram na fila antes do primeiro envio e são enviados um
+    // a um. Sem conexão, para no primeiro erro (o resto continua na fila).
+    async saveMany(entries, onProgress = () => {}) {
+      commit(entries.map((entry) => [entry.id, { type: 'upsert', entry }]));
+      let done = 0;
+      let synced = true;
+      for (const entry of entries) {
+        if (synced && !(await sendQueued(entry.id))) synced = false;
+        onProgress(++done);
+      }
+      return {
+        entries: current,
+        synced,
+        unsynced: entries.filter((e) => readPending()[e.id]).length,
+        status: synced ? status() : 'pending',
+      };
     },
   };
 }
