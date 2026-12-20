@@ -1,0 +1,310 @@
+# 🥗 Diet Tracker
+
+Aplicação web _mobile-first_ para registrar hábitos diários — dieta, atividade física, sono, estudo e refeições livres — e acompanhar a evolução em relatórios e gráficos. Os dados são sincronizados com o **Firebase Realtime Database**, o que permite compartilhá-los com um(a) nutricionista, e podem ser exportados em CSV.
+
+<p align="center">
+  <img src="docs/screenshots/registrar.png" alt="Tela de registro, com a faixa da semana e o anel do dia" width="250" />
+  <img src="docs/screenshots/relatorio.png" alt="Relatório com os anéis de aderência às metas" width="250" />
+  <img src="docs/screenshots/calendario.png" alt="Histórico em calendário, colorido pela dieta" width="250" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/historico.png" alt="Histórico em lista, com etiquetas por hábito, peso e anotação" width="250" />
+  <img src="docs/screenshots/destaques.png" alt="Card de destaques com sequência, recorde e padrões" width="250" />
+  <img src="docs/screenshots/ajustes.png" alt="Tela de ajustes com metas, backup e sincronização" width="250" />
+</p>
+
+<sub>Capturas com dados de exemplo.</sub>
+
+## Sumário
+
+- [Funcionalidades](#funcionalidades)
+- [Tecnologias](#tecnologias)
+- [Estrutura do projeto](#estrutura-do-projeto)
+- [Como executar](#como-executar)
+- [Configuração do Firebase](#configuração-do-firebase)
+- [Sincronização e uso offline](#sincronização-e-uso-offline)
+- [Modelo de dados](#modelo-de-dados)
+- [Regras de cálculo dos relatórios](#regras-de-cálculo-dos-relatórios)
+- [Exportação CSV](#exportação-csv)
+- [Deploy](#deploy)
+- [Próximos passos](#próximos-passos)
+
+## Funcionalidades
+
+A navegação fica na parte de baixo da tela, com três abas. A engrenagem no topo abre os **Ajustes**.
+
+### ➕ Registrar
+
+- **Faixa da semana** no topo para escolher o dia: os 7 dias até hoje (sem dias futuros), com setas para voltar e avançar 7 dias, botão **Hoje** e o mês, que abre o seletor de data. Embaixo de cada dia, ✓ verde quando seguiu a dieta, ✕ rosa quando não e um anel vazio sem registro.
+- **Um registro por dia.** Ao abrir um dia já registrado, o formulário carrega os dados salvos para edição.
+- **Campos:**
+
+  | Hábito           | Opções                                             |
+  | ---------------- | -------------------------------------------------- |
+  | Dieta            | Segui / Escapei                                    |
+  | Atividade física | Caminhada ou Musculação · 30 min, 45 min ou 60 min |
+  | Sono             | < 6 h, 6–8 h ou > 8 h                              |
+  | Estudo           | Sim/não · < 2 h, 2–4 h ou > 4 h                    |
+  | Refeição livre   | Sim/não · o que foi comido                         |
+  | Corpo e notas    | Peso em kg · anotação do dia (opcionais)           |
+
+- **Validação:** o app avisa quando falta a duração do exercício ou o tempo de estudo.
+- **Peso e anotação** são opcionais. O peso aceita vírgula ou ponto, com uma casa decimal, de 30 a 300 kg, e o campo mostra o último peso registrado antes daquele dia. A anotação tem até 280 caracteres, com contador.
+- **Botão de salvar fixo** na parte de baixo. Quando não há alterações, ele mostra "Tudo salvo".
+
+### 📋 Histórico
+
+Registros do mais recente para o mais antigo, agrupados por mês, com etiquetas coloridas por hábito. Tocar em um registro abre o dia para edição; a lixeira exclui o registro na hora e mostra um aviso com **Desfazer** por cerca de 9 segundos (o tempo pausa com o ponteiro ou o foco no aviso), que restaura o registro exatamente como era (também offline).
+
+O peso aparece como mais uma etiqueta, e a anotação do dia fica embaixo do registro, em até duas linhas; quando não cabe, um toque nela mostra o texto inteiro.
+
+O seletor **Lista | Calendário** troca a lista por um **calendário do mês**: verde quando seguiu a dieta, rosa com ✕ quando não, ponto laranja nos dias com refeição livre e anel no dia de hoje. Tocar num dia mostra os hábitos registrados, com os botões **Editar** ou **Registrar este dia**. Abaixo da grade fica o resumo do mês (ex.: "Dieta cumprida em 18 de 25 dias", com as refeições livres e os dias sem registro). A grade também funciona pelo teclado (setas, Home/End e Page Up/Page Down).
+
+### 📊 Relatório
+
+- **Período:** 7, 14, 30 ou 60 dias, ou todo o histórico.
+- **Aderência às metas:** anéis com o percentual de dias na dieta, com sono ≥ 6 h, com exercício e com estudo.
+- **Destaques:** sequência atual comparada ao recorde (com comemoração quando ela o iguala), dieta por dia da semana e até 4 padrões automáticos do período, em frases curtas (ex.: "Nos dias com exercício você cumpre a dieta 82% das vezes, contra 54% sem.").
+- **Números principais:** dias registrados no período, exercício médio, estudo médio e refeições livres por semana ("—" quando o período não tem dados para a conta).
+- **Distribuições** de sono e de estudo por faixa.
+- **Gráficos por dia** de sono e de exercício, com cores por categoria e rolagem horizontal.
+- **Refeições livres por semana:** últimas 6 semanas, com destaque quando o limite (2 por padrão, ajustável) é ultrapassado.
+- **Peso:** gráfico de linha com a média móvel de 7 dias, peso atual, variação no período, mínimo e máximo. Só aparece quando há alguma pesagem no período; com uma só, mostra os números sem o gráfico.
+- **Exportação CSV**, com prévia dos 5 últimos registros.
+
+### ⚙️ Ajustes
+
+Tela própria, aberta pela engrenagem do cabeçalho (com botão de voltar).
+
+- **Metas:** refeições livres por semana (0 a 7, padrão 2), usada no relatório, e dias de exercício por semana (0 a 7, padrão sem meta). Com uma meta de exercício, a faixa da semana mostra o progresso da semana. As metas ficam no Firebase, valem em todos os aparelhos e também funcionam offline.
+- **Preferências:** vibração ao tocar (ligada por padrão), ao salvar, excluir e alternar opções. Vale só para o aparelho e só funciona em navegadores com suporte (Android).
+- **Dados:** exportar backup em JSON (registros e metas), importar backup e exportar CSV de todo o histórico. A importação valida o arquivo (tipos, faixas, peso de 30 a 300 kg, anotação de até 280 caracteres e nomes de campo aceitos pelo Firebase), mostra uma prévia (novos, que vão substituir e iguais), pede confirmação e grava registro a registro, **sem nunca excluir** o que não está no arquivo. Como há um registro por dia, a correspondência é pela data: um registro do backup substitui o do mesmo dia (que mantém o seu `id`) e nunca move um registro para outro dia. Se o arquivo tiver dois registros no mesmo dia, entra só o mais recente, e a prévia avisa.
+- **Sobre:** estado da sincronização, alterações pendentes, ID de usuário e versão do app.
+
+### Outros detalhes
+
+- Pode ser instalado na tela inicial do celular (ícone e manifesto próprios) e **abre mesmo sem internet**: um _service worker_ guarda o app no aparelho.
+- Quando sai uma versão nova, aparece o aviso **"Nova versão disponível"**; ela só entra ao tocar em **Atualizar**.
+- O indicador no canto superior direito mostra se está tudo sincronizado, se há envio pendente ou se o app está offline. Tocar nele sincroniza na hora.
+- O cabeçalho mostra a sequência atual de dias na dieta.
+- Com o app aberto na virada do dia, "hoje" acompanha a data: o formulário que estava no dia anterior, sem alterações, passa para o novo dia.
+- Um erro inesperado mostra uma tela de erro com **Recarregar** e a opção de exportar os dados do aparelho em JSON, em vez de uma tela em branco.
+
+## Tecnologias
+
+| Camada             | Ferramenta                                                                                                                                          |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| UI                 | [React 19](https://react.dev/)                                                                                                                      |
+| Build / dev server | [Vite 8](https://vite.dev/) + `@vitejs/plugin-react`                                                                                                |
+| Estilo             | [Tailwind CSS 4](https://tailwindcss.com/), fonte [Plus Jakarta Sans](https://fonts.google.com/specimen/Plus+Jakarta+Sans) servida pelo próprio app |
+| Ícones             | [Lucide](https://lucide.dev/) (`lucide-react`)                                                                                                      |
+| Gráficos           | [Recharts 3](https://recharts.github.io/)                                                                                                           |
+| PWA / offline      | [`vite-plugin-pwa`](https://vite-pwa-org.netlify.app/) (Workbox)                                                                                    |
+| Persistência       | [Firebase Realtime Database](https://firebase.google.com/docs/database) (API REST via `fetch`) + `localStorage`                                     |
+| Testes             | Executor nativo do Node (`node --test`) e [Playwright](https://playwright.dev/) contra um Firebase falso                                            |
+| Qualidade          | ESLint, Prettier e GitHub Actions (`.github/workflows/ci.yml`)                                                                                      |
+
+Não há SDK do Firebase nem backend próprio: o app se comunica diretamente com o endpoint REST do banco.
+
+## Estrutura do projeto
+
+```
+diet-tracker/
+├── index.html                 # HTML de entrada e meta tags para celular
+├── vite.config.js             # Vite, Tailwind e PWA (manifesto e service worker)
+├── vercel.json                # Cabeçalhos de segurança e de cache na Vercel
+├── public/                    # Favicon e ícones do app
+├── tests/e2e/                 # Testes de ponta a ponta (Playwright) e o Firebase falso
+├── docs/screenshots/          # Capturas usadas neste README
+└── src/
+    ├── main.jsx               # Ponto de entrada do React
+    ├── App.jsx                # Layout, navegação, sincronização e avisos
+    ├── config.js              # URL do Firebase e ID do usuário
+    ├── index.css              # Tema do Tailwind e estilos globais (tema escuro)
+    ├── palette.css            # Paleta de cores do Tailwind 3, mantida no Tailwind 4
+    ├── components/
+    │   ├── EntryForm.jsx      # Aba Registrar
+    │   ├── DayRing.jsx        # Anel do dia ao lado do título do formulário
+    │   ├── BodyNotesCard.jsx  # Cartão de peso e anotação do formulário
+    │   ├── WeekStrip.jsx      # Faixa com os 7 dias até hoje, acima do formulário
+    │   ├── HistoryTab.jsx     # Aba Histórico: alterna entre lista e calendário
+    │   ├── HistoryView.jsx    # Histórico em lista
+    │   ├── EntryNote.jsx      # Anotação do dia no histórico (expande ao tocar)
+    │   ├── CalendarHeatmap.jsx # Histórico em calendário mensal
+    │   ├── ReportView.jsx     # Aba Relatório (carregada sob demanda)
+    │   ├── InsightsCard.jsx   # Card "Destaques" do relatório
+    │   ├── DailyBarChart.jsx  # Gráfico de barras por dia
+    │   ├── WeightChart.jsx    # Seção de peso do relatório
+    │   ├── UpdatePrompt.jsx   # Registro do service worker e aviso de nova versão
+    │   ├── SettingsView.jsx   # Tela de Ajustes (carregada sob demanda)
+    │   ├── ConfirmDialog.jsx  # Diálogo de confirmação acessível do app
+    │   ├── Stepper.jsx        # Seletor numérico −/+
+    │   ├── WeekGoals.jsx      # Progresso da meta de exercício na faixa da semana
+    │   ├── settings-context.js # Ajustes disponíveis para os componentes (useSettings)
+    │   ├── use-today.js       # Data de hoje que acompanha a virada do dia (useToday)
+    │   ├── ErrorBoundary.jsx  # Tela de erro com "Recarregar" e exportação dos dados do aparelho
+    │   ├── Skeleton.jsx       # Silhueta da tela enquanto os dados ou uma aba carregam
+    │   ├── ui.jsx             # Componentes visuais reutilizáveis (cartões, botões, anéis…)
+    │   └── theme.js           # Cores e ícones de cada hábito
+    └── lib/                   # Lógica sem interface, coberta por testes (*.test.js)
+        ├── storage.js         # Firebase + cópia local + fila de envios pendentes
+        ├── entries.js         # Normalização, um registro por dia e regra de exercício
+        ├── http.js            # Requisições com tempo limite e erros que valem reenvio
+        ├── settings.js        # Ajustes: padrões, validação, Firebase + cópia local + reenvio
+        ├── backup.js          # Backup em JSON: exportação, validação e plano de mesclagem
+        ├── haptics.js         # Vibração ao tocar (preferência do aparelho)
+        ├── stats.js           # Filtros por período, médias, semanas, sequência, dados dos gráficos
+        ├── weight.js          # Peso e anotação: validação, formatação, média móvel, resumo
+        ├── insights.js        # Recorde, dieta por dia da semana e padrões automáticos
+        ├── calendar.js        # Grade do mês, navegação e rótulos acessíveis do calendário
+        ├── dates.js           # Datas locais (AAAA-MM-DD)
+        ├── csv.js             # Geração e download do CSV
+        ├── cx.js              # Junta classes CSS
+        └── constants.js       # Opções dos campos e limite padrão de refeições livres
+```
+
+## Como executar
+
+**Pré-requisitos:** Node.js 20.19 ou superior (o `.nvmrc` indica o 22) e npm.
+
+```bash
+npm install          # instala as dependências
+npm run dev          # servidor de desenvolvimento em http://localhost:5173
+npm test             # testes unitários
+npm run test:e2e     # testes de ponta a ponta (Playwright, contra um Firebase falso)
+npm run lint         # ESLint
+npm run format       # formata o código com o Prettier (format:check só confere)
+npm run build        # build de produção (pasta dist/)
+npm run preview      # serve o build localmente
+```
+
+Na primeira vez, os testes de ponta a ponta precisam do Chromium do Playwright: `npx playwright install chromium`. O mesmo conjunto de verificações roda no GitHub Actions a cada _push_ e _pull request_.
+
+O _service worker_ só é gerado no build: para testar o uso offline, use `npm run build` e `npm run preview`.
+
+Para abrir no celular durante o desenvolvimento, use `npm run dev -- --host` e acesse o IP da máquina pela rede local.
+
+> **Atenção:** `npm run dev` usa o mesmo banco do app publicado. Para testar sem mexer nos dados reais, aponte para outro banco ou outro usuário com as variáveis de ambiente abaixo.
+
+## Configuração do Firebase
+
+Os valores ficam em `src/config.js` e podem ser sobrescritos por variáveis de ambiente, em um arquivo `.env.local` (fora do Git) ou no painel da Vercel:
+
+```bash
+VITE_FIREBASE_DATABASE_URL=https://<seu-projeto>-default-rtdb.firebaseio.com
+VITE_USER_ID=<seu-id>
+```
+
+Quem usar o mesmo `USER_ID` (por exemplo, o(a) nutricionista) verá os mesmos dados. Os registros ficam em `/users/{USER_ID}/entries/{id}` e os ajustes, em `/users/{USER_ID}/settings`.
+
+As variáveis de ambiente facilitam trocar de banco, mas não escondem os valores: eles continuam visíveis no código publicado.
+
+> ⚠️ **Segurança:** as requisições são feitas **sem autenticação**. Para o app funcionar, as regras do banco precisam permitir leitura e escrita públicas nesse caminho, ou seja, qualquer pessoa que descubra a URL e o `USER_ID` pode ler, alterar ou apagar os dados. Veja [Próximos passos](#próximos-passos).
+
+## Sincronização e uso offline
+
+- Ao abrir o app, ele envia o que estiver pendente e baixa os registros da nuvem.
+- Cada registro é gravado ou excluído **individualmente** (`PUT`/`DELETE` em `/entries/{id}.json`). Assim, um aparelho com dados antigos não apaga registros criados em outro.
+- Toda alteração entra numa **fila no `localStorage`** (`diet-pending`) **antes** do envio e só sai dela quando o servidor confirma; recarregar ou fechar o app no meio do envio não perde nada. Cada requisição tem tempo limite de 10 s.
+- Falha de rede, tempo esgotado e erro do servidor (5xx, 408, 429) mantêm a alteração na fila, e o indicador mostra "Pendente". A fila é reenviada quando a internet volta, quando o app é reaberto ou quando você toca no indicador; sem conexão, o reenvio para no primeiro erro.
+- Uma gravação **recusada** pelo servidor (outros 4xx) sai da fila, porque repetir daria o mesmo erro: o app avisa (ex.: "Não foi possível salvar o registro de 12/10: o servidor recusou os dados") e volta a mostrar o que está na nuvem. Ela não impede o envio das alterações seguintes.
+- Um registro novo usa a **própria data como `id`**, então duas abas ou dois aparelhos gravam no mesmo nó. Se a nuvem tiver mais de um registro no mesmo dia (de versões antigas), o app mostra só o mais recente (`updatedAt`; sem `updatedAt` perde; no empate, vence o maior `id`). Abrir o app não exclui nada; ao salvar o dia, as outras cópias daquela data são excluídas.
+- Os dados lidos (nuvem, cópia local e fila) são normalizados: um campo com tipo errado é ignorado na tela, sem mudar o que está na nuvem até o registro ser salvo de novo.
+- Sem conexão, o app mostra a última cópia salva no aparelho.
+- Os ajustes seguem a mesma ideia: cópia no `localStorage` (`diet-settings`) e envio por `PATCH` só dos campos alterados, para não desfazer uma meta alterada em outro aparelho. Os campos ainda não confirmados ficam pendentes (`diet-settings-pending`, também offline) e são reenviados na próxima sincronização.
+- O próprio app (HTML, JS, CSS, fonte) fica no cache do _service worker_, então ele também abre sem internet. As requisições ao Firebase nunca passam por esse cache.
+
+## Modelo de dados
+
+Exemplo de registro:
+
+```json
+{
+  "id": "2026-01-10",
+  "date": "2026-01-10",
+  "diet": true,
+  "exercise": "Musculação",
+  "exerciseMinutes": 60,
+  "sleepCategory": "6-8h",
+  "sleepOk": true,
+  "cheatMeal": true,
+  "cheatMealDesc": "Pizza",
+  "studied": true,
+  "studyHours": "2-4h",
+  "updatedAt": "2026-01-10T22:00:00.000Z"
+}
+```
+
+| Campo             | Tipo           | Descrição                                                                             |
+| ----------------- | -------------- | ------------------------------------------------------------------------------------- |
+| `id`              | string         | A data nos registros novos (nos antigos, `{data}-{timestamp}`); é a chave no Firebase |
+| `date`            | string         | Data local no formato `AAAA-MM-DD`                                                    |
+| `diet`            | boolean        | Seguiu a dieta                                                                        |
+| `exercise`        | string \| null | `Caminhada`, `Musculação` ou `null`                                                   |
+| `exerciseMinutes` | number         | `0`, `30`, `45` ou `60`; minutos > 0 contam como exercício, mesmo sem tipo            |
+| `sleepCategory`   | string         | `<6h`, `6-8h`, `>8h` ou vazio                                                         |
+| `sleepOk`         | boolean        | `true` se o sono foi `6-8h` ou `>8h`                                                  |
+| `cheatMeal`       | boolean        | Teve refeição livre                                                                   |
+| `cheatMealDesc`   | string \| null | Descrição da refeição livre                                                           |
+| `studied`         | boolean        | Estudou no dia                                                                        |
+| `studyHours`      | string \| null | `<2h`, `2-4h` ou `>4h`                                                                |
+| `weight`          | number         | Opcional. Peso em kg, com uma casa decimal, de 30 a 300                               |
+| `note`            | string         | Opcional. Anotação do dia, com até 280 caracteres                                     |
+| `updatedAt`       | string         | Data e hora (ISO 8601) da última gravação                                             |
+
+## Regras de cálculo dos relatórios
+
+- **Período:** "últimos N dias" inclui hoje; 7 dias são hoje e os 6 anteriores.
+- **Dia com exercício:** `exerciseMinutes > 0`, mesmo sem tipo (aparece como "Exercício"; no formulário, como "Outro"). A média de exercício considera só esses dias. A regra é a mesma em todas as telas (`hasExercise`, em `lib/entries.js`).
+- **Sono adequado:** faixa `6-8h` ou `>8h`.
+- **Média de estudo:** faixas convertidas em horas aproximadas (`<2h` → 1, `2-4h` → 3, `>4h` → 5), considerando só os dias com estudo.
+- **Peso:** a variação é a última pesagem do período menos a primeira. A média móvel de cada dia considera as pesagens dos 7 dias corridos que terminam nele (inclusive as de antes do período); dias sem pesagem não entram na conta.
+- **Semanas:** começam no domingo. Uma semana fica dentro do limite quando tem **no máximo o limite definido em Ajustes** (2 por padrão) de refeições livres. Entram as semanas com algum registro no período, mas cada uma é contada **inteira** (domingo a sábado), inclusive os dias de antes do início do período.
+- **Sequência na dieta:** dias seguidos com dieta cumprida até hoje. Se hoje ainda não foi registrado, conta a partir de ontem; um dia sem registro interrompe a sequência.
+- **Recorde:** a maior sequência de dias seguidos com dieta cumprida em todo o histórico (um dia sem registro também interrompe). Em caso de empate, vale a mais recente.
+- **Padrões automáticos (Destaques):** usam só o período escolhido. Comparam o percentual de dieta cumprida nos dias com e sem exercício, com e sem estudo e depois de noites com e sem sono adequado (o sono registrado num dia é o da noite anterior; dias sem sono informado ficam de fora); o melhor e o pior dia da semana; e as últimas 2 semanas contra as 2 anteriores. Um padrão só aparece com pelo menos 5 dias em cada grupo (4 ocorrências de cada dia da semana) e diferença de pelo menos 10 pontos percentuais. Os mais fortes vêm primeiro, no máximo 4.
+
+## Exportação CSV
+
+O botão **Baixar CSV**, no fim do relatório, baixa os registros do período selecionado no arquivo `dieta_{USER_ID}_{AAAA-MM-DD}.csv`, com as colunas:
+
+`Data, Dieta, Exercício, Minutos, Sono, Estudou, Horas Estudo, Cheat Meal, Descrição, Peso (kg), Anotação`
+
+O peso sai com vírgula decimal (`82,4`). Todos os campos vão entre aspas, então vírgulas e quebras de linha das anotações não quebram as colunas.
+
+Texto livre (descrição, anotação e os demais campos de texto) que começa com `=`, `+`, `-`, `@`, tab ou quebra de linha ganha um apóstrofo no início (`'=...`), para que o Excel e o Google Planilhas não o executem como fórmula. Números (peso, minutos) não mudam.
+
+O arquivo é gerado em UTF-8 com BOM, para que os acentos apareçam corretamente no Excel.
+
+## Deploy
+
+O app é publicado na Vercel a partir do GitHub. `npm run build` gera um site estático em `dist/`, que também pode ir para qualquer outra hospedagem estática (Firebase Hosting, Netlify, GitHub Pages etc.). Se o app for servido em um subcaminho (por exemplo, `usuario.github.io/diet-tracker/`), configure a opção [`base`](https://vitejs.dev/config/shared-options.html#base) no `vite.config.js` e ajuste `start_url`, `scope` e `id` do manifesto, que fica no `vite.config.js`.
+
+O `vercel.json` define cabeçalhos de segurança para todas as rotas, cache longo para os arquivos de `/assets` (que têm _hash_ no nome) e `no-cache` para `index.html`, `sw.js` e o manifesto, para que as atualizações cheguem logo.
+
+## Próximos passos
+
+### Feito
+
+- [x] Gravação registro a registro, com fila offline (antes, a coleção inteira era regravada e podia apagar dados).
+- [x] Data de hoje calculada no fuso local (antes, depois das 21h já aparecia o dia seguinte).
+- [x] Correções: sono vazio aparecia como "> 8h", desmarcar o exercício mantinha a duração, CSV não escapava aspas, períodos contavam um dia a mais, exclusão não avisava falhas, favicon inexistente.
+- [x] Edição de dias já registrados e validação do formulário.
+- [x] Código dividido em componentes e módulos de lógica com testes.
+- [x] Nova interface, acessibilidade (botões reais, `aria-label`, zoom liberado), ícone e manifesto para a tela inicial.
+- [x] Relatório carregado sob demanda (pacote inicial de ~540 kB para ~190 kB).
+- [x] `.gitignore`, `package-lock.json`, `"type": "module"` e configuração por variáveis de ambiente.
+- [x] Dependências atualizadas (React 19, Vite 8, Tailwind CSS 4, Recharts 3), sem vulnerabilidades no `npm audit`.
+- [x] PWA com _service worker_: o app abre offline e avisa quando há versão nova.
+- [x] Fonte servida pelo próprio app, sem requisições a terceiros.
+- [x] ESLint, Prettier, testes de ponta a ponta e CI no GitHub Actions.
+- [x] Ajustes com metas configuráveis, backup em JSON (exportar e importar) e desfazer exclusão.
+
+### A fazer
+
+- [ ] **Proteger o banco.** Adotar o Firebase Authentication (login com Google, por exemplo) e restringir as regras para que cada usuário acesse só `users/$uid`, com acesso somente de leitura para o(a) nutricionista. Exige mudanças no console do Firebase.
+- [ ] Visão somente leitura para o(a) nutricionista e mais metas configuráveis (sono mínimo etc.).
+
+## Licença
+
+Ainda não definida.

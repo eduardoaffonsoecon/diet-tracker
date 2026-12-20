@@ -1,0 +1,44 @@
+import { Minus, Plus } from 'lucide-react';
+import { cx } from '../lib/cx.js';
+
+// Botões de 40px; o ::before cobre o respiro do contêiner e completa a área de toque de 44px.
+const stepButton =
+  "relative grid h-10 w-10 place-items-center rounded-xl text-zinc-200 transition duration-150 before:absolute before:-inset-0.5 before:content-[''] hover:bg-white/8 active:scale-95 aria-disabled:cursor-default aria-disabled:text-zinc-600 aria-disabled:hover:bg-transparent aria-disabled:active:scale-100 motion-reduce:transition-none";
+
+// Seletor numérico com − e +. O valor é anunciado a cada mudança (aria-live).
+// `label` dá nome aos botões ("Diminuir …"/"Aumentar …"); `format` muda o texto exibido.
+// Nos limites, os botões ficam com aria-disabled (e não disabled) para não perder o foco do teclado.
+export default function Stepper({ value, min, max, onChange, label, format = String, accentClass }) {
+  const step = (delta) => {
+    const next = value + delta;
+    if (next >= min && next <= max) onChange(next);
+  };
+  return (
+    <div role="group" aria-label={label} className="flex shrink-0 items-center rounded-2xl bg-white/5 p-0.5">
+      <button
+        type="button"
+        onClick={() => step(-1)}
+        aria-disabled={value <= min}
+        aria-label={`Diminuir ${label.toLowerCase()}`}
+        className={stepButton}
+      >
+        <Minus size={18} strokeWidth={2.4} aria-hidden />
+      </button>
+      <output
+        aria-live="polite"
+        className={cx('w-8 text-center text-lg font-extrabold tabular-nums', accentClass ?? 'text-zinc-50')}
+      >
+        {format(value)}
+      </output>
+      <button
+        type="button"
+        onClick={() => step(1)}
+        aria-disabled={value >= max}
+        aria-label={`Aumentar ${label.toLowerCase()}`}
+        className={stepButton}
+      >
+        <Plus size={18} strokeWidth={2.4} aria-hidden />
+      </button>
+    </div>
+  );
+}

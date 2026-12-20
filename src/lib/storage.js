@@ -1,0 +1,281 @@
+// Persistência dos registros: Firebase Realtime Database (API REST) + cópia no localStorage.
+//
+// Cada registro é gravado ou excluído individualmente em /users/{userId}/entries/{id}.json.
+// Antes, a coleção inteira era regravada a cada alteração, e uma cópia desatualizada
+// (aparelho offline ou duas abas abertas) podia apagar registros da nuvem.
+//
+// Toda alteração entra primeiro na fila do localStorage ('diet-pending') e só depois é enviada;
+// sai da fila quando o Firebase confirma. Assim, nada se perde se a página recarregar (ou o
+// sistema fechar o app) com o envio em andamento: a fila é reenviada na próxima sincronização.
+// Só falhas de rede, tempo esgotado e erros 5xx ficam na fila. Um 4xx (o servidor recusou os
+// dados) sai da fila e volta como `rejected`, para a interface avisar; não trava os outros envios.
+//
+// Tudo o que é lido (nuvem, cópia local, fila) passa por normalizeEntry: um campo com tipo
+// errado vindo de outro aparelho ou de um backup antigo não pode derrubar a interface.
+//
+// Um registro por dia: registros novos usam a própria data como id. Se a nuvem tiver mais de um
+// registro na mesma data (duas abas, dois aparelhos ou o app antigo), a interface mostra só o
+// mais recente; os outros são excluídos quando aquele dia é salvo ou excluído, nunca só por carregar.
+import { dedupeByDate, normalizeEntries, normalizeEntry } from './entries.js';
+import { REQUEST_TIMEOUT_MS, isRetryable, request } from './http.js';
+
+const CACHE_KEY = 'diet-entries'; // mesmo nome usado pelas versões anteriores
+const PENDING_KEY = 'diet-pending';
+
+const readCache = (storage) => {
+  try {
+    return normalizeEntries(JSON.parse(storage.getItem(CACHE_KEY)));
+  } catch {
+    return [];
+  }
+};
+
+// Registros guardados no aparelho, para exportar quando o app não consegue abrir (tela de erro).
+export const readCachedEntries = (storage = globalThis.localStorage) => readCache(storage);
+
+export const sortByDate = (entries) => [...entries].sort((a, b) => a.date.localeCompare(b.date));
+
+export function createEntryStore({
+  baseUrl,
+  userId,
+  storage = globalThis.localStorage,
+  fetchImpl = (...args) => globalThis.fetch(...args),
+  timeoutMs = REQUEST_TIMEOUT_MS,
+}) {
+  const entriesUrl = `${baseUrl}/users/${encodeURIComponent(userId)}/entries`;
+  const entryUrl = (id) => `${entriesUrl}/${encodeURIComponent(id)}.json`;
+
+  let current = []; // todos os registros conhecidos, inclusive mais de um no mesmo dia
+  let view = []; // um por dia (o mais recente), em ordem de data: o que a interface mostra
+  let seq = 0;
+  const chains = new Map(); // id → envio em andamento daquele registro
+
+  // Alterações locais feitas enquanto um load espera o GET: o retrato da nuvem pode ser anterior
+  // a elas (mesmo às que já terminaram), então são aplicadas de novo por cima dele.
+  let generation = 0; // conta as alterações locais
+  const recent = new Map(); // id → { generation, op }: última alteração local de cada registro
+  const activeLoads = []; // generation no início de cada load em andamento
+
+  const readJSON = (key, fallback) => {
+    try {
+      const raw = storage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch {
+      return fallback;
+    }
+  };
+  const writeJSON = (key, value) => {
+    try {
+      storage.setItem(key, JSON.stringify(value));
+    } catch {
+      // Armazenamento cheio ou bloqueado (modo privado): segue só com a memória.
+    }
+  };
+
+  const readPending = () => readJSON(PENDING_KEY, {});
+  const writePending = (pending) => writeJSON(PENDING_KEY, pending);
+  const setCurrent = (entries) => {
+    current = sortByDate(entries);
+    view = dedupeByDate(current);
+    writeJSON(CACHE_KEY, current);
+    return view;
+  };
+
+  const send = (id, op) =>
+    op.type === 'delete'
+      ? request(fetchImpl, entryUrl(id), { method: 'DELETE', timeoutMs })
+      : request(fetchImpl, entryUrl(id), {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(op.entry),
+          timeoutMs,
+        });
+
+  // Grava a operação na fila antes de qualquer envio. Uma operação nova do mesmo registro
+  // substitui a anterior (só o estado final importa).
+  const enqueue = (id, op) => {
+    const pending = readPending();
+    const queuedAt = `${Date.now()}-${seq++}`;
+    pending[id] = { ...op, queuedAt };
+    writePending(pending);
+    return queuedAt;
+  };
+
+  // Remove da fila a operação enviada, a menos que outra mais nova do mesmo registro
+  // tenha entrado enquanto o envio acontecia.
+  const dequeue = (id, queuedAt) => {
+    const pending = readPending();
+    if (pending[id] && pending[id].queuedAt === queuedAt) {
+      delete pending[id];
+      writePending(pending);
+    }
+  };
+
+  // Envios do mesmo registro saem um de cada vez, na ordem das alterações: um PUT nunca
+  // chega ao Firebase antes do DELETE que veio antes dele (ex.: excluir e desfazer).
+  const serialize = (id, task) => {
+    const next = (chains.get(id) ?? Promise.resolve()).then(task, task);
+    chains.set(id, next);
+    const cleanup = () => chains.get(id) === next && chains.delete(id);
+    next.then(cleanup, cleanup);
+    return next;
+  };
+
+  // Envia a operação que estiver na fila para o registro (sempre a mais recente).
+  // Resultado: 'sent' (confirmado, ou nada mais a enviar), 'retry' (continua na fila) ou
+  // 'rejected' (o servidor recusou: sai da fila, com os dados para o aviso na tela).
+  const sendQueued = (id) =>
+    serialize(id, async () => {
+      const op = readPending()[id];
+      if (!op) return { outcome: 'sent' };
+      try {
+        await send(id, op);
+        dequeue(id, op.queuedAt);
+        return { outcome: 'sent' };
+      } catch (error) {
+        if (isRetryable(error)) return { outcome: 'retry' }; // sem conexão, tempo esgotado ou 5xx
+        dequeue(id, op.queuedAt);
+        if (recent.get(id)?.queuedAt === op.queuedAt) recent.delete(id); // um load não deve reaplicá-la
+        const date = op.entry?.date ?? op.date ?? null;
+        return { outcome: 'rejected', rejection: { id, type: op.type, date, status: error.status } };
+      }
+    });
+
+  // Envia a fila inteira. Um envio recusado (4xx) não impede os seguintes; sem conexão, para
+  // no primeiro erro e tenta de novo na próxima sincronização. Devolve os envios recusados.
+  async function flushPending() {
+    const rejected = [];
+    for (const id of Object.keys(readPending())) {
+      const { outcome, rejection } = await sendQueued(id);
+      if (outcome === 'retry') break;
+      if (outcome === 'rejected') rejected.push(rejection);
+    }
+    return rejected;
+  }
+
+  const applyPending = (entries) => {
+    const byId = new Map(entries.map((e) => [e.id, e]));
+    for (const [id, op] of Object.entries(readPending())) {
+      if (op?.type === 'delete') byId.delete(id);
+      else {
+        const entry = normalizeEntry(op?.entry, id);
+        if (entry) byId.set(id, entry);
+      }
+    }
+    return [...byId.values()];
+  };
+
+  const pendingCount = () => Object.keys(readPending()).length;
+  const status = () => (pendingCount() ? 'pending' : 'synced');
+
+  const applyOps = (entries, ops) => {
+    const byId = new Map(entries.map((e) => [e.id, e]));
+    for (const [id, op] of ops) {
+      if (op.type === 'delete') byId.delete(id);
+      else byId.set(id, op.entry);
+    }
+    return [...byId.values()];
+  };
+
+  // Aplica as operações na memória e na fila (parte síncrona, antes de qualquer envio).
+  function commit(ops) {
+    for (const [id, op] of ops) {
+      const queuedAt = enqueue(id, op);
+      recent.set(id, { generation: ++generation, op, queuedAt });
+    }
+    setCurrent(applyOps(current, ops));
+  }
+
+  // Alterações locais feitas depois de `since`.
+  const changesSince = (since) =>
+    [...recent].filter(([, change]) => change.generation > since).map(([id, change]) => [id, change.op]);
+
+  // Sem load em andamento, nenhuma alteração antiga precisa ser reaplicada.
+  const pruneRecent = () => {
+    const oldest = activeLoads.length ? Math.min(...activeLoads) : generation;
+    for (const [id, change] of recent) if (change.generation <= oldest) recent.delete(id);
+  };
+
+  // synced: tudo confirmado; rejected: envios recusados pelo servidor (fora da fila).
+  const summarize = (results) => {
+    const rejected = results.filter((r) => r.outcome === 'rejected').map((r) => r.rejection);
+    const waiting = results.some((r) => r.outcome === 'retry');
+    return { entries: view, synced: !waiting && !rejected.length, rejected, status: waiting ? 'pending' : status() };
+  };
+
+  async function commitAndSend(ops) {
+    commit(ops);
+    return summarize(await Promise.all(ops.map(([id]) => sendQueued(id))));
+  }
+
+  // Gravar um dia também exclui as outras cópias dessa data: a pessoa acabou de confirmar o
+  // conteúdo do dia. O PUT vem primeiro, para que o dia nunca fique sem registro na nuvem.
+  const saveOps = (entry) => [
+    [entry.id, { type: 'upsert', entry }],
+    ...current
+      .filter((e) => e.date === entry.date && e.id !== entry.id)
+      .map((e) => [e.id, { type: 'delete', date: e.date }]),
+  ];
+
+  return {
+    pendingCount,
+
+    // Registros atuais (memória, um por dia), já com as alterações locais.
+    entries: () => view,
+
+    // Envia o que estiver na fila e baixa a versão da nuvem.
+    // Sem conexão, devolve a cópia local.
+    //
+    // O que mudar no aparelho durante o load (gravações e exclusões, terminadas ou não) prevalece
+    // sobre o retrato da nuvem: as pendentes pela fila, as já confirmadas pelo contador de geração.
+    async load() {
+      const startedAt = generation;
+      activeLoads.push(startedAt);
+      let rejected = [];
+      try {
+        rejected = await flushPending();
+        const data = await request(fetchImpl, `${entriesUrl}.json`, { json: true, timeoutMs });
+        const remote = Object.entries(data && typeof data === 'object' ? data : {})
+          .map(([key, entry]) => normalizeEntry(entry, key))
+          .filter(Boolean);
+        const merged = applyOps(applyPending(remote), changesSince(startedAt));
+        return { entries: setCurrent(merged), status: status(), rejected };
+      } catch {
+        return { entries: setCurrent(applyPending(readCache(storage))), status: 'offline', rejected };
+      } finally {
+        activeLoads.splice(activeLoads.indexOf(startedAt), 1);
+        pruneRecent();
+      }
+    },
+
+    // A memória e a fila mudam na hora (antes do primeiro await); o envio acontece em seguida.
+    save(entry) {
+      return commitAndSend(saveOps(entry));
+    },
+
+    // Exclui o registro e as outras cópias do mesmo dia (senão uma delas apareceria no lugar).
+    remove(id) {
+      const date = current.find((e) => e.id === id)?.date;
+      const copies = date ? current.filter((e) => e.date === date && e.id !== id).map((e) => e.id) : [];
+      return commitAndSend([id, ...copies].map((key) => [key, { type: 'delete', ...(date && { date }) }]));
+    },
+
+    // Importação: todos os registros entram na fila antes do primeiro envio e são enviados um
+    // a um. Sem conexão, para no primeiro erro (o resto continua na fila); um registro recusado
+    // pelo servidor não impede os seguintes.
+    async saveMany(entries, onProgress = () => {}) {
+      const groups = entries.map(saveOps);
+      commit(groups.flat());
+      const results = [];
+      let done = 0;
+      for (const ops of groups) {
+        for (const [id] of ops) {
+          if (results.some((r) => r.outcome === 'retry')) break;
+          results.push(await sendQueued(id));
+        }
+        onProgress(++done);
+      }
+      return { ...summarize(results), unsynced: entries.filter((e) => readPending()[e.id]).length };
+    },
+  };
+}

@@ -1,800 +1,925 @@
-import { useState, useMemo, useEffect } from 'react';
-import { XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar } from 'recharts';
+import {
+  BarChart3,
+  CircleAlert,
+  CircleCheck,
+  CircleX,
+  CloudCheck,
+  CloudOff,
+  CloudUpload,
+  Flame,
+  History,
+  Info,
+  Leaf,
+  PlusCircle,
+  RefreshCw,
+  Settings,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FIREBASE_DATABASE_URL, USER_ID } from './config.js';
+import EntryForm from './components/EntryForm.jsx';
+import HistoryTab from './components/HistoryTab.jsx';
+import Skeleton from './components/Skeleton.jsx';
+import UpdatePrompt from './components/UpdatePrompt.jsx';
+import WeekStrip from './components/WeekStrip.jsx';
+import { SettingsContext } from './components/settings-context.js';
+import { useToday } from './components/use-today.js';
+import { Card, EmptyState, PageTitle, Spinner } from './components/ui.jsx';
+import { cx } from './lib/cx.js';
+import { formatDayMonth, formatFull, todayISO } from './lib/dates.js';
+import { tap, tapOnToggle } from './lib/haptics.js';
+import { createSettingsStore } from './lib/settings.js';
+import { dietStreak } from './lib/stats.js';
+import { createEntryStore, sortByDate } from './lib/storage.js';
 
-// ╔════════════════════════════════════════════════════════════════╗
-// ║  🔥 CONFIGURAÇÃO FIREBASE - SUBSTITUA PELOS SEUS DADOS!        ║
-// ╚════════════════════════════════════════════════════════════════╝
-const FIREBASE_DATABASE_URL = "https://diet-tracker-eduardo-default-rtdb.firebaseio.com";
-// ↑↑↑ MUDE ESTA LINHA! Exemplo: "https://diet-tracker-eduardo-default-rtdb.firebaseio.com"
+// O relatório carrega o Recharts, que é pesado: só baixa quando a aba é aberta.
+const ReportView = lazy(() => import('./components/ReportView.jsx'));
+const SettingsView = lazy(() => import('./components/SettingsView.jsx'));
 
-const USER_ID = "eduardoaffonso";
-// ↑↑↑ Pode mudar para seu nome. Seu nutricionista usará o mesmo ID para ver seus dados.
-// ════════════════════════════════════════════════════════════════════
+const store = createEntryStore({ baseUrl: FIREBASE_DATABASE_URL, userId: USER_ID });
+const settingsStore = createSettingsStore({ baseUrl: FIREBASE_DATABASE_URL, userId: USER_ID });
 
-// Firebase REST API helper
-const firebaseDB = {
-  async get() {
-    try {
-      const response = await fetch(`${FIREBASE_DATABASE_URL}/users/${USER_ID}/entries.json`);
-      if (!response.ok) throw new Error('Erro na requisição');
-      const data = await response.json();
-      return data ? Object.values(data) : [];
-    } catch (e) {
-      console.error('Erro ao carregar do Firebase:', e);
-      const local = localStorage.getItem('diet-entries');
-      return local ? JSON.parse(local) : [];
-    }
-  },
-  
-  async save(entries) {
-    try {
-      const data = {};
-      entries.forEach(e => { data[e.id] = e; });
-      
-      const response = await fetch(`${FIREBASE_DATABASE_URL}/users/${USER_ID}/entries.json`, {
-        method: 'PUT',
-        body: JSON.stringify(data),
-        headers: { 'Content-Type': 'application/json' }
-      });
-      
-      if (!response.ok) throw new Error('Erro ao salvar');
-      localStorage.setItem('diet-entries', JSON.stringify(entries));
-      return true;
-    } catch (e) {
-      console.error('Erro ao salvar no Firebase:', e);
-      localStorage.setItem('diet-entries', JSON.stringify(entries));
-      return false;
-    }
+// Aviso com ação (ex.: "Desfazer"): fica mais tempo, com uma barra que mostra o tempo restante.
+const UNDO_TOAST_MS = 9000;
+// Erro (ex.: gravação recusada pelo servidor): mais tempo para ler que um aviso comum.
+const ERROR_TOAST_MS = 8000;
+const TOAST_MS = 3200;
+
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+// Gravação recusada pelo servidor (4xx): reenviar daria o mesmo erro, então a alteração sai da
+// fila e a pessoa fica sabendo. Ex.: "Não foi possível salvar o registro de 12/10: …".
+function rejectionMessage(rejected) {
+  if (rejected.length > 1) return `Não foi possível gravar ${rejected.length} alterações: o servidor recusou os dados`;
+  const [{ type, date }] = rejected;
+  const day = date ? ` de ${formatDayMonth(date)}` : '';
+  return type === 'delete'
+    ? `Não foi possível excluir o registro${day}: o servidor recusou a exclusão`
+    : `Não foi possível salvar o registro${day}: o servidor recusou os dados`;
+}
+
+// Registros e ajustes, em paralelo.
+const loadAll = () => Promise.all([store.load(), settingsStore.load()]);
+
+const TABS = [
+  { id: 'input', label: 'Registrar', Icon: PlusCircle },
+  { id: 'history', label: 'Histórico', Icon: History },
+  { id: 'report', label: 'Relatório', Icon: BarChart3 },
+];
+
+const APP_NAME = 'Diet Tracker';
+const PAGE_TITLES = { input: 'Registrar', history: 'Histórico', report: 'Relatório', settings: 'Ajustes' };
+
+// Marca, só deste aparelho, de que os dados já vieram da nuvem alguma vez. Sem ela (e sem cópia
+// local com registros), abrir offline mostra "Sem conexão" em vez de "Nenhum registro ainda".
+const SYNCED_ONCE_KEY = 'diet-synced-once';
+
+function loadedBefore() {
+  try {
+    if (localStorage.getItem(SYNCED_ONCE_KEY)) return true;
+    const cached = localStorage.getItem('diet-entries');
+    return cached !== null && cached !== '[]';
+  } catch {
+    return true;
   }
+}
+
+function markLoaded() {
+  try {
+    localStorage.setItem(SYNCED_ONCE_KEY, '1');
+  } catch {
+    // Sem armazenamento: vale só para esta sessão.
+  }
+}
+
+// Parte da tela livre das barras fixas (cabeçalho, barra de salvar, navegação e avisos).
+function unobscuredArea() {
+  let top = 0;
+  let bottom = window.innerHeight;
+  const header = document.querySelector('header');
+  if (header && getComputedStyle(header).position !== 'static') top = header.getBoundingClientRect().bottom;
+  for (const el of document.querySelectorAll('nav, [data-save-bar], [data-toast-stack] > *')) {
+    const rect = el.getBoundingClientRect();
+    const position = getComputedStyle(el).position;
+    if (rect.height > 0 && position !== 'static' && rect.top > window.innerHeight / 2)
+      bottom = Math.min(bottom, rect.top);
+  }
+  return { top, bottom };
+}
+
+// Rede de segurança do WCAG 2.4.11 (além do scroll-padding do index.css): se o elemento focado
+// pelo teclado ficou atrás de uma barra fixa, rola até ele ficar no meio da tela.
+function revealFocused(event) {
+  const el = event.target;
+  if (!(el instanceof HTMLElement) || !el.matches(':focus-visible')) return;
+  if (el.closest('header, nav, [data-save-bar], [data-toast-stack], [role="dialog"]')) return;
+  requestAnimationFrame(() => {
+    if (document.activeElement !== el) return;
+    // Campo escondido (sr-only) dentro de um rótulo: o que importa é o rótulo.
+    const target = el.classList.contains('sr-only') ? (el.closest('label') ?? el) : el;
+    const rect = target.getBoundingClientRect();
+    const { top, bottom } = unobscuredArea();
+    if (rect.top < top || rect.bottom > bottom) target.scrollIntoView({ block: 'center' });
+  });
+}
+
+// Título (h2) da tela atual; recebe o foco ao trocar de aba.
+const pageTitle = () => document.querySelector('main [data-page-title]');
+
+// Foca o elemento assim que ele existir (as abas carregadas sob demanda mostram a silhueta antes).
+// Devolve a função que cancela a espera.
+function focusWhenReady(find, onFocused, timeout = 4000) {
+  const attempt = () => {
+    const el = find();
+    if (!el?.isConnected) return false;
+    el.focus({ preventScroll: true });
+    onFocused?.();
+    return true;
+  };
+  if (attempt()) return () => {};
+  const observer = new MutationObserver(() => attempt() && stop());
+  const timer = setTimeout(stop, timeout);
+  function stop() {
+    observer.disconnect();
+    clearTimeout(timer);
+  }
+  observer.observe(document.body, { childList: true, subtree: true });
+  return stop;
+}
+
+// Sincronizado mostra só o ícone; pendente e offline mostram também um texto curto
+// (abaixo de 400px, só o ícone com um ponto âmbar).
+const SYNC_BADGES = {
+  syncing: { label: 'Sincronizando', short: null, className: 'text-zinc-300', Icon: null },
+  synced: { label: 'Sincronizado', short: null, className: 'text-emerald-300', Icon: CloudCheck },
+  pending: { label: 'Envio pendente', short: 'Pendente', className: 'text-amber-300', Icon: CloudUpload },
+  offline: { label: 'Offline', short: 'Offline', className: 'text-zinc-400', Icon: CloudOff },
 };
 
-const studyHoursToNumeric = (category) => {
-  switch(category) {
-    case '<2h': return 1;
-    case '2-4h': return 3;
-    case '>4h': return 5;
-    default: return 0;
-  }
+const syncLabel = (status, pending) =>
+  status === 'pending' && pending > 1 ? `${pending} envios pendentes` : SYNC_BADGES[status].label;
+
+// Texto anunciado (aria-live) quando o estado da sincronização muda.
+const SYNC_ANNOUNCEMENTS = {
+  syncing: '',
+  synced: 'Tudo sincronizado',
+  pending: 'Envio pendente: será enviado quando a internet voltar',
+  offline: 'Sem conexão: as alterações ficam no aparelho',
 };
+
+// aria-disabled (e não disabled) para o botão não perder o foco enquanto sincroniza.
+function SyncButton({ status, pending, onClick, disabled }) {
+  const badge = SYNC_BADGES[status];
+  const label = syncLabel(status, pending);
+  return (
+    <button
+      type="button"
+      onClick={disabled ? undefined : onClick}
+      aria-disabled={disabled}
+      title={`${label} · toque para sincronizar`}
+      aria-label={`${label}. Sincronizar agora`}
+      className={cx(
+        'relative flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/8 bg-white/4 text-xs font-semibold transition-colors hover:bg-white/8 aria-disabled:hover:bg-white/4',
+        badge.short ? 'px-3 max-[400px]:w-11 max-[400px]:justify-center max-[400px]:px-0' : 'w-11 justify-center',
+        badge.className,
+      )}
+    >
+      {badge.Icon ? <badge.Icon size={18} strokeWidth={2.2} aria-hidden /> : <Spinner size={18} />}
+      {badge.short && (
+        <>
+          <span className="max-[400px]:hidden">
+            {status === 'pending' && pending > 1 ? `${pending} pendentes` : badge.short}
+          </span>
+          <span
+            aria-hidden
+            className="absolute -right-0.5 -top-0.5 hidden h-2.5 w-2.5 rounded-full bg-amber-400 ring-2 ring-zinc-950 max-[400px]:block"
+          />
+        </>
+      )}
+    </button>
+  );
+}
+
+const TOAST_TONES = {
+  success: { Icon: CircleCheck, className: 'border-emerald-400/30 text-emerald-200', iconClass: 'text-emerald-300' },
+  warning: { Icon: CircleAlert, className: 'border-amber-400/30 text-amber-200', iconClass: 'text-amber-300' },
+  error: { Icon: CircleX, className: 'border-rose-400/30 text-rose-200', iconClass: 'text-rose-300' },
+  neutral: { Icon: Info, className: 'border-white/10 text-zinc-100', iconClass: 'text-zinc-400' },
+};
+
+// Texto lido pela região aria-live (sempre montada); com ação, avisa que ela está disponível.
+const toastAnnouncement = (toast) =>
+  [toast.text, toast.detail, toast.action && `${toast.action.label} disponível`].filter(Boolean).join('. ');
+
+// Aviso flutuante, acima da navegação. Com `action`, ganha o botão da ação (ex.: "Desfazer"),
+// um botão de fechar e uma barra de tempo; o tempo (e a barra) param enquanto o ponteiro ou o
+// foco estiverem nele. Quem anuncia o texto é a região aria-live do App, não o próprio aviso.
+function Toast({ toast, onAction, onClose, onPause, onResume }) {
+  const actionRef = useRef(null);
+  const pausedBy = useRef({ hover: false, focus: false });
+  const [paused, setPaused] = useState(false);
+  const focusAction = Boolean(toast.focusAction);
+
+  // Exclusão feita pelo teclado: o botão excluído some, então o foco vai para o "Desfazer".
+  useEffect(() => {
+    if (focusAction) actionRef.current?.focus();
+  }, [focusAction]);
+
+  const setPause = (reason, on) => {
+    const before = pausedBy.current.hover || pausedBy.current.focus;
+    pausedBy.current[reason] = on;
+    const after = pausedBy.current.hover || pausedBy.current.focus;
+    if (after === before) return;
+    setPaused(after);
+    if (after) onPause();
+    else onResume();
+  };
+
+  const tone = TOAST_TONES[toast.tone] ?? TOAST_TONES.success;
+  const Icon = toast.Icon ?? tone.Icon;
+  return (
+    <div
+      data-toast
+      onPointerEnter={() => setPause('hover', true)}
+      onPointerLeave={() => setPause('hover', false)}
+      onFocus={() => setPause('focus', true)}
+      onBlur={(event) => !event.currentTarget.contains(event.relatedTarget) && setPause('focus', false)}
+      className={cx(
+        'relative flex max-w-sm items-center gap-2.5 overflow-hidden rounded-2xl border bg-zinc-900/95 pl-3.5 text-sm font-semibold shadow-2xl shadow-black/50 backdrop-blur-xl motion-safe:animate-toast-in',
+        toast.action ? 'pointer-events-auto w-full py-1.5 pr-1' : 'py-3 pr-4',
+        tone.className,
+      )}
+    >
+      <Icon size={18} strokeWidth={2.2} className={cx('shrink-0', tone.iconClass)} aria-hidden />
+      <p className="min-w-0 flex-1 text-balance leading-snug">
+        {toast.text}
+        {toast.detail && <span className="block text-xs font-medium text-zinc-400">{toast.detail}</span>}
+      </p>
+      {toast.action && (
+        <>
+          <span className="flex shrink-0 items-center">
+            <button
+              ref={actionRef}
+              type="button"
+              onClick={onAction}
+              className="flex h-11 items-center gap-1.5 rounded-xl px-2.5 font-bold text-zinc-50 transition-colors hover:bg-white/8 active:bg-white/12"
+            >
+              {toast.action.Icon && <toast.action.Icon size={16} strokeWidth={2.4} aria-hidden />}
+              {toast.action.label}
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Fechar aviso"
+              className="grid h-11 w-11 place-items-center rounded-full text-zinc-400 transition-colors hover:bg-white/8 hover:text-zinc-100"
+            >
+              <X size={18} strokeWidth={2.4} aria-hidden />
+            </button>
+          </span>
+          {/* Tempo restante; sem animação para quem prefere menos movimento. */}
+          <span aria-hidden className="absolute inset-x-3 bottom-1 h-0.5 rounded-full bg-white/15 motion-reduce:hidden">
+            <span
+              className="block h-full origin-left rounded-full bg-zinc-300 motion-safe:animate-shrink"
+              style={{ animationDuration: `${toast.duration}ms`, animationPlayState: paused ? 'paused' : 'running' }}
+            />
+          </span>
+        </>
+      )}
+    </div>
+  );
+}
+
+function Logo() {
+  return (
+    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-linear-to-br from-emerald-300 to-teal-500 text-zinc-950 shadow-lg shadow-emerald-500/20">
+      <Leaf size={20} strokeWidth={2.4} aria-hidden />
+    </span>
+  );
+}
+
+// Carregamento inicial: a silhueta da tela Registrar (cabeçalho, faixa da semana, cartões e navegação).
+function LoadingScreen() {
+  return (
+    <div className="min-h-screen text-zinc-100">
+      <div className="pt-[env(safe-area-inset-top)]">
+        <div className="mx-auto flex min-h-16 max-w-md items-center justify-between gap-3 px-4 py-2">
+          <div className="flex min-w-0 items-center gap-3">
+            <Logo />
+            <p className="text-base font-extrabold leading-tight tracking-tight">{APP_NAME}</p>
+          </div>
+          <div aria-hidden className="flex gap-2">
+            <span className="h-11 w-11 rounded-full bg-white/4 motion-safe:animate-pulse" />
+            <span className="h-11 w-11 rounded-full bg-white/4 motion-safe:animate-pulse" />
+          </div>
+        </div>
+      </div>
+      <main className="mx-auto max-w-md px-4 pt-5">
+        <Skeleton strip label="Carregando seus dados…" />
+      </main>
+      <div
+        aria-hidden
+        className="pb-safe fixed inset-x-0 bottom-0 border-t border-white/6 bg-zinc-950/95 backdrop-blur-xl"
+      >
+        <div className="mx-auto grid h-16 max-w-md grid-cols-3 place-items-center">
+          {TABS.map((tab) => (
+            <span key={tab.id} className="h-7 w-14 rounded-full bg-white/4 motion-safe:animate-pulse" />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Primeira abertura sem internet: ainda não há cópia dos registros neste aparelho.
+function OfflineFirstRun({ title, onRetry, retrying }) {
+  return (
+    <div className="motion-safe:animate-fade-up">
+      <PageTitle title={title} />
+      <EmptyState
+        Icon={CloudOff}
+        iconClass="bg-amber-400/10 text-amber-300"
+        title="Sem conexão"
+        text="Seus registros aparecem assim que a internet voltar."
+        action={
+          <button
+            type="button"
+            onClick={retrying ? undefined : onRetry}
+            aria-disabled={retrying}
+            className="flex h-11 items-center gap-2 rounded-2xl bg-white/6 px-5 font-bold text-zinc-100 transition-colors hover:bg-white/10"
+          >
+            {retrying ? <Spinner size={17} /> : <RefreshCw size={17} strokeWidth={2.4} aria-hidden />}
+            Tentar de novo
+          </button>
+        }
+      />
+    </div>
+  );
+}
 
 export default function App() {
   const [view, setView] = useState('input');
   const [entries, setEntries] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [status, setStatus] = useState('syncing');
+  const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [timeRange, setTimeRange] = useState(14);
-  const [showCsvPreview, setShowCsvPreview] = useState(false);
-  const [syncStatus, setSyncStatus] = useState('');
-  
-  // Form state
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
-  const [diet, setDiet] = useState(true);
-  const [exercise, setExercise] = useState('');
-  const [exerciseMinutes, setExerciseMinutes] = useState(0);
-  const [sleepCategory, setSleepCategory] = useState('');
-  const [cheatMeal, setCheatMeal] = useState(false);
-  const [cheatMealDesc, setCheatMealDesc] = useState('');
-  const [studied, setStudied] = useState(false);
-  const [studyHours, setStudyHours] = useState('');
+  const [date, setDate] = useState(todayISO);
+  // O formulário tem alterações não salvas? (informado pelo próprio EntryForm)
+  const unsavedForm = useRef(false);
+  const trackUnsavedForm = useCallback((unsaved) => {
+    unsavedForm.current = unsaved;
+  }, []);
+  // Virada do dia com o app aberto: o formulário que estava em "hoje", sem alterações, passa
+  // para o novo dia. Com alterações não salvas, fica onde está (no dia em que foram feitas).
+  const today = useToday(
+    useCallback((previous, next) => {
+      if (!unsavedForm.current) setDate((current) => (current === previous ? next : current));
+    }, []),
+  );
+  const [settings, setSettings] = useState(() => settingsStore.get());
+  const [settingsPending, setSettingsPending] = useState(() => settingsStore.pendingCount());
+  const [toast, setToast] = useState(null);
+  const toastTimer = useRef(null);
+  const toastDeadline = useRef(0);
+  const toastRemaining = useRef(0);
+  const toastSeq = useRef(0);
+  const entriesRef = useRef(entries);
+  const returnView = useRef('input');
+  const settingsButtonRef = useRef(null);
+  // Para onde o foco vai depois de trocar de tela: { view, target: 'title' | elemento }.
+  const focusRequest = useRef(null);
+  // Comemoração do último salvamento: check no botão e no anel; chama quando a sequência aumenta.
+  const [celebration, setCelebration] = useState(null);
+  const celebrationSeq = useRef(0);
+  const [scrolled, setScrolled] = useState(() => window.scrollY > 8);
+  const [firstRun] = useState(() => !loadedBefore());
 
-  // Load data on mount
   useEffect(() => {
-    loadData();
+    entriesRef.current = entries;
+  }, [entries]);
+
+  const hideToastIn = useCallback((ms) => {
+    clearTimeout(toastTimer.current);
+    toastDeadline.current = Date.now() + ms;
+    toastTimer.current = setTimeout(() => setToast(null), ms);
   }, []);
 
-  const loadData = async () => {
-    setLoading(true);
-    setSyncStatus('Carregando...');
-    const data = await firebaseDB.get();
-    setEntries(data.sort((a, b) => new Date(a.date) - new Date(b.date)));
-    setSyncStatus('✓ Sincronizado');
-    setLoading(false);
-    setTimeout(() => setSyncStatus(''), 2000);
-  };
+  // Pausa (ponteiro ou foco no aviso) e retoma de onde parou, como a barra de tempo.
+  const pauseToast = useCallback(() => {
+    clearTimeout(toastTimer.current);
+    toastRemaining.current = Math.max(0, toastDeadline.current - Date.now());
+  }, []);
+  const resumeToast = useCallback(() => hideToastIn(Math.max(toastRemaining.current, 1500)), [hideToastIn]);
 
-  // Filtered entries
-  const filteredEntries = useMemo(() => {
-    if (timeRange === 'all') return entries;
-    const cutoffDate = new Date();
-    cutoffDate.setDate(cutoffDate.getDate() - timeRange);
-    cutoffDate.setHours(0, 0, 0, 0);
-    return entries.filter(e => new Date(e.date + 'T12:00:00') >= cutoffDate);
-  }, [entries, timeRange]);
+  // tone: 'success' | 'warning' | 'error' | 'neutral'.
+  // options: { action: { label, Icon, onClick, focusAfter }, detail, duration, focusAction, Icon }.
+  // Devolve o id do aviso.
+  const showToast = useCallback(
+    (text, tone = 'success', options = {}) => {
+      const id = ++toastSeq.current;
+      const duration =
+        options.duration ?? (options.action ? UNDO_TOAST_MS : tone === 'error' ? ERROR_TOAST_MS : TOAST_MS);
+      setToast({ id, text, tone, ...options, duration });
+      hideToastIn(duration);
+      return id;
+    },
+    [hideToastIn],
+  );
 
-  // Weekly cheat stats
-  const weeklyCheatStats = useMemo(() => {
-    if (filteredEntries.length === 0) return { weeks: [], avgPerWeek: 0, weeksOverLimit: 0, weeksOk: 0, totalWeeks: 0 };
-    
-    const weekMap = {};
-    filteredEntries.forEach(entry => {
-      const d = new Date(entry.date + 'T12:00:00');
-      const weekStart = new Date(d);
-      weekStart.setDate(d.getDate() - d.getDay());
-      const weekKey = weekStart.toISOString().split('T')[0];
-      
-      if (!weekMap[weekKey]) {
-        weekMap[weekKey] = { weekStart: weekKey, cheats: 0, details: [] };
-      }
-      if (entry.cheatMeal) {
-        weekMap[weekKey].cheats++;
-        weekMap[weekKey].details.push({ date: entry.date, desc: entry.cheatMealDesc });
-      }
-    });
-    
-    const weeks = Object.values(weekMap).sort((a, b) => a.weekStart.localeCompare(b.weekStart));
-    const totalCheats = weeks.reduce((sum, w) => sum + w.cheats, 0);
-    const avgPerWeek = weeks.length > 0 ? (totalCheats / weeks.length).toFixed(1) : 0;
-    const weeksOk = weeks.filter(w => w.cheats <= 2).length;
-    
-    return { weeks, avgPerWeek, weeksOverLimit: weeks.filter(w => w.cheats > 2).length, weeksOk, totalWeeks: weeks.length };
-  }, [filteredEntries]);
+  const hideToast = useCallback(() => {
+    clearTimeout(toastTimer.current);
+    setToast(null);
+  }, []);
 
-  // Study stats
-  const studyStats = useMemo(() => {
-    const data = filteredEntries;
-    const studyDays = data.filter(e => e.studied).length;
-    const byCategory = {
-      '<2h': data.filter(e => e.studyHours === '<2h').length,
-      '2-4h': data.filter(e => e.studyHours === '2-4h').length,
-      '>4h': data.filter(e => e.studyHours === '>4h').length,
-    };
-    
-    const studyEntries = data.filter(e => e.studied && e.studyHours);
-    const avgStudyHours = studyEntries.length > 0
-      ? (studyEntries.reduce((sum, e) => sum + studyHoursToNumeric(e.studyHours), 0) / studyEntries.length).toFixed(1)
-      : 0;
-    
-    return { studyDays, byCategory, avgStudyHours };
-  }, [filteredEntries]);
+  // Altera o aviso só se ele ainda estiver na tela.
+  const updateToast = useCallback((id, patch) => setToast((t) => (t?.id === id ? { ...t, ...patch } : t)), []);
 
-  // Sleep stats
-  const sleepStats = useMemo(() => {
-    const data = filteredEntries;
-    const byCategory = {
-      '<6h': data.filter(e => e.sleepCategory === '<6h').length,
-      '6-8h': data.filter(e => e.sleepCategory === '6-8h').length,
-      '>8h': data.filter(e => e.sleepCategory === '>8h').length,
-    };
-    const sleepOkDays = byCategory['6-8h'] + byCategory['>8h'];
-    return { byCategory, sleepOkDays };
-  }, [filteredEntries]);
+  // Primeira instalação do service worker: o app passa a abrir também sem internet.
+  const notifyOfflineReady = useCallback(() => showToast('Pronto para usar offline'), [showToast]);
 
-  // Export CSV
-  const exportToCSV = () => {
-    const headers = ['Data', 'Dieta', 'Exercício', 'Minutos', 'Sono', 'Estudou', 'Horas Estudo', 'Cheat Meal', 'Descrição'];
-    const rows = filteredEntries.map(e => [
-      e.date,
-      e.diet ? 'Sim' : 'Não',
-      e.exercise || '',
-      e.exerciseMinutes,
-      e.sleepCategory || '',
-      e.studied ? 'Sim' : 'Não',
-      e.studyHours || '',
-      e.cheatMeal ? 'Sim' : 'Não',
-      e.cheatMealDesc || ''
-    ]);
-    
-    const csvContent = [headers, ...rows].map(row => row.map(cell => `"${cell}"`).join(',')).join('\n');
-    const blob = new Blob(['\ufeff' + csvContent], { type: 'text/csv;charset=utf-8;' });
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
-    link.download = `dieta_${USER_ID}_${new Date().toISOString().split('T')[0]}.csv`;
-    link.click();
-  };
+  const applyLoad = useCallback((result) => {
+    // O estado do store, não o resultado: o load dos ajustes pode terminar depois, e uma
+    // gravação feita nesse meio-tempo já está no store.
+    setEntries(store.entries());
+    setStatus(result.status);
+    setLoaded(true);
+  }, []);
 
-  // Save entry
-  const saveEntry = async () => {
-    setSaving(true);
-    setSyncStatus('Salvando...');
-    
-    const newEntry = {
-      id: `${date}-${Date.now()}`,
-      date,
-      diet,
-      exercise: exerciseMinutes > 0 ? exercise : null,
-      exerciseMinutes,
-      sleepCategory,
-      sleepOk: sleepCategory === '6-8h' || sleepCategory === '>8h',
-      cheatMeal,
-      cheatMealDesc: cheatMeal ? cheatMealDesc : null,
-      studied,
-      studyHours: studied ? studyHours : null,
-      updatedAt: new Date().toISOString()
-    };
+  // Avisa das gravações recusadas pelo servidor. Devolve true se havia alguma.
+  const reportRejected = useCallback(
+    (rejected) => {
+      if (!rejected?.length) return false;
+      showToast(rejectionMessage(rejected), 'error');
+      return true;
+    },
+    [showToast],
+  );
 
-    const existingIndex = entries.findIndex(e => e.date === date);
-    let updatedEntries = [...entries];
-    
-    if (existingIndex >= 0) {
-      updatedEntries[existingIndex] = { ...updatedEntries[existingIndex], ...newEntry };
-    } else {
-      updatedEntries.push(newEntry);
-    }
-    
-    updatedEntries.sort((a, b) => new Date(a.date) - new Date(b.date));
-    
-    const success = await firebaseDB.save(updatedEntries);
-    
-    if (success) {
-      setEntries(updatedEntries);
-      setSyncStatus('✓ Salvo na nuvem!');
-    } else {
-      setEntries(updatedEntries);
-      setSyncStatus('⚠️ Salvo localmente');
-    }
-    
-    // Reset form
-    setDiet(true);
-    setExercise('');
-    setExerciseMinutes(0);
-    setSleepCategory('');
-    setCheatMeal(false);
-    setCheatMealDesc('');
-    setStudied(false);
-    setStudyHours('');
-    
-    setSaving(false);
-    setTimeout(() => setSyncStatus(''), 3000);
-  };
+  const applyLoadAll = useCallback(
+    ([entriesResult]) => {
+      // O estado do store, como nos registros: um ajuste salvo depois que o load dos ajustes
+      // terminou (enquanto o dos registros ainda corria) não pode voltar atrás.
+      setSettings(settingsStore.get());
+      setSettingsPending(settingsStore.pendingCount());
+      applyLoad(entriesResult);
+      reportRejected(entriesResult.rejected);
+    },
+    [applyLoad, reportRejected],
+  );
 
-  // Delete entry
-  const deleteEntry = async (id) => {
-    if (!confirm('Deletar este registro?')) return;
-    const updatedEntries = entries.filter(e => e.id !== id);
-    await firebaseDB.save(updatedEntries);
-    setEntries(updatedEntries);
-  };
+  // Envia o que ficou pendente e baixa a versão da nuvem.
+  const sync = useCallback(async () => {
+    setStatus('syncing');
+    applyLoadAll(await loadAll());
+  }, [applyLoadAll]);
 
-  // Stats
-  const stats = useMemo(() => {
-    const data = filteredEntries;
-    const total = data.length;
-    if (total === 0) return null;
-    
-    const exerciseDays = data.filter(e => e.exerciseMinutes > 0).length;
-    const totalExerciseMinutes = data.reduce((sum, e) => sum + e.exerciseMinutes, 0);
-    
-    return {
-      total,
-      dietDays: data.filter(e => e.diet).length,
-      exerciseDays,
-      avgExerciseMinutes: exerciseDays > 0 ? Math.round(totalExerciseMinutes / exerciseDays) : 0,
-      studyDays: data.filter(e => e.studied).length,
-    };
-  }, [filteredEntries]);
+  useEffect(() => {
+    // Primeira carga (o estado inicial já é "sincronizando").
+    loadAll().then(applyLoadAll);
+    // Quando a conexão volta, envia o que ficou pendente.
+    window.addEventListener('online', sync);
+    return () => window.removeEventListener('online', sync);
+  }, [applyLoadAll, sync]);
 
-  // Options
-  const exerciseTypeOptions = [
-    { label: '🚶 Caminhada', value: 'Caminhada' },
-    { label: '🏋️ Musculação', value: 'Musculação' },
-  ];
-  const exerciseTimeOptions = [
-    { label: '30 min', value: 30 },
-    { label: '45 min', value: 45 },
-    { label: '1 hora', value: 60 },
-  ];
-  const sleepOptionsData = [
-    { label: '< 6h', value: '<6h', color: 'bg-red-600' },
-    { label: '6-8h', value: '6-8h', color: 'bg-emerald-600' },
-    { label: '> 8h', value: '>8h', color: 'bg-blue-600' },
-  ];
-  const studyOptionsData = [
-    { label: '< 2h', value: '<2h' },
-    { label: '2-4h', value: '2-4h' },
-    { label: '> 4h', value: '>4h' },
-  ];
+  // Cabeçalho transparente no topo; ao rolar, ganha fundo e borda.
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
-  const chartWidth = Math.max(filteredEntries.length * 45, 300);
-  const chartData = useMemo(() => filteredEntries.map(e => ({
-    ...e,
-    sleepNumeric: e.sleepCategory === '<6h' ? 5 : e.sleepCategory === '6-8h' ? 7 : 9
-  })), [filteredEntries]);
+  useEffect(() => {
+    document.addEventListener('focusin', revealFocused);
+    return () => document.removeEventListener('focusin', revealFocused);
+  }, []);
 
-  const csvPreviewData = useMemo(() => filteredEntries.slice(-5).map(e => ({
-    Data: e.date,
-    Dieta: e.diet ? 'Sim' : 'Não',
-    Exercício: e.exercise || '-',
-    Min: e.exerciseMinutes,
-    Sono: e.sleepCategory || '-',
-    Estudou: e.studied ? 'Sim' : 'Não',
-    Cheat: e.cheatMeal ? 'Sim' : 'Não',
-  })), [filteredEntries]);
+  // Título da aba do navegador e cor do brilho do fundo (index.css) por tela.
+  useEffect(() => {
+    document.title = `${PAGE_TITLES[view]} · ${APP_NAME}`;
+    document.documentElement.dataset.tab = view;
+  }, [view]);
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-gray-900 text-white flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-emerald-500 mx-auto mb-4"></div>
-          <p>Carregando dados...</p>
-        </div>
-      </div>
+  // Depois de trocar de tela, o foco vai para o título dela (ou para onde goTo pediu),
+  // em vez de cair no <body>.
+  useEffect(() => {
+    const request = focusRequest.current;
+    if (request?.view !== view) return undefined;
+    return focusWhenReady(
+      () => (request.target === 'title' ? pageTitle() : request.target),
+      () => {
+        if (focusRequest.current === request) focusRequest.current = null;
+      },
     );
-  }
+  }, [view]);
+
+  useEffect(() => {
+    if (status === 'synced') markLoaded();
+  }, [status]);
+
+  // Depois de salvar, o formulário é montado de novo (a key inclui updatedAt) e o botão salvar
+  // some com o foco: devolve o foco a ele.
+  useEffect(() => {
+    if (!celebration || view !== 'input') return;
+    const active = document.activeElement;
+    if (active && active !== document.body) return;
+    document.querySelector('main [data-save-button]')?.focus({ preventScroll: true });
+  }, [celebration, view]);
+
+  const entriesByDate = useMemo(() => new Map(entries.map((e) => [e.date, e])), [entries]);
+  const streak = useMemo(() => dietStreak(entries, today), [entries, today]);
+  const existing = entriesByDate.get(date);
+
+  // Devolve false se o servidor recusou a gravação (a tela volta ao que está na nuvem).
+  const saveEntry = async (fields) => {
+    tap();
+    setSaving(true);
+    const entry = {
+      ...existing,
+      ...fields,
+      // Registro novo: a própria data é o id, então duas abas ou dois aparelhos gravam no mesmo
+      // nó em vez de criar dois registros no mesmo dia. Registros antigos mantêm o id que têm.
+      id: existing?.id ?? date,
+      date,
+      updatedAt: new Date().toISOString(),
+    };
+    const result = await store.save(entry);
+    // O estado do store depois do envio, não uma lista de antes dele: uma exclusão feita
+    // enquanto o envio corria não pode ser desfeita aqui.
+    setEntries(store.entries());
+    setStatus(result.status);
+    setSaving(false);
+    // Recusado: a tela volta a mostrar o que está na nuvem.
+    if (reportRejected(result.rejected)) {
+      sync();
+      return false;
+    }
+    if (result.synced) showToast(existing ? 'Registro atualizado' : 'Registro salvo');
+    else showToast('Sem conexão: salvo no aparelho, envio quando a internet voltar', 'warning');
+    return true;
+  };
+
+  // Desfaz uma exclusão: grava de novo o registro exatamente como era (mesmo id e campos).
+  const undoDelete = async (entry) => {
+    tap();
+    hideToast();
+    if (entriesRef.current.some((e) => e.date === entry.date && e.id !== entry.id)) {
+      showToast(`Não deu para desfazer: já há outro registro em ${formatDayMonth(entry.date)}`, 'warning');
+      return;
+    }
+    setEntries((list) => sortByDate([...list.filter((e) => e.id !== entry.id), entry]));
+    // Entra na fila na hora (sobrevive a uma recarga); o store só envia o PUT depois que o
+    // DELETE do mesmo registro terminar, então ele nunca chega ao Firebase antes da exclusão.
+    const result = await store.save(entry);
+    setStatus(result.status);
+    if (reportRejected(result.rejected)) sync();
+    else if (result.synced) showToast('Registro restaurado');
+    else showToast('Sem conexão: restaurado no aparelho, envio quando a internet voltar', 'warning');
+  };
+
+  // Sem confirmação: o registro some na hora e o aviso oferece "Desfazer" por alguns segundos.
+  // Excluir outro registro troca o aviso; a exclusão anterior continua valendo.
+  const deleteEntry = (entry) => {
+    tap();
+    const viaKeyboard = document.activeElement?.matches?.(':focus-visible') ?? false;
+    setEntries((list) => list.filter((e) => e.id !== entry.id));
+    const removal = store.remove(entry.id);
+    let undone = false;
+    const toastId = showToast(`Registro de ${formatDayMonth(entry.date)} excluído`, 'neutral', {
+      Icon: Trash2,
+      focusAction: viaKeyboard,
+      action: {
+        label: 'Desfazer',
+        onClick: () => {
+          if (undone) return;
+          undone = true;
+          undoDelete(entry);
+        },
+        // Depois de desfazer, o foco volta para o registro restaurado (ou para o título da tela).
+        focusAfter: () =>
+          document.querySelector(`main [aria-label^="Excluir"][aria-label$="${formatFull(entry.date)}"]`) ??
+          document.querySelector(`main [aria-label$="${formatFull(entry.date)}"]`),
+      },
+    });
+    removal.then((result) => {
+      setStatus(result.status);
+      if (reportRejected(result.rejected)) sync();
+      else if (!result.synced)
+        updateToast(toastId, { tone: 'warning', detail: 'Sem conexão: envio quando a internet voltar' });
+    });
+  };
+
+  const changeSettings = useCallback(
+    async (patch) => {
+      tap();
+      const saving = settingsStore.save(patch);
+      setSettings(settingsStore.get());
+      const { rejected } = await saving;
+      setSettingsPending(settingsStore.pendingCount());
+      if (rejected) {
+        showToast('Não foi possível salvar os ajustes: o servidor recusou os dados', 'error');
+        sync(); // volta aos ajustes da nuvem
+      }
+    },
+    [showToast, sync],
+  );
+
+  // Importação de backup (modo mesclar): grava registro a registro pelo store, nunca exclui.
+  // Tudo entra na fila antes do primeiro envio, então uma recarga no meio não perde nada.
+  const importBackup = async ({ entries: incoming, settings: imported, added, replaced }, onProgress) => {
+    const result = await store.saveMany(incoming, onProgress);
+    const { unsynced, rejected } = result;
+    if (incoming.length) {
+      setEntries(store.entries());
+      setStatus(result.status);
+    }
+    if (imported) await changeSettings(imported);
+    else tap();
+
+    if (rejected.length) {
+      showToast(
+        `Backup importado em parte: ${plural(rejected.length, 'registro recusado', 'registros recusados')} pelo servidor`,
+        'error',
+      );
+      sync(); // a tela volta a mostrar o que está na nuvem
+    } else if (unsynced) {
+      showToast(
+        `Backup importado no aparelho: ${plural(unsynced, 'envio pendente', 'envios pendentes')} até a internet voltar`,
+        'warning',
+      );
+    } else if (incoming.length) {
+      const parts = [
+        added && plural(added, 'novo', 'novos'),
+        replaced && plural(replaced, 'atualizado', 'atualizados'),
+      ].filter(Boolean);
+      showToast(`Backup importado: ${parts.join(', ')}`);
+    } else {
+      showToast('Metas do backup aplicadas');
+    }
+  };
+
+  // Salva e prepara a comemoração: check com "pop" no botão e no anel do dia e, se a
+  // sequência na dieta aumentou, a chama do cabeçalho brilha. Gravação recusada não comemora.
+  const submitEntry = async (fields) => {
+    const before = dietStreak(entriesRef.current, today);
+    const after = dietStreak([...entriesRef.current.filter((e) => e.date !== date), { ...fields, date }], today);
+    if (!(await saveEntry(fields))) return;
+    setCelebration({ id: ++celebrationSeq.current, date, streakUp: after > before });
+  };
+
+  const changeDate = (day) => {
+    setCelebration(null);
+    setDate(day);
+  };
+
+  // focus: 'title' (título da nova tela) ou um elemento.
+  const goTo = (tab, focus = 'title') => {
+    setCelebration(null);
+    setView(tab);
+    window.scrollTo({ top: 0 });
+    focusRequest.current = { view: tab, target: focus };
+  };
+
+  const editDate = (day) => {
+    changeDate(day);
+    goTo('input');
+  };
+
+  // Ajustes é uma tela própria, aberta pela engrenagem; "Voltar" leva à aba de onde veio
+  // e devolve o foco à engrenagem.
+  const closeSettings = () => goTo(returnView.current, settingsButtonRef.current);
+  const toggleSettings = () => {
+    if (view === 'settings') return closeSettings();
+    returnView.current = view;
+    goTo('settings');
+  };
+
+  const pendingCount = store.pendingCount() + settingsPending;
+  const shownStatus = status === 'synced' && settingsPending ? 'pending' : status;
+  const syncAnnouncement =
+    shownStatus === 'pending' ? `${syncLabel('pending', pendingCount)}: será enviado quando a internet voltar` : '';
+  // Primeira abertura offline: no lugar do conteúdo da aba, um aviso (Ajustes continua acessível).
+  const offlineFirstRun = firstRun && status === 'offline' && entries.length === 0 && view !== 'settings';
+  const celebrateFlame = Boolean(celebration?.streakUp);
+
+  // Fechar o aviso ou usar a ação dele tira o aviso da tela: se o foco estava ali, ele vai para
+  // um lugar sensato em vez de cair no <body>.
+  const toastHasFocus = () => Boolean(document.activeElement?.closest?.('[data-toast]'));
+  const closeToast = () => {
+    const refocus = toastHasFocus();
+    hideToast();
+    if (refocus) focusWhenReady(pageTitle);
+  };
+  const runToastAction = () => {
+    const action = toast?.action;
+    if (!action) return;
+    const refocus = toastHasFocus() || document.activeElement === document.body;
+    action.onClick();
+    if (refocus) setTimeout(() => focusWhenReady(() => action.focusAfter?.() ?? pageTitle()));
+  };
+
+  // Os avisos ficam acima da navegação; na aba Registrar, também acima do botão salvar.
+  const toastBottom = !loaded
+    ? 'bottom-[calc(1rem+env(safe-area-inset-bottom))]'
+    : view === 'input' && !offlineFirstRun
+      ? 'bottom-[calc(9.5rem+env(safe-area-inset-bottom))] [@media(max-height:700px)]:bottom-[calc(8rem+env(safe-area-inset-bottom))] [@media(max-height:32rem)]:bottom-[calc(4.75rem+env(safe-area-inset-bottom))]'
+      : 'bottom-[calc(4.75rem+env(safe-area-inset-bottom))]';
 
   return (
-    <div className="min-h-screen bg-gray-900 text-white p-4 pb-20">
-      {/* Header */}
-      <div className="flex justify-between items-center mb-4">
-        <h1 className="text-lg font-bold">🥗 Diet Tracker</h1>
-        <div className="flex items-center gap-2">
-          {syncStatus && <span className="text-xs text-emerald-400 animate-pulse">{syncStatus}</span>}
-          <button onClick={loadData} className="text-xs bg-gray-700 px-2 py-1 rounded hover:bg-gray-600">🔄</button>
-        </div>
-      </div>
-
-      {/* Navigation */}
-      <div className="flex gap-2 mb-6">
-        {[
-          { id: 'input', icon: '➕', label: 'Registrar' },
-          { id: 'history', icon: '📋', label: 'Histórico' },
-          { id: 'report', icon: '📊', label: 'Relatório' }
-        ].map(tab => (
-          <button
-            key={tab.id}
-            onClick={() => setView(tab.id)}
-            className={`flex-1 py-3 rounded-lg font-medium transition ${view === tab.id ? 'bg-emerald-600' : 'bg-gray-700 hover:bg-gray-600'}`}
+    <SettingsContext value={settings}>
+      {loaded ? (
+        <div className="min-h-screen text-zinc-100">
+          {/* Transparente no topo da página; ao rolar, ganha fundo. Em telas muito baixas, deixa de ser fixo. */}
+          <header
+            className={cx(
+              'sticky top-0 z-30 border-b pt-[env(safe-area-inset-top)] transition-colors duration-300 motion-reduce:transition-none [@media(max-height:32rem)]:static',
+              scrolled ? 'border-white/6 bg-zinc-950/80 backdrop-blur-xl' : 'border-transparent bg-transparent',
+            )}
           >
-            {tab.icon} <span className="hidden sm:inline">{tab.label}</span>
-          </button>
-        ))}
-      </div>
-
-      {/* INPUT VIEW */}
-      {view === 'input' && (
-        <div className="space-y-4">
-          <h2 className="text-xl font-bold text-center mb-4">Registro Diário</h2>
-          
-          {/* Date */}
-          <div>
-            <label className="block text-sm text-gray-400 mb-1">📅 Data</label>
-            <input 
-              type="date" 
-              value={date} 
-              onChange={(e) => setDate(e.target.value)}
-              className="w-full p-3 bg-gray-800 rounded-lg border border-gray-700 focus:border-emerald-500 outline-none"
-            />
-          </div>
-
-          {/* Diet */}
-          <div 
-            onClick={() => setDiet(!diet)}
-            className={`p-4 rounded-lg cursor-pointer transition-all ${diet ? 'bg-emerald-600' : 'bg-red-600'}`}
-          >
-            <div className="flex items-center justify-between">
-              <span className="font-medium">🥗 Dieta</span>
-              <span className="text-2xl">{diet ? '✅' : '❌'}</span>
-            </div>
-          </div>
-
-          {/* Exercise */}
-          <div className="bg-gray-800 p-4 rounded-lg space-y-3">
-            <label className="block text-sm text-gray-400">🏋️ Atividade Física</label>
-            <div className="flex gap-2">
-              {exerciseTypeOptions.map(opt => (
-                <button
-                  key={opt.value}
-                  onClick={() => setExercise(exercise === opt.value ? '' : opt.value)}
-                  className={`flex-1 py-3 rounded-lg font-medium transition ${exercise === opt.value ? 'bg-blue-600' : 'bg-gray-700 hover:bg-gray-600'}`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-            {exercise && (
-              <>
-                <label className="block text-sm text-gray-400 mt-2">Duração</label>
-                <div className="flex gap-2">
-                  {exerciseTimeOptions.map(opt => (
-                    <button
-                      key={opt.value}
-                      onClick={() => setExerciseMinutes(exerciseMinutes === opt.value ? 0 : opt.value)}
-                      className={`flex-1 py-2 rounded-lg font-medium transition ${exerciseMinutes === opt.value ? 'bg-blue-600' : 'bg-gray-700 hover:bg-gray-600'}`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
+            {/* Com texto ampliado, os botões descem para uma segunda linha em vez de espremer o título. */}
+            <div className="mx-auto flex min-h-16 max-w-md flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2">
+              <div className="flex min-w-0 flex-1 basis-40 items-center gap-3">
+                <Logo />
+                <div className="min-w-0">
+                  <h1 className="text-base font-extrabold leading-tight tracking-tight wrap-break-word">{APP_NAME}</h1>
+                  {streak > 0 ? (
+                    <p className="flex min-w-0 items-center gap-1 text-xs font-semibold text-orange-300">
+                      <Flame
+                        key={celebrateFlame ? celebration.id : 'flame'}
+                        size={13}
+                        strokeWidth={2.4}
+                        aria-hidden
+                        className={cx('shrink-0', celebrateFlame && 'motion-safe:animate-flame')}
+                      />
+                      <span className="truncate">
+                        {streak} {streak === 1 ? 'dia' : 'dias'} na dieta
+                      </span>
+                    </p>
+                  ) : (
+                    <p className="truncate text-xs text-zinc-400">Seus hábitos, dia a dia</p>
+                  )}
                 </div>
-                {exerciseMinutes > 0 && <div className="text-sm text-blue-400">✓ {exercise} - {exerciseMinutes} min</div>}
-              </>
-            )}
-          </div>
-
-          {/* Sleep */}
-          <div className="bg-gray-800 p-4 rounded-lg space-y-3">
-            <label className="block text-sm text-gray-400">😴 Horas de Sono</label>
-            <div className="flex gap-2">
-              {sleepOptionsData.map(opt => (
+              </div>
+              <div className="ml-auto flex shrink-0 items-center gap-2">
+                <SyncButton
+                  status={shownStatus}
+                  pending={pendingCount}
+                  onClick={sync}
+                  disabled={status === 'syncing' || saving}
+                />
+                {/* Anuncia as mudanças de conexão (offline, pendente, sincronizado). */}
+                <span className="sr-only" aria-live="polite" aria-atomic="true">
+                  {shownStatus === 'pending' ? syncAnnouncement : SYNC_ANNOUNCEMENTS[shownStatus]}
+                </span>
                 <button
-                  key={opt.value}
-                  onClick={() => setSleepCategory(sleepCategory === opt.value ? '' : opt.value)}
-                  className={`flex-1 py-3 rounded-lg font-medium transition ${sleepCategory === opt.value ? opt.color : 'bg-gray-700 hover:bg-gray-600'}`}
+                  ref={settingsButtonRef}
+                  type="button"
+                  onClick={toggleSettings}
+                  aria-label="Ajustes"
+                  aria-current={view === 'settings' ? 'page' : undefined}
+                  className={cx(
+                    'grid h-11 w-11 shrink-0 place-items-center rounded-full border border-white/8 transition-colors',
+                    view === 'settings'
+                      ? 'bg-emerald-400/15 text-emerald-300'
+                      : 'bg-white/4 text-zinc-300 hover:bg-white/8 hover:text-zinc-100',
+                  )}
                 >
-                  {opt.label}
+                  <Settings
+                    size={19}
+                    strokeWidth={2.2}
+                    aria-hidden
+                    className={cx(
+                      'transition-transform duration-500 motion-reduce:transition-none',
+                      view === 'settings' && 'rotate-90',
+                    )}
+                  />
                 </button>
-              ))}
+              </div>
             </div>
-            {sleepCategory && (
-              <div className={`text-sm ${sleepCategory === '<6h' ? 'text-red-400' : 'text-emerald-400'}`}>
-                {sleepCategory === '<6h' ? '⚠️ Sono insuficiente' : sleepCategory === '6-8h' ? '✅ Sono adequado' : '✅ Sono excelente'}
+          </header>
+
+          {/* onClick na bolha: vibra ao alternar switches e botões de escolha (lib/haptics.js). */}
+          <main
+            onClick={tapOnToggle}
+            className="mx-auto max-w-md px-4 pb-[calc(7rem+var(--prompt-space,0rem)+env(safe-area-inset-bottom))] pt-5"
+          >
+            {offlineFirstRun && (
+              <OfflineFirstRun title={PAGE_TITLES[view]} onRetry={sync} retrying={status === 'syncing'} />
+            )}
+            {!offlineFirstRun && view === 'input' && (
+              <div className="space-y-3">
+                <Card>
+                  <WeekStrip date={date} today={today} onChange={changeDate} entriesByDate={entriesByDate} />
+                </Card>
+                <EntryForm
+                  key={`${date}|${existing?.updatedAt ?? existing?.id ?? 'novo'}`}
+                  date={date}
+                  today={today}
+                  existing={existing}
+                  entriesByDate={entriesByDate}
+                  onSave={submitEntry}
+                  onUnsavedChange={trackUnsavedForm}
+                  saving={saving}
+                  justSaved={celebration?.date === date}
+                />
               </div>
             )}
-          </div>
-
-          {/* Study */}
-          <div className="bg-gray-800 p-4 rounded-lg space-y-3">
-            <div onClick={() => setStudied(!studied)} className="flex items-center justify-between cursor-pointer">
-              <span className="font-medium">📚 Estudou hoje?</span>
-              <div className={`w-12 h-6 rounded-full transition ${studied ? 'bg-indigo-500' : 'bg-gray-600'}`}>
-                <div className={`w-6 h-6 bg-white rounded-full transition-transform ${studied ? 'translate-x-6' : ''}`}></div>
-              </div>
-            </div>
-            {studied && (
-              <div className="flex gap-2 mt-2">
-                {studyOptionsData.map(opt => (
-                  <button
-                    key={opt.value}
-                    onClick={() => setStudyHours(studyHours === opt.value ? '' : opt.value)}
-                    className={`flex-1 py-2 rounded-lg font-medium transition ${studyHours === opt.value ? 'bg-indigo-600' : 'bg-gray-700 hover:bg-gray-600'}`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Cheat Meal */}
-          <div className="bg-gray-800 p-4 rounded-lg space-y-2">
-            <div onClick={() => setCheatMeal(!cheatMeal)} className="flex items-center justify-between cursor-pointer">
-              <span className="font-medium">🍔 Refeição Livre?</span>
-              <div className={`w-12 h-6 rounded-full transition ${cheatMeal ? 'bg-amber-500' : 'bg-gray-600'}`}>
-                <div className={`w-6 h-6 bg-white rounded-full transition-transform ${cheatMeal ? 'translate-x-6' : ''}`}></div>
-              </div>
-            </div>
-            {cheatMeal && (
-              <input 
-                type="text" 
-                placeholder="O que comeu?"
-                value={cheatMealDesc}
-                onChange={(e) => setCheatMealDesc(e.target.value)}
-                className="w-full p-3 bg-gray-700 rounded-lg mt-2 outline-none focus:ring-2 focus:ring-amber-500"
+            {!offlineFirstRun && view === 'history' && (
+              <HistoryTab
+                entries={entries}
+                today={today}
+                onEdit={editDate}
+                onDelete={deleteEntry}
+                onStart={() => editDate(today)}
               />
             )}
-          </div>
+            {!offlineFirstRun && view === 'report' && (
+              <Suspense fallback={<Skeleton label="Carregando relatório…" />}>
+                <ReportView entries={entries} today={today} userId={USER_ID} onRegister={() => editDate(today)} />
+              </Suspense>
+            )}
+            {view === 'settings' && (
+              <Suspense fallback={<Skeleton label="Carregando ajustes…" />}>
+                <SettingsView
+                  settings={settings}
+                  onSettingsChange={changeSettings}
+                  entries={entries}
+                  onImport={importBackup}
+                  status={shownStatus}
+                  pendingCount={pendingCount}
+                  onSync={sync}
+                  syncDisabled={status === 'syncing' || saving}
+                  userId={USER_ID}
+                  onBack={closeSettings}
+                  notify={showToast}
+                />
+              </Suspense>
+            )}
+          </main>
 
-          {/* Save Button */}
-          <button 
-            onClick={saveEntry}
-            disabled={saving}
-            className="w-full py-4 bg-emerald-600 hover:bg-emerald-700 rounded-lg font-bold text-lg transition disabled:opacity-50"
+          <nav
+            aria-label="Navegação principal"
+            className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-white/6 bg-zinc-950/95 backdrop-blur-xl"
           >
-            {saving ? '⏳ Salvando...' : '💾 Salvar'}
-          </button>
-        </div>
-      )}
-
-      {/* HISTORY VIEW */}
-      {view === 'history' && (
-        <div className="space-y-3">
-          <h2 className="text-xl font-bold text-center mb-4">Histórico ({entries.length} dias)</h2>
-          
-          {entries.length === 0 ? (
-            <div className="text-center text-gray-400 py-8">
-              <p className="text-4xl mb-2">📝</p>
-              <p>Nenhum registro ainda.</p>
-              <p className="text-sm">Comece registrando seu primeiro dia!</p>
-            </div>
-          ) : (
-            [...entries].reverse().map(entry => (
-              <div key={entry.id} className="bg-gray-800 p-4 rounded-lg">
-                <div className="flex justify-between items-start mb-2">
-                  <span className="font-bold">
-                    {new Date(entry.date + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short' })}
-                  </span>
-                  <button onClick={() => deleteEntry(entry.id)} className="text-red-400 hover:text-red-300">🗑️</button>
-                </div>
-                <div className="flex flex-wrap gap-2 text-sm">
-                  <span className={`px-2 py-1 rounded ${entry.diet ? 'bg-emerald-600' : 'bg-red-600'}`}>
-                    Dieta {entry.diet ? '✅' : '❌'}
-                  </span>
-                  {entry.exerciseMinutes > 0 && (
-                    <span className="px-2 py-1 rounded bg-blue-600">
-                      {entry.exercise === 'Caminhada' ? '🚶' : '🏋️'} {entry.exercise} {entry.exerciseMinutes}min
+            <div className="mx-auto grid min-h-16 max-w-md grid-cols-3">
+              {TABS.map(({ id, label, Icon }) => {
+                const active = view === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => goTo(id)}
+                    aria-current={active ? 'page' : undefined}
+                    className={cx(
+                      'flex flex-col items-center justify-center gap-1 py-1.5 text-[11px] font-semibold transition-colors',
+                      active ? 'text-emerald-300' : 'text-zinc-400 hover:text-zinc-200',
+                    )}
+                  >
+                    <span
+                      className={cx(
+                        'grid h-7 w-14 place-items-center rounded-full transition-colors',
+                        active && 'bg-emerald-400/15',
+                      )}
+                    >
+                      <Icon size={20} strokeWidth={active ? 2.4 : 2} aria-hidden />
                     </span>
-                  )}
-                  {entry.sleepCategory && (
-                    <span className={`px-2 py-1 rounded ${entry.sleepCategory === '<6h' ? 'bg-red-600' : entry.sleepCategory === '6-8h' ? 'bg-emerald-600' : 'bg-blue-600'}`}>
-                      😴 {entry.sleepCategory}
-                    </span>
-                  )}
-                  {entry.studied && (
-                    <span className="px-2 py-1 rounded bg-indigo-600">📚 {entry.studyHours}</span>
-                  )}
-                  {entry.cheatMeal && (
-                    <span className="px-2 py-1 rounded bg-amber-600">🍔 {entry.cheatMealDesc}</span>
-                  )}
-                </div>
-              </div>
-            ))
-          )}
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          </nav>
         </div>
+      ) : (
+        <LoadingScreen />
       )}
 
-      {/* REPORT VIEW */}
-      {view === 'report' && (
-        <div className="space-y-6">
-          <h2 className="text-xl font-bold text-center">📊 Relatório</h2>
-          
-          {/* Time Range */}
-          <div className="bg-gray-800 p-3 rounded-lg">
-            <label className="block text-sm text-gray-400 mb-2">Período</label>
-            <div className="flex gap-2">
-              {[
-                { value: 7, label: '7d' },
-                { value: 14, label: '14d' },
-                { value: 30, label: '30d' },
-                { value: 60, label: '60d' },
-                { value: 'all', label: 'Tudo' },
-              ].map(option => (
-                <button
-                  key={option.value}
-                  onClick={() => setTimeRange(option.value)}
-                  className={`flex-1 py-2 rounded-lg text-sm font-medium transition ${timeRange === option.value ? 'bg-emerald-600' : 'bg-gray-700 hover:bg-gray-600'}`}
-                >
-                  {option.label}
-                </button>
-              ))}
-            </div>
-            <div className="text-xs text-gray-500 mt-2 text-center">
-              Mostrando {filteredEntries.length} de {entries.length} registros
-            </div>
-          </div>
-
-          {/* Export */}
-          <div className="space-y-2">
-            <button onClick={exportToCSV} className="w-full py-3 bg-green-700 hover:bg-green-600 rounded-lg font-medium transition">
-              📥 Exportar CSV
-            </button>
-            <button onClick={() => setShowCsvPreview(!showCsvPreview)} className="w-full py-2 bg-gray-700 hover:bg-gray-600 rounded-lg text-sm">
-              {showCsvPreview ? '🔼 Ocultar Preview' : '👁️ Ver Preview do CSV'}
-            </button>
-          </div>
-
-          {/* CSV Preview */}
-          {showCsvPreview && (
-            <div className="bg-gray-800 p-4 rounded-lg overflow-x-auto">
-              <h3 className="font-bold mb-3 text-sm">📄 Preview (últimos 5)</h3>
-              <table className="w-full text-xs">
-                <thead>
-                  <tr className="bg-gray-700">
-                    {['Data', 'Dieta', 'Exerc.', 'Min', 'Sono', 'Est.', 'Cheat'].map(h => (
-                      <th key={h} className="p-2 text-left">{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {csvPreviewData.map((row, idx) => (
-                    <tr key={idx} className={idx % 2 === 0 ? 'bg-gray-900' : 'bg-gray-800'}>
-                      <td className="p-2">{row.Data}</td>
-                      <td className="p-2">{row.Dieta}</td>
-                      <td className="p-2">{row.Exercício}</td>
-                      <td className="p-2">{row.Min}</td>
-                      <td className="p-2">{row.Sono}</td>
-                      <td className="p-2">{row.Estudou}</td>
-                      <td className="p-2">{row.Cheat}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-
-          {!stats ? (
-            <p className="text-center text-gray-400">Nenhum registro no período selecionado</p>
-          ) : (
-            <>
-              {/* Stats Cards */}
-              <div className="grid grid-cols-2 gap-3">
-                <div className="bg-gray-800 p-4 rounded-lg text-center">
-                  <div className="text-3xl font-bold text-emerald-400">{((stats.dietDays / stats.total) * 100).toFixed(0)}%</div>
-                  <div className="text-sm text-gray-400">Dias na Dieta</div>
-                  <div className="text-xs text-gray-500">{stats.dietDays}/{stats.total}</div>
-                </div>
-                <div className="bg-gray-800 p-4 rounded-lg text-center">
-                  <div className="text-3xl font-bold text-blue-400">{((stats.exerciseDays / stats.total) * 100).toFixed(0)}%</div>
-                  <div className="text-sm text-gray-400">Dias c/ Exercício</div>
-                  <div className="text-xs text-gray-500">{stats.exerciseDays}/{stats.total}</div>
-                </div>
-                <div className="bg-gray-800 p-4 rounded-lg text-center">
-                  <div className="text-3xl font-bold text-purple-400">{((sleepStats.sleepOkDays / stats.total) * 100).toFixed(0)}%</div>
-                  <div className="text-sm text-gray-400">Sono OK</div>
-                  <div className="text-xs text-gray-500">{sleepStats.sleepOkDays}/{stats.total}</div>
-                </div>
-                <div className="bg-gray-800 p-4 rounded-lg text-center">
-                  <div className="text-3xl font-bold text-indigo-400">{((stats.studyDays / stats.total) * 100).toFixed(0)}%</div>
-                  <div className="text-sm text-gray-400">Dias de Estudo</div>
-                  <div className="text-xs text-gray-500">{stats.studyDays}/{stats.total}</div>
-                </div>
-                <div className="bg-gray-800 p-4 rounded-lg text-center">
-                  <div className="text-3xl font-bold text-blue-400">{stats.avgExerciseMinutes}<span className="text-lg">min</span></div>
-                  <div className="text-sm text-gray-400">Média Exercício</div>
-                </div>
-                <div className="bg-gray-800 p-4 rounded-lg text-center">
-                  <div className="text-3xl font-bold text-indigo-400">~{studyStats.avgStudyHours}<span className="text-lg">h</span></div>
-                  <div className="text-sm text-gray-400">Média Estudo</div>
-                </div>
-                <div className="bg-gray-800 p-4 rounded-lg text-center">
-                  <div className="text-3xl font-bold text-amber-400">{weeklyCheatStats.avgPerWeek}</div>
-                  <div className="text-sm text-gray-400">Cheats/Semana</div>
-                </div>
-                <div className="bg-gray-800 p-4 rounded-lg text-center">
-                  <div className={`text-3xl font-bold ${weeklyCheatStats.weeksOk === weeklyCheatStats.totalWeeks ? 'text-emerald-400' : 'text-amber-400'}`}>
-                    {weeklyCheatStats.weeksOk}/{weeklyCheatStats.totalWeeks}
-                  </div>
-                  <div className="text-sm text-gray-400">Semanas OK</div>
-                </div>
-              </div>
-
-              {/* Sleep Distribution */}
-              <div className="bg-gray-800 p-4 rounded-lg">
-                <h3 className="font-bold mb-4">😴 Distribuição de Sono</h3>
-                <div className="flex gap-2">
-                  <div className="flex-1 bg-red-900/50 p-3 rounded-lg text-center border border-red-600">
-                    <div className="text-2xl font-bold text-red-400">{sleepStats.byCategory['<6h']}</div>
-                    <div className="text-xs text-gray-400">&lt; 6h</div>
-                  </div>
-                  <div className="flex-1 bg-emerald-900/50 p-3 rounded-lg text-center border border-emerald-600">
-                    <div className="text-2xl font-bold text-emerald-400">{sleepStats.byCategory['6-8h']}</div>
-                    <div className="text-xs text-gray-400">6-8h</div>
-                  </div>
-                  <div className="flex-1 bg-blue-900/50 p-3 rounded-lg text-center border border-blue-600">
-                    <div className="text-2xl font-bold text-blue-400">{sleepStats.byCategory['>8h']}</div>
-                    <div className="text-xs text-gray-400">&gt; 8h</div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Study Distribution */}
-              <div className="bg-gray-800 p-4 rounded-lg">
-                <h3 className="font-bold mb-4">📚 Distribuição de Estudo</h3>
-                <div className="flex gap-2">
-                  <div className="flex-1 bg-gray-700 p-3 rounded-lg text-center">
-                    <div className="text-2xl font-bold text-red-400">{studyStats.byCategory['<2h']}</div>
-                    <div className="text-xs text-gray-400">&lt; 2h</div>
-                  </div>
-                  <div className="flex-1 bg-gray-700 p-3 rounded-lg text-center">
-                    <div className="text-2xl font-bold text-yellow-400">{studyStats.byCategory['2-4h']}</div>
-                    <div className="text-xs text-gray-400">2-4h</div>
-                  </div>
-                  <div className="flex-1 bg-gray-700 p-3 rounded-lg text-center">
-                    <div className="text-2xl font-bold text-emerald-400">{studyStats.byCategory['>4h']}</div>
-                    <div className="text-xs text-gray-400">&gt; 4h</div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Sleep Chart */}
-              <div className="bg-gray-800 p-4 rounded-lg">
-                <h3 className="font-bold mb-2">😴 Sono por Dia</h3>
-                <p className="text-xs text-gray-500 mb-3">← Arraste →</p>
-                <div className="overflow-x-auto">
-                  <div style={{ width: chartWidth, minWidth: '100%' }}>
-                    <ResponsiveContainer width="100%" height={180}>
-                      <BarChart data={chartData}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
-                        <XAxis 
-                          dataKey="date" 
-                          tick={{ fill: '#9ca3af', fontSize: 10 }}
-                          tickFormatter={(d) => new Date(d + 'T12:00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}
-                          interval={0}
-                          angle={-45}
-                          textAnchor="end"
-                          height={50}
-                        />
-                        <YAxis tick={{ fill: '#9ca3af', fontSize: 10 }} domain={[0, 12]} width={30} ticks={[5, 7, 9]}
-                          tickFormatter={(v) => v === 5 ? '<6h' : v === 7 ? '6-8h' : '>8h'}
-                        />
-                        <Tooltip 
-                          contentStyle={{ backgroundColor: '#1f2937', border: 'none', borderRadius: '8px' }}
-                          labelFormatter={(d) => new Date(d + 'T12:00:00').toLocaleDateString('pt-BR')}
-                          formatter={(value, name, props) => [props.payload.sleepCategory, 'Sono']}
-                        />
-                        <Bar dataKey="sleepNumeric" fill="#8b5cf6" radius={[4, 4, 0, 0]} />
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
-                </div>
-              </div>
-
-              {/* Exercise Chart */}
-              <div className="bg-gray-800 p-4 rounded-lg">
-                <h3 className="font-bold mb-2">🏋️ Exercício por Dia</h3>
-                <p className="text-xs text-gray-500 mb-3">← Arraste →</p>
-                <div className="overflow-x-auto">
-                  <div style={{ width: chartWidth, minWidth: '100%' }}>
-                    <ResponsiveContainer width="100%" height={180}>
-                      <BarChart data={filteredEntries}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
-                        <XAxis 
-                          dataKey="date" 
-                          tick={{ fill: '#9ca3af', fontSize: 10 }}
-                          tickFormatter={(d) => new Date(d + 'T12:00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}
-                          interval={0}
-                          angle={-45}
-                          textAnchor="end"
-                          height={50}
-                        />
-                        <YAxis tick={{ fill: '#9ca3af', fontSize: 10 }} width={30} />
-                        <Tooltip 
-                          contentStyle={{ backgroundColor: '#1f2937', border: 'none', borderRadius: '8px' }}
-                          labelFormatter={(d) => new Date(d + 'T12:00:00').toLocaleDateString('pt-BR')}
-                          formatter={(value, name, props) => [`${value} min`, props.payload.exercise || 'N/A']}
-                        />
-                        <Bar dataKey="exerciseMinutes" fill="#3b82f6" radius={[4, 4, 0, 0]} />
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
-                </div>
-              </div>
-
-              {/* Adherence Bars */}
-              <div className="bg-gray-800 p-4 rounded-lg">
-                <h3 className="font-bold mb-4">📈 Aderência às Metas</h3>
-                <div className="space-y-4">
-                  {[
-                    { label: '🥗 Dieta', value: stats.dietDays / stats.total, color: 'bg-emerald-500' },
-                    { label: '😴 Sono ≥6h', value: sleepStats.sleepOkDays / stats.total, color: 'bg-purple-500' },
-                    { label: '🏋️ Exercício', value: stats.exerciseDays / stats.total, color: 'bg-blue-500' },
-                    { label: '📚 Estudo', value: stats.studyDays / stats.total, color: 'bg-indigo-500' },
-                  ].map(item => (
-                    <div key={item.label}>
-                      <div className="flex justify-between text-sm mb-1">
-                        <span>{item.label}</span>
-                        <span>{(item.value * 100).toFixed(0)}%</span>
-                      </div>
-                      <div className="h-3 bg-gray-700 rounded-full overflow-hidden">
-                        <div className={`h-full ${item.color} rounded-full transition-all`} style={{ width: `${item.value * 100}%` }} />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Weekly Cheats */}
-              {weeklyCheatStats.weeks.length > 0 && (
-                <div className="bg-gray-800 p-4 rounded-lg">
-                  <h3 className="font-bold mb-4">🍔 Cheats por Semana</h3>
-                  <div className="space-y-2">
-                    {weeklyCheatStats.weeks.slice(-6).map((week, idx) => {
-                      const weekEnd = new Date(week.weekStart + 'T12:00:00');
-                      weekEnd.setDate(weekEnd.getDate() + 6);
-                      const isOverLimit = week.cheats > 2;
-                      
-                      return (
-                        <div key={idx} className={`p-3 rounded-lg ${isOverLimit ? 'bg-red-900/30 border border-red-600' : 'bg-gray-700'}`}>
-                          <div className="flex justify-between items-center">
-                            <span className="text-sm text-gray-400">
-                              {new Date(week.weekStart + 'T12:00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} - {weekEnd.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}
-                            </span>
-                            <span className={`font-bold ${isOverLimit ? 'text-red-400' : week.cheats === 0 ? 'text-emerald-400' : 'text-amber-400'}`}>
-                              {week.cheats}/2 {isOverLimit ? '⚠️' : week.cheats === 0 ? '🌟' : ''}
-                            </span>
-                          </div>
-                          {week.details.length > 0 && (
-                            <div className="mt-2 text-xs text-gray-500">
-                              {week.details.map((d, i) => d.desc).filter(Boolean).join(', ')}
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-            </>
-          )}
+      {/* Avisos flutuantes. Ficam fora do layout para que o UpdatePrompt seja montado uma única vez. */}
+      <div
+        data-toast-stack
+        className={cx('pointer-events-none fixed inset-x-0 z-40 flex flex-col items-center px-2', toastBottom)}
+      >
+        <UpdatePrompt onOfflineReady={notifyOfflineReady} />
+        {toast && (
+          <Toast
+            key={toast.id}
+            toast={toast}
+            onAction={runToastAction}
+            onClose={closeToast}
+            onPause={pauseToast}
+            onResume={resumeToast}
+          />
+        )}
+      </div>
+      {/* Região sempre montada: só o conteúdo muda, para o leitor de tela anunciar cada aviso. */}
+      <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+        {toast && toast.tone !== 'error' && <span key={toast.id}>{toastAnnouncement(toast)}</span>}
+      </div>
+      {/* Erros (ex.: gravação recusada pelo servidor) são anunciados na hora, como alerta. */}
+      {toast?.tone === 'error' && (
+        <div key={toast.id} role="alert" className="sr-only">
+          {toastAnnouncement(toast)}
         </div>
       )}
-    </div>
+    </SettingsContext>
   );
 }

@@ -1,0 +1,328 @@
+import assert from 'node:assert/strict';
+import { beforeEach, test } from 'node:test';
+import {
+  DEFAULT_SETTINGS,
+  SETTINGS_KEY,
+  SETTINGS_PENDING_KEY,
+  createSettingsStore,
+  normalizeSettings,
+} from './settings.js';
+
+const BASE = 'https://fake.firebaseio.test';
+const PATH = '/users/eu/settings.json';
+
+// Firebase falso em memória para um único nó, com interruptor de conexão, atraso opcional e
+// status de erro forçado (`status`).
+function fakeFirebase(initial = null) {
+  const fake = {
+    value: initial,
+    calls: [],
+    bodies: [],
+    online: true,
+    delay: 0,
+    status: 200,
+    getGate: null, // promessa que segura a resposta do GET (com os dados de quando ele chegou)
+    async fetch(url, { method = 'GET', body } = {}) {
+      fake.calls.push(`${method} ${url.replace(BASE, '')}`);
+      if (body) fake.bodies.push(JSON.parse(body));
+      if (!fake.online) throw new TypeError('Failed to fetch');
+      if (fake.delay) await new Promise((resolve) => setTimeout(resolve, fake.delay));
+      if (fake.status !== 200) return { ok: false, status: fake.status, json: async () => ({ error: 'recusado' }) };
+      if (method === 'GET' && fake.getGate) {
+        const snapshot = structuredClone(fake.value);
+        await fake.getGate;
+        return { ok: true, status: 200, json: async () => snapshot };
+      }
+      if (method === 'PUT') fake.value = JSON.parse(body);
+      if (method === 'PATCH') fake.value = { ...fake.value, ...JSON.parse(body) };
+      return { ok: true, status: 200, json: async () => fake.value };
+    },
+  };
+  return fake;
+}
+
+function memoryStorage() {
+  const data = new Map();
+  return {
+    data,
+    getItem: (k) => (data.has(k) ? data.get(k) : null),
+    setItem: (k, v) => data.set(k, String(v)),
+    removeItem: (k) => data.delete(k),
+  };
+}
+
+let firebase;
+let storage;
+const NOW = new Date('2026-03-01T12:00:00.000Z');
+const open = () =>
+  createSettingsStore({ baseUrl: BASE, userId: 'eu', storage, fetchImpl: firebase.fetch, now: () => NOW });
+
+beforeEach(() => {
+  firebase = fakeFirebase();
+  storage = memoryStorage();
+});
+
+test('normalizeSettings completa com os padrões e limita os valores', () => {
+  assert.deepEqual(normalizeSettings(undefined), { cheatLimitPerWeek: 2, exerciseDaysPerWeek: 0 });
+  assert.deepEqual(normalizeSettings('lixo'), DEFAULT_SETTINGS);
+  assert.deepEqual(normalizeSettings([3]), DEFAULT_SETTINGS);
+  assert.deepEqual(normalizeSettings({ cheatLimitPerWeek: 12, exerciseDaysPerWeek: -3 }), {
+    cheatLimitPerWeek: 7,
+    exerciseDaysPerWeek: 0,
+  });
+  assert.deepEqual(normalizeSettings({ cheatLimitPerWeek: 2.6, exerciseDaysPerWeek: '4' }), {
+    cheatLimitPerWeek: 3,
+    exerciseDaysPerWeek: 4,
+  });
+  assert.deepEqual(normalizeSettings({ cheatLimitPerWeek: 'abc', exerciseDaysPerWeek: true, extra: 1 }), {
+    cheatLimitPerWeek: 2,
+    exerciseDaysPerWeek: 0,
+  });
+  assert.deepEqual(normalizeSettings({ cheatLimitPerWeek: null, exerciseDaysPerWeek: Infinity }), DEFAULT_SETTINGS);
+});
+
+test('sem ajustes salvos usa os padrões e não grava nada', async () => {
+  const store = open();
+  assert.deepEqual(store.get(), DEFAULT_SETTINGS);
+  const { settings, status } = await store.load();
+  assert.deepEqual(settings, DEFAULT_SETTINGS);
+  assert.equal(status, 'synced');
+  assert.deepEqual(firebase.calls, [`GET ${PATH}`]);
+});
+
+test('load baixa os ajustes da nuvem, valida e guarda a cópia local', async () => {
+  firebase.value = { cheatLimitPerWeek: 3, exerciseDaysPerWeek: 99, updatedAt: '2026-02-01T00:00:00.000Z' };
+  const { settings } = await open().load();
+  assert.deepEqual(settings, { cheatLimitPerWeek: 3, exerciseDaysPerWeek: 7 });
+  assert.deepEqual(JSON.parse(storage.getItem(SETTINGS_KEY)), {
+    cheatLimitPerWeek: 3,
+    exerciseDaysPerWeek: 7,
+    updatedAt: '2026-02-01T00:00:00.000Z',
+  });
+
+  // Ao reabrir, a cópia local já vale antes de qualquer requisição.
+  firebase.online = false;
+  const reopened = open();
+  assert.deepEqual(reopened.get(), { cheatLimitPerWeek: 3, exerciseDaysPerWeek: 7 });
+  const offline = await reopened.load();
+  assert.equal(offline.status, 'offline');
+  assert.deepEqual(offline.settings, { cheatLimitPerWeek: 3, exerciseDaysPerWeek: 7 });
+});
+
+test('cópia local corrompida volta aos padrões', () => {
+  storage.setItem(SETTINGS_KEY, '{quebrado');
+  assert.deepEqual(open().get(), DEFAULT_SETTINGS);
+});
+
+test('save muda na hora e grava só o campo alterado (PATCH), já validado', async () => {
+  const store = open();
+  await store.load();
+  const saving = store.save({ cheatLimitPerWeek: 9 });
+  assert.equal(store.get().cheatLimitPerWeek, 7); // antes de a rede responder
+  const { settings, synced } = await saving;
+  assert.equal(synced, true);
+  assert.deepEqual(settings, { cheatLimitPerWeek: 7, exerciseDaysPerWeek: 0 });
+  assert.deepEqual(firebase.calls.slice(-1), [`PATCH ${PATH}`]);
+  assert.deepEqual(firebase.value, { cheatLimitPerWeek: 7, updatedAt: NOW.toISOString() });
+  assert.equal(store.pendingCount(), 0);
+  assert.equal(storage.getItem(SETTINGS_PENDING_KEY), null);
+});
+
+test('alteração aqui não desfaz o campo alterado em outro aparelho', async () => {
+  firebase.value = { cheatLimitPerWeek: 2, exerciseDaysPerWeek: 0 };
+  const store = open();
+  await store.load();
+  // Outro aparelho muda a meta de exercício depois do último download deste.
+  firebase.value = { cheatLimitPerWeek: 2, exerciseDaysPerWeek: 5 };
+  await store.save({ cheatLimitPerWeek: 3 });
+  assert.deepEqual(firebase.bodies.at(-1), { cheatLimitPerWeek: 3, updatedAt: NOW.toISOString() });
+  assert.deepEqual(firebase.value, { cheatLimitPerWeek: 3, exerciseDaysPerWeek: 5, updatedAt: NOW.toISOString() });
+  const { settings } = await store.load();
+  assert.deepEqual(settings, { cheatLimitPerWeek: 3, exerciseDaysPerWeek: 5 });
+});
+
+test('offline: os campos pendentes ficam guardados e só eles são reenviados', async () => {
+  firebase.value = { cheatLimitPerWeek: 2, exerciseDaysPerWeek: 0 };
+  const store = open();
+  await store.load();
+  firebase.online = false;
+  await store.save({ cheatLimitPerWeek: 4 });
+  assert.deepEqual(JSON.parse(storage.getItem(SETTINGS_PENDING_KEY)), ['cheatLimitPerWeek']);
+
+  // Enquanto isso, outro aparelho muda os dois campos.
+  firebase.value = { cheatLimitPerWeek: 6, exerciseDaysPerWeek: 3 };
+  firebase.online = true;
+  const reopened = open();
+  const { settings, status } = await reopened.load();
+  assert.equal(status, 'synced');
+  // O campo pendente daqui vale (é a alteração mais nova); o outro vem da nuvem.
+  assert.deepEqual(settings, { cheatLimitPerWeek: 4, exerciseDaysPerWeek: 3 });
+  assert.deepEqual(firebase.bodies.at(-1), { cheatLimitPerWeek: 4, updatedAt: NOW.toISOString() });
+  assert.deepEqual(firebase.calls.slice(-2), [`PATCH ${PATH}`, `GET ${PATH}`]);
+  assert.equal(storage.getItem(SETTINGS_PENDING_KEY), null);
+});
+
+test('pendência no formato antigo ("1") reenvia todos os campos', async () => {
+  storage.setItem(SETTINGS_KEY, JSON.stringify({ cheatLimitPerWeek: 5, exerciseDaysPerWeek: 1 }));
+  storage.setItem(SETTINGS_PENDING_KEY, '1');
+  const store = open();
+  assert.equal(store.pendingCount(), 1);
+  await store.load();
+  assert.deepEqual(firebase.bodies[0], { cheatLimitPerWeek: 5, exerciseDaysPerWeek: 1 });
+  assert.equal(store.pendingCount(), 0);
+});
+
+test('alteração feita durante o envio sai logo depois, só com o que mudou', async () => {
+  const store = open();
+  await store.load();
+  firebase.delay = 5;
+  const first = store.save({ cheatLimitPerWeek: 3 });
+  const second = store.save({ exerciseDaysPerWeek: 2 });
+  await Promise.all([first, second]);
+  assert.deepEqual(
+    firebase.bodies.map((body) => Object.keys(body).sort()),
+    [
+      ['cheatLimitPerWeek', 'updatedAt'],
+      ['exerciseDaysPerWeek', 'updatedAt'],
+    ],
+  );
+  assert.deepEqual(firebase.value, { cheatLimitPerWeek: 3, exerciseDaysPerWeek: 2, updatedAt: NOW.toISOString() });
+  assert.equal(store.pendingCount(), 0);
+});
+
+test('envio recusado (4xx) sai da fila; 5xx continua pendente', async () => {
+  firebase.value = { cheatLimitPerWeek: 2 };
+  const store = open();
+  await store.load();
+
+  firebase.status = 503;
+  const unavailable = await store.save({ cheatLimitPerWeek: 3 });
+  assert.equal(unavailable.synced, false);
+  assert.equal(unavailable.rejected, undefined);
+  assert.equal(store.pendingCount(), 1);
+
+  firebase.status = 400;
+  const refused = await store.save({ cheatLimitPerWeek: 4 });
+  assert.equal(refused.synced, false);
+  assert.equal(refused.rejected, true);
+  assert.equal(store.pendingCount(), 0);
+  assert.equal(storage.getItem(SETTINGS_PENDING_KEY), null);
+
+  // A próxima sincronização não tenta de novo e traz a versão da nuvem.
+  firebase.status = 200;
+  const calls = firebase.calls.length;
+  const { settings, status } = await store.load();
+  assert.deepEqual(firebase.calls.slice(calls), [`GET ${PATH}`]);
+  assert.equal(status, 'synced');
+  assert.equal(settings.cheatLimitPerWeek, 2);
+});
+
+test('save sem mudança não faz requisição', async () => {
+  const store = open();
+  await store.load();
+  const calls = firebase.calls.length;
+  await store.save({ cheatLimitPerWeek: 2 });
+  assert.equal(firebase.calls.length, calls);
+});
+
+test('sem conexão guarda no aparelho e reenvia na próxima sincronização', async () => {
+  const store = open();
+  await store.load();
+  firebase.online = false;
+
+  const { synced } = await store.save({ exerciseDaysPerWeek: 4 });
+  assert.equal(synced, false);
+  assert.equal(store.pendingCount(), 1);
+  assert.deepEqual(JSON.parse(storage.getItem(SETTINGS_PENDING_KEY)), ['exerciseDaysPerWeek']);
+  assert.equal(firebase.value, null);
+
+  // Página recarregada ainda sem conexão: o valor local continua valendo.
+  const offline = open();
+  assert.equal(offline.get().exerciseDaysPerWeek, 4);
+  assert.equal((await offline.load()).status, 'offline');
+
+  // Com a conexão de volta, a versão local vai para a nuvem antes do download.
+  firebase.online = true;
+  const reopened = open();
+  const result = await reopened.load();
+  assert.equal(result.status, 'synced');
+  assert.equal(result.settings.exerciseDaysPerWeek, 4);
+  assert.equal(reopened.pendingCount(), 0);
+  assert.equal(storage.getItem(SETTINGS_PENDING_KEY), null);
+  assert.equal(firebase.value.exerciseDaysPerWeek, 4);
+  assert.deepEqual(firebase.calls.slice(-2), [`PATCH ${PATH}`, `GET ${PATH}`]);
+});
+
+test('alteração pendente não é sobrescrita pela versão da nuvem', async () => {
+  firebase.value = { cheatLimitPerWeek: 5 };
+  const store = open();
+  await store.load();
+  firebase.online = false;
+  await store.save({ cheatLimitPerWeek: 1 });
+  firebase.online = true;
+  const { settings } = await store.load();
+  assert.equal(settings.cheatLimitPerWeek, 1);
+  assert.equal(firebase.value.cheatLimitPerWeek, 1);
+});
+
+test('sem pendências, a versão da nuvem (de outro aparelho) prevalece', async () => {
+  const store = open();
+  await store.save({ cheatLimitPerWeek: 4 });
+  firebase.value = { cheatLimitPerWeek: 1, exerciseDaysPerWeek: 3 };
+  const { settings } = await store.load();
+  assert.deepEqual(settings, { cheatLimitPerWeek: 1, exerciseDaysPerWeek: 3 });
+});
+
+test('load não desfaz um ajuste salvo enquanto o download corria', async () => {
+  firebase.value = { cheatLimitPerWeek: 2, exerciseDaysPerWeek: 0 };
+  const store = open();
+  await store.load();
+
+  let release;
+  firebase.getGate = new Promise((resolve) => (release = resolve));
+  const loading = store.load(); // GET com a versão antiga (2) a caminho
+  await new Promise((resolve) => setImmediate(resolve));
+  firebase.value = { cheatLimitPerWeek: 2, exerciseDaysPerWeek: 4 }; // outro aparelho
+  const saved = await store.save({ cheatLimitPerWeek: 3 }); // o envio termina antes do GET
+  assert.equal(saved.synced, true);
+  assert.equal(store.pendingCount(), 0);
+
+  release();
+  const { settings } = await loading;
+  firebase.getGate = null;
+  assert.equal(settings.cheatLimitPerWeek, 3);
+  assert.equal(store.get().cheatLimitPerWeek, 3);
+  assert.equal(JSON.parse(storage.getItem(SETTINGS_KEY)).cheatLimitPerWeek, 3);
+  // Os outros campos seguem a resposta; o próximo load traz o resto da nuvem.
+  assert.deepEqual(await store.load(), {
+    settings: { cheatLimitPerWeek: 3, exerciseDaysPerWeek: 4 },
+    status: 'synced',
+  });
+});
+
+test('toques seguidos: um envio por vez e a nuvem termina com o último valor', async () => {
+  const store = open();
+  await store.load();
+  firebase.delay = 5;
+  let inFlight = 0;
+  let maxInFlight = 0;
+  const original = firebase.fetch;
+  firebase.fetch = async (...args) => {
+    maxInFlight = Math.max(maxInFlight, ++inFlight);
+    try {
+      return await original(...args);
+    } finally {
+      inFlight--;
+    }
+  };
+  const serial = createSettingsStore({ baseUrl: BASE, userId: 'eu', storage, fetchImpl: firebase.fetch });
+  const results = await Promise.all([
+    serial.save({ cheatLimitPerWeek: 3 }),
+    serial.save({ cheatLimitPerWeek: 4 }),
+    serial.save({ cheatLimitPerWeek: 5 }),
+  ]);
+  assert.equal(maxInFlight, 1);
+  assert.ok(results.every((r) => r.synced));
+  assert.equal(firebase.value.cheatLimitPerWeek, 5);
+  assert.equal(serial.pendingCount(), 0);
+});
