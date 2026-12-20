@@ -55,7 +55,8 @@ test('a meta de refeições livres muda o relatório e fica salva na nuvem', asy
   // "Voltar" leva de volta ao relatório, já com o novo limite.
   await page.getByRole('button', { name: 'Voltar' }).click();
   await expect(page.getByText('limite: 4 por semana')).toBeVisible();
-  await expect(page.getByText(/semanas no limite de 4$/)).toBeVisible();
+  // Com o limite de 4, todas as semanas do seed ficam dentro dele ("N de N semanas no limite").
+  await expect(page.getByText(/^(\d+) de \1 semanas? no limite$/)).toBeVisible();
 
   // Sem a cópia local (outro aparelho), o ajuste vem da nuvem.
   await page.evaluate(() => localStorage.clear());
