@@ -9,6 +9,7 @@ import {
   History,
   Leaf,
   PlusCircle,
+  Undo2,
 } from 'lucide-react';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FIREBASE_DATABASE_URL, USER_ID } from './config.js';
@@ -17,14 +18,24 @@ import HistoryView from './components/HistoryView.jsx';
 import UpdatePrompt from './components/UpdatePrompt.jsx';
 import { Card, Spinner } from './components/ui.jsx';
 import { cx } from './lib/cx.js';
-import { formatFull, todayISO } from './lib/dates.js';
+import { parseISODate, todayISO } from './lib/dates.js';
 import { dietStreak } from './lib/stats.js';
-import { createEntryStore } from './lib/storage.js';
+import { createEntryStore, sortByDate } from './lib/storage.js';
 
 // O relatório carrega o Recharts, que é pesado: só baixa quando a aba é aberta.
 const ReportView = lazy(() => import('./components/ReportView.jsx'));
 
 const store = createEntryStore({ baseUrl: FIREBASE_DATABASE_URL, userId: USER_ID });
+
+const UNDO_TOAST_MS = 6000;
+
+// "12 de out." (com o ano quando não é o corrente)
+const shortDate = (iso) =>
+  parseISODate(iso).toLocaleDateString('pt-BR', {
+    day: 'numeric',
+    month: 'short',
+    ...(iso.slice(0, 4) !== todayISO().slice(0, 4) && { year: 'numeric' }),
+  });
 
 const TABS = [
   { id: 'input', label: 'Registrar', Icon: PlusCircle },
@@ -62,22 +73,50 @@ function SyncButton({ status, pending, onClick, disabled }) {
   );
 }
 
-function Toast({ toast }) {
+// Aviso flutuante. Com `action`, ganha um botão (ex.: "Desfazer") e fica parado enquanto
+// o ponteiro ou o foco estiverem nele.
+function Toast({ toast, onAction, onPause, onResume }) {
+  const actionRef = useRef(null);
+  const focusAction = Boolean(toast?.focusAction);
+  // Exclusão feita pelo teclado: o botão excluído some, então o foco vai para o "Desfazer".
+  useEffect(() => {
+    if (focusAction) actionRef.current?.focus();
+  }, [toast?.id, focusAction]);
+
   if (!toast) return null;
   const Icon = toast.tone === 'warning' ? CircleAlert : CircleCheck;
   return (
     <div
       key={toast.id}
       role="status"
+      onPointerEnter={onPause}
+      onPointerLeave={onResume}
+      onFocus={onPause}
+      onBlur={onResume}
       className={cx(
         'flex max-w-sm items-center gap-2 rounded-2xl border px-4 py-3 text-sm font-semibold shadow-2xl backdrop-blur-xl motion-safe:animate-toast-in',
+        toast.action && 'pointer-events-auto w-full py-1.5 pr-1.5',
         toast.tone === 'warning'
           ? 'border-amber-400/30 bg-zinc-900/95 text-amber-200'
           : 'border-emerald-400/30 bg-zinc-900/95 text-emerald-200',
       )}
     >
       <Icon size={18} className="shrink-0" aria-hidden />
-      {toast.text}
+      <span className="min-w-0 flex-1">
+        {toast.text}
+        {toast.detail && <span className="block text-xs font-medium text-zinc-400">{toast.detail}</span>}
+      </span>
+      {toast.action && (
+        <button
+          ref={actionRef}
+          type="button"
+          onClick={onAction}
+          className="flex h-11 shrink-0 items-center gap-1.5 rounded-xl px-3 font-bold text-zinc-50 transition-colors hover:bg-white/8 active:bg-white/12"
+        >
+          {toast.action.Icon && <toast.action.Icon size={16} strokeWidth={2.4} aria-hidden />}
+          {toast.action.label}
+        </button>
+      )}
     </div>
   );
 }
@@ -102,12 +141,36 @@ export default function App() {
   const [date, setDate] = useState(todayISO);
   const [toast, setToast] = useState(null);
   const toastTimer = useRef(null);
+  const toastSeq = useRef(0);
+  const entriesRef = useRef(entries);
 
-  const showToast = useCallback((text, tone = 'success') => {
+  useEffect(() => {
+    entriesRef.current = entries;
+  }, [entries]);
+
+  const hideToastIn = useCallback((ms) => {
     clearTimeout(toastTimer.current);
-    setToast({ id: Date.now(), text, tone });
-    toastTimer.current = setTimeout(() => setToast(null), 3200);
+    toastTimer.current = setTimeout(() => setToast(null), ms);
   }, []);
+
+  // options: { action: { label, Icon, onClick }, detail, duration, focusAction }. Devolve o id do aviso.
+  const showToast = useCallback(
+    (text, tone = 'success', options = {}) => {
+      const id = ++toastSeq.current;
+      setToast({ id, text, tone, ...options });
+      hideToastIn(options.duration ?? (options.action ? UNDO_TOAST_MS : 3200));
+      return id;
+    },
+    [hideToastIn],
+  );
+
+  const hideToast = useCallback(() => {
+    clearTimeout(toastTimer.current);
+    setToast(null);
+  }, []);
+
+  // Altera o aviso só se ele ainda estiver na tela.
+  const updateToast = useCallback((id, patch) => setToast((t) => (t?.id === id ? { ...t, ...patch } : t)), []);
 
   // Primeira instalação do service worker: o app passa a abrir também sem internet.
   const notifyOfflineReady = useCallback(() => showToast('Pronto para usar offline'), [showToast]);
@@ -153,13 +216,46 @@ export default function App() {
     else showToast('Sem conexão: salvo no aparelho, envio quando a internet voltar', 'warning');
   };
 
-  const deleteEntry = async (entry) => {
-    if (!window.confirm(`Excluir o registro de ${formatFull(entry.date)}?`)) return;
-    const result = await store.remove(entry.id);
-    setEntries(result.entries);
+  // Desfaz uma exclusão: grava de novo o registro exatamente como era (mesmo id e campos).
+  const undoDelete = async (entry, removal) => {
+    hideToast();
+    if (entriesRef.current.some((e) => e.date === entry.date && e.id !== entry.id)) {
+      showToast(`Não deu para desfazer: já há outro registro em ${shortDate(entry.date)}`, 'warning');
+      return;
+    }
+    setEntries((list) => sortByDate([...list.filter((e) => e.id !== entry.id), entry]));
+    // A exclusão termina antes: assim o PUT nunca chega ao Firebase antes do DELETE.
+    await removal;
+    const result = await store.save(entry);
     setStatus(result.status);
-    if (result.synced) showToast('Registro excluído');
-    else showToast('Sem conexão: exclusão será enviada quando a internet voltar', 'warning');
+    if (result.synced) showToast('Registro restaurado');
+    else showToast('Sem conexão: restaurado no aparelho, envio quando a internet voltar', 'warning');
+  };
+
+  // Sem confirmação: o registro some na hora e o aviso oferece "Desfazer" por alguns segundos.
+  // Excluir outro registro troca o aviso; a exclusão anterior continua valendo.
+  const deleteEntry = (entry) => {
+    const viaKeyboard = document.activeElement?.matches?.(':focus-visible') ?? false;
+    setEntries((list) => list.filter((e) => e.id !== entry.id));
+    const removal = store.remove(entry.id);
+    let undone = false;
+    const toastId = showToast(`Registro de ${shortDate(entry.date)} excluído`, 'success', {
+      focusAction: viaKeyboard,
+      action: {
+        label: 'Desfazer',
+        Icon: Undo2,
+        onClick: () => {
+          if (undone) return;
+          undone = true;
+          undoDelete(entry, removal);
+        },
+      },
+    });
+    removal.then((result) => {
+      setStatus(result.status);
+      if (!result.synced)
+        updateToast(toastId, { tone: 'warning', detail: 'Sem conexão: envio quando a internet voltar' });
+    });
   };
 
   const goTo = (tab) => {
@@ -276,7 +372,12 @@ export default function App() {
       {/* Avisos flutuantes. Ficam fora do layout para que o UpdatePrompt seja montado uma única vez. */}
       <div className="pointer-events-none fixed inset-x-0 top-[calc(4.75rem+env(safe-area-inset-top))] z-40 flex flex-col items-center px-4">
         <UpdatePrompt onOfflineReady={notifyOfflineReady} />
-        <Toast toast={toast} />
+        <Toast
+          toast={toast}
+          onAction={() => toast?.action?.onClick()}
+          onPause={() => clearTimeout(toastTimer.current)}
+          onResume={() => toast && hideToastIn(toast.action ? 3000 : 1500)}
+        />
       </div>
     </>
   );

@@ -82,8 +82,8 @@ test('exclui um registro pelo histórico', async ({ page }) => {
     .getByRole('button', { name: /^Excluir registro de/ })
     .first()
     .click();
-  await expect(page.getByRole('status')).toContainText('Registro excluído');
-  expect(Object.keys(await mock.entries())).toHaveLength(count - 1);
+  await expect(page.getByRole('status')).toContainText(/Registro de .+ excluído/);
+  await expect.poll(async () => Object.keys(await mock.entries()).length).toBe(count - 1);
 });
 
 test('relatório mostra metas, gráficos e exporta CSV', async ({ page }) => {
