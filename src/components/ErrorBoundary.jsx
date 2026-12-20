@@ -54,14 +54,14 @@ function ErrorScreen({ error }) {
         >
           <Download size={18} strokeWidth={2.2} aria-hidden /> Exportar dados do aparelho
         </button>
-        <p aria-live="polite" className="min-h-5 text-xs text-zinc-500">
+        <p aria-live="polite" className="min-h-5 text-xs text-zinc-400">
           {exported === 'ok' && 'Backup salvo. Ele pode ser importado em Ajustes.'}
           {exported === 'failed' && 'Não foi possível exportar os dados deste aparelho.'}
         </p>
       </div>
 
       {error?.message && (
-        <details className="mt-4 w-full max-w-xs text-left text-xs text-zinc-500">
+        <details className="mt-4 w-full max-w-xs text-left text-xs text-zinc-400">
           <summary className="cursor-pointer text-center">Detalhes técnicos</summary>
           <p className="mt-2 break-words rounded-xl bg-white/4 px-3 py-2 font-mono">{String(error.message)}</p>
         </details>
