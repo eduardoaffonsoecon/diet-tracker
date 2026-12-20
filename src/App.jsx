@@ -24,6 +24,7 @@ import Skeleton from './components/Skeleton.jsx';
 import UpdatePrompt from './components/UpdatePrompt.jsx';
 import WeekStrip from './components/WeekStrip.jsx';
 import { SettingsContext } from './components/settings-context.js';
+import { useToday } from './components/use-today.js';
 import { Card, EmptyState, PageTitle, Spinner } from './components/ui.jsx';
 import { cx } from './lib/cx.js';
 import { formatDayMonth, formatFull, todayISO } from './lib/dates.js';
@@ -41,9 +42,22 @@ const settingsStore = createSettingsStore({ baseUrl: FIREBASE_DATABASE_URL, user
 
 // Aviso com ação (ex.: "Desfazer"): fica mais tempo, com uma barra que mostra o tempo restante.
 const UNDO_TOAST_MS = 9000;
+// Erro (ex.: gravação recusada pelo servidor): mais tempo para ler que um aviso comum.
+const ERROR_TOAST_MS = 8000;
 const TOAST_MS = 3200;
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+// Gravação recusada pelo servidor (4xx): reenviar daria o mesmo erro, então a alteração sai da
+// fila e a pessoa fica sabendo. Ex.: "Não foi possível salvar o registro de 12/10: …".
+function rejectionMessage(rejected) {
+  if (rejected.length > 1) return `Não foi possível gravar ${rejected.length} alterações: o servidor recusou os dados`;
+  const [{ type, date }] = rejected;
+  const day = date ? ` de ${formatDayMonth(date)}` : '';
+  return type === 'delete'
+    ? `Não foi possível excluir o registro${day}: o servidor recusou a exclusão`
+    : `Não foi possível salvar o registro${day}: o servidor recusou os dados`;
+}
 
 // Registros e ajustes, em paralelo.
 const loadAll = () => Promise.all([store.load(), settingsStore.load()]);
@@ -350,6 +364,18 @@ export default function App() {
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
   const [date, setDate] = useState(todayISO);
+  // O formulário tem alterações não salvas? (informado pelo próprio EntryForm)
+  const unsavedForm = useRef(false);
+  const trackUnsavedForm = useCallback((unsaved) => {
+    unsavedForm.current = unsaved;
+  }, []);
+  // Virada do dia com o app aberto: o formulário que estava em "hoje", sem alterações, passa
+  // para o novo dia. Com alterações não salvas, fica onde está (no dia em que foram feitas).
+  const today = useToday(
+    useCallback((previous, next) => {
+      if (!unsavedForm.current) setDate((current) => (current === previous ? next : current));
+    }, []),
+  );
   const [settings, setSettings] = useState(() => settingsStore.get());
   const [settingsPending, setSettingsPending] = useState(() => settingsStore.pendingCount());
   const [toast, setToast] = useState(null);
@@ -391,7 +417,8 @@ export default function App() {
   const showToast = useCallback(
     (text, tone = 'success', options = {}) => {
       const id = ++toastSeq.current;
-      const duration = options.duration ?? (options.action ? UNDO_TOAST_MS : TOAST_MS);
+      const duration =
+        options.duration ?? (options.action ? UNDO_TOAST_MS : tone === 'error' ? ERROR_TOAST_MS : TOAST_MS);
       setToast({ id, text, tone, ...options, duration });
       hideToastIn(duration);
       return id;
@@ -411,18 +438,33 @@ export default function App() {
   const notifyOfflineReady = useCallback(() => showToast('Pronto para usar offline'), [showToast]);
 
   const applyLoad = useCallback((result) => {
-    setEntries(result.entries);
+    // O estado do store, não o resultado: o load dos ajustes pode terminar depois, e uma
+    // gravação feita nesse meio-tempo já está no store.
+    setEntries(store.entries());
     setStatus(result.status);
     setLoaded(true);
   }, []);
 
+  // Avisa das gravações recusadas pelo servidor. Devolve true se havia alguma.
+  const reportRejected = useCallback(
+    (rejected) => {
+      if (!rejected?.length) return false;
+      showToast(rejectionMessage(rejected), 'error');
+      return true;
+    },
+    [showToast],
+  );
+
   const applyLoadAll = useCallback(
-    ([entriesResult, settingsResult]) => {
-      setSettings(settingsResult.settings);
+    ([entriesResult]) => {
+      // O estado do store, como nos registros: um ajuste salvo depois que o load dos ajustes
+      // terminou (enquanto o dos registros ainda corria) não pode voltar atrás.
+      setSettings(settingsStore.get());
       setSettingsPending(settingsStore.pendingCount());
       applyLoad(entriesResult);
+      reportRejected(entriesResult.rejected);
     },
-    [applyLoad],
+    [applyLoad, reportRejected],
   );
 
   // Envia o que ficou pendente e baixa a versão da nuvem.
@@ -484,29 +526,40 @@ export default function App() {
   }, [celebration, view]);
 
   const entriesByDate = useMemo(() => new Map(entries.map((e) => [e.date, e])), [entries]);
-  const streak = useMemo(() => dietStreak(entries), [entries]);
+  const streak = useMemo(() => dietStreak(entries, today), [entries, today]);
   const existing = entriesByDate.get(date);
 
+  // Devolve false se o servidor recusou a gravação (a tela volta ao que está na nuvem).
   const saveEntry = async (fields) => {
     tap();
     setSaving(true);
     const entry = {
       ...existing,
       ...fields,
-      id: existing?.id ?? `${date}-${Date.now()}`,
+      // Registro novo: a própria data é o id, então duas abas ou dois aparelhos gravam no mesmo
+      // nó em vez de criar dois registros no mesmo dia. Registros antigos mantêm o id que têm.
+      id: existing?.id ?? date,
       date,
       updatedAt: new Date().toISOString(),
     };
     const result = await store.save(entry);
-    setEntries(result.entries);
+    // O estado do store depois do envio, não uma lista de antes dele: uma exclusão feita
+    // enquanto o envio corria não pode ser desfeita aqui.
+    setEntries(store.entries());
     setStatus(result.status);
     setSaving(false);
+    // Recusado: a tela volta a mostrar o que está na nuvem.
+    if (reportRejected(result.rejected)) {
+      sync();
+      return false;
+    }
     if (result.synced) showToast(existing ? 'Registro atualizado' : 'Registro salvo');
     else showToast('Sem conexão: salvo no aparelho, envio quando a internet voltar', 'warning');
+    return true;
   };
 
   // Desfaz uma exclusão: grava de novo o registro exatamente como era (mesmo id e campos).
-  const undoDelete = async (entry, removal) => {
+  const undoDelete = async (entry) => {
     tap();
     hideToast();
     if (entriesRef.current.some((e) => e.date === entry.date && e.id !== entry.id)) {
@@ -514,11 +567,12 @@ export default function App() {
       return;
     }
     setEntries((list) => sortByDate([...list.filter((e) => e.id !== entry.id), entry]));
-    // A exclusão termina antes: assim o PUT nunca chega ao Firebase antes do DELETE.
-    await removal;
+    // Entra na fila na hora (sobrevive a uma recarga); o store só envia o PUT depois que o
+    // DELETE do mesmo registro terminar, então ele nunca chega ao Firebase antes da exclusão.
     const result = await store.save(entry);
     setStatus(result.status);
-    if (result.synced) showToast('Registro restaurado');
+    if (reportRejected(result.rejected)) sync();
+    else if (result.synced) showToast('Registro restaurado');
     else showToast('Sem conexão: restaurado no aparelho, envio quando a internet voltar', 'warning');
   };
 
@@ -538,7 +592,7 @@ export default function App() {
         onClick: () => {
           if (undone) return;
           undone = true;
-          undoDelete(entry, removal);
+          undoDelete(entry);
         },
         // Depois de desfazer, o foco volta para o registro restaurado (ou para o título da tela).
         focusAfter: () =>
@@ -548,36 +602,46 @@ export default function App() {
     });
     removal.then((result) => {
       setStatus(result.status);
-      if (!result.synced)
+      if (reportRejected(result.rejected)) sync();
+      else if (!result.synced)
         updateToast(toastId, { tone: 'warning', detail: 'Sem conexão: envio quando a internet voltar' });
     });
   };
 
-  const changeSettings = useCallback(async (patch) => {
-    tap();
-    const saving = settingsStore.save(patch);
-    setSettings(settingsStore.get());
-    await saving;
-    setSettingsPending(settingsStore.pendingCount());
-  }, []);
+  const changeSettings = useCallback(
+    async (patch) => {
+      tap();
+      const saving = settingsStore.save(patch);
+      setSettings(settingsStore.get());
+      const { rejected } = await saving;
+      setSettingsPending(settingsStore.pendingCount());
+      if (rejected) {
+        showToast('Não foi possível salvar os ajustes: o servidor recusou os dados', 'error');
+        sync(); // volta aos ajustes da nuvem
+      }
+    },
+    [showToast, sync],
+  );
 
   // Importação de backup (modo mesclar): grava registro a registro pelo store, nunca exclui.
+  // Tudo entra na fila antes do primeiro envio, então uma recarga no meio não perde nada.
   const importBackup = async ({ entries: incoming, settings: imported, added, replaced }, onProgress) => {
-    let last = null;
-    let unsynced = 0;
-    for (const [index, entry] of incoming.entries()) {
-      last = await store.save(entry);
-      if (!last.synced) unsynced++;
-      onProgress(index + 1);
-    }
-    if (last) {
-      setEntries(last.entries);
-      setStatus(last.status);
+    const result = await store.saveMany(incoming, onProgress);
+    const { unsynced, rejected } = result;
+    if (incoming.length) {
+      setEntries(store.entries());
+      setStatus(result.status);
     }
     if (imported) await changeSettings(imported);
     else tap();
 
-    if (unsynced) {
+    if (rejected.length) {
+      showToast(
+        `Backup importado em parte: ${plural(rejected.length, 'registro recusado', 'registros recusados')} pelo servidor`,
+        'error',
+      );
+      sync(); // a tela volta a mostrar o que está na nuvem
+    } else if (unsynced) {
       showToast(
         `Backup importado no aparelho: ${plural(unsynced, 'envio pendente', 'envios pendentes')} até a internet voltar`,
         'warning',
@@ -594,11 +658,11 @@ export default function App() {
   };
 
   // Salva e prepara a comemoração: check com "pop" no botão e no anel do dia e, se a
-  // sequência na dieta aumentou, a chama do cabeçalho brilha.
+  // sequência na dieta aumentou, a chama do cabeçalho brilha. Gravação recusada não comemora.
   const submitEntry = async (fields) => {
-    const before = dietStreak(entriesRef.current);
-    const after = dietStreak([...entriesRef.current.filter((e) => e.date !== date), { ...fields, date }]);
-    await saveEntry(fields);
+    const before = dietStreak(entriesRef.current, today);
+    const after = dietStreak([...entriesRef.current.filter((e) => e.date !== date), { ...fields, date }], today);
+    if (!(await saveEntry(fields))) return;
     setCelebration({ id: ++celebrationSeq.current, date, streakUp: after > before });
   };
 
@@ -744,14 +808,16 @@ export default function App() {
             {!offlineFirstRun && view === 'input' && (
               <div className="space-y-3">
                 <Card>
-                  <WeekStrip date={date} onChange={changeDate} entriesByDate={entriesByDate} />
+                  <WeekStrip date={date} today={today} onChange={changeDate} entriesByDate={entriesByDate} />
                 </Card>
                 <EntryForm
                   key={`${date}|${existing?.updatedAt ?? existing?.id ?? 'novo'}`}
                   date={date}
+                  today={today}
                   existing={existing}
                   entriesByDate={entriesByDate}
                   onSave={submitEntry}
+                  onUnsavedChange={trackUnsavedForm}
                   saving={saving}
                   justSaved={celebration?.date === date}
                 />
@@ -760,14 +826,15 @@ export default function App() {
             {!offlineFirstRun && view === 'history' && (
               <HistoryTab
                 entries={entries}
+                today={today}
                 onEdit={editDate}
                 onDelete={deleteEntry}
-                onStart={() => editDate(todayISO())}
+                onStart={() => editDate(today)}
               />
             )}
             {!offlineFirstRun && view === 'report' && (
               <Suspense fallback={<Skeleton label="Carregando relatório…" />}>
-                <ReportView entries={entries} userId={USER_ID} />
+                <ReportView entries={entries} today={today} userId={USER_ID} />
               </Suspense>
             )}
             {view === 'settings' && (
@@ -845,8 +912,14 @@ export default function App() {
       </div>
       {/* Região sempre montada: só o conteúdo muda, para o leitor de tela anunciar cada aviso. */}
       <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
-        {toast && <span key={toast.id}>{toastAnnouncement(toast)}</span>}
+        {toast && toast.tone !== 'error' && <span key={toast.id}>{toastAnnouncement(toast)}</span>}
       </div>
+      {/* Erros (ex.: gravação recusada pelo servidor) são anunciados na hora, como alerta. */}
+      {toast?.tone === 'error' && (
+        <div key={toast.id} role="alert" className="sr-only">
+          {toastAnnouncement(toast)}
+        </div>
+      )}
     </SettingsContext>
   );
 }

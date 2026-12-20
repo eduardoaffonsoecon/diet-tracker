@@ -105,9 +105,8 @@ function WeekdayBars({ pattern }) {
 
 // Destaques do relatório: sequência atual x recorde (todos os registros) e
 // padrões do período escolhido (entries).
-export default function InsightsCard({ entries, allEntries }) {
+export default function InsightsCard({ entries, allEntries, today = todayISO() }) {
   const titleId = useId();
-  const today = todayISO();
   const record = useMemo(() => bestStreak(allEntries), [allEntries]);
   const current = useMemo(() => dietStreak(allEntries, today), [allEntries, today]);
   const insights = useMemo(() => buildInsights(entries, today), [entries, today]);

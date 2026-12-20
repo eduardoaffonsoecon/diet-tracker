@@ -45,8 +45,9 @@ test('a meta de refeições livres muda o relatório e fica salva na nuvem', asy
   await expect(stepper.locator('output')).toHaveText('4');
 
   await expect.poll(async () => (await userNode()).settings?.cheatLimitPerWeek).toBe(4);
-  expect((await userNode()).settings).toMatchObject({ cheatLimitPerWeek: 4, exerciseDaysPerWeek: 0 });
-  expect(new Set(await writes())).toEqual(new Set(['PUT /users/teste/settings.json']));
+  // Só o campo alterado vai para a nuvem.
+  expect((await userNode()).settings).toEqual({ cheatLimitPerWeek: 4, updatedAt: expect.any(String) });
+  expect(new Set(await writes())).toEqual(new Set(['PATCH /users/teste/settings.json']));
 
   // "Voltar" leva de volta ao relatório, já com o novo limite.
   await page.getByRole('button', { name: 'Voltar' }).click();
@@ -59,6 +60,41 @@ test('a meta de refeições livres muda o relatório e fica salva na nuvem', asy
   await page.reload();
   await page.getByRole('button', { name: 'Relatório', exact: true }).click();
   await expect(page.getByText('limite: 4 por semana')).toBeVisible();
+});
+
+test('mudar uma meta não desfaz a outra, alterada em outro aparelho (também offline)', async ({ page }) => {
+  // Outro aparelho grava direto na nuvem, depois que este já carregou os ajustes.
+  const otherDevice = (settings) =>
+    fetch(`${MOCK}/users/teste/settings.json`, { method: 'PUT', body: JSON.stringify(settings) });
+  await openApp(page);
+  await openSettings(page);
+  await otherDevice({ cheatLimitPerWeek: 2, exerciseDaysPerWeek: 5 });
+
+  const cheat = page.getByRole('group', { name: 'Refeições livres por semana' }).locator('output');
+  const moreCheats = page.getByRole('button', { name: 'Aumentar refeições livres por semana' });
+  await moreCheats.click();
+  await expect.poll(async () => (await userNode()).settings?.cheatLimitPerWeek).toBe(3);
+  expect((await userNode()).settings.exerciseDaysPerWeek).toBe(5);
+
+  // Sem conexão, a alteração fica pendente; o outro aparelho muda a meta de exercício de novo.
+  await mock.offline(true);
+  await moreCheats.click();
+  await expect(cheat).toHaveText('4');
+  await expect(page.getByRole('button', { name: 'Envio pendente. Sincronizar agora' })).toBeVisible();
+  await mock.offline(false);
+  await otherDevice({ cheatLimitPerWeek: 3, exerciseDaysPerWeek: 6 });
+  const before = (await mock.log()).length;
+
+  await page.getByRole('button', { name: 'Envio pendente. Sincronizar agora' }).click();
+  await expect(page.getByRole('button', { name: /^Sincronizado/ })).toBeVisible();
+  expect((await userNode()).settings).toMatchObject({ cheatLimitPerWeek: 4, exerciseDaysPerWeek: 6 });
+  expect((await mock.log()).slice(before).filter((line) => line.includes('settings'))).toEqual([
+    'PATCH /users/teste/settings.json',
+    'GET /users/teste/settings.json',
+  ]);
+  // A tela também passa a mostrar a meta que veio do outro aparelho.
+  await expect(cheat).toHaveText('4');
+  await expect(page.getByRole('group', { name: 'Dias de exercício por semana' }).locator('output')).toHaveText('6');
 });
 
 test('a meta de dias de exercício aparece na faixa da semana', async ({ page }) => {
@@ -172,7 +208,7 @@ test('importa um backup: novos e alterados entram, nada é excluído', async ({ 
   expect((await writes()).sort()).toEqual(
     [
       ...[oldest.id, ...created.map((e) => e.id)].map((id) => `PUT /users/teste/entries/${id}.json`),
-      'PUT /users/teste/settings.json',
+      'PATCH /users/teste/settings.json',
     ].sort(),
   );
   expect((await userNode()).settings.cheatLimitPerWeek).toBe(3);
@@ -307,7 +343,7 @@ test('sem conexão, excluir e desfazer deixa a nuvem como estava', async ({ page
   await expect(toast(page, 'excluído')).toContainText('Sem conexão');
   await page.getByRole('button', { name: 'Desfazer' }).click();
   await expect(toast(page, 'restaurado no aparelho')).toBeVisible();
-  await expect(page.getByRole('button', { name: /Envio pendente/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Envio pendente. Sincronizar agora' })).toBeVisible();
 
   await mock.offline(false);
   await page.getByRole('button', { name: /Sincronizar agora/ }).click();

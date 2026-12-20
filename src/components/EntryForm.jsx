@@ -1,31 +1,41 @@
 import { Check, CircleAlert, X } from 'lucide-react';
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { cx } from '../lib/cx.js';
 import { EXERCISE_DURATIONS, EXERCISE_TYPES, SLEEP_OK, SLEEP_OPTIONS, STUDY_OPTIONS } from '../lib/constants.js';
-import { formatDayMonthLong, formatWeekdayName, relativeDayLabel } from '../lib/dates.js';
+import { formatDayMonthLong, formatWeekdayName, relativeDayLabel, todayISO } from '../lib/dates.js';
+import { hasExercise } from '../lib/entries.js';
 import { NOTE_MAX_LENGTH, lastWeightBefore, parseWeightInput, weightError, weightToInput } from '../lib/weight.js';
 import BodyNotesCard from './BodyNotesCard.jsx';
 import DayRing from './DayRing.jsx';
 import { EXERCISE_ICONS, HABITS, SLEEP_TONES } from './theme.js';
 import { Card, ChoiceGroup, HabitCard, IconBadge, Spinner, Switch } from './ui.jsx';
 
+// Campos de texto do formulário: o registro já chega normalizado (lib/entries.js), mas um valor
+// que não é texto nunca pode chegar ao .trim() abaixo.
+const text = (value) => (typeof value === 'string' ? value : '');
+
+// Registro com minutos de exercício mas sem tipo (vale como exercício: lib/entries.js). No
+// formulário ele aparece com o tipo "Outro", e salvar mantém os minutos.
+const GENERIC_EXERCISE = '(outro)';
+const exerciseLabel = (type) => (type === GENERIC_EXERCISE ? 'Exercício' : type);
+
 const fieldsFrom = (entry) => ({
   diet: entry?.diet ?? true,
-  exercise: entry?.exercise ?? '',
-  exerciseMinutes: entry?.exercise ? (entry.exerciseMinutes ?? 0) : 0,
-  sleepCategory: entry?.sleepCategory ?? '',
+  exercise: hasExercise(entry) ? (text(entry.exercise).trim() ? entry.exercise : GENERIC_EXERCISE) : '',
+  exerciseMinutes: hasExercise(entry) ? entry.exerciseMinutes : 0,
+  sleepCategory: text(entry?.sleepCategory),
   studied: entry?.studied ?? false,
-  studyHours: entry?.studyHours ?? '',
+  studyHours: text(entry?.studyHours),
   cheatMeal: entry?.cheatMeal ?? false,
-  cheatMealDesc: entry?.cheatMealDesc ?? '',
+  cheatMealDesc: text(entry?.cheatMealDesc),
   weight: weightToInput(entry?.weight),
-  note: entry?.note ?? '',
+  note: text(entry?.note),
 });
 
 // Converte o estado do formulário no formato gravado no Firebase.
 const toEntryFields = (f) => ({
   diet: f.diet,
-  exercise: f.exercise && f.exerciseMinutes > 0 ? f.exercise : null,
+  exercise: f.exercise && f.exercise !== GENERIC_EXERCISE && f.exerciseMinutes > 0 ? f.exercise : null,
   exerciseMinutes: f.exercise ? f.exerciseMinutes : 0,
   sleepCategory: f.sleepCategory,
   sleepOk: SLEEP_OK.includes(f.sleepCategory),
@@ -39,6 +49,24 @@ const toEntryFields = (f) => ({
 });
 
 const sameFields = (a, b) => JSON.stringify(toEntryFields(a)) === JSON.stringify(toEntryFields(b));
+
+// Opções do formulário mais o tipo ou a duração gravados que não estão entre elas (registro sem
+// tipo, ou de outra versão do app), para que apareçam marcados e não se percam ao salvar.
+function exerciseTypeOptions(savedType) {
+  const options = EXERCISE_TYPES.map((t) => ({ ...t, Icon: EXERCISE_ICONS[t.value] }));
+  if (savedType && !options.some((o) => o.value === savedType)) {
+    const label = savedType === GENERIC_EXERCISE ? 'Outro' : savedType;
+    options.push({ value: savedType, label, Icon: HABITS.exercise.Icon });
+  }
+  return options;
+}
+
+function durationOptions(savedMinutes) {
+  if (!savedMinutes || EXERCISE_DURATIONS.some((d) => d.value === savedMinutes)) return EXERCISE_DURATIONS;
+  return [...EXERCISE_DURATIONS, { value: savedMinutes, label: `${savedMinutes} min` }].sort(
+    (a, b) => a.value - b.value,
+  );
+}
 
 function validate(f) {
   if (f.exercise && !f.exerciseMinutes) return 'Escolha a duração do exercício.';
@@ -63,15 +91,33 @@ const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion:
 
 // A faixa da semana fica fora do formulário (App.jsx): o formulário é montado de novo a cada dia,
 // e a faixa, não, para o foco do teclado continuar nela ao trocar de data.
-export default function EntryForm({ date, existing, entriesByDate, onSave, saving, justSaved = false }) {
+export default function EntryForm({
+  date,
+  today = todayISO(),
+  existing,
+  entriesByDate,
+  onSave,
+  onUnsavedChange,
+  saving,
+  justSaved = false,
+}) {
   const [fields, setFields] = useState(() => fieldsFrom(existing));
   const set = (patch) => setFields((f) => ({ ...f, ...patch }));
   const id = useId();
   const formRef = useRef(null);
 
   const error = validate(fields);
-  const dirty = !existing || !sameFields(fields, fieldsFrom(existing));
-  const dayLabel = relativeDayLabel(date);
+  // Algo diferente do que está gravado (ou do formulário em branco, num dia sem registro)?
+  const saved = fieldsFrom(existing);
+  const unsaved = !sameFields(fields, saved);
+  const dirty = !existing || unsaved;
+  const dayLabel = relativeDayLabel(date, today);
+
+  // O App precisa saber disso na virada do dia (não troca a data de um formulário em edição).
+  useEffect(() => {
+    onUnsavedChange?.(unsaved);
+  }, [unsaved, onUnsavedChange]);
+  useEffect(() => () => onUnsavedChange?.(false), [onUnsavedChange]);
   const sleepOption = SLEEP_OPTIONS.find((o) => o.value === fields.sleepCategory);
   const studyOption = STUDY_OPTIONS.find((o) => o.value === fields.studyHours);
   const lastWeight = lastWeightBefore(entriesByDate.values(), date);
@@ -151,7 +197,7 @@ export default function EntryForm({ date, existing, entriesByDate, onSave, savin
         title="Atividade física"
         summary={
           fields.exercise
-            ? `${fields.exercise}${fields.exerciseMinutes ? ` · ${fields.exerciseMinutes} min` : ''}`
+            ? `${exerciseLabel(fields.exercise)}${fields.exerciseMinutes ? ` · ${fields.exerciseMinutes} min` : ''}`
             : 'Nenhuma atividade'
         }
         summaryClass={fields.exercise ? HABITS.exercise.text : undefined}
@@ -162,7 +208,7 @@ export default function EntryForm({ date, existing, entriesByDate, onSave, savin
           value={fields.exercise}
           activeClass={HABITS.exercise.solid}
           onChange={(exercise) => set({ exercise, exerciseMinutes: exercise ? fields.exerciseMinutes : 0 })}
-          options={EXERCISE_TYPES.map((t) => ({ ...t, Icon: EXERCISE_ICONS[t.value] }))}
+          options={exerciseTypeOptions(saved.exercise)}
         />
         {fields.exercise && (
           <div className={cx('motion-safe:animate-fade-up', durationMissing && invalidGroup)}>
@@ -178,7 +224,7 @@ export default function EntryForm({ date, existing, entriesByDate, onSave, savin
               emptyValue={0}
               activeClass={HABITS.exercise.solid}
               onChange={(exerciseMinutes) => set({ exerciseMinutes })}
-              options={EXERCISE_DURATIONS}
+              options={durationOptions(saved.exerciseMinutes)}
               invalid={durationMissing}
               describedBy={durationMissing ? `${id}-duration` : undefined}
             />

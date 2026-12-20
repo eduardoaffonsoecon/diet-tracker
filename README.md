@@ -73,7 +73,7 @@ Tela própria, aberta pela engrenagem do cabeçalho (com botão de voltar).
 
 - **Metas:** refeições livres por semana (0 a 7, padrão 2), usada no relatório, e dias de exercício por semana (0 a 7, padrão sem meta). Com uma meta de exercício, a faixa da semana mostra o progresso da semana. As metas ficam no Firebase, valem em todos os aparelhos e também funcionam offline.
 - **Preferências:** vibração ao tocar (ligada por padrão), ao salvar, excluir e alternar opções. Vale só para o aparelho e só funciona em navegadores com suporte (Android).
-- **Dados:** exportar backup em JSON (registros e metas), importar backup e exportar CSV de todo o histórico. A importação valida o arquivo, mostra uma prévia (novos, que vão substituir e iguais), pede confirmação e grava registro a registro, **sem nunca excluir** o que não está no arquivo. Como há um registro por dia, um registro do backup substitui o do mesmo dia.
+- **Dados:** exportar backup em JSON (registros e metas), importar backup e exportar CSV de todo o histórico. A importação valida o arquivo (tipos, faixas, peso de 30 a 300 kg, anotação de até 280 caracteres e nomes de campo aceitos pelo Firebase), mostra uma prévia (novos, que vão substituir e iguais), pede confirmação e grava registro a registro, **sem nunca excluir** o que não está no arquivo. Como há um registro por dia, a correspondência é pela data: um registro do backup substitui o do mesmo dia (que mantém o seu `id`) e nunca move um registro para outro dia. Se o arquivo tiver dois registros no mesmo dia, entra só o mais recente, e a prévia avisa.
 - **Sobre:** estado da sincronização, alterações pendentes, ID de usuário e versão do app.
 
 ### Outros detalhes
@@ -82,6 +82,8 @@ Tela própria, aberta pela engrenagem do cabeçalho (com botão de voltar).
 - Quando sai uma versão nova, aparece o aviso **"Nova versão disponível"**; ela só entra ao tocar em **Atualizar**.
 - O indicador no canto superior direito mostra se está tudo sincronizado, se há envio pendente ou se o app está offline. Tocar nele sincroniza na hora.
 - O cabeçalho mostra a sequência atual de dias na dieta.
+- Com o app aberto na virada do dia, "hoje" acompanha a data: o formulário que estava no dia anterior, sem alterações, passa para o novo dia.
+- Um erro inesperado mostra uma tela de erro com **Recarregar** e a opção de exportar os dados do aparelho em JSON, em vez de uma tela em branco.
 
 ## Tecnologias
 
@@ -133,10 +135,14 @@ diet-tracker/
     │   ├── Stepper.jsx        # Seletor numérico −/+
     │   ├── WeekGoals.jsx      # Progresso da meta de exercício na faixa da semana
     │   ├── settings-context.js # Ajustes disponíveis para os componentes (useSettings)
+    │   ├── use-today.js       # Data de hoje que acompanha a virada do dia (useToday)
+    │   ├── ErrorBoundary.jsx  # Tela de erro com "Recarregar" e exportação dos dados do aparelho
     │   ├── ui.jsx             # Componentes visuais reutilizáveis (cartões, botões, anéis…)
     │   └── theme.js           # Cores e ícones de cada hábito
     └── lib/                   # Lógica sem interface, coberta por testes (*.test.js)
         ├── storage.js         # Firebase + cópia local + fila de envios pendentes
+        ├── entries.js         # Normalização, um registro por dia e regra de exercício
+        ├── http.js            # Requisições com tempo limite e erros que valem reenvio
         ├── settings.js        # Ajustes: padrões, validação, Firebase + cópia local + reenvio
         ├── backup.js          # Backup em JSON: exportação, validação e plano de mesclagem
         ├── haptics.js         # Vibração ao tocar (preferência do aparelho)
@@ -192,9 +198,13 @@ As variáveis de ambiente facilitam trocar de banco, mas não escondem os valore
 
 - Ao abrir o app, ele envia o que estiver pendente e baixa os registros da nuvem.
 - Cada registro é gravado ou excluído **individualmente** (`PUT`/`DELETE` em `/entries/{id}.json`). Assim, um aparelho com dados antigos não apaga registros criados em outro.
-- Se a gravação falhar por falta de conexão, a alteração vai para uma **fila no `localStorage`** e o indicador mostra "Pendente". A fila é reenviada quando a internet volta, quando o app é reaberto ou quando você toca no indicador.
+- Toda alteração entra numa **fila no `localStorage`** (`diet-pending`) **antes** do envio e só sai dela quando o servidor confirma; recarregar ou fechar o app no meio do envio não perde nada. Cada requisição tem tempo limite de 10 s.
+- Falha de rede, tempo esgotado e erro do servidor (5xx, 408, 429) mantêm a alteração na fila, e o indicador mostra "Pendente". A fila é reenviada quando a internet volta, quando o app é reaberto ou quando você toca no indicador; sem conexão, o reenvio para no primeiro erro.
+- Uma gravação **recusada** pelo servidor (outros 4xx) sai da fila, porque repetir daria o mesmo erro: o app avisa (ex.: "Não foi possível salvar o registro de 12/10: o servidor recusou os dados") e volta a mostrar o que está na nuvem. Ela não impede o envio das alterações seguintes.
+- Um registro novo usa a **própria data como `id`**, então duas abas ou dois aparelhos gravam no mesmo nó. Se a nuvem tiver mais de um registro no mesmo dia (de versões antigas), o app mostra só o mais recente (`updatedAt`; sem `updatedAt` perde; no empate, vence o maior `id`). Abrir o app não exclui nada; ao salvar o dia, as outras cópias daquela data são excluídas.
+- Os dados lidos (nuvem, cópia local e fila) são normalizados: um campo com tipo errado é ignorado na tela, sem mudar o que está na nuvem até o registro ser salvo de novo.
 - Sem conexão, o app mostra a última cópia salva no aparelho.
-- Os ajustes seguem a mesma ideia: cópia no `localStorage` (`diet-settings`) e, sem conexão, a alteração fica pendente e é reenviada na próxima sincronização.
+- Os ajustes seguem a mesma ideia: cópia no `localStorage` (`diet-settings`) e envio por `PATCH` só dos campos alterados, para não desfazer uma meta alterada em outro aparelho. Os campos ainda não confirmados ficam pendentes (`diet-settings-pending`, também offline) e são reenviados na próxima sincronização.
 - O próprio app (HTML, JS, CSS, fonte) fica no cache do _service worker_, então ele também abre sem internet. As requisições ao Firebase nunca passam por esse cache.
 
 ## Modelo de dados
@@ -203,7 +213,7 @@ Exemplo de registro:
 
 ```json
 {
-  "id": "2026-01-10-1736557200000",
+  "id": "2026-01-10",
   "date": "2026-01-10",
   "diet": true,
   "exercise": "Musculação",
@@ -220,11 +230,11 @@ Exemplo de registro:
 
 | Campo             | Tipo           | Descrição                                                                             |
 | ----------------- | -------------- | ------------------------------------------------------------------------------------- |
-| `id`              | string         | `{data}-{timestamp}`; é também a chave no Firebase. Editar um dia mantém o mesmo `id` |
+| `id`              | string         | A data nos registros novos (nos antigos, `{data}-{timestamp}`); é a chave no Firebase |
 | `date`            | string         | Data local no formato `AAAA-MM-DD`                                                    |
 | `diet`            | boolean        | Seguiu a dieta                                                                        |
 | `exercise`        | string \| null | `Caminhada`, `Musculação` ou `null`                                                   |
-| `exerciseMinutes` | number         | `0`, `30`, `45` ou `60`                                                               |
+| `exerciseMinutes` | number         | `0`, `30`, `45` ou `60`; minutos > 0 contam como exercício, mesmo sem tipo            |
 | `sleepCategory`   | string         | `<6h`, `6-8h`, `>8h` ou vazio                                                         |
 | `sleepOk`         | boolean        | `true` se o sono foi `6-8h` ou `>8h`                                                  |
 | `cheatMeal`       | boolean        | Teve refeição livre                                                                   |
@@ -238,11 +248,11 @@ Exemplo de registro:
 ## Regras de cálculo dos relatórios
 
 - **Período:** "últimos N dias" inclui hoje; 7 dias são hoje e os 6 anteriores.
-- **Dia com exercício:** `exerciseMinutes > 0`. A média de exercício considera só esses dias.
+- **Dia com exercício:** `exerciseMinutes > 0`, mesmo sem tipo (aparece como "Exercício"; no formulário, como "Outro"). A média de exercício considera só esses dias. A regra é a mesma em todas as telas (`hasExercise`, em `lib/entries.js`).
 - **Sono adequado:** faixa `6-8h` ou `>8h`.
 - **Média de estudo:** faixas convertidas em horas aproximadas (`<2h` → 1, `2-4h` → 3, `>4h` → 5), considerando só os dias com estudo.
 - **Peso:** a variação é a última pesagem do período menos a primeira. A média móvel de cada dia considera as pesagens dos 7 dias corridos que terminam nele (inclusive as de antes do período); dias sem pesagem não entram na conta.
-- **Semanas:** começam no domingo. Uma semana fica dentro do limite quando tem **no máximo o limite definido em Ajustes** (2 por padrão) de refeições livres. Só entram na conta as semanas com algum registro.
+- **Semanas:** começam no domingo. Uma semana fica dentro do limite quando tem **no máximo o limite definido em Ajustes** (2 por padrão) de refeições livres. Entram as semanas com algum registro no período, mas cada uma é contada **inteira** (domingo a sábado), inclusive os dias de antes do início do período.
 - **Sequência na dieta:** dias seguidos com dieta cumprida até hoje. Se hoje ainda não foi registrado, conta a partir de ontem; um dia sem registro interrompe a sequência.
 - **Recorde:** a maior sequência de dias seguidos com dieta cumprida em todo o histórico (um dia sem registro também interrompe). Em caso de empate, vale a mais recente.
 - **Padrões automáticos (Destaques):** usam só o período escolhido. Comparam o percentual de dieta cumprida nos dias com e sem exercício, com e sem estudo e depois de noites com e sem sono adequado (o sono registrado num dia é o da noite anterior; dias sem sono informado ficam de fora); o melhor e o pior dia da semana; e as últimas 2 semanas contra as 2 anteriores. Um padrão só aparece com pelo menos 5 dias em cada grupo (4 ocorrências de cada dia da semana) e diferença de pelo menos 10 pontos percentuais. Os mais fortes vêm primeiro, no máximo 4.
@@ -254,6 +264,8 @@ O botão **Baixar CSV**, no fim do relatório, baixa os registros do período se
 `Data, Dieta, Exercício, Minutos, Sono, Estudou, Horas Estudo, Cheat Meal, Descrição, Peso (kg), Anotação`
 
 O peso sai com vírgula decimal (`82,4`). Todos os campos vão entre aspas, então vírgulas e quebras de linha das anotações não quebram as colunas.
+
+Texto livre (descrição, anotação e os demais campos de texto) que começa com `=`, `+`, `-`, `@`, tab ou quebra de linha ganha um apóstrofo no início (`'=...`), para que o Excel e o Google Planilhas não o executem como fórmula. Números (peso, minutos) não mudam.
 
 O arquivo é gerado em UTF-8 com BOM, para que os acentos apareçam corretamente no Excel.
 

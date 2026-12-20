@@ -1,6 +1,7 @@
 // Lógica do calendário mensal do histórico: grade do mês, navegação e textos acessíveis.
 // Meses são strings AAAA-MM; dias, AAAA-MM-DD (datas locais, como em dates.js).
 import { addDays, formatDayMonthLong, parseISODate, todayISO } from './dates.js';
+import { hasExercise } from './entries.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 
@@ -95,7 +96,7 @@ export function dayLabel(day, entry, today = todayISO()) {
   if (status === 'future') return `${name}: dia futuro`;
   if (status === 'empty') return `${name}: sem registro`;
   const parts = [entry.diet ? 'dieta cumprida' : 'dieta não cumprida'];
-  if (entry.exerciseMinutes > 0) parts.push(`exercício ${entry.exerciseMinutes} min`);
+  if (hasExercise(entry)) parts.push(`exercício ${entry.exerciseMinutes} min`);
   if (entry.sleepCategory) parts.push(`sono ${spokenRange(entry.sleepCategory)}`);
   if (entry.studied) parts.push(entry.studyHours ? `estudo ${spokenRange(entry.studyHours)}` : 'estudou');
   if (entry.cheatMeal) parts.push(entry.cheatMealDesc ? `refeição livre: ${entry.cheatMealDesc}` : 'refeição livre');

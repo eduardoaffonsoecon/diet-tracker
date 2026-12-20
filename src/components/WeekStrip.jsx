@@ -50,8 +50,7 @@ function DayMark({ entry, selected }) {
 
 // Faixa com 7 dias para escolher a data do registro, com setas para voltar e avançar 7 dias
 // e um botão que abre o seletor de data do sistema.
-export default function WeekStrip({ date, onChange, entriesByDate }) {
-  const today = todayISO();
+export default function WeekStrip({ date, today = todayISO(), onChange, entriesByDate }) {
   const end = stripEnd(date, today);
   const days = Array.from({ length: 7 }, (_, i) => addDays(end, i - 6));
   const canGoForward = end < today;

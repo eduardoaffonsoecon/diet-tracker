@@ -5,6 +5,12 @@
 // Rotas de controle:
 //   POST /__reset          volta aos dados de exemplo
 //   POST /__offline?v=1|0  simula queda de conexão (derruba as requisições)
+//   POST /__hold?v=1|0     segura as gravações (PUT/PATCH/DELETE) sem responder nem gravar, como
+//                          uma requisição em andamento; com v=0, processa as que ainda estão
+//                          abertas (as que o navegador cancelou, ao recarregar, são descartadas)
+//   POST /__reject?status=400&match=texto
+//                          recusa com esse status as gravações cujo caminho contém o texto
+//                          (sem status, volta a aceitar tudo)
 //   GET  /__db             estado atual do banco
 //   GET  /__log            requisições recebidas
 import http from 'node:http';
@@ -83,7 +89,14 @@ function addWeightsAndNotes(entries, today) {
 
 let db = seed();
 let offline = false;
+let hold = false;
+let held = [];
+let reject = null; // { status, match }
 let log = [];
+
+const releaseHeld = () => {
+  for (const { res, run } of held.splice(0)) if (!res.destroyed && !res.socket?.destroyed) run();
+};
 
 const json = (res, data) => {
   res.setHeader('Content-Type', 'application/json');
@@ -101,8 +114,21 @@ http
     if (url.pathname === '/__reset') {
       db = seed();
       offline = false;
+      hold = false;
+      reject = null;
+      for (const { res } of held.splice(0)) res.socket?.destroy();
       log = [];
       return json(res, { ok: true });
+    }
+    if (url.pathname === '/__hold') {
+      hold = url.searchParams.get('v') === '1';
+      if (!hold) releaseHeld();
+      return json(res, { hold });
+    }
+    if (url.pathname === '/__reject') {
+      const status = Number(url.searchParams.get('status'));
+      reject = status ? { status, match: url.searchParams.get('match') ?? '' } : null;
+      return json(res, { reject });
     }
     if (url.pathname === '/__offline') {
       offline = url.searchParams.get('v') === '1';
@@ -126,24 +152,36 @@ http
     let body = '';
     req.on('data', (chunk) => (body += chunk));
     req.on('end', () => {
-      let node = db;
-      for (const part of parts.slice(0, -1)) node = node[part] ??= {};
-      const key = parts[parts.length - 1];
-      if (req.method === 'GET') return json(res, key === undefined ? db : (node[key] ?? null));
-      if (req.method === 'PUT') {
-        node[key] = JSON.parse(body);
-        return json(res, node[key]);
+      if (reject && req.method !== 'GET' && url.pathname.includes(reject.match)) {
+        res.statusCode = reject.status;
+        return json(res, { error: 'Permission denied' }); // como as regras do Firebase recusam
       }
-      if (req.method === 'PATCH') {
-        node[key] = { ...(node[key] ?? {}), ...JSON.parse(body) };
-        return json(res, node[key]);
+      if (hold && req.method !== 'GET') {
+        held.push({ res, run: () => handle(req, res, parts, body) });
+        return;
       }
-      if (req.method === 'DELETE') {
-        delete node[key];
-        return json(res, null);
-      }
-      res.statusCode = 405;
-      res.end();
+      handle(req, res, parts, body);
     });
   })
   .listen(port, () => console.log(`mock firebase em http://localhost:${port}`));
+
+function handle(req, res, parts, body) {
+  let node = db;
+  for (const part of parts.slice(0, -1)) node = node[part] ??= {};
+  const key = parts[parts.length - 1];
+  if (req.method === 'GET') return json(res, key === undefined ? db : (node[key] ?? null));
+  if (req.method === 'PUT') {
+    node[key] = JSON.parse(body);
+    return json(res, node[key]);
+  }
+  if (req.method === 'PATCH') {
+    node[key] = { ...(node[key] ?? {}), ...JSON.parse(body) };
+    return json(res, node[key]);
+  }
+  if (req.method === 'DELETE') {
+    delete node[key];
+    return json(res, null);
+  }
+  res.statusCode = 405;
+  res.end();
+}

@@ -2,7 +2,8 @@ import { Check, NotebookPen, Trash2, X } from 'lucide-react';
 import { spokenRange } from '../lib/calendar.js';
 import { SLEEP_OPTIONS, STUDY_OPTIONS } from '../lib/constants.js';
 import { cx } from '../lib/cx.js';
-import { formatMonth, parseISODate, relativeDayLabel } from '../lib/dates.js';
+import { formatMonth, parseISODate, relativeDayLabel, todayISO } from '../lib/dates.js';
+import { exerciseName, hasExercise } from '../lib/entries.js';
 import { formatWeight, hasWeight } from '../lib/weight.js';
 import EntryNote from './EntryNote.jsx';
 import { BODY, EXERCISE_ICONS, HABITS, MISSED, SLEEP_TONES } from './theme.js';
@@ -39,13 +40,13 @@ function Chip({ className, Icon, spoken, children }) {
 // Etiquetas do registro, na ordem da tela, com o texto falado de cada uma.
 function chipsOf(entry) {
   const chips = [];
-  if (entry.exerciseMinutes > 0) {
+  if (hasExercise(entry)) {
     chips.push({
       key: 'exercise',
       className: HABITS.exercise.badge,
       Icon: EXERCISE_ICONS[entry.exercise] ?? HABITS.exercise.Icon,
       text: `${entry.exerciseMinutes} min`,
-      spoken: `${entry.exercise ?? 'Exercício'} ${entry.exerciseMinutes} min`,
+      spoken: `${exerciseName(entry)} ${entry.exerciseMinutes} min`,
     });
   }
   if (entry.sleepCategory) {
@@ -87,9 +88,9 @@ function chipsOf(entry) {
   return chips;
 }
 
-function EntryRow({ entry, onEdit, onDelete }) {
+function EntryRow({ entry, today, onEdit, onDelete }) {
   const date = parseISODate(entry.date);
-  const relative = relativeDayLabel(entry.date);
+  const relative = relativeDayLabel(entry.date, today);
   const month = date.toLocaleDateString('pt-BR', { month: 'long' });
   const chips = chipsOf(entry);
 
@@ -155,7 +156,7 @@ function EntryRow({ entry, onEdit, onDelete }) {
 }
 
 // Lista de registros da aba Histórico (o título e o seletor Lista | Calendário ficam em HistoryTab).
-export default function HistoryView({ entries, onEdit, onDelete, onStart }) {
+export default function HistoryView({ entries, today = todayISO(), onEdit, onDelete, onStart }) {
   if (entries.length === 0) {
     return (
       <EmptyState
@@ -194,7 +195,7 @@ export default function HistoryView({ entries, onEdit, onDelete, onStart }) {
           <h3 className="mb-2 px-1 text-[11px] font-bold uppercase tracking-widest text-zinc-400">{month.label}</h3>
           <ul className="space-y-2">
             {month.entries.map((entry) => (
-              <EntryRow key={entry.id} entry={entry} onEdit={onEdit} onDelete={onDelete} />
+              <EntryRow key={entry.id} entry={entry} today={today} onEdit={onEdit} onDelete={onDelete} />
             ))}
           </ul>
         </section>

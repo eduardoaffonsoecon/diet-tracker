@@ -2,6 +2,7 @@
 // relações simples entre os hábitos e a dieta, descritas em frases curtas.
 // Tudo aqui é puro: quem precisa de "hoje" recebe a data por parâmetro.
 import { addDays, parseISODate, todayISO } from './dates.js';
+import { hasExercise } from './entries.js';
 
 // Só vira destaque uma comparação com amostra razoável e diferença que importa.
 export const MIN_GROUP_DAYS = 5;
@@ -77,8 +78,8 @@ function compareGroups(entries, inGroup, inOther) {
 const RELATIONS = [
   {
     id: 'exercise',
-    inGroup: (e) => e.exerciseMinutes > 0,
-    inOther: (e) => !(e.exerciseMinutes > 0),
+    inGroup: hasExercise,
+    inOther: (e) => !hasExercise(e),
     better: ({ a, b }) => `Nos dias com exercício você cumpre a dieta ${a}% das vezes, contra ${b}% sem.`,
     worse: ({ a, b }) =>
       `Nos dias de treino a dieta fica em ${a}%, contra ${b}% nos outros. Planejar a refeição pós-treino pode ajudar.`,

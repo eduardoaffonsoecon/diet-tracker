@@ -22,7 +22,7 @@ function readMode() {
 // Aba Histórico: alterna entre a lista de registros (HistoryView) e o calendário do mês.
 // O título e o seletor ficam sempre no mesmo lugar da árvore: trocar de visualização
 // não remonta o seletor, e o foco continua no botão tocado. As demais props seguem para a lista.
-export default function HistoryTab({ entries, onEdit, ...listProps }) {
+export default function HistoryTab({ entries, today, onEdit, ...listProps }) {
   const [mode, setMode] = useState(readMode);
   // Só anima a troca de visualização; ao abrir a aba, a página inteira já entra animada.
   const [switched, setSwitched] = useState(false);
@@ -53,9 +53,9 @@ export default function HistoryTab({ entries, onEdit, ...listProps }) {
       )}
       <div key={showCalendar ? 'calendar' : 'list'} className={switched ? 'motion-safe:animate-fade-up' : undefined}>
         {showCalendar ? (
-          <CalendarHeatmap entries={entries} onEdit={onEdit} />
+          <CalendarHeatmap entries={entries} today={today} onEdit={onEdit} />
         ) : (
-          <HistoryView {...listProps} entries={entries} onEdit={onEdit} />
+          <HistoryView {...listProps} entries={entries} today={today} onEdit={onEdit} />
         )}
       </div>
     </div>

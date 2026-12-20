@@ -55,6 +55,7 @@ test('parseBackup aceita registros no formato do Firebase e backup sem ajustes',
   const result = parseBackup(file({ entries: { abc: { date: '2026-01-05', diet: false } } }));
   assert.equal(result.ok, true);
   assert.deepEqual(result.backup.entries, [{ id: 'abc', date: '2026-01-05', diet: false }]);
+  assert.equal(result.backup.duplicates, 0);
   assert.equal(result.backup.settings, null);
   assert.equal(result.backup.exportedAt, null);
 });
@@ -88,14 +89,80 @@ test('parseBackup aponta o registro inválido', () => {
     errorOf(file({ entries: [{ ...ok, exerciseMinutes: -5 }] })),
     'Registro 1 inválido: campo "exerciseMinutes" fora da faixa.',
   );
+  // Anotação e peso: um tipo errado derrubaria a tela em todos os aparelhos.
+  for (const note of [42, true, [], {}, 'x'.repeat(281)]) {
+    assert.equal(
+      errorOf(file({ entries: [{ ...ok, note }] })),
+      'Registro 1 inválido: campo "note" deve ser um texto de até 280 caracteres.',
+      JSON.stringify(note).slice(0, 20),
+    );
+  }
+  for (const weight of ['82,4', 29.9, 300.5, {}]) {
+    assert.equal(
+      errorOf(file({ entries: [{ ...ok, weight }] })),
+      'Registro 1 inválido: campo "weight" deve ser um número de 30 a 300.',
+      String(weight),
+    );
+  }
+  // 1e400 vira Infinity no JSON.parse.
+  assert.match(
+    errorOf('{"app":"diet-tracker","version":1,"entries":[{"id":"a","date":"2026-01-01","weight":1e400}]}'),
+    /campo "weight"/,
+  );
+  assert.equal(parseBackup(file({ entries: [{ ...ok, note: 'x'.repeat(280), weight: 82.4 }] })).ok, true);
   assert.equal(
     errorOf(file({ entries: [ok, { ...ok, date: '2026-01-02' }] })),
     `Registro 2 inválido: id repetido (${ok.id}).`,
   );
+});
+
+test('parseBackup aceita mais de um registro no mesmo dia e fica com o mais recente', () => {
+  const older = entry('2026-01-01', { diet: false });
+  const newer = entry('2026-01-01', { id: '2026-01-01', updatedAt: '2026-01-02T09:00:00.000Z' });
+  const other = entry('2026-01-02');
+  const result = parseBackup(file({ entries: [newer, other, older] }));
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.backup.entries, [newer, other]);
+  assert.equal(result.backup.duplicates, 1);
+  assert.equal(parseBackup(file({ entries: [other] })).backup.duplicates, 0);
+});
+
+test('parseBackup rejeita chaves que o Firebase recusaria, em qualquer nível', () => {
+  const ok = entry('2026-01-01');
+  for (const key of ['a.b', 'a$b', 'a#b', 'a[b', 'a]b', 'a/b', 'a\u0001b']) {
+    assert.equal(
+      errorOf(file({ entries: [{ ...ok, [key]: 1 }] })),
+      `Registro 1 inválido: nome de campo inválido ("${key}").`,
+      key,
+    );
+    assert.match(errorOf(file({ entries: [{ ...ok, extra: { ok: [{ [key]: true }] } }] })), /nome de campo inválido/);
+  }
+  // Ids: até 768 bytes em UTF-8 (não caracteres).
+  assert.equal(parseBackup(file({ entries: [{ ...ok, id: 'a'.repeat(768) }] })).ok, true);
   assert.equal(
-    errorOf(file({ entries: [ok, { ...ok, id: 'outro' }] })),
-    'O arquivo tem mais de um registro em 01/01/2026.',
+    errorOf(file({ entries: [{ ...ok, id: 'a'.repeat(769) }] })),
+    'Registro 1 inválido: id ausente ou inválido.',
   );
+  assert.equal(
+    errorOf(file({ entries: [{ ...ok, id: 'á'.repeat(385) }] })),
+    'Registro 1 inválido: id ausente ou inválido.',
+  );
+  assert.match(errorOf(file({ entries: { 'x.y': { date: '2026-01-05' } } })), /id ausente ou inválido/);
+});
+
+test('parseBackup descarta campos desconhecidos que não são texto, número ou booleano', () => {
+  const result = parseBackup(
+    file({
+      entries: [entry('2026-01-01', { extraTexto: 'ok', extraNumero: 2, extraObjeto: { a: 1 }, extraLista: [1] })],
+    }),
+  );
+  assert.equal(result.ok, true);
+  const [imported] = result.backup.entries;
+  assert.equal(imported.extraTexto, 'ok');
+  assert.equal(imported.extraNumero, 2);
+  assert.equal('extraObjeto' in imported, false);
+  assert.equal('extraLista' in imported, false);
+  assert.equal(imported.exercise, null); // campos conhecidos continuam, mesmo null
 });
 
 test('sameEntry ignora updatedAt e trata null como ausente', () => {
@@ -143,6 +210,75 @@ test('planImport separa novos, substituições e iguais, sem nunca excluir', () 
     ['2026-01-05', '2026-01-02', '2026-01-03'],
   );
   assert.ok(!plan.writes.some((e) => e.date === '2026-01-04'));
+});
+
+test('planImport: id do arquivo que aqui é de outro dia não move aquele registro', () => {
+  const local = entry('2026-01-01', { id: 'x' });
+  // No arquivo, o id "x" está em 05/01 (dia sem registro aqui).
+  const plan = planImport([entry('2026-01-05', { id: 'x', diet: false })], [local]);
+  assert.deepEqual(plan.replaced, []);
+  assert.deepEqual(
+    plan.added.map((e) => [e.date, e.id, e.diet]),
+    [['2026-01-05', '2026-01-05', false]], // id determinístico da data do arquivo
+  );
+  assert.ok(!plan.writes.some((e) => e.id === 'x'));
+});
+
+test('planImport: id de outro dia, mas o dia do arquivo já tem registro aqui', () => {
+  const current = [entry('2026-01-01', { id: 'x' }), entry('2026-01-05', { id: 'y' })];
+  const plan = planImport([entry('2026-01-05', { id: 'x', studied: true, studyHours: '<2h' })], current);
+  assert.deepEqual(plan.added, []);
+  // Substitui o registro de 05/01 (com o id dele); o de 01/01 fica como está.
+  assert.deepEqual(
+    plan.writes.map((e) => [e.date, e.id, e.studied]),
+    [['2026-01-05', 'y', true]],
+  );
+});
+
+test('planImport: no máximo uma gravação por registro e nunca dois no mesmo dia', () => {
+  const current = [
+    entry('2026-01-01', { id: 'a' }),
+    entry('2026-01-02', { id: 'b-velho', updatedAt: '2026-01-02T08:00:00.000Z' }),
+    entry('2026-01-02', { id: 'b', updatedAt: '2026-01-02T22:00:00.000Z' }), // cópia mais recente
+    entry('2026-01-04', { id: '2026-01-03' }), // id com a data de outro dia (dados antigos)
+  ];
+  const incoming = [
+    entry('2026-01-02', { id: 'a', diet: false }),
+    entry('2026-01-03', { id: 'b' }),
+    entry('2026-01-01', { id: 'b-velho', cheatMeal: true }),
+  ];
+  const plan = planImport(incoming, current);
+  assert.deepEqual(
+    plan.writes.map((e) => [e.date, e.id]),
+    [
+      ['2026-01-03', '2026-01-03-2'], // "b" é de 02/01 e "2026-01-03" também já existe
+      ['2026-01-01', 'a'],
+      ['2026-01-02', 'b'],
+    ],
+  );
+  const ids = plan.writes.map((e) => e.id);
+  assert.equal(new Set(ids).size, ids.length);
+  const dates = plan.writes.map((e) => e.date);
+  assert.equal(new Set(dates).size, dates.length);
+  // Cada id gravado que já existe continua no mesmo dia.
+  for (const write of plan.writes) {
+    const local = current.find((e) => e.id === write.id);
+    if (local) assert.equal(local.date, write.date);
+  }
+});
+
+test('planImport: dois registros do arquivo no mesmo dia viram uma gravação só (o mais recente)', () => {
+  const plan = planImport(
+    [
+      entry('2026-01-05', { id: 'velho', updatedAt: '2026-01-05T08:00:00.000Z' }),
+      entry('2026-01-05', { id: 'novo', updatedAt: '2026-01-05T21:00:00.000Z' }),
+    ],
+    [],
+  );
+  assert.deepEqual(
+    plan.writes.map((e) => e.id),
+    ['novo'],
+  );
 });
 
 test('planImport de um backup vazio não grava nada', () => {

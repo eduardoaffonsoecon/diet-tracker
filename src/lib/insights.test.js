@@ -95,6 +95,18 @@ test('buildInsights compara a dieta nos dias com e sem exercício', () => {
   assert.equal(insights[0].score, 40);
 });
 
+test('buildInsights conta como dia de exercício o registro com minutos e sem tipo', () => {
+  const entries = days('2026-03-01', 20, (i) => ({
+    exerciseMinutes: i % 2 === 0 ? 45 : 0,
+    exercise: i % 2 === 0 ? '' : null,
+    diet: i % 2 === 0 ? i !== 0 : i % 4 === 1,
+  }));
+  assert.deepEqual(
+    buildInsights(entries, FAR).map((i) => i.text),
+    ['Nos dias com exercício você cumpre a dieta 90% das vezes, contra 50% sem.'],
+  );
+});
+
 test('buildInsights exige amostra mínima em cada grupo', () => {
   // Só 4 dias com exercício.
   const entries = days('2026-03-01', 20, (i) => ({ exerciseMinutes: i < 4 ? 30 : 0, diet: i >= 4 && i % 2 === 0 }));

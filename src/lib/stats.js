@@ -1,5 +1,6 @@
 import { CHEAT_LIMIT_PER_WEEK, SLEEP_OK, SLEEP_OPTIONS, STUDY_OPTIONS } from './constants.js';
 import { addDays, startOfWeek, todayISO } from './dates.js';
+import { exerciseName, hasExercise } from './entries.js';
 
 const sum = (values) => values.reduce((total, v) => total + v, 0);
 
@@ -14,7 +15,7 @@ export function filterByRange(entries, range, today = todayISO()) {
 }
 
 export function summarize(entries) {
-  const exerciseEntries = entries.filter((e) => e.exerciseMinutes > 0);
+  const exerciseEntries = entries.filter(hasExercise);
   const studyHours = Object.fromEntries(STUDY_OPTIONS.map((o) => [o.value, o.hours]));
   const studyEntries = entries.filter((e) => e.studied && studyHours[e.studyHours]);
   const sleepByCategory = countBy(entries, 'sleepCategory', SLEEP_OPTIONS);
@@ -36,19 +37,23 @@ export function summarize(entries) {
   };
 }
 
-// Agrupa as refeições livres por semana. Só entram semanas com algum registro.
-export function weeklyCheats(entries, limit = CHEAT_LIMIT_PER_WEEK) {
+// Agrupa as refeições livres por semana (domingo a sábado). Entram as semanas com algum registro
+// em `entries` (o período do relatório), mas cada semana é contada inteira, com os registros de
+// `allEntries`: a semana cortada pelo início do período não parece ter menos refeições livres.
+export function weeklyCheats(entries, limit = CHEAT_LIMIT_PER_WEEK, allEntries = entries) {
   const weeks = new Map();
   for (const entry of entries) {
     const weekStart = startOfWeek(entry.date);
     if (!weeks.has(weekStart)) {
       weeks.set(weekStart, { weekStart, weekEnd: addDays(weekStart, 6), cheats: 0, details: [] });
     }
-    if (entry.cheatMeal) {
-      const week = weeks.get(weekStart);
-      week.cheats++;
-      if (entry.cheatMealDesc) week.details.push(entry.cheatMealDesc);
-    }
+  }
+  const byDate = [...allEntries].sort((a, b) => a.date.localeCompare(b.date));
+  for (const entry of byDate) {
+    const week = entry.cheatMeal && weeks.get(startOfWeek(entry.date));
+    if (!week) continue;
+    week.cheats++;
+    if (entry.cheatMealDesc) week.details.push(entry.cheatMealDesc);
   }
 
   const list = [...weeks.values()].sort((a, b) => a.weekStart.localeCompare(b.weekStart));
@@ -90,8 +95,8 @@ export function toChartData(entries) {
         ? {
             date,
             recorded: true,
-            exercise: e.exercise,
-            exerciseMinutes: e.exerciseMinutes || 0,
+            exercise: hasExercise(e) ? exerciseName(e) : null,
+            exerciseMinutes: hasExercise(e) ? e.exerciseMinutes : 0,
             sleepCategory: e.sleepCategory,
             sleepValue: SLEEP_CHART_VALUE[e.sleepCategory] ?? null,
           }
