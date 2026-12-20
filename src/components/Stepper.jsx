@@ -1,8 +1,9 @@
 import { Minus, Plus } from 'lucide-react';
 import { cx } from '../lib/cx.js';
 
+// Botões de 40px; o ::before cobre o respiro do contêiner e completa a área de toque de 44px.
 const stepButton =
-  'grid h-11 w-11 place-items-center rounded-xl text-zinc-200 transition duration-150 hover:bg-white/8 active:scale-95 aria-disabled:cursor-default aria-disabled:text-zinc-600 aria-disabled:hover:bg-transparent aria-disabled:active:scale-100 motion-reduce:transition-none';
+  "relative grid h-10 w-10 place-items-center rounded-xl text-zinc-200 transition duration-150 before:absolute before:-inset-0.5 before:content-[''] hover:bg-white/8 active:scale-95 aria-disabled:cursor-default aria-disabled:text-zinc-600 aria-disabled:hover:bg-transparent aria-disabled:active:scale-100 motion-reduce:transition-none";
 
 // Seletor numérico com − e +. O valor é anunciado a cada mudança (aria-live).
 // `label` dá nome aos botões ("Diminuir …"/"Aumentar …"); `format` muda o texto exibido.
@@ -25,7 +26,7 @@ export default function Stepper({ value, min, max, onChange, label, format = Str
       </button>
       <output
         aria-live="polite"
-        className={cx('w-9 text-center text-lg font-extrabold tabular-nums', accentClass ?? 'text-zinc-50')}
+        className={cx('w-8 text-center text-lg font-extrabold tabular-nums', accentClass ?? 'text-zinc-50')}
       >
         {format(value)}
       </output>

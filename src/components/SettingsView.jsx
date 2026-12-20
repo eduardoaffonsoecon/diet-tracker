@@ -46,7 +46,7 @@ const SYNC_STATES = {
   offline: { label: 'Offline', className: 'text-zinc-400', Icon: CloudOff },
 };
 
-const rowClass = 'flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left';
+const rowClass = 'flex min-h-16 w-full items-center gap-2.5 px-3.5 py-3 text-left';
 const pressableRow = cx(
   rowClass,
   'transition-colors hover:bg-white/4 active:bg-white/6 focus-visible:outline-offset-[-2px] motion-reduce:transition-none',
@@ -56,7 +56,7 @@ function Section({ title, children }) {
   const id = useId();
   return (
     <section aria-labelledby={id}>
-      <h3 id={id} className="mb-2 px-1 text-xs font-bold uppercase tracking-widest text-zinc-500">
+      <h3 id={id} className="mb-2 px-1 text-[11px] font-bold uppercase tracking-widest text-zinc-400">
         {title}
       </h3>
       {children}
@@ -83,18 +83,20 @@ function RowText({ title, hint, id }) {
   );
 }
 
-function GoalRow({ habit, field, title, hint, value, onChange }) {
+// `label` nomeia o seletor para leitores de tela ("Aumentar refeições livres por semana");
+// o título visível fica curto para caber numa linha no celular.
+function GoalRow({ habit, field, title, hint, label, value, onChange }) {
   const { min, max } = SETTINGS_FIELDS[field];
   return (
     <div className={rowClass}>
       <RowIcon Icon={habit.Icon} className={habit.badge} />
       <RowText title={title} hint={hint} />
       <Stepper
-        label={title}
+        label={label}
         value={value}
         min={min}
         max={max}
-        accentClass={value ? habit.text : 'text-zinc-500'}
+        accentClass={value ? habit.text : 'text-zinc-400'}
         onChange={(next) => onChange({ [field]: next })}
       />
     </div>
@@ -103,23 +105,24 @@ function GoalRow({ habit, field, title, hint, value, onChange }) {
 
 function ImportPreview({ plan, backup, applySettings, onApplySettingsChange, currentSettings, progress }) {
   const count = (list, one, many) => ({ value: list.length, label: list.length === 1 ? one : many });
+  // Mesmos termos do aviso depois da importação.
   const tiles = [
     { key: 'added', ...count(plan.added, 'novo', 'novos'), className: 'text-emerald-300' },
-    { key: 'replaced', ...count(plan.replaced, 'substitui', 'substituem'), className: 'text-amber-300' },
-    { key: 'same', ...count(plan.same, 'igual', 'iguais'), className: 'text-zinc-300' },
+    { key: 'replaced', ...count(plan.replaced, 'atualizado', 'atualizados'), className: 'text-amber-300' },
+    { key: 'same', ...count(plan.same, 'sem mudança', 'sem mudança'), className: 'text-zinc-200' },
   ];
   const settingsDiffer = backup.settings && !sameSettings(backup.settings, currentSettings);
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-3 gap-2" aria-hidden>
+      <ul aria-label="Registros do arquivo" className="grid grid-cols-3 gap-2">
         {tiles.map((tile) => (
-          <div key={tile.key} className="rounded-2xl bg-white/5 px-3 py-2.5 text-center">
-            <p className={cx('text-2xl font-extrabold tabular-nums', tile.className)}>{tile.value}</p>
-            <p className="text-xs font-medium text-zinc-400">{tile.label}</p>
-          </div>
+          <li key={tile.key} className="rounded-2xl bg-white/5 px-2 py-2.5 text-center">
+            <span className={cx('block text-2xl font-extrabold tabular-nums', tile.className)}>{tile.value}</span>{' '}
+            <span className="block text-xs font-medium text-zinc-400">{tile.label}</span>
+          </li>
         ))}
-      </div>
+      </ul>
 
       <p className="flex gap-2 rounded-2xl bg-emerald-400/8 px-3 py-2.5 text-xs leading-snug text-emerald-200/90">
         <ShieldCheck size={16} className="mt-px shrink-0 text-emerald-300" aria-hidden />
@@ -248,6 +251,7 @@ export default function SettingsView({
 
   const nothingToImport = plan && plan.writes.length === 0;
   const exportedAt = preview?.exportedAt && new Date(preview.exportedAt);
+  const exportedOn = exportedAt && !Number.isNaN(exportedAt.getTime()) && exportedAt.toLocaleDateString('pt-BR');
 
   return (
     <div className="space-y-6 motion-safe:animate-fade-up">
@@ -256,12 +260,18 @@ export default function SettingsView({
           type="button"
           onClick={onBack}
           aria-label="Voltar"
-          className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-white/8 bg-white/4 text-zinc-300 transition-colors hover:bg-white/8 hover:text-zinc-100"
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-white/8 bg-white/4 text-zinc-300 transition-colors hover:bg-white/8 hover:text-zinc-100"
         >
           <ChevronLeft size={22} strokeWidth={2.4} aria-hidden />
         </button>
         <div className="min-w-0">
-          <h2 className="text-2xl font-extrabold tracking-tight text-zinc-50">Ajustes</h2>
+          <h2
+            tabIndex={-1}
+            data-page-title
+            className="text-2xl font-extrabold tracking-tight text-zinc-50 outline-hidden"
+          >
+            Ajustes
+          </h2>
           <p className="text-sm text-zinc-400">Metas, preferências e backup</p>
         </div>
       </div>
@@ -271,16 +281,18 @@ export default function SettingsView({
           <GoalRow
             habit={HABITS.cheat}
             field="cheatLimitPerWeek"
-            title="Refeições livres por semana"
-            hint="Limite do relatório"
+            title="Refeições livres"
+            hint="Máximo por semana"
+            label="Refeições livres por semana"
             value={settings.cheatLimitPerWeek}
             onChange={onSettingsChange}
           />
           <GoalRow
             habit={HABITS.exercise}
             field="exerciseDaysPerWeek"
-            title="Dias de exercício por semana"
-            hint={settings.exerciseDaysPerWeek ? 'Na faixa da semana' : 'Sem meta definida'}
+            title="Dias de exercício"
+            hint="Meta por semana"
+            label="Dias de exercício por semana"
             value={settings.exerciseDaysPerWeek}
             onChange={onSettingsChange}
           />
@@ -316,7 +328,7 @@ export default function SettingsView({
           <label
             className={cx(
               pressableRow,
-              'cursor-pointer has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-emerald-400/80',
+              'relative cursor-pointer has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-emerald-400/80',
             )}
           >
             <input
@@ -356,9 +368,9 @@ export default function SettingsView({
         <Card className="divide-y divide-white/6 overflow-hidden p-0!">
           <button
             type="button"
-            onClick={onSync}
-            disabled={syncDisabled}
-            className={cx(pressableRow, 'disabled:cursor-default')}
+            onClick={syncDisabled ? undefined : onSync}
+            aria-disabled={syncDisabled}
+            className={pressableRow}
           >
             <span className={cx('grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/6', sync.className)}>
               {sync.Icon ? <sync.Icon size={19} strokeWidth={2.2} aria-hidden /> : <Spinner size={19} />}
@@ -404,9 +416,9 @@ export default function SettingsView({
         title="Importar backup"
         description={
           plan &&
-          `${plural(plan.total, 'registro', 'registros')} no arquivo: ${plural(plan.added.length, 'novo', 'novos')}, ` +
-            `${plan.replaced.length} ${plan.replaced.length === 1 ? 'vai substituir um registro existente' : 'vão substituir registros existentes'}, ` +
-            `${plural(plan.same.length, 'igual', 'iguais')}.`
+          [plural(plan.total, 'registro', 'registros'), exportedOn && `exportado em ${exportedOn}`]
+            .filter(Boolean)
+            .join(' · ')
         }
         confirmLabel={nothingToImport && !applySettings ? 'Nada a importar' : 'Importar'}
         busyLabel="Importando…"
@@ -417,12 +429,7 @@ export default function SettingsView({
       >
         {plan && (
           <>
-            <p className="mb-3 flex gap-1 text-xs text-zinc-500">
-              <span className="truncate">{preview.fileName}</span>
-              {exportedAt && !Number.isNaN(exportedAt.getTime()) && (
-                <span className="shrink-0">· exportado em {exportedAt.toLocaleDateString('pt-BR')}</span>
-              )}
-            </p>
+            <p className="mb-3 truncate text-xs text-zinc-400">{preview.fileName}</p>
             <ImportPreview
               plan={plan}
               backup={preview}
