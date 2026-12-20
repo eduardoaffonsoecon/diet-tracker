@@ -41,12 +41,14 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 const SYNC_STATES = {
   syncing: { label: 'Sincronizando…', className: 'text-zinc-300', Icon: null },
-  synced: { label: 'Tudo sincronizado', className: 'text-emerald-300', Icon: CloudCheck },
-  pending: { label: 'Envio pendente', className: 'text-amber-300', Icon: CloudUpload },
+  synced: { label: 'Tudo sincronizado', className: 'text-gold-300', Icon: CloudCheck },
+  pending: { label: 'Envio pendente', className: 'text-orange-400', Icon: CloudUpload },
   offline: { label: 'Offline', className: 'text-zinc-400', Icon: CloudOff },
 };
 
 const rowClass = 'flex min-h-16 w-full items-center gap-2.5 px-3.5 py-3 text-left';
+// Ícones das linhas que não são de um hábito: grafite com o desenho em dourado.
+const GOLD_ICON = 'bg-white/6 text-gold-300 ring-1 ring-inset ring-gold-400/15';
 const pressableRow = cx(
   rowClass,
   'transition-colors hover:bg-white/4 active:bg-white/6 focus-visible:outline-offset-[-2px] motion-reduce:transition-none',
@@ -107,8 +109,8 @@ function ImportPreview({ plan, backup, applySettings, onApplySettingsChange, cur
   const count = (list, one, many) => ({ value: list.length, label: list.length === 1 ? one : many });
   // Mesmos termos do aviso depois da importação.
   const tiles = [
-    { key: 'added', ...count(plan.added, 'novo', 'novos'), className: 'text-emerald-300' },
-    { key: 'replaced', ...count(plan.replaced, 'atualizado', 'atualizados'), className: 'text-amber-300' },
+    { key: 'added', ...count(plan.added, 'novo', 'novos'), className: 'text-gold-300' },
+    { key: 'replaced', ...count(plan.replaced, 'atualizado', 'atualizados'), className: 'text-orange-400' },
     { key: 'same', ...count(plan.same, 'sem mudança', 'sem mudança'), className: 'text-zinc-200' },
   ];
   const settingsDiffer = backup.settings && !sameSettings(backup.settings, currentSettings);
@@ -124,14 +126,14 @@ function ImportPreview({ plan, backup, applySettings, onApplySettingsChange, cur
         ))}
       </ul>
 
-      <p className="flex gap-2 rounded-2xl bg-emerald-400/8 px-3 py-2.5 text-xs leading-snug text-emerald-200/90">
-        <ShieldCheck size={16} className="mt-px shrink-0 text-emerald-300" aria-hidden />
+      <p className="flex gap-2 rounded-2xl bg-gold-400/8 px-3 py-2.5 text-xs leading-snug text-gold-100/90">
+        <ShieldCheck size={16} className="mt-px shrink-0 text-gold-300" aria-hidden />
         Nada é excluído: os registros que não estão no arquivo continuam como estão.
       </p>
 
       {backup.duplicates > 0 && (
-        <p className="flex gap-2 rounded-2xl bg-amber-400/8 px-3 py-2.5 text-xs leading-snug text-amber-200/90">
-          <Info size={16} className="mt-px shrink-0 text-amber-300" aria-hidden />
+        <p className="flex gap-2 rounded-2xl bg-orange-400/8 px-3 py-2.5 text-xs leading-snug text-orange-100/90">
+          <Info size={16} className="mt-px shrink-0 text-orange-400" aria-hidden />
           {plural(backup.duplicates, 'registro repetido', 'registros repetidos')} no mesmo dia{' '}
           {backup.duplicates === 1 ? 'ficou' : 'ficaram'} de fora: vale só o mais recente de cada dia.
         </p>
@@ -164,7 +166,7 @@ function ImportPreview({ plan, backup, applySettings, onApplySettingsChange, cur
             className="h-2 overflow-hidden rounded-full bg-white/8"
           >
             <div
-              className="h-full rounded-full bg-linear-to-r from-emerald-400 to-teal-400 transition-[width] duration-200 motion-reduce:transition-none"
+              className="h-full rounded-full bg-linear-to-r from-gold-500 via-gold-400 to-gold-200 transition-[width] duration-200 motion-reduce:transition-none"
               style={{ width: `${progress.total ? (progress.done / progress.total) * 100 : 100}%` }}
             />
           </div>
@@ -311,7 +313,7 @@ export default function SettingsView({
         <Card className="overflow-hidden p-0!">
           {/* O rótulo cobre a linha inteira: tocar em qualquer ponto alterna o switch. */}
           <label className={cx(rowClass, 'cursor-pointer')}>
-            <RowIcon Icon={Vibrate} className="bg-violet-400/15 text-violet-300" />
+            <RowIcon Icon={Vibrate} className={GOLD_ICON} />
             <RowText
               title="Vibração ao tocar"
               hint={
@@ -328,7 +330,7 @@ export default function SettingsView({
       <Section title="Dados">
         <Card className="divide-y divide-white/6 overflow-hidden p-0!">
           <button type="button" onClick={exportBackup} className={pressableRow}>
-            <RowIcon Icon={FileDown} className={HABITS.diet.badge} />
+            <RowIcon Icon={FileDown} className={GOLD_ICON} />
             <RowText title="Exportar backup (JSON)" hint="Todos os registros e as metas em um arquivo" />
             <ChevronRight size={18} className="shrink-0 text-zinc-600" aria-hidden />
           </button>
@@ -336,7 +338,7 @@ export default function SettingsView({
           <label
             className={cx(
               pressableRow,
-              'relative cursor-pointer has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-emerald-400/80',
+              'relative cursor-pointer has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-gold-300/85',
             )}
           >
             <input
@@ -346,13 +348,13 @@ export default function SettingsView({
               aria-describedby={importError ? 'import-error' : undefined}
               className="sr-only"
             />
-            <RowIcon Icon={FileUp} className="bg-sky-400/15 text-sky-300" />
+            <RowIcon Icon={FileUp} className={GOLD_ICON} />
             <RowText title="Importar backup" hint="Mescla com os registros atuais, sem apagar nada" />
             <ChevronRight size={18} className="shrink-0 text-zinc-600" aria-hidden />
           </label>
 
           <button type="button" onClick={exportCSV} className={pressableRow}>
-            <RowIcon Icon={FileSpreadsheet} className="bg-amber-400/15 text-amber-300" />
+            <RowIcon Icon={FileSpreadsheet} className={GOLD_ICON} />
             <RowText title="Exportar CSV" hint="Todo o histórico, para abrir em planilhas" />
             <ChevronRight size={18} className="shrink-0 text-zinc-600" aria-hidden />
           </button>
@@ -420,7 +422,7 @@ export default function SettingsView({
       <ConfirmDialog
         open={Boolean(preview)}
         Icon={FileUp}
-        iconClass="bg-sky-400/15 text-sky-300"
+        iconClass={GOLD_ICON}
         title="Importar backup"
         description={
           plan &&

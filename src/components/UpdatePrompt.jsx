@@ -65,15 +65,15 @@ export default function UpdatePrompt({ onOfflineReady }) {
       {needRefresh && (
         <div
           ref={panelRef}
-          className="pointer-events-auto mb-2 flex w-full max-w-sm items-center gap-3 rounded-2xl border border-emerald-400/30 bg-zinc-900/95 py-1.5 pl-4 pr-1 text-sm font-semibold text-emerald-200 shadow-2xl shadow-black/50 backdrop-blur-xl motion-safe:animate-toast-in"
+          className="pointer-events-auto mb-2 flex w-full max-w-sm items-center gap-3 rounded-2xl border border-gold-400/30 bg-surface-raised/95 py-1.5 pl-4 pr-1 text-sm font-semibold text-gold-100 shadow-2xl shadow-black/70 backdrop-blur-xl motion-safe:animate-toast-in"
         >
-          <Sparkles size={18} className="shrink-0 text-emerald-300" aria-hidden />
+          <Sparkles size={18} className="shrink-0 text-gold-300" aria-hidden />
           <span className="min-w-0 flex-1">Nova versão disponível</span>
           <button
             type="button"
             onClick={updating ? undefined : update}
             aria-disabled={updating}
-            className="flex h-11 shrink-0 items-center gap-1.5 rounded-xl bg-emerald-400 px-4 font-bold text-zinc-950 transition active:scale-[0.97] motion-reduce:transition-none"
+            className="btn-primary flex h-11 shrink-0 items-center gap-1.5 rounded-xl px-4 font-bold transition active:scale-[0.97] motion-reduce:transition-none"
           >
             {updating && <Spinner size={16} />}
             Atualizar

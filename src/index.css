@@ -1,6 +1,7 @@
 /* Só a pasta src contém classes do Tailwind; README, docs e testes ficam de fora. */
 @import 'tailwindcss' source('.');
 @import './palette.css';
+@import './theme.css';
 
 @theme {
   /* Fonte servida pelo próprio app (@fontsource-variable/plus-jakarta-sans, importada em main.jsx). */
@@ -12,7 +13,7 @@
   --animate-pop: pop 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
   /* Botão salvar ao concluir: um leve pulo. */
   --animate-bump: bump 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  /* Chama da sequência quando ela aumenta: pop e brilho laranja por ~1,2 s. */
+  /* Chama da sequência quando ela aumenta: pop e brilho dourado por ~1,2 s. */
   --animate-flame: pop 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both, flame-glow 1.2s ease-out both;
   /* Barra de tempo do aviso com "Desfazer"; a duração vem do próprio aviso (style). */
   --animate-shrink: shrink 9s linear both;
@@ -68,10 +69,10 @@
   @keyframes flame-glow {
     0%,
     60% {
-      filter: drop-shadow(0 0 8px rgba(251, 146, 60, 0.6));
+      filter: drop-shadow(0 0 8px rgba(225, 180, 70, 0.7));
     }
     100% {
-      filter: drop-shadow(0 0 0 rgba(251, 146, 60, 0));
+      filter: drop-shadow(0 0 0 rgba(225, 180, 70, 0));
     }
   }
 
@@ -85,12 +86,18 @@
   }
 }
 
-/* Cor do brilho radial do fundo, uma por aba (App.jsx põe data-tab no <html>).
-   Registrada para que a troca de cor seja animada. */
+/* Brilho dourado radial no topo do fundo. Cada aba (App.jsx põe data-tab no <html>) muda de leve
+   a intensidade e a posição; as propriedades são registradas para que a troca seja animada. */
 @property --glow {
   syntax: '<color>';
   inherits: true;
-  initial-value: rgba(16, 185, 129, 0.16);
+  initial-value: rgba(225, 180, 70, 0.15);
+}
+
+@property --glow-x {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 50%;
 }
 
 @layer base {
@@ -100,13 +107,16 @@
 
   html {
     -webkit-text-size-adjust: 100%;
-    --glow: rgba(16, 185, 129, 0.16);
+    --glow: rgba(225, 180, 70, 0.15);
+    --glow-x: 50%;
     /* Espaço das barras fixas: o foco por Tab nunca fica escondido atrás delas (WCAG 2.4.11).
        Em cima, o cabeçalho; embaixo, a navegação (e, na aba Registrar, a barra de salvar). */
     --bottom-bars: 5.5rem;
     scroll-padding-top: calc(5rem + env(safe-area-inset-top));
     scroll-padding-bottom: calc(var(--bottom-bars) + var(--prompt-space, 0rem) + env(safe-area-inset-bottom));
-    transition: --glow 0.6s ease;
+    transition:
+      --glow 0.6s ease,
+      --glow-x 0.8s ease;
   }
 
   html[data-tab='input'] {
@@ -117,13 +127,15 @@
     --bottom-bars: 13.5rem;
   }
   html[data-tab='history'] {
-    --glow: rgba(139, 92, 246, 0.14);
+    --glow: rgba(225, 180, 70, 0.11);
+    --glow-x: 28%;
   }
   html[data-tab='report'] {
-    --glow: rgba(14, 165, 233, 0.14);
+    --glow: rgba(240, 201, 103, 0.13);
+    --glow-x: 72%;
   }
   html[data-tab='settings'] {
-    --glow: rgba(148, 163, 184, 0.1);
+    --glow: rgba(225, 180, 70, 0.07);
   }
 
   /* Com o aviso de nova versão na tela, o conteúdo ganha espaço para rolar até acima dele. */
@@ -160,8 +172,8 @@
     margin: 0;
     min-height: 100vh;
     min-height: 100dvh;
-    background-color: #09090b;
-    background-image: radial-gradient(900px 480px at 50% -160px, var(--glow), transparent 70%);
+    background-color: var(--color-ink);
+    background-image: radial-gradient(900px 480px at var(--glow-x) -160px, var(--glow), transparent 70%);
     background-repeat: no-repeat;
     -webkit-tap-highlight-color: transparent;
     -webkit-font-smoothing: antialiased;
@@ -180,7 +192,7 @@
 
   button:focus-visible,
   input:focus-visible {
-    outline: 2px solid rgb(52 211 153 / 0.8);
+    outline: 2px solid color-mix(in oklab, var(--color-gold-300) 85%, transparent);
     outline-offset: 2px;
   }
 

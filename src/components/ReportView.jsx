@@ -9,7 +9,7 @@ import { filterByRange, summarize, toChartData, weeklyCheats } from '../lib/stat
 import DailyBarChart from './DailyBarChart.jsx';
 import InsightsCard from './InsightsCard.jsx';
 import { useSettings } from './settings-context.js';
-import { EXERCISE_TONES, HABITS, SLEEP_TONES, STUDY_TONES } from './theme.js';
+import { BUTTON, CHART, EXERCISE_TONES, HABITS, MISSED, SLEEP_TONES, STUDY_TONES } from './theme.js';
 import { ActivityRings, Card, EmptyState, PageTitle, Segmented, StackedBar } from './ui.jsx';
 import WeightChart from './WeightChart.jsx';
 
@@ -17,9 +17,7 @@ const percent = (part, total) => (total ? Math.round((part / total) * 100) : 0);
 const decimal = (n) => n.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
-const PRIMARY_BUTTON =
-  'bg-linear-to-r from-emerald-400 to-teal-400 text-zinc-950 font-bold shadow-lg shadow-emerald-500/20';
-const SECONDARY_BUTTON = 'bg-white/6 text-zinc-100 hover:bg-white/10';
+const PRIMARY_BUTTON = cx(BUTTON.primary, 'font-bold');
 
 // Dias corridos de `from` até `to`, contando os dois.
 const daysBetween = (from, to) =>
@@ -34,7 +32,7 @@ function WalkPattern({ id }) {
       <defs>
         <pattern id={id} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
           <rect width="6" height="6" fill={EXERCISE_TONES.Caminhada} />
-          <rect width="2.25" height="6" fill="rgba(9, 9, 11, 0.42)" />
+          <rect width="2.25" height="6" fill="rgba(0, 0, 0, 0.42)" />
         </pattern>
       </defs>
     </svg>
@@ -71,7 +69,8 @@ function SectionTitle({ children, right }) {
   );
 }
 
-// Número principal. Sem dados no período, mostra "—" e a dica explica o motivo.
+// Número principal, em branco, com a unidade em dourado. Sem dados no período, mostra "—" e a dica
+// explica o motivo.
 function MetricTile({ Icon, iconClass, value, unit, label, hint }) {
   const empty = value === null;
   return (
@@ -89,7 +88,7 @@ function MetricTile({ Icon, iconClass, value, unit, label, hint }) {
           <>
             {value}
             {unit && (
-              <span className={cx('text-base font-bold text-zinc-400', unit.startsWith('/') ? 'ml-0.5' : 'ml-1')}>
+              <span className={cx('text-base font-bold text-gold-200/70', unit.startsWith('/') ? 'ml-0.5' : 'ml-1')}>
                 {unit}
               </span>
             )}
@@ -144,7 +143,7 @@ function EmptyReport({ onRegister }) {
             gradient: habit.gradient,
           }))}
         />
-        <span className="absolute grid h-14 w-14 place-items-center rounded-2xl bg-emerald-400/10 text-emerald-300 ring-1 ring-inset ring-emerald-300/15">
+        <span className="absolute grid h-14 w-14 place-items-center rounded-2xl bg-gold-400/10 text-gold-300 ring-1 ring-inset ring-gold-300/20">
           <BarChart3 size={26} strokeWidth={1.9} aria-hidden />
         </span>
       </div>
@@ -194,7 +193,7 @@ function CheatWeeks({ weeks, limit }) {
                       key={i}
                       className={cx(
                         'h-2 w-2 rounded-full',
-                        i < week.cheats ? (over ? 'bg-rose-400' : 'bg-orange-400') : 'bg-white/10',
+                        i < week.cheats ? (over ? 'bg-rose-400' : 'bg-coral-400') : 'bg-white/10',
                       )}
                     />
                   ))}
@@ -202,7 +201,7 @@ function CheatWeeks({ weeks, limit }) {
                 <span
                   className={cx(
                     'text-sm font-bold tabular-nums',
-                    over ? 'text-rose-400' : week.cheats === 0 ? 'text-emerald-400' : 'text-orange-300',
+                    over ? MISSED.text : week.cheats === 0 ? HABITS.diet.light : HABITS.cheat.light,
                   )}
                 >
                   {week.cheats}
@@ -277,7 +276,7 @@ export default function ReportView({ entries, today = todayISO(), userId, onRegi
       ) : (
         <>
           {/* Aderência às metas */}
-          <Card className="bg-linear-to-br from-white/6 to-white/2">
+          <Card highlight>
             <SectionTitle>Aderência às metas</SectionTitle>
             {/* Lado a lado quando cabe; em telas estreitas (320px) ou com texto ampliado, empilha. */}
             <div className="@container">
@@ -293,7 +292,7 @@ export default function ReportView({ entries, today = todayISO(), userId, onRegi
                   <div className="leading-none">
                     <p className="text-2xl font-extrabold tabular-nums tracking-tight text-zinc-50">
                       {percent(stats.dietDays, stats.total)}
-                      <span className="text-sm font-bold text-zinc-300">%</span>
+                      <span className="text-sm font-bold text-gold-200/70">%</span>
                     </p>
                     <p className="mt-1 text-[11px] font-medium text-zinc-400">dieta</p>
                   </div>
@@ -388,7 +387,7 @@ export default function ReportView({ entries, today = todayISO(), userId, onRegi
               valueHeader="Sono"
               data={chartData}
               dataKey="sleepValue"
-              colorFor={(d) => SLEEP_TONES[d.sleepCategory]?.hex ?? '#3f3f46'}
+              colorFor={(d) => SLEEP_TONES[d.sleepCategory]?.hex ?? CHART.empty}
               describe={(d) => {
                 const option = SLEEP_LABEL[d.sleepCategory];
                 return option ? `${option.label} · ${option.hint.replace('Sono ', '')}` : 'Sono não informado';
@@ -455,7 +454,7 @@ export default function ReportView({ entries, today = todayISO(), userId, onRegi
                 aria-controls={showPreview ? previewId : undefined}
                 className={cx(
                   'flex h-12 items-center justify-center gap-2 rounded-2xl px-4 font-semibold transition-colors',
-                  SECONDARY_BUTTON,
+                  BUTTON.secondary,
                 )}
               >
                 {showPreview ? <EyeOff size={18} aria-hidden /> : <Eye size={18} aria-hidden />} Prévia
@@ -469,7 +468,7 @@ export default function ReportView({ entries, today = todayISO(), userId, onRegi
                   tabIndex={0}
                   role="region"
                   aria-label="Prévia do CSV"
-                  className="thin-scrollbar overflow-x-auto rounded-t-2xl outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-400/80"
+                  className="thin-scrollbar overflow-x-auto rounded-t-2xl outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold-300/85"
                 >
                   <table className="w-full text-left text-xs">
                     <thead className="bg-white/5 text-zinc-400">

@@ -7,7 +7,7 @@ import { hasExercise } from '../lib/entries.js';
 import { NOTE_MAX_LENGTH, lastWeightBefore, parseWeightInput, weightError, weightToInput } from '../lib/weight.js';
 import BodyNotesCard from './BodyNotesCard.jsx';
 import DayRing from './DayRing.jsx';
-import { EXERCISE_ICONS, HABITS, MISSED, SLEEP_TONES } from './theme.js';
+import { BUTTON, EXERCISE_ICONS, HABITS, MISSED, SLEEP_TONES } from './theme.js';
 import { Card, ChoiceGroup, HabitCard, IconBadge, Spinner, Switch } from './ui.jsx';
 
 // Campos de texto do formulário: o registro já chega normalizado (lib/entries.js), mas um valor
@@ -83,7 +83,6 @@ const footerMessage = (error, fields) =>
 const eyebrow = 'text-[11px] font-bold uppercase tracking-widest';
 const invalidGroup = '-m-2 rounded-2xl p-2 ring-1 ring-rose-400/50 ring-inset';
 
-const primaryButton = 'bg-linear-to-r from-emerald-400 to-teal-400 text-zinc-950 shadow-lg shadow-emerald-500/20';
 // Mesmo visual de disabled:bg-none disabled:bg-zinc-800…, mas o botão continua focável (aria-disabled).
 const blockedButton = 'bg-zinc-800 text-zinc-500 shadow-none';
 
@@ -315,13 +314,13 @@ export default function EntryForm({
           Em telas baixas fica mais compacto; muito baixas (zoom), deixa de ser fixo. */}
       <div
         data-save-bar
-        className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 -mx-4 bg-linear-to-t from-[#09090b] via-[#09090b]/95 via-70% to-transparent px-4 pb-4 pt-6 [@media(max-height:32rem)]:static [@media(max-height:700px)]:pb-2 [@media(max-height:700px)]:pt-3"
+        className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 -mx-4 bg-linear-to-t from-ink via-ink/95 via-70% to-transparent px-4 pb-4 pt-6 [@media(max-height:32rem)]:static [@media(max-height:700px)]:pb-2 [@media(max-height:700px)]:pt-3"
       >
         {error && (
           <p
             id="entry-form-error"
             role="alert"
-            className="mb-2 flex items-center justify-center gap-1.5 rounded-xl border border-rose-400/30 bg-zinc-900 px-3 py-2 text-center text-sm font-medium text-rose-200 shadow-lg shadow-black/40"
+            className="mb-2 flex items-center justify-center gap-1.5 rounded-xl border border-rose-400/30 bg-surface-raised px-3 py-2 text-center text-sm font-medium text-rose-200 shadow-lg shadow-black/60"
           >
             <CircleAlert size={16} className="shrink-0 text-rose-300" aria-hidden /> {footerMessage(error, fields)}
           </p>
@@ -337,8 +336,8 @@ export default function EntryForm({
             error && !saving
               ? blockedButton
               : dirty || saving
-                ? primaryButton
-                : 'bg-zinc-800/90 text-emerald-300 backdrop-blur-sm',
+                ? BUTTON.primary
+                : 'bg-surface-raised/95 text-gold-300 ring-1 ring-inset ring-gold-400/20 backdrop-blur-sm',
             justSaved && status === 'saved' && 'motion-safe:animate-bump',
           )}
         >

@@ -1,0 +1,94 @@
+/*
+  Tema preto e dourado: tokens do Tailwind para todas as telas. Use estes tokens (e as cores de
+  hábito de components/theme.js) em vez de valores fixos.
+
+  - Cores de marca: gold-50 … gold-950 (o dourado é também a cor da Dieta) e o atalho accent-*.
+  - Refeição livre: coral-50 … coral-950 (salmão, longe do dourado e do rosa de "não cumprida").
+  - Superfícies: ink (fundo da página), surface (cartões) e surface-raised (diálogos, avisos,
+    dicas dos gráficos, silhuetas de carregamento).
+  - Componentes: btn-primary (dourado metálico, texto preto), btn-secondary (grafite) e
+    card-gold (fio dourado dos cartões de destaque; o <Card highlight> de ui.jsx já o aplica).
+
+  Contraste sobre o cartão (#0e0e0f): gold-300 12,2:1 · gold-400 9,9:1 · gold-500 7,4:1 ·
+  gold-600 4,8:1. Texto preto sobre gold-400: 10,8:1. Os valores hexadecimais se repetem em
+  components/theme.js (BRAND, HABITS), usados nos gráficos e nos testes.
+*/
+@theme {
+  /* Dourado, da folha ao ouro velho (OKLCH com matiz ~85°). */
+  --color-gold-50: #fdf6e0;
+  --color-gold-100: #f9ebbe;
+  --color-gold-200: #f6da8e;
+  --color-gold-300: #f0c967;
+  --color-gold-400: #e1b446;
+  --color-gold-500: #c9992f;
+  --color-gold-600: #a27824;
+  --color-gold-700: #775718;
+  --color-gold-800: #523b11;
+  --color-gold-900: #2f210a;
+  --color-gold-950: #181004;
+
+  /* Coral/salmão da refeição livre (matiz ~32°). */
+  --color-coral-50: #fdf2ef;
+  --color-coral-100: #fde3db;
+  --color-coral-200: #fdcfc3;
+  --color-coral-300: #fbb8a8;
+  --color-coral-400: #fa9d8a;
+  --color-coral-500: #ee7b68;
+  --color-coral-600: #d15d4d;
+  --color-coral-700: #a74639;
+  --color-coral-800: #7a342b;
+  --color-coral-900: #54251e;
+  --color-coral-950: #2d110d;
+
+  /* Superfícies em preto e grafite. */
+  --color-ink: #000000;
+  --color-surface: #0e0e0f;
+  --color-surface-raised: #141415;
+}
+
+/* Atalhos semânticos do acento (inline: as classes usam direto as variáveis do dourado). */
+@theme inline {
+  --color-accent-soft: var(--color-gold-200);
+  --color-accent-light: var(--color-gold-300);
+  --color-accent: var(--color-gold-400);
+  --color-accent-strong: var(--color-gold-500);
+  --color-accent-deep: var(--color-gold-600);
+  --color-on-accent: var(--color-ink);
+}
+
+/* Botão principal: degradê dourado metálico (3 paradas), reflexo no topo e sombra dourada suave.
+   Para um estado desativado, combine com disabled:bg-none disabled:bg-zinc-800 etc. */
+@utility btn-primary {
+  color: var(--color-ink);
+  background-image: linear-gradient(
+    135deg,
+    var(--color-gold-200) 0%,
+    var(--color-gold-400) 48%,
+    var(--color-gold-600) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.38),
+    inset 0 -1px 0 rgb(0 0 0 / 0.18),
+    0 10px 28px -10px color-mix(in oklab, var(--color-gold-400) 55%, transparent);
+}
+
+/* Botão secundário: grafite com texto claro. */
+@utility btn-secondary {
+  color: var(--color-zinc-100);
+  background-color: rgb(255 255 255 / 0.06);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06);
+
+  &:hover {
+    background-color: rgb(255 255 255 / 0.1);
+  }
+}
+
+/* Cartão de destaque: fio dourado fino e um véu dourado quase imperceptível no topo. */
+@utility card-gold {
+  border-color: color-mix(in oklab, var(--color-gold-400) 22%, transparent);
+  background-image: linear-gradient(
+    to bottom,
+    color-mix(in oklab, var(--color-gold-400) 7%, transparent),
+    transparent 55%
+  );
+}
