@@ -872,7 +872,13 @@ export default function App() {
               )}
               {!offlineFirstRun && view === 'report' && (
                 <Suspense fallback={<Skeleton label="Carregando relatório…" />}>
-                  <ReportView entries={entries} today={today} userId={USER_ID} onRegister={() => editDate(today)} />
+                  <ReportView
+                    entries={entries}
+                    today={today}
+                    userId={USER_ID}
+                    onRegister={() => editDate(today)}
+                    notify={showToast}
+                  />
                 </Suspense>
               )}
               {view === 'settings' && (

@@ -9,6 +9,7 @@ import { filterByRange, summarize, toChartData, weeklyCheats } from '../lib/stat
 import { formatSteps, stepsChartData, summarizeSteps } from '../lib/steps.js';
 import DailyBarChart from './DailyBarChart.jsx';
 import InsightsCard from './InsightsCard.jsx';
+import ShareReport from './ShareReport.jsx';
 import { useSettings } from './settings-context.js';
 import { useSteps } from './steps-context.js';
 import { BRAND, BUTTON, CHART, EXERCISE_TONES, HABITS, MISSED, SLEEP_TONES, STEP_TONES, STUDY_TONES } from './theme.js';
@@ -289,7 +290,7 @@ function CheatWeeks({ weeks, limit }) {
   );
 }
 
-export default function ReportView({ entries, today = todayISO(), userId, onRegister }) {
+export default function ReportView({ entries, today = todayISO(), userId, onRegister, notify }) {
   const [range, setRange] = useState(14);
   const [showPreview, setShowPreview] = useState(false);
   const { cheatLimitPerWeek: cheatLimit } = useSettings();
@@ -331,6 +332,7 @@ export default function ReportView({ entries, today = todayISO(), userId, onRegi
       <PageTitle
         title="Relatório"
         subtitle={`${filtered.length} de ${plural(entries.length, 'registro', 'registros')} no período`}
+        right={filtered.length > 0 && <ShareReport entries={entries} range={range} today={today} notify={notify} />}
       />
 
       <Segmented label="Período" options={RANGE_OPTIONS} value={range} onChange={setRange} />

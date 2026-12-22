@@ -23,6 +23,8 @@
     "@capacitor/android": "^9.2.0",
     "@capacitor/app": "^9.0.2",
     "@capacitor/core": "^9.2.0",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/share": "^9.0.2",
     "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
     "lucide-react": "^1.94.0",
     "react": "^19.3.1",
