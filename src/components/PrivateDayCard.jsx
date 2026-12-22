@@ -119,7 +119,7 @@ export default function PrivateDayCard({ date, today }) {
             {marked ? 'Marcado neste dia' : 'Não marcado'}
           </p>
         </div>
-        <Switch label={prefs.label} checked={marked} onChange={toggle} activeClass={PRIVATE_TONE.solid} />
+        <Switch label={prefs.label} checked={marked} onChange={toggle} activeClass={PRIVATE_TONE.toggle} />
       </div>
 
       {asking && <NamePrompt prefs={prefs} />}

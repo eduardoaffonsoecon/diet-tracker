@@ -4,6 +4,7 @@
 
   - Cores de marca: gold-50 … gold-950 (o dourado é também a cor da Dieta) e o atalho accent-*.
   - Refeição livre: coral-50 … coral-950 (salmão, longe do dourado e do rosa de "não cumprida").
+  - Registro privado: pearl-100 … pearl-400 (pérola).
   - Superfícies: ink (fundo da página), surface (cartões) e surface-raised (diálogos, avisos,
     dicas dos gráficos, silhuetas de carregamento).
   - Componentes: btn-primary (dourado metálico, texto preto), btn-secondary (grafite) e
@@ -39,6 +40,12 @@
   --color-coral-800: #7a342b;
   --color-coral-900: #54251e;
   --color-coral-950: #2d110d;
+
+  /* Pérola: o registro privado. Branco quente, entre o branco dos textos e o dourado da marca. */
+  --color-pearl-100: #fcfaf4;
+  --color-pearl-200: #f6f0e1;
+  --color-pearl-300: #ece2cb;
+  --color-pearl-400: #d8c8a4;
 
   /* Superfícies em preto e grafite. */
   --color-ink: #000000;

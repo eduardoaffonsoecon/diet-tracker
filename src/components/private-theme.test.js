@@ -42,8 +42,8 @@ function classColor(classes, prefix) {
 }
 
 test('a cor do registro privado usa só tons fixados em palette.css e theme.css', () => {
-  assert.equal(PRIVATE_TONE.hex, TOKENS['rose-300']);
-  assert.deepEqual(PRIVATE_TONE.gradient, [TOKENS['rose-200'], TOKENS['coral-400']]);
+  assert.equal(PRIVATE_TONE.hex, TOKENS['pearl-300']);
+  assert.deepEqual(PRIVATE_TONE.gradient, [TOKENS['pearl-100'], TOKENS['pearl-400']]);
 });
 
 test('textos e etiqueta têm contraste ≥ 4,5:1 sobre o cartão e sobre as superfícies elevadas', () => {
@@ -75,8 +75,8 @@ test('barras e marcas se destacam do cartão e das células do calendário (≥ 
     assert.ok(contrast(hex, SURFACE.card) >= 3, hex);
     assert.ok(contrast(hex, SURFACE.raised) >= 3, hex);
   }
-  // Marca do calendário (rose-200) sobre as células: dieta cumprida, não cumprida e sem registro.
-  const mark = TOKENS['rose-200'];
+  // Marca do calendário (pearl-200) sobre as células: dieta cumprida, não cumprida e sem registro.
+  const mark = TOKENS['pearl-200'];
   const cells = [
     over(TOKENS['gold-400'], 0.25, SURFACE.card),
     over(TOKENS['rose-400'], 0.3, SURFACE.card),

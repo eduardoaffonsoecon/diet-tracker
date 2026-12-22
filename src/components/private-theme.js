@@ -1,18 +1,20 @@
 import { Flame, Heart, Lock, Sparkles, Star } from 'lucide-react';
 
-// Cor do registro privado: rosé, do rosa-claro ao coral, só com tons que já estão em palette.css
-// (rose) e theme.css (coral). É mais claro e suave que o rosa de alerta (rose-400, MISSED em
-// theme.js) e, onde aparece ao lado dele ou do ponto coral da refeição livre, o desenho do ícone
-// é o que identifica. Segue o mesmo formato dos hábitos em theme.js: `text` e `light` para
-// textos, `badge` para o ícone, `solid` para o que está marcado, `hex` e `gradient` para barras e
-// SVGs. Contraste sobre o cartão: private-theme.test.js.
+// Cor do registro privado: pérola, um branco quente que combina com o preto e o dourado do app. Fica
+// longe do rosa de alerta (rose-400, MISSED em theme.js) e do dourado cheio da dieta; onde aparece
+// ao lado deles, o desenho do ícone também identifica. Segue o mesmo formato dos hábitos em theme.js:
+// `text` e `light` para textos, `badge` para o ícone, `solid` para o que está marcado, `hex` e
+// `gradient` para barras e SVGs; `toggle` é o interruptor ligado, com o botão preto (o branco
+// sumiria sobre a pérola). Contraste sobre o cartão: private-theme.test.js.
+const SOLID = 'bg-linear-to-br from-pearl-100 via-pearl-200 to-pearl-400 text-zinc-950';
 export const PRIVATE_TONE = {
-  hex: '#fda4af',
-  text: 'text-rose-300',
-  light: 'text-rose-200',
-  badge: 'bg-rose-300/15 text-rose-200',
-  solid: 'bg-linear-to-br from-rose-200 via-rose-300 to-coral-400 text-zinc-950',
-  gradient: ['#fecdd3', '#fa9d8a'],
+  hex: '#ece2cb',
+  text: 'text-pearl-300',
+  light: 'text-pearl-200',
+  badge: 'bg-pearl-300/15 text-pearl-200',
+  solid: SOLID,
+  toggle: `${SOLID} [&>span]:bg-zinc-950`,
+  gradient: ['#fcfaf4', '#d8c8a4'],
 };
 
 // Os ícones que a pessoa pode escolher para o registro (as chaves são as de PRIVATE_ICONS, em

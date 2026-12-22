@@ -24,7 +24,7 @@ export function MarkBadge({ icon, filled = true, size = 'md', className }) {
       className={cx(
         'grid shrink-0 place-items-center',
         size === 'sm' ? 'h-8 w-8 rounded-xl' : 'h-11 w-11 rounded-2xl',
-        filled ? cx(PRIVATE_TONE.badge, 'ring-1 ring-inset ring-rose-300/25') : 'bg-white/5 text-zinc-400',
+        filled ? cx(PRIVATE_TONE.badge, 'ring-1 ring-inset ring-pearl-300/25') : 'bg-white/5 text-zinc-400',
         className,
       )}
     >
@@ -54,7 +54,7 @@ export function LabelInput({ className, ...props }) {
       spellCheck={false}
       enterKeyHint="done"
       className={cx(
-        'h-12 w-full rounded-2xl border border-white/8 bg-white/5 px-4 text-base text-zinc-100 placeholder:text-zinc-400 focus:border-rose-300 focus:outline-hidden',
+        'h-12 w-full rounded-2xl border border-white/8 bg-white/5 px-4 text-base text-zinc-100 placeholder:text-zinc-400 focus:border-pearl-300 focus:outline-hidden',
         className,
       )}
       {...props}

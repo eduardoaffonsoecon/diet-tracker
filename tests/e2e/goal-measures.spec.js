@@ -198,6 +198,8 @@ test('meta de peso: cada situação é dita como é (prazo fora de alcance, pouc
   // Poucas pesagens: sem previsão, e o que falta para ela aparecer.
   await putSettings({ weightGoal: { target: 80, ...start } });
   await putEntries(weekly(today, FALLING.slice(-2)));
+  // Como em um aparelho novo: com a cópia local, o app acharia que os outros registros sumiram da nuvem.
+  await page.evaluate(() => localStorage.removeItem('diet-entries'));
   await openApp(page);
   await openReport(page);
   await expect(card).toHaveAttribute('data-goal-status', 'insufficient');
