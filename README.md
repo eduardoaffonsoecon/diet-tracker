@@ -99,6 +99,18 @@ Tela própria, aberta pela engrenagem do cabeçalho (com botão de voltar).
 - **Dados:** exportar backup em JSON (registros, passos e metas), importar backup e exportar CSV de todo o histórico. A importação valida o arquivo (tipos, faixas, peso de 30 a 300 kg, anotação de até 280 caracteres e nomes de campo aceitos pelo Firebase), mostra uma prévia (novos, que vão substituir e iguais), pede confirmação e grava registro a registro, **sem nunca excluir** o que não está no arquivo. Como há um registro por dia, a correspondência é pela data: um registro do backup substitui o do mesmo dia (que mantém o seu `id`) e nunca move um registro para outro dia. Se o arquivo tiver dois registros no mesmo dia, entra só o mais recente, e a prévia avisa. Os passos do backup também voltam pela data: entram só os dias novos ou com outro total.
 - **Sobre:** estado da sincronização, alterações pendentes, ID de usuário e versão do app.
 
+### 📷 Fotos de progresso
+
+Duas fotos por dia, **de frente** e **de lado**, sempre nas mesmas poses, para comparar o corpo ao longo do tempo.
+
+- **Fotos do dia:** um cartão no fim do formulário do Registrar tem um quadro para cada pose. Vazio, ele mostra a silhueta da pose e **Tirar foto**; com foto, a miniatura, que abre a foto inteira com **Refazer** e **Excluir** (com confirmação). As fotos são gravadas na hora, sem depender do botão de salvar, e valem para o dia escolhido na faixa da semana (hoje ou dias passados, nunca futuros).
+- **Poses e dicas:** **Como tirar** mostra as duas silhuetas (de frente: em pé, pés na largura dos ombros e braços um pouco afastados; de lado: de perfil, braços relaxados e olhando para a frente) e as dicas para as fotos saírem sempre iguais: mesmo lugar e mesma luz, celular na altura do peito a uns 2 metros, corpo inteiro no quadro, mesma roupa e mesmo horário (de manhã, em jejum).
+- **Câmera do app:** tela cheia com a silhueta da pose por cima da imagem, câmera frontal por padrão (com botão para trocar), **temporizador** (sem, 3 s ou 10 s; padrão 10 s) com contagem em números grandes, bipe a cada segundo e vibração no disparo, e o **Fantasma**, que sobrepõe a foto anterior da mesma pose para alinhar. Depois do disparo: **Usar foto** ou **Tirar outra**; depois da de frente, o app oferece a de lado. A foto da câmera frontal é guardada espelhada, como aparece na tela. A câmera é desligada ao sair da tela e quando o app vai para o segundo plano.
+- **Sem a câmera do app** (permissão negada ou navegador sem suporte): depois do guia de poses, **Abrir a câmera do celular** ou **Escolher da galeria**.
+- **Histórico → Fotos:** linha do tempo por mês, com a frente e o lado de cada dia. Tocar abre a foto; as setas do teclado, os botões ou o deslize passam pelos dias. No alto fica o **Antes e depois**: duas datas (por padrão, a primeira foto e a mais recente), um divisor que desliza sobre as duas fotos (também pelo teclado), a opção **Lado a lado**, **Frente | Lado** e os dias entre as fotos.
+- **As fotos ficam no aparelho.** São fotos do corpo, e o banco do app é aberto: por isso elas não vão para o Firebase e não entram no registro do dia, nos ajustes, no backup em JSON nem no CSV. Ficam no IndexedDB do navegador (banco `diet-photos`), reduzidas para até 1600 px no maior lado (JPEG), com uma miniatura de 320 px. No app Android, as fotos ficam fora do backup automático do Google na nuvem, que tem limite de 25 MB por app (veja [Backup automático do Android](#backup-automático-do-android)). Um teste unitário e os testes de ponta a ponta conferem que o código das fotos não fala com a rede e que nenhuma requisição leva dados de foto. Para guardá-las em outro lugar, como o seu Google Drive, exporte o backup (abaixo).
+- **Backup das fotos:** em **Ajustes → Fotos de progresso** ficam a quantidade de fotos, o espaço usado, **Exportar fotos (.zip)** e **Importar fotos (.zip)**. O zip tem um JPEG por foto (`AAAA-MM-DD_frente.jpg`, `AAAA-MM-DD_lado.jpg`) e abre em qualquer descompactador; no app Android ele sai pela folha de compartilhamento (Salvar em Arquivos, Drive…). A importação **só acrescenta** as fotos que faltam: nunca apaga nem substitui. **Se o app for desinstalado ou os dados dele forem limpos, as fotos se perdem**: exporte o zip de vez em quando e guarde-o em outro lugar, como o seu Google Drive.
+
 ### Outros detalhes
 
 - Visual **preto e dourado**. Cada hábito tem uma cor própria (dieta em dourado, exercício em azul, sono em violeta, estudo em verde-água, refeição livre em coral, peso em platina), com textos em contraste de pelo menos 4,5:1 e cores que continuam distintas para quem tem daltonismo vermelho-verde.
@@ -165,7 +177,7 @@ diet-tracker/
     │   ├── use-weigh-in.js    # Onde o campo de peso aparece no dia aberto (useWeighIn)
     │   ├── field-styles.js    # Classes dos campos de texto do formulário
     │   ├── WeekStrip.jsx      # Faixa com os 7 dias até hoje, acima do formulário
-    │   ├── HistoryTab.jsx     # Aba Histórico: alterna entre lista e calendário
+    │   ├── HistoryTab.jsx     # Aba Histórico: alterna entre lista, calendário e fotos
     │   ├── HistoryView.jsx    # Histórico em lista
     │   ├── EntryNote.jsx      # Anotação do dia no histórico (expande ao tocar)
     │   ├── CalendarHeatmap.jsx # Histórico em calendário mensal
@@ -188,6 +200,7 @@ diet-tracker/
     │   ├── use-today.js       # Data de hoje que acompanha a virada do dia (useToday)
     │   ├── ErrorBoundary.jsx  # Tela de erro com "Recarregar" e exportação dos dados do aparelho
     │   ├── Skeleton.jsx       # Silhueta da tela enquanto os dados ou uma aba carregam
+    │   ├── photos/            # Fotos de progresso: cartão do Registrar, câmera, visualizador, linha do tempo, antes e depois, backup
     │   ├── ui.jsx             # Componentes visuais reutilizáveis (cartões, botões, anéis…)
     │   ├── theme.js           # Cores da marca, dos gráficos e de cada hábito, e ícones
     │   └── theme.test.js      # Contraste e distinção das cores (inclusive para daltonismo)
@@ -203,6 +216,11 @@ diet-tracker/
         ├── walk.js            # Plano de caminhada: dias da semana e próximo lembrete
         ├── backup.js          # Backup em JSON: exportação, validação e plano de mesclagem
         ├── haptics.js         # Vibração ao tocar (preferência do aparelho)
+        ├── photos.js          # Fotos de progresso: acervo no IndexedDB do aparelho, índice por dia e pose, comparação
+        ├── photo-image.js     # Redução, JPEG e miniatura das fotos (canvas)
+        ├── photo-archive.js   # Backup das fotos em .zip: exportação e importação que só acrescenta
+        ├── zip.js             # Leitor e gravador de ZIP sem compressão, com CRC-32
+        ├── file-sink.js       # Destino de um arquivo gerado: download no navegador, compartilhamento no app Android
         ├── stats.js           # Filtros por período, médias, semanas, sequência, dados dos gráficos
         ├── weight.js          # Peso e anotação: validação, formatação, média móvel, tendência, resumo
         ├── weighin.js         # Pesagem semanal: dia da pesagem, próxima pesagem e pesagem atrasada
@@ -319,6 +337,7 @@ Como funciona:
 - Os ajustes seguem a mesma ideia: cópia no `localStorage` (`diet-settings`) e envio por `PATCH` só dos campos alterados, para não desfazer uma meta alterada em outro aparelho. Os campos ainda não confirmados ficam pendentes (`diet-settings-pending`, também offline) e são reenviados na próxima sincronização.
 - O lembrete de pesagem atrasada dispensado fica só no aparelho (`diet-weighin-dismissed`, com a data da pesagem perdida) e não vai para a nuvem.
 - Os passos ficam em `/users/{id}/steps/{AAAA-MM-DD}`, um nó por dia, com cópia no `localStorage` (`diet-steps`). Quem grava é o app Android: ao abrir e ao voltar para a tela, ele lê os últimos 30 dias do Health Connect (que manda no total) e grava só os dias que mudaram, com uma fila própria para o que não foi enviado (`diet-steps-unsent`). O site só lê da nuvem, ao abrir e ao sincronizar.
+- As **fotos de progresso não sincronizam**: ficam no IndexedDB do aparelho (banco `diet-photos`) e não vão para o Firebase. O backup delas é o zip de **Ajustes → Fotos de progresso**. O acervo já está pronto para uma sincronização opcional (por exemplo, com o Google Drive da própria pessoa): cada foto tem um nome de arquivo estável e um `updatedAt`, uma exclusão deixa uma lápide, `subscribeChanges` avisa cada mudança, `put` e `remove` aceitam mudanças vindas de outro aparelho (`{ origin: 'remote', updatedAt }`, a última gravação vence) e `list()` enumera tudo sem ler as imagens. Veja o comentário no topo de [`src/lib/photos.js`](src/lib/photos.js).
 - O próprio app (HTML, JS, CSS, fonte) fica no cache do _service worker_, então ele também abre sem internet. As requisições ao Firebase nunca passam por esse cache.
 
 ## Modelo de dados
@@ -467,6 +486,7 @@ O total de cada dia é somado pelo próprio Health Connect, sem contar duas veze
 | Notificações (Android 13+)                         | Mostrar os lembretes de caminhada e de registro                                              |
 | Alarmes e lembretes (opcional, nos ajustes do app) | Tocar no minuto exato; sem ela, o horário é aproximado (alguns minutos depois)               |
 | Inicialização do aparelho                          | Reagendar os lembretes depois de reiniciar o celular                                         |
+| Câmera                                             | Tirar as fotos de progresso dentro do app; as fotos ficam no aparelho                        |
 
 Sono, exercício e peso são pedidos só quando você toca em **Conectar** (Ajustes → Passos e caminhada), e dá para permitir só alguns: os passos continuam funcionando sozinhos. O app só precisa de sono e exercício (o que o Galaxy Watch registra); o peso aparece quando o Samsung Health tem uma pesagem no dia (medição de composição corporal ou registro manual), e a falta dele nunca faz o app pedir de novo.
 
@@ -579,6 +599,7 @@ Sem os dois primeiros _secrets_, cada build é assinado com uma chave temporári
 - [x] Passos diários do Samsung Health (pelo app Android) no Registrar, no Histórico e no Relatório, e plano de caminhada com lembretes.
 - [x] Compartilhar o resumo do relatório com o(a) nutricionista: imagem, texto para o WhatsApp e versão para imprimir ou salvar em PDF.
 - [x] Login com e-mail e senha (Firebase Authentication) e regras do banco restritas à conta, com o passo a passo dentro do app.
+- [x] Fotos de progresso (frente e lado) com guia de poses, câmera com temporizador, antes e depois e backup em zip, guardadas no aparelho.
 
 ### A fazer
 
