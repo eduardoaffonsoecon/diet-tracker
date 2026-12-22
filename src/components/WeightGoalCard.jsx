@@ -118,9 +118,17 @@ function GoalChart({ chart, projection }) {
   const etaDay = eta ? dayNumber(eta.date) : null;
   const etaFrom = eta ? Math.max(dayNumber(eta.early), x.from) : null;
   const etaTo = eta ? Math.min(eta.late ? dayNumber(eta.late) : x.to, x.to) : null;
-  // O texto fica à esquerda da linha quando ela está na metade direita do gráfico, e vice-versa
-  // (insideTopRight ancora o fim do texto na linha).
-  const side = (day) => ((day - x.from) / span > 0.5 ? 'insideTopRight' : 'insideTopLeft');
+  // De que lado da linha vertical fica o texto (insideTopRight ancora o fim do texto na linha, ou
+  // seja, o texto fica à esquerda dela). Com as duas marcas, cada texto aponta para longe da outra
+  // linha, se couber (`room`: a largura do texto como fração do gráfico); senão, para o lado da
+  // metade mais vazia.
+  const share = (day) => (day - x.from) / span;
+  const side = (day, other, room) => {
+    const apart = other !== null && other !== day;
+    if (apart && day < other && share(day) > room) return 'insideTopRight';
+    if (apart && day > other && share(day) < 1 - room) return 'insideTopLeft';
+    return share(day) > 0.5 ? 'insideTopRight' : 'insideTopLeft';
+  };
 
   return (
     <figure className="mt-4" data-goal-chart>
@@ -193,7 +201,7 @@ function GoalChart({ chart, projection }) {
             x={todayDay}
             stroke={CHART.cursor}
             strokeDasharray="2 3"
-            label={{ value: 'hoje', position: side(todayDay), fill: CHART.axis, fontSize: 10 }}
+            label={{ value: 'hoje', position: side(todayDay, deadlineDay, 0.12), fill: CHART.axis, fontSize: 10 }}
           />
           {deadlineDay !== null && (
             <ReferenceLine
@@ -203,7 +211,7 @@ function GoalChart({ chart, projection }) {
               strokeDasharray="2 3"
               label={{
                 value: `data desejada`,
-                position: side(deadlineDay),
+                position: side(deadlineDay, todayDay, 0.3),
                 fill: CHART.axis,
                 fontSize: 10,
                 dy: 13,
