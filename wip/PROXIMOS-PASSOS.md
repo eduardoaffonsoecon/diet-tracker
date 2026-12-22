@@ -2,7 +2,7 @@
 
 Pasta temporária, com o estado do trabalho entre uma sessão e outra. **Sai do repositório antes do pull request.** O histórico das sessões anteriores está no git (`git log -p -- wip/PROXIMOS-PASSOS.md`).
 
-## Estado em 22/12/2026, fim da sessão de 50 minutos (20:07 a 20:57 UTC)
+## Estado em 22/12/2026, fim da sessão de 50 minutos (começou às 20:07 UTC)
 
 **Projeto pausado a pedido do dono, sem retomada agendada. Só retomar quando ele mandar.** Nada foi para a `main`: a versão que ele usa continua a mesma (`android-v3`).
 
@@ -16,7 +16,7 @@ A primeira entrega está completa no ramo `claude/optimistic-maxwell-awul4t`. En
 - **Revisão de segurança** do diff completo, com as correções abaixo.
 - **Assinatura confirmada:** a build do ramo no GitHub saiu com a chave fixa (`SIGNING: release`, certificado `cae619c1…88889c`). Os secrets estão certos.
 
-Checks no conjunto: lint, formato e build limpos; 833 testes unitários; e2e completo 235 de 235. Android: 77 testes JVM, lint sem erros e APK de depuração; no GitHub, o APK de release também sai.
+Checks no conjunto: lint, formato e build limpos; 834 testes unitários; e2e completo 235 de 235. Android: 77 testes JVM, lint sem erros e APK de depuração; no GitHub, o APK de release também sai.
 
 ### Revisão de segurança: o que mudou
 
