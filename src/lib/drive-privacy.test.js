@@ -179,7 +179,13 @@ test('as travas reconhecem um vazamento (controle do teste)', () => {
   // No padrão do ID de cliente só cabe o vazio ou um ID de cliente da Web.
   assert.match('', PUBLIC_CLIENT_ID);
   assert.match('1234567890-abc123def456.apps.googleusercontent.com', PUBLIC_CLIENT_ID);
-  for (const secret of ['GOCSPX-abcDEF123', 'ya29.a0AfH6SMB', 'AIzaSyD-exemplo', '1//0gRefreshToken', 'qualquer coisa']) {
+  for (const secret of [
+    'GOCSPX-abcDEF123',
+    'ya29.a0AfH6SMB',
+    'AIzaSyD-exemplo',
+    '1//0gRefreshToken',
+    'qualquer coisa',
+  ]) {
     assert.doesNotMatch(secret, PUBLIC_CLIENT_ID, secret);
   }
   // Um endereço de fora seria apanhado.
