@@ -104,7 +104,8 @@
  *     Um pedido por vez: se chegar outro com o aviso aberto, o anterior termina como 'cancelled'.
  *   setSecureScreen(on): Promise<boolean>
  *     Liga ou desliga a tela protegida (FLAG_SECURE): o conteúdo some da lista de apps recentes e as capturas e
- *     gravações de tela ficam bloqueadas. Devolve true quando o app Android aplicou.
+ *     gravações de tela ficam bloqueadas. Devolve true quando o app Android aplicou. O app Android guarda o
+ *     último valor e o repõe sozinho ao abrir, antes de a interface carregar.
  *
  *   getNativeInfo(): Promise<{ version: string, build: string } | null>
  *     Versão do app Android (versionName e versionCode), ou null fora dele.
