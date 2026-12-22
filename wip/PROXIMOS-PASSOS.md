@@ -1,0 +1,91 @@
+# Próximos passos (rodada 3)
+
+Pasta temporária. Guarda o trabalho interrompido em 22/12/2026, 01:35 UTC, quando o uso do limite de 5 horas chegou a 72% com oito agentes em paralelo. Esta pasta sai do repositório antes do pull request.
+
+## Regra de uso combinada
+
+- Parar perto de 90% do limite de 5 horas.
+- Parar perto de 70% se o ritmo indicar que o limite vai estourar antes de renovar.
+- Ao parar: anotar aqui e continuar na rodada seguinte.
+- Usar menos agentes em paralelo (dois ou três por vez).
+
+## O que já está no ramo `claude/optimistic-maxwell-awul4t`
+
+Tudo com lint, formatação, build e testes unitários passando (234 de 234).
+
+| Item                                                   | Estado                                     |
+| ------------------------------------------------------ | ------------------------------------------ |
+| Assinatura do APK com dois secrets                     | pronto; faltam os secrets no GitHub        |
+| Resumo para compartilhar (imagem, texto, impressão)    | pronto; e2e 78 de 78 no ramo do agente     |
+| Samsung Health preenche sono, exercício e peso sozinho | pronto; e2e 82 de 82 no ramo do agente     |
+| Lembrete de registro à noite                           | pronto                                     |
+| Pilates e Fisioterapia nas atividades                  | pronto; e2e dos arquivos afetados passando |
+
+A suíte e2e completa ainda não rodou depois de juntar tudo.
+
+## Trabalho interrompido (em `wip/rodada3.bundle`)
+
+Para recuperar os ramos:
+
+```bash
+git fetch wip/rodada3.bundle 'refs/heads/wip/*:refs/heads/wip/*'
+```
+
+| Ramo              | Base      | Ponta     | Onde parou                                                                |
+| ----------------- | --------- | --------- | ------------------------------------------------------------------------- |
+| `wip/pesagem`     | `4c046c4` | `1487356` | Código e README com commits; faltavam os testes e2e e as capturas         |
+| `wip/fotos`       | `4c046c4` | `36d062f` | Quase pronto (36 arquivos); faltavam ajustes de texto, capturas e checks  |
+| `wip/login`       | `4c046c4` | `db641a4` | Código escrito (35 arquivos); faltavam config do Playwright, e2e e checks |
+| `wip/atualizacao` | `db16de7` | `c204293` | Meio do caminho (17 arquivos)                                             |
+| `wip/digital`     | `db16de7` | `9bd3837` | Início para o meio (8 arquivos)                                           |
+| `wip/widget`      | `db16de7` | `d0876e4` | Só o começo (1 arquivo)                                                   |
+
+Nenhum desses ramos foi revisado nem passou pelos checks. Um sétimo ramo, o registro privado, não está no pacote: ficou fora do repositório público até o dono decidir sobre a visibilidade (ver "Decisões pendentes").
+
+Os conceitos de nome e ícone não chegaram a gerar arquivos finais; recomeçar do zero.
+
+## Especificação resumida de cada frente
+
+Os pedidos completos estão no histórico da conversa (chamadas da ferramenta de agentes).
+
+- **Pesagem semanal:** ajuste `weighInDay` (0 a 6, padrão 0 = domingo), sincronizado. Campo de peso em destaque nesse dia e atrás de um link nos outros; sempre visível se o dia já tem peso. Aviso de pesagem esquecida por dois dias. Gráfico e resumo adaptados a dados semanais (sem média móvel de 7 dias).
+- **Fotos de progresso:** frente e lado por dia, silhuetas de pose, câmera no app com temporizador e fantasma da foto anterior, alternativa por arquivo. **As fotos ficam só no aparelho** (IndexedDB) e nunca vão para a rede. Aba Fotos no Histórico com linha do tempo e antes/depois. Backup em .zip. Plugins: `@capacitor/share` 9.0.2 e `@capacitor/filesystem` 9.0.0.
+- **Login:** Firebase Authentication por e-mail e senha via REST. Chave vazia em `VITE_FIREBASE_API_KEY` mantém o app como hoje. O caminho dos dados não muda; as regras fixam o UID. Um 401 ou 403 nunca descarta alteração pendente. Ajustes → Conta mostra as regras prontas para colar. No Android, `CloudAuth.authorizedUrl(context, url)` deve envolver o GET do lembrete de registro.
+- **Bloqueio por digital:** BiometricPrompt com PIN de reserva; bloqueio ao abrir e ao voltar depois de um tempo; sem laço de bloqueio com câmera e telas do sistema; opção de ocultar nos apps recentes.
+- **Aviso de atualização:** consulta o release mais recente no GitHub, compara com o build instalado, avisa no Registrar e em Ajustes. O workflow grava o SHA-256 do certificado nas notas do release; se for diferente do instalado, o app avisa que é preciso desinstalar antes.
+- **Widget:** passos do dia com anel, estado do registro, sequência na dieta e atalho para o Registrar. `RemoteViews`, sem Glance.
+
+## Pontos de integração já conhecidos
+
+- Passar `settings.weighInDay` ao lembrete de registro e cobrir com um teste e2e.
+- Preenchimento automático do peso em dia que não é de pesagem: manter (o campo aparece quando há valor).
+- Guardar `sleepMinutes` no registro quando o sono vem do Samsung Health (para a média de sono no histórico).
+- O canal de notificação "Lembrete de registro" bloqueado sozinho não é percebido pelo app.
+- Dois agentes fizeram a mesma correção em `tests/e2e/app.spec.js` (`exact: true` nos botões de duração); já está no ramo.
+
+## Fila da primeira entrega, na ordem
+
+1. Terminar e juntar: pesagem, fotos, login, registro privado, digital, atualização, widget.
+2. Meta de peso com previsão e medidas corporais no dia da pesagem.
+3. Backup completo em um arquivo e lembrete de backup.
+4. Resumo da semana no dia da pesagem.
+5. Histórico de longo prazo (mês a mês, acumulado no ano, ano contra ano), retrospectiva do ano, índice pessoal com base 100 e resumo para o médico com períodos longos.
+6. Passada de design em todas as telas; avaliar tema claro (branco e dourado) e uma aba "Corpo".
+7. Nome e ícone (depois da escolha do dono; o `appId` não muda).
+8. Suíte completa, revisão de código, capturas, README, pull request. Só publicar com o ok do dono.
+
+## Segunda entrega
+
+Hábitos personalizados (a água vira um deles), diário de refeições por foto, frequência cardíaca de repouso no resumo médico, fotos e registro privado na nuvem com criptografia, exames e consultas com importação do site que o dono usa.
+
+## Ideias recusadas (não propor de novo)
+
+Composição corporal pelo relógio, conquistas, lembrete inteligente de passos, acesso de leitura para a nutricionista, app no relógio, IA no diário de refeições, compromissos com recompensa e penalidade.
+
+## Decisões pendentes do dono
+
+- Colar `ANDROID_KEYSTORE_BASE64` e `ANDROID_KEYSTORE_PASSWORD` nos secrets do GitHub (arquivos enviados na conversa).
+- Ativar o login por e-mail e senha no Firebase e informar a chave de API da Web.
+- Escolher o nome e o ícone.
+- Dizer qual site usa para os exames.
+- Visibilidade do registro privado: o repositório é público, então o código desse recurso ficaria visível. Decidir entre publicar assim mesmo ou tornar o repositório privado antes (o aviso de atualização e o link do APK dependem de o repositório ser público).
