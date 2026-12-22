@@ -2,6 +2,8 @@ import { ArrowLeft, Printer } from 'lucide-react';
 import { useEffect, useEffectEvent, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { cx } from '../lib/cx.js';
+import { formatDayMonth } from '../lib/dates.js';
+import { formatMeasure, formatMeasureChange } from '../lib/measures.js';
 import { formatDecimal, formatInteger, generatedLabel, plural } from '../lib/report-summary.js';
 import { formatSteps } from '../lib/steps.js';
 import { formatWeight, formatWeightChange } from '../lib/weight.js';
@@ -139,7 +141,7 @@ export default function PrintReport({ summary, rows, onClose }) {
     };
   }, []);
 
-  const { adherence, streak, cheats, exercise, study, steps, weight, period } = summary;
+  const { adherence, streak, cheats, exercise, study, steps, weight, measures, period } = summary;
   const highlights = [...summary.insights, ...summary.facts];
   const notes = rows.filter((row) => row.note);
   // Complementos das metas: minutos de exercício e horas de estudo.
@@ -255,6 +257,29 @@ export default function PrintReport({ summary, rows, onClose }) {
             )}
           </dl>
         </section>
+
+        {measures && (
+          <section className="mt-6 break-inside-avoid" aria-labelledby={`${titleId}-measures`}>
+            <SectionTitle>
+              <span id={`${titleId}-measures`}>Medidas</span>
+            </SectionTitle>
+            <dl className="grid grid-cols-2 gap-2.5 sm:grid-cols-5 print:grid-cols-5">
+              {measures.map((measure) => (
+                <Metric
+                  key={measure.key}
+                  label={measure.label}
+                  value={formatMeasure(measure.value)}
+                  unit="cm"
+                  hint={
+                    measure.change === null
+                      ? `em ${formatDayMonth(measure.date)}`
+                      : `${formatMeasureChange(measure.change)} cm desde ${formatDayMonth(measure.since)}`
+                  }
+                />
+              ))}
+            </dl>
+          </section>
+        )}
 
         {highlights.length > 0 && (
           <section className="mt-6 break-inside-avoid">

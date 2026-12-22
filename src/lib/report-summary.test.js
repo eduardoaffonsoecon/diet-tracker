@@ -8,6 +8,7 @@ import {
   reportPeriod,
   summaryAltText,
   summaryFileName,
+  summaryParts,
 } from './report-summary.js';
 import { filterByRange, summarize } from './stats.js';
 
@@ -159,6 +160,33 @@ test('formatSummaryText: texto curto para o WhatsApp, com números em pt-BR', ()
   // Sem tabelas nem cabeçalhos de markdown; anotações e fotos ficam de fora.
   assert.doesNotMatch(text, /\||^#/m);
   assert.doesNotMatch(text, /Aniversário|frente\.jpg/);
+});
+
+test('medidas corporais: a última do período e a variação desde a primeira dele, no texto', () => {
+  const { entries, steps } = fixture();
+  // Sem medidas, o resumo e o texto ficam como sempre.
+  const without = buildReportSummary({ entries, steps, settings, range: 14, today: TODAY });
+  assert.equal(without.measures, null);
+  assert.equal(summaryParts(without).measures, null);
+  assert.doesNotMatch(formatSummaryText(without), /Medidas/);
+
+  entries.find((e) => e.date === '2026-11-29').measures = { waist: 95, hip: 106 }; // antes do período
+  entries.find((e) => e.date === '2026-12-07').measures = { waist: 93, hip: 104.5, arm: 35.5 };
+  entries.find((e) => e.date === '2026-12-13').measures = { waist: 91.5, hip: 104.5 };
+  const summary = buildReportSummary({ entries, steps, settings, range: 14, today: TODAY });
+  assert.deepEqual(summary.measures, [
+    { key: 'waist', label: 'Cintura', value: 91.5, date: '2026-12-13', change: -1.5, since: '2026-12-07', count: 2 },
+    { key: 'hip', label: 'Quadril', value: 104.5, date: '2026-12-13', change: 0, since: '2026-12-07', count: 2 },
+    { key: 'arm', label: 'Braço', value: 35.5, date: '2026-12-07', change: null, since: null, count: 1 },
+  ]);
+  const text = formatSummaryText(summary);
+  const lines = text.split('\n');
+  const line = '📏 Medidas: cintura 91,5 cm (−1,5) · quadril 104,5 cm (0,0) · braço 35,5 cm';
+  assert.ok(lines.includes(line), text);
+  // Logo depois do peso e antes dos destaques.
+  assert.equal(lines.indexOf(line), lines.findIndex((l) => l.startsWith('⚖️ Peso')) + 1);
+  // A imagem não mostra as medidas, então a descrição dela também não.
+  assert.doesNotMatch(summaryAltText(summary), /cintura/i);
 });
 
 test('summaryAltText descreve os números da imagem', () => {
