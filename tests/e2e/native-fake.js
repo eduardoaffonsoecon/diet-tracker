@@ -15,8 +15,14 @@
 //   cloudAuth: o que setCloudAuth recebeu a cada chamada (a sessão do login, ou null).
 //   info: { version, build } do app instalado; signingDigest: SHA-256 do certificado dele (ou null);
 //   openedUrls: endereços abertos no navegador do sistema; openUrlFails: o navegador não abre.
-// window.__native.resume() simula o app voltando para a tela e window.__native.openRegister(data)
-// simula o toque no lembrete de registro (como no Capacitor, o evento espera o primeiro ouvinte).
+// Bloqueio do app:
+//   deviceLock: o que getDeviceLockStatus devolve ({ available, reason });
+//   auth: respostas das próximas confirmações, em ordem: 'success', 'cancelled', 'hold' (fica
+//   aberta até window.__native.answerAuth(resposta)) ou { result, reason }; sem fila, dá certo;
+//   authPrompts: os textos de cada aviso pedido; secureScreen: o último valor de setSecureScreen.
+// window.__native.pause() e resume() simulam o app saindo da tela e voltando, e
+// window.__native.openRegister(data) simula o toque no lembrete de registro (como no Capacitor, o
+// evento espera o primeiro ouvinte).
 
 function install(options) {
   const state = {
@@ -29,10 +35,16 @@ function install(options) {
     permissions: { sleep: false, exercise: false, weight: false },
     grantTypes: ['sleep', 'exercise', 'weight'],
     summaries: {},
+    deviceLock: { available: true, reason: null },
+    auth: [],
     info: { version: '1.0.0', build: '1' },
     signingDigest: null,
     openUrlFails: false,
     ...options,
+    authPrompts: [],
+    heldAuth: [],
+    secureScreen: null,
+    pauseListeners: [],
     calls: [],
     plans: [],
     logPlans: [],
@@ -45,6 +57,9 @@ function install(options) {
     openQueue: [],
   };
   state.resume = () => state.listeners.forEach((listener) => listener({}));
+  state.pause = () => state.pauseListeners.forEach((listener) => listener({}));
+  const authOutcome = (answer) => (typeof answer === 'string' ? { result: answer } : answer);
+  state.answerAuth = (answer = 'success') => state.heldAuth.shift()?.(authOutcome(answer));
   state.openRegister = (date) => {
     if (state.openListeners.length) state.openListeners.forEach((listener) => listener({ date }));
     else state.openQueue.push({ date });
@@ -112,6 +127,16 @@ function install(options) {
       state.cloudAuth.push(session ?? null);
       return {};
     },
+    getDeviceLockStatus: () => state.deviceLock,
+    authenticateWithDevice: (prompt) => {
+      state.authPrompts.push(prompt);
+      const answer = state.auth.length ? state.auth.shift() : 'success';
+      return answer === 'hold' ? new Promise((resolve) => state.heldAuth.push(resolve)) : authOutcome(answer);
+    },
+    setSecureScreen: ({ enabled }) => {
+      state.secureScreen = enabled;
+      return {};
+    },
     getSigningDigest: () => (state.signingDigest ? { sha256: state.signingDigest } : {}),
     openUrl: ({ url }) => {
       if (state.openUrlFails) throw new Error('Não foi possível abrir o navegador.');
@@ -142,6 +167,9 @@ function install(options) {
           'setLoggedDays',
           'setSyncTarget',
           'setCloudAuth',
+          'getDeviceLockStatus',
+          'authenticateWithDevice',
+          'setSecureScreen',
           'getSigningDigest',
           'openUrl',
           'removeListener',
@@ -159,6 +187,7 @@ function install(options) {
         readDailySteps: () => ` ${args.start} ${args.end}`,
         readDaySummary: () => ` ${args.date}`,
         requestHealthPermissions: () => ` ${args.types.join(',')}`,
+        setSecureScreen: () => ` ${args.enabled}`,
       }[method];
       state.calls.push(method + (detail ? detail() : ''));
       const handler = handlers[method];
@@ -167,6 +196,8 @@ function install(options) {
     },
     nativeCallback(plugin, method, args, callback) {
       if (plugin === 'App' && method === 'addListener' && args.eventName === 'resume') state.listeners.push(callback);
+      if (plugin === 'App' && method === 'addListener' && args.eventName === 'pause')
+        state.pauseListeners.push(callback);
       if (plugin === 'DietNative' && method === 'addListener' && args.eventName === 'openRegister') {
         state.openListeners.push(callback);
         setTimeout(() => state.openQueue.splice(0).forEach((event) => callback(event)));
@@ -184,5 +215,9 @@ export const nativeState = (page) =>
   page.evaluate(() => {
     const { calls, plans, health, notifications, permissions, logPlans, loggedDays, syncTarget, cloudAuth } =
       window.__native;
-    return { calls, plans, health, notifications, permissions, logPlans, loggedDays, syncTarget, cloudAuth };
+    const { authPrompts, secureScreen } = window.__native;
+    return {
+      ...{ calls, plans, health, notifications, permissions, logPlans, loggedDays, syncTarget, cloudAuth },
+      ...{ authPrompts, secureScreen },
+    };
   });

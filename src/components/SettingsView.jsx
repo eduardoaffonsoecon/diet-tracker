@@ -41,6 +41,7 @@ import ConfirmDialog from './ConfirmDialog.jsx';
 import LogReminderSettings from './LogReminderSettings.jsx';
 import PhotosSettings from './photos/PhotosSettings.jsx';
 import PrivateSettings, { PrivateImportNote } from './PrivateSettings.jsx';
+import SecuritySettings from './SecuritySettings.jsx';
 import { GOLD_ICON, RowIcon, RowText, Section, pressableRow, rowClass } from './settings-ui.jsx';
 import Stepper from './Stepper.jsx';
 import { useSteps } from './steps-context.js';
@@ -365,6 +366,8 @@ export default function SettingsView({
           </label>
         </Card>
       </Section>
+
+      <SecuritySettings notify={notify} />
 
       <PrivateSettings />
 

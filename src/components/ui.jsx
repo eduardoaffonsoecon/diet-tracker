@@ -52,19 +52,24 @@ export function HabitCard({ habit, title = habit.label, summary, summaryClass, r
 // Interruptor. O visual tem 32px de altura; o ::before estende a área de toque para 44px.
 // Desligado, o trilho ganha um contorno (contraste não textual); em cores forçadas, contorno e
 // botão usam as cores do sistema.
-export function Switch({ checked, onChange, label, activeClass = 'bg-gold-400' }) {
+// `disabled`: continua alcançável pelo teclado e pelo leitor de tela (aria-disabled), mas não muda;
+// `describedBy` aponta para o texto que explica por quê.
+export function Switch({ checked, onChange, label, activeClass = 'bg-gold-400', disabled = false, describedBy }) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={checked}
       aria-label={label}
-      onClick={() => onChange(!checked)}
+      aria-disabled={disabled || undefined}
+      aria-describedby={describedBy}
+      onClick={disabled ? undefined : () => onChange(!checked)}
       className={cx(
         'relative h-8 w-14 shrink-0 rounded-full transition-colors duration-200 motion-reduce:transition-none',
         "before:absolute before:-inset-x-1 before:-inset-y-1.5 before:content-['']",
         'forced-colors:outline-1 forced-colors:outline-offset-0 forced-colors:outline-[CanvasText]',
         checked ? activeClass : 'bg-zinc-700 ring-1 ring-zinc-500 ring-inset',
+        disabled && 'opacity-45',
       )}
     >
       <span
