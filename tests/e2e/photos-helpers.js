@@ -8,7 +8,7 @@ const JPEG_MAGIC = Buffer.from([0xff, 0xd8, 0xff]);
 
 // Trava de privacidade de todos os testes de fotos: guarda cada requisição que a página faz e, no
 // fim do teste, confere que nenhuma levou dados de foto: o app não envia as fotos.
-function assertNoPhotoData(requests, appOrigin) {
+export function assertNoPhotoData(requests, appOrigin) {
   const mockOrigin = new URL(MOCK).origin;
   expect(requests.length, 'a página fez requisições (o vigia está ligado)').toBeGreaterThan(0);
   for (const { url, method, body } of requests) {
@@ -147,7 +147,7 @@ export async function storedTombstones(page) {
   });
 }
 
-// Põe fotos no aparelho pelo caminho de verdade: um .zip importado em Ajustes.
+// Põe fotos no aparelho pelo caminho de verdade: um .zip só de fotos importado em Ajustes > Dados.
 // photos: [{ date, pose, color?, label? }]. Termina na aba Registrar.
 export async function seedPhotos(page, photos) {
   const files = [];
@@ -159,12 +159,12 @@ export async function seedPhotos(page, photos) {
   }
   await page.getByRole('button', { name: 'Ajustes' }).click();
   await page
-    .locator('input[data-photos-import]')
+    .locator('input[data-backup-import]')
     .setInputFiles({ name: 'fotos.zip', mimeType: 'application/zip', buffer: Buffer.from(zipSync(files)) });
-  const dialog = page.getByRole('dialog', { name: 'Importar fotos' });
-  await dialog.getByRole('button', { name: /^Importar \d+ fotos?$/ }).click();
+  const dialog = page.getByRole('dialog', { name: 'Importar backup' });
+  await dialog.getByRole('button', { name: 'Importar', exact: true }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByText(/^\d+ fotos? importadas?$/).first()).toBeVisible();
+  await expect(page.getByText(/^Backup importado: \d+ fotos?$/).first()).toBeVisible();
   await page.getByRole('button', { name: 'Registrar', exact: true }).click();
   await expect(page.locator('[data-photos-card]')).toBeVisible();
 }

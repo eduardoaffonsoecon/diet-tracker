@@ -75,6 +75,15 @@ export function describeDriveStatus(status, now = new Date()) {
   }
 }
 
+// O backup no Drive cobre o que fica só neste aparelho? Vale para o lembrete de backup
+// (lib/backup-reminder.js, cloudCovered): com o backup ligado, já sincronizado alguma vez e em
+// dia, não é preciso lembrar a pessoa de exportar um arquivo. "Em dia" inclui os poucos segundos
+// entre uma mudança e o envio dela ('pending', 'syncing'); sem conexão, pedindo para reconectar
+// ou com erro, não cobre: o que mudou aqui pode não ter chegado lá.
+export const driveCovers = (status) =>
+  Boolean(status?.available && status.connected && status.lastSyncAt && !status.busy) &&
+  ['synced', 'pending', 'syncing'].includes(status.state);
+
 // O que a cópia do Drive guarda, depois de uma sincronização: "12 fotos e o registro privado".
 // null enquanto não se sabe (antes da primeira rodada desta abertura do app).
 export function describeRemote(remote) {

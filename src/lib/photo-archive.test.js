@@ -4,16 +4,18 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { openBackupFile } from './full-backup.js';
 import {
   archiveFilename,
   importPhotoArchive,
-  openPhotoArchive,
   parsePhotoFileName,
+  parsePhotoManifest,
   planPhotoImport,
   writePhotoArchive,
+  writePhotoEntries,
 } from './photo-archive.js';
 import { createMemoryBackend, createPhotoStore, jpegSize, photoFileName } from './photos.js';
-import { ZipError, bytesSource, concatBytes, openZip, zipSync } from './zip.js';
+import { ZipError, bytesSource, concatBytes, createZipWriter, openZip, zipSync } from './zip.js';
 
 const TODAY = '2026-12-22';
 const NOW = new Date('2026-12-22T12:00:00.000Z');
@@ -60,6 +62,9 @@ async function exportBytes(store, options) {
   return { bytes: concatBytes(parts), result };
 }
 
+// Abre e confere o zip como o app faz (lib/full-backup.js) e devolve a parte das fotos.
+const openPhotoArchive = async (source) => (await openBackupFile(source)).photos;
+
 // Como o navegador prepara a foto importada: aqui, só confere que é um JPEG e inventa a miniatura.
 const prepare = async (bytes) => {
   const size = jpegSize(bytes);
@@ -67,18 +72,35 @@ const prepare = async (bytes) => {
   return { full: bytes, thumb: bytes.subarray(0, 16), ...size };
 };
 
-test('nomes dos arquivos: data e pose em português, ida e volta', () => {
+test('nomes dos arquivos: data e pose em português, e só o nome exato que o app escreve é aceito', () => {
   assert.equal(archiveFilename('2026-12-22'), 'diet-tracker-fotos-2026-12-22.zip');
   assert.equal(photoFileName('2026-12-22', 'front'), '2026-12-22_frente.jpg');
   assert.equal(photoFileName('2026-12-22', 'side'), '2026-12-22_lado.jpg');
   assert.deepEqual(parsePhotoFileName('2026-12-22_frente.jpg'), { date: '2026-12-22', pose: 'front' });
-  assert.deepEqual(parsePhotoFileName('fotos/2026/2026-12-22-Lado.JPEG'), { date: '2026-12-22', pose: 'side' });
-  assert.deepEqual(parsePhotoFileName('2026-12-22_front.jpg'), { date: '2026-12-22', pose: 'front' });
-  assert.deepEqual(parsePhotoFileName('2026-12-22 perfil.jpg'), { date: '2026-12-22', pose: 'side' });
-  for (const bad of ['manifest.json', '2026-12-22_costas.jpg', '2026-13-40_frente.jpg', 'frente.jpg', '', null]) {
+  assert.deepEqual(parsePhotoFileName('2026-12-22_lado.jpg'), { date: '2026-12-22', pose: 'side' });
+  for (const bad of [
+    'manifest.json',
+    '2026-12-22_costas.jpg',
+    '2026-13-40_frente.jpg',
+    '2026-02-30_frente.jpg',
+    'frente.jpg',
+    '2026-12-22_frente.png',
+    '2026-12-22_frente.jpeg',
+    '2026-12-22_Frente.jpg',
+    '2026-12-22_frente.JPG',
+    '2026-12-22-frente.jpg',
+    '2026-12-22_front.jpg',
+    'fotos/2026-12-22_frente.jpg',
+    '../2026-12-22_frente.jpg',
+    '/2026-12-22_frente.jpg',
+    '2026-12-22_frente.jpg/',
+    ' 2026-12-22_frente.jpg',
+    '2026-12-22_frente.jpg\n',
+    '',
+    null,
+  ]) {
     assert.equal(parsePhotoFileName(bad), null, String(bad));
   }
-  assert.equal(parsePhotoFileName('2026-12-22_frente.png'), null);
 });
 
 test('exporta um zip com as fotos, o manifesto e o leia-me', async () => {
@@ -146,7 +168,7 @@ test('exporta um zip com as fotos, o manifesto e o leia-me', async () => {
       },
     ],
   });
-  assert.match(new TextDecoder().decode(await zip.read(zip.entries[4])), /Importar fotos \(\.zip\)/);
+  assert.match(new TextDecoder().decode(await zip.read(zip.entries[4])), /Ajustes > Dados > Importar backup/);
   // A data do arquivo dentro do zip é a da foto.
   assert.equal(zip.entries[0].modified.getTime(), new Date('2026-11-02T10:00:00.000Z').getTime());
 });
@@ -171,7 +193,6 @@ test('exportar e importar em outro aparelho devolve as mesmas fotos, com a hora 
   const { bytes } = await exportBytes(await seeded(), { now: NOW });
   const archive = await openPhotoArchive(bytesSource(bytes));
   assert.equal(archive.exportedAt, '2026-12-22T12:00:00.000Z');
-  assert.equal(archive.ignored, 0);
   assert.deepEqual(
     archive.photos.map((p) => [p.date, p.pose, p.bytes, p.takenAt, p.updatedAt]),
     [
@@ -314,76 +335,171 @@ test('importar mescla: o que já existe fica como está, dia futuro não entra, 
   assert.deepEqual(await importPhotoArchive(target, again, { prepare }), { added: 0, skipped: 0, invalid: 0 });
 });
 
-test('aceita um zip refeito à mão: pastas, sem manifesto, lixo do macOS e arquivos estranhos', async () => {
+test('zip só com as fotos, sem manifesto: a hora vem da data do arquivo dentro do zip', async () => {
   const bytes = zipSync([
-    { name: 'minhas fotos/', data: new Uint8Array(0) },
-    {
-      name: 'minhas fotos/2026-12-01_Frente.JPG',
-      data: fakeJpeg(900, 1200, 500, 1),
-      modified: new Date(2026, 11, 1, 7, 30),
-    },
-    { name: 'minhas fotos/2026-12-01-lado.jpeg', data: fakeJpeg(900, 1200, 400, 2) },
-    { name: 'outra/2026-12-01_frente.jpg', data: fakeJpeg(900, 1200, 300, 3) }, // repetida: vale a primeira
-    { name: '__MACOSX/minhas fotos/._2026-12-01_frente.jpg', data: new Uint8Array(40) },
-    { name: 'minhas fotos/.DS_Store', data: new Uint8Array(10) },
-    { name: 'ferias.jpg', data: fakeJpeg(10, 10, 100, 4) },
-    { name: '2026-12-02_frente.jpg', data: new Uint8Array(0) }, // vazia
-    { name: '2026-12-03_frente.jpg', data: new TextEncoder().encode('isto não é uma imagem') },
+    { name: '2026-12-01_frente.jpg', data: fakeJpeg(900, 1200, 500, 1), modified: new Date(2026, 11, 1, 7, 30) },
+    { name: '2026-12-01_lado.jpg', data: fakeJpeg(900, 1200, 400, 2) },
   ]);
   const archive = await openPhotoArchive(bytesSource(bytes));
   assert.equal(archive.exportedAt, null);
-  assert.equal(archive.ignored, 3); // repetida, ferias.jpg e a vazia
   assert.deepEqual(
-    archive.photos.map((p) => [p.name, p.bytes]),
+    archive.photos.map((p) => [p.name, p.bytes, p.updatedAt]),
     [
-      ['minhas fotos/2026-12-01_Frente.JPG', 500],
-      ['minhas fotos/2026-12-01-lado.jpeg', 400],
-      ['2026-12-03_frente.jpg', 23],
+      ['2026-12-01_frente.jpg', 500, null],
+      ['2026-12-01_lado.jpg', 400, null],
     ],
   );
-  // Sem manifesto, a hora vem da data do arquivo dentro do zip.
   assert.equal(archive.photos[0].takenAt, new Date(2026, 11, 1, 7, 30).toISOString());
-
   const store = newStore();
   await store.load();
   const result = await importPhotoArchive(store, planPhotoImport(archive, store.getSnapshot(), TODAY), { prepare });
-  // O arquivo que não é imagem conta como inválido e não derruba a importação.
-  assert.deepEqual(result, { added: 2, skipped: 0, invalid: 1 });
-  assert.deepEqual(store.usage().count, 2);
+  assert.deepEqual(result, { added: 2, skipped: 0, invalid: 0 });
 });
 
-test('zip sem fotos, de versão mais nova ou que não é zip: erro claro', async () => {
-  await assert.rejects(openPhotoArchive(bytesSource(zipSync([{ name: 'notas.txt', data: 'oi' }]))), /Não há fotos/);
-  await assert.rejects(openPhotoArchive(bytesSource(zipSync([]))), ZipError);
-  await assert.rejects(
-    openPhotoArchive(bytesSource(new TextEncoder().encode('{"app":"diet-tracker"}'.repeat(4)))),
-    ZipError,
-  );
-  const future = zipSync([
-    { name: '2026-12-01_frente.jpg', data: fakeJpeg(3, 4, 50, 1) },
-    {
-      name: 'manifest.json',
-      data: JSON.stringify({ app: 'diet-tracker', kind: 'progress-photos', version: 2, photos: [] }),
+test('o manifesto das fotos: só o do app, na versão conhecida', () => {
+  const encode = (value) => new TextEncoder().encode(typeof value === 'string' ? value : JSON.stringify(value));
+  const base = { app: 'diet-tracker', kind: 'progress-photos', version: 1, exportedAt: '2026-12-22T12:00:00.000Z' };
+  const item = { file: '2026-12-01_frente.jpg', date: '2026-12-01', pose: 'front', bytes: 50 };
+  const parsed = parsePhotoManifest(encode({ ...base, photos: [item, null, { date: 'ontem', pose: 'front' }, 7] }));
+  assert.equal(parsed.exportedAt, '2026-12-22T12:00:00.000Z');
+  assert.deepEqual([...parsed.listed.keys()], ['2026-12-01|front']);
+  assert.deepEqual(parsePhotoManifest(encode({ ...base, exportedAt: 'ontem' })), {
+    exportedAt: null,
+    listed: new Map(),
+  });
+  for (const bad of [
+    '{ quebrado',
+    'null',
+    '[]',
+    { ...base, app: 'outro-app' },
+    { ...base, kind: 'outra-coisa' },
+    { ...base, version: 0 },
+    { ...base, version: '1' },
+    { ...base, photos: {} },
+  ]) {
+    assert.throws(() => parsePhotoManifest(encode(bad)), ZipError, JSON.stringify(bad));
+  }
+  assert.throws(() => parsePhotoManifest(encode({ ...base, version: 2 })), /versão mais nova/);
+});
+
+test('a exportação lê uma foto por vez e entrega as partes sem juntar tudo num bloco', async () => {
+  const store = newStore();
+  // Fotos de tamanhos bem diferentes: nenhuma parte entregue pode ser maior do que a maior foto.
+  const sizes = [50_000, 80_000, 120_000, 60_000];
+  for (const [i, size] of sizes.entries()) {
+    await store.put(`2026-12-${10 + i}`, 'front', {
+      full: fakeJpeg(1200, 1600, size, i + 1),
+      thumb: fakeJpeg(240, 320, 20, i + 1),
+      width: 1200,
+      height: 1600,
+    });
+  }
+  // A ordem dos acontecimentos: quando cada foto sai do acervo e quando cada parte chega ao destino.
+  const log = [];
+  const exportAll = store.exportAll.bind(store);
+  const watched = {
+    usage: () => store.usage(),
+    async *exportAll() {
+      for await (const photo of exportAll()) {
+        log.push(`lê ${photo.meta.date}`);
+        yield photo;
+      }
     },
+  };
+  const parts = [];
+  const sink = {
+    async write(bytes) {
+      // Um destino lento: a próxima foto só pode ser lida depois que esta parte foi entregue.
+      await new Promise((resolve) => setTimeout(resolve, 1));
+      log.push(`grava ${bytes.length}`);
+      parts.push(bytes);
+    },
+  };
+  const { count, bytes } = await writePhotoArchive(watched, sink, { now: NOW });
+  assert.equal(count, 4);
+  assert.equal(
+    bytes,
+    parts.reduce((sum, part) => sum + part.length, 0),
+  );
+  // Cada foto: lida, depois o cabeçalho (30 bytes + o nome) e o conteúdo, antes da foto seguinte.
+  assert.deepEqual(log.slice(0, 12), [
+    'lê 2026-12-10',
+    'grava 51',
+    'grava 50000',
+    'lê 2026-12-11',
+    'grava 51',
+    'grava 80000',
+    'lê 2026-12-12',
+    'grava 51',
+    'grava 120000',
+    'lê 2026-12-13',
+    'grava 51',
+    'grava 60000',
   ]);
-  await assert.rejects(openPhotoArchive(bytesSource(future)), /versão mais nova/);
-  // Manifesto de outro app ou quebrado é ignorado; as fotos entram pelos nomes.
-  const foreign = zipSync([
-    { name: '2026-12-01_frente.jpg', data: fakeJpeg(3, 4, 50, 1) },
-    { name: 'manifest.json', data: '{ quebrado' },
-  ]);
-  assert.equal((await openPhotoArchive(bytesSource(foreign))).photos.length, 1);
+  assert.ok(Math.max(...parts.map((part) => part.length)) <= Math.max(...sizes));
+  // E as partes, na ordem, formam um zip que a importação aceita.
+  const archive = await openPhotoArchive(bytesSource(concatBytes(parts)));
+  assert.deepEqual(
+    archive.photos.map((p) => p.bytes),
+    sizes,
+  );
 });
 
-test('uma foto corrompida dentro do zip é pulada; as outras entram', async () => {
-  const { bytes } = await exportBytes(await seeded(), { now: NOW });
-  const zip = await openZip(bytesSource(bytes));
-  const broken = bytes.slice();
-  broken[zip.entries[1].offset + 30 + zip.entries[1].name.length + 500] ^= 0xff;
-  const archive = await openPhotoArchive(bytesSource(broken));
+test('as fotos dentro de uma pasta de outro zip: mesmo conteúdo, com o prefixo nos nomes', async () => {
+  const store = await seeded();
+  const writer = createZipWriter();
+  const parts = [];
+  const sink = { write: async (bytes) => void parts.push(bytes.slice()) };
+  const result = await writePhotoEntries(writer, store, sink, { prefix: 'fotos/', now: NOW });
+  assert.deepEqual(result, { count: 3 });
+  parts.push(writer.finish());
+  const zip = await openZip(bytesSource(concatBytes(parts)));
+  assert.deepEqual(
+    zip.entries.map((entry) => entry.name),
+    ['fotos/2026-11-02_frente.jpg', 'fotos/2026-12-21_frente.jpg', 'fotos/2026-12-21_lado.jpg', 'fotos/manifest.json'],
+  );
+  // No manifesto, o nome do arquivo é o mesmo do zip só das fotos (sem a pasta).
+  const manifest = JSON.parse(new TextDecoder().decode(await zip.read(zip.entries[3])));
+  assert.deepEqual(
+    manifest.photos.map((item) => item.file),
+    ['2026-11-02_frente.jpg', '2026-12-21_frente.jpg', '2026-12-21_lado.jpg'],
+  );
+});
+
+test('importação atômica: uma foto que não abre desfaz as que já tinham entrado', async () => {
+  const bytes = zipSync([
+    { name: '2026-12-01_frente.jpg', data: fakeJpeg(900, 1200, 500, 1) },
+    { name: '2026-12-02_frente.jpg', data: fakeJpeg(900, 1200, 400, 2) },
+    { name: '2026-12-03_frente.jpg', data: fakeJpeg(900, 1200, 300, 3) },
+  ]);
+  const archive = await openPhotoArchive(bytesSource(bytes));
   const store = newStore();
-  await store.load();
-  const result = await importPhotoArchive(store, planPhotoImport(archive, store.getSnapshot(), TODAY), { prepare });
-  assert.deepEqual(result, { added: 2, skipped: 0, invalid: 1 });
-  assert.equal(store.getSnapshot().byDate.get('2026-12-21').front, null);
+  await store.put('2026-12-10', 'side', {
+    full: fakeJpeg(600, 800, 777, 9),
+    thumb: fakeJpeg(60, 80, 20, 9),
+    width: 600,
+    height: 800,
+  });
+  const changes = [];
+  store.subscribeChanges((change) => changes.push(change));
+  const plan = planPhotoImport(archive, store.getSnapshot(), TODAY);
+  // A terceira foto passa na conferência do arquivo, mas o aparelho não consegue abrir a imagem.
+  const picky = async (data, photo) => {
+    if (photo.date === '2026-12-03') throw new Error('imagem ilegível');
+    return prepare(data);
+  };
+  await assert.rejects(
+    importPhotoArchive(store, plan, { prepare: picky, atomic: true }),
+    (error) => error instanceof ZipError && /2026-12-03_frente\.jpg/.test(error.message),
+  );
+  assert.deepEqual(store.usage(), { count: 1, days: 1, bytes: 777 + 20 });
+  assert.deepEqual(
+    (await store.list()).map((item) => item.fileName),
+    ['2026-12-10_lado.jpg'],
+  );
+  assert.deepEqual(changes, []);
+
+  // Sem o modo atômico (como antes), a foto ilegível é pulada e as outras entram.
+  const lenient = await importPhotoArchive(store, plan, { prepare: picky });
+  assert.deepEqual(lenient, { added: 2, skipped: 0, invalid: 1 });
 });

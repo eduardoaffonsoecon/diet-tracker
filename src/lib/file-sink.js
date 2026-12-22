@@ -1,4 +1,5 @@
-// Destinos de um arquivo gerado no aparelho (o .zip das fotos), atrás de uma interface só:
+// Destinos de um arquivo gerado no aparelho (o backup completo e o .zip das fotos), atrás de uma
+// interface só:
 //
 //   const sink = createXxxSink(...)(nomeDoArquivo, tipo);
 //   await sink.write(bytes);   // quantas vezes for preciso, em ordem

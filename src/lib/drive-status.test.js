@@ -7,6 +7,7 @@ import {
   describeDriveStatus,
   describeErase,
   describeRemote,
+  driveCovers,
   eraseFailureText,
   formatAgo,
 } from './drive-status.js';
@@ -107,6 +108,23 @@ test('todo motivo de falha ao conectar e ao apagar tem uma frase', () => {
   assert.match(eraseFailureText({ state: 'error', error: 'server' }), /não respondeu/);
   assert.match(eraseFailureText({ state: 'error', error: 'unknown' }), /continua ligado\.$/);
   assert.match(eraseFailureText(), /continua ligado/);
+});
+
+test('o backup no Drive só cobre o que fica no aparelho quando está ligado, já sincronizou e está em dia', () => {
+  const at = ago(60_000);
+  assert.equal(driveCovers(status({ state: 'synced', lastSyncAt: at })), true);
+  // Os segundos entre uma mudança e o envio não acendem o lembrete.
+  assert.equal(driveCovers(status({ state: 'pending', lastSyncAt: at })), true);
+  assert.equal(driveCovers(status({ state: 'syncing', step: 'upload', lastSyncAt: at })), true);
+  // Nunca sincronizou, ou o que mudou pode não ter chegado ao Drive.
+  assert.equal(driveCovers(status({ state: 'syncing', lastSyncAt: null })), false);
+  for (const state of ['offline', 'needs_auth', 'error', 'off']) {
+    assert.equal(driveCovers(status({ state, lastSyncAt: at })), false, state);
+  }
+  assert.equal(driveCovers(status({ connected: false, state: 'off', lastSyncAt: null })), false);
+  assert.equal(driveCovers(status({ available: false, state: 'synced', lastSyncAt: at })), false);
+  assert.equal(driveCovers(status({ busy: 'erasing', state: 'synced', lastSyncAt: at })), false);
+  assert.equal(driveCovers(null), false);
 });
 
 test('os textos são frases simples, sem travessão', () => {

@@ -180,3 +180,146 @@ test('recusa itens com senha e métodos de compressão desconhecidos', async () 
   await assert.rejects(zip.read({ ...zip.entries[0], flags: 1 }), /senha/);
   await assert.rejects(zip.read({ ...zip.entries[0], method: 12 }), /compressão/);
 });
+
+// ---- Arquivos montados para dar trabalho ----
+
+// Monta um zip à mão, item por item, para declarar o que um arquivo honesto não declararia.
+// entries: [{ name, data (bytes gravados), method?, size? (declarado), crc?, offset? (no diretório) }].
+function rawZip(entries) {
+  const parts = [];
+  const central = [];
+  let offset = 0;
+  for (const entry of entries) {
+    const name = text(entry.name);
+    const method = entry.method ?? 0;
+    const size = entry.size ?? entry.data.length;
+    const crc = entry.crc ?? crc32(entry.data);
+    const local = new Uint8Array(30 + name.length);
+    const view = new DataView(local.buffer);
+    view.setUint32(0, 0x04034b50, true);
+    view.setUint16(4, 20, true);
+    view.setUint16(8, method, true);
+    view.setUint32(14, crc, true);
+    view.setUint32(18, entry.data.length, true);
+    view.setUint32(22, size, true);
+    view.setUint16(26, name.length, true);
+    local.set(name, 30);
+    const header = new Uint8Array(46 + name.length);
+    const cv = new DataView(header.buffer);
+    cv.setUint32(0, 0x02014b50, true);
+    cv.setUint16(4, 20, true);
+    cv.setUint16(6, 20, true);
+    cv.setUint16(10, method, true);
+    cv.setUint32(16, crc, true);
+    cv.setUint32(20, entry.data.length, true);
+    cv.setUint32(24, size, true);
+    cv.setUint16(28, name.length, true);
+    cv.setUint32(42, entry.offset ?? offset, true);
+    header.set(name, 46);
+    central.push(header);
+    if (entry.offset === undefined) {
+      parts.push(local, entry.data);
+      offset += local.length + entry.data.length;
+    }
+  }
+  const centralBytes = concatBytes(central);
+  const end = new Uint8Array(22);
+  const ev = new DataView(end.buffer);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(8, entries.length, true);
+  ev.setUint16(10, entries.length, true);
+  ev.setUint32(12, centralBytes.length, true);
+  ev.setUint32(16, offset, true);
+  return concatBytes([...parts, centralBytes, end]);
+}
+
+test('o zip montado à mão pelo teste é lido como um zip comum (controle)', async () => {
+  const { deflateRawSync } = await import('node:zlib');
+  const plain = noise(3000, 4);
+  const repeated = new Uint8Array(50_000).fill(65);
+  const zip = await openZip(
+    bytesSource(
+      rawZip([
+        { name: 'a.bin', data: plain },
+        { name: 'b.txt', data: deflateRawSync(repeated), method: 8, size: repeated.length, crc: crc32(repeated) },
+      ]),
+    ),
+  );
+  assert.deepEqual(await zip.read(zip.entries[0]), plain);
+  assert.deepEqual(await zip.read(zip.entries[1]), repeated);
+});
+
+test('limite de itens: um zip com itens demais é recusado antes de ler o diretório', async () => {
+  const bytes = zipSync(Array.from({ length: 30 }, (_, i) => ({ name: `item-${i}.txt`, data: text('x') })));
+  const reads = [];
+  const source = {
+    size: bytes.length,
+    read: async (start, end) => (reads.push(end - start), bytes.subarray(start, end)),
+  };
+  await assert.rejects(openZip(source, { maxEntries: 29 }), /itens demais/);
+  assert.equal(reads.length, 1); // só o fim do arquivo
+  assert.equal((await openZip(bytesSource(bytes), { maxEntries: 30 })).entries.length, 30);
+});
+
+test('limite por item: o tamanho declarado é conferido antes de ler o conteúdo', async () => {
+  const bytes = zipSync([
+    { name: 'pequeno.txt', data: text('abc') },
+    { name: 'grande.bin', data: noise(5000, 2) },
+  ]);
+  const reads = [];
+  const source = {
+    size: bytes.length,
+    read: async (start, end) => (reads.push(end - start), bytes.subarray(start, end)),
+  };
+  const zip = await openZip(source);
+  const before = reads.length;
+  await assert.rejects(zip.read(zip.entries[1], { maxBytes: 4999 }), /grande demais/);
+  assert.equal(reads.length, before);
+  assert.equal((await zip.read(zip.entries[1], { maxBytes: 5000 })).length, 5000);
+  assert.deepEqual(await zip.read(zip.entries[0], { maxBytes: 3 }), text('abc'));
+});
+
+test('conteúdo comprimido maior do que o declarado: a leitura para no tamanho declarado', async () => {
+  const { deflateRawSync } = await import('node:zlib');
+  // 20 MB de zeros cabem em ~20 KB comprimidos; o item declara só 30 KB.
+  const huge = new Uint8Array(20 * 1024 * 1024);
+  const packed = deflateRawSync(huge);
+  assert.ok(packed.length < 30_000);
+  const zip = await openZip(
+    bytesSource(rawZip([{ name: 'bomba.jpg', data: packed, method: 8, size: 30_000, crc: crc32(huge) }])),
+  );
+  const before = process.memoryUsage().arrayBuffers;
+  await assert.rejects(zip.read(zip.entries[0]), ZipError);
+  assert.ok(process.memoryUsage().arrayBuffers - before < 8 * 1024 * 1024, 'descomprimiu além do declarado');
+
+  // Um item que declara muito mais do que os bytes comprimidos comportam, ou um "stored" com
+  // tamanhos diferentes, nem chega a ser lido.
+  const liar = await openZip(bytesSource(rawZip([{ name: 'a.jpg', data: text('abc'), size: 1_000_000 }])));
+  await assert.rejects(liar.read(liar.entries[0]), /corrompido/);
+  const fat = await openZip(
+    bytesSource(rawZip([{ name: 'a.jpg', data: noise(5000, 3), method: 8, size: 10, crc: 0 }])),
+  );
+  await assert.rejects(fat.read(fat.entries[0]), /corrompido/);
+});
+
+test('itens que se sobrepõem ou passam do diretório central são recusados', async () => {
+  const data = noise(2000, 5);
+  // Dois nomes para o mesmo trecho do arquivo: um zip pequeno que finge ter o dobro do conteúdo.
+  const overlapping = rawZip([
+    { name: 'a.jpg', data },
+    { name: 'b.jpg', data, offset: 0 },
+  ]);
+  await assert.rejects(openZip(bytesSource(overlapping)), /corrompido/);
+  // Um item que diz começar depois do fim dos dados.
+  const beyond = rawZip([
+    { name: 'a.jpg', data },
+    { name: 'b.jpg', data, offset: 2035 }, // logo depois de a.jpg, onde começa o diretório
+  ]);
+  await assert.rejects(openZip(bytesSource(beyond)), /corrompido/);
+  // Diretório central cortado no meio de um item.
+  const good = zipSync([{ name: 'a.txt', data: text('abc') }]);
+  const short = good.slice();
+  new DataView(short.buffer).setUint16(good.length - 22 + 10, 2, true);
+  new DataView(short.buffer).setUint16(good.length - 22 + 8, 2, true);
+  await assert.rejects(openZip(bytesSource(short)), ZipError);
+});

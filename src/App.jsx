@@ -21,6 +21,8 @@ import { cloud } from './cloud.js';
 import { FIREBASE_DATABASE_URL, USER_ID } from './config.js';
 import AccessBanner from './components/AccessBanner.jsx';
 import AppUpdateCard from './components/AppUpdateCard.jsx';
+import BackupReminder from './components/BackupReminder.jsx';
+import { useDriveCovered } from './components/use-drive-backup.js';
 import EntryForm from './components/EntryForm.jsx';
 import HistoryTab from './components/HistoryTab.jsx';
 import Skeleton from './components/Skeleton.jsx';
@@ -397,6 +399,8 @@ export default function App() {
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
   const [date, setDate] = useState(todayISO);
+  // Backup no Google Drive ligado e em dia: o lembrete de backup não precisa aparecer.
+  const driveCovered = useDriveCovered();
   // O formulário tem alterações não salvas? (informado pelo próprio EntryForm)
   const unsavedForm = useRef(false);
   const trackUnsavedForm = useCallback((unsaved) => {
@@ -675,7 +679,11 @@ export default function App() {
   // Importação de backup (modo mesclar): grava registro a registro pelo store, nunca exclui.
   // Tudo entra na fila antes do primeiro envio, então uma recarga no meio não perde nada.
   // Os passos do arquivo (só os dias novos ou diferentes) vão pelo store dos passos.
-  const importBackup = async ({ entries: incoming, settings: imported, steps, added, replaced }, onProgress) => {
+  // `also`: o que a mesma importação já gravou só no aparelho ("2 fotos"), para o aviso final.
+  const importBackup = async (
+    { entries: incoming, settings: imported, steps, added, replaced, also = [] },
+    onProgress,
+  ) => {
     const result = await store.saveMany(incoming, onProgress);
     const { unsynced, rejected } = result;
     if (incoming.length) {
@@ -708,10 +716,13 @@ export default function App() {
         added && plural(added, 'novo', 'novos'),
         replaced && plural(replaced, 'atualizado', 'atualizados'),
         stepDays && `passos de ${plural(stepDays, 'dia', 'dias')}`,
+        ...also,
       ].filter(Boolean);
       showToast(`Backup importado: ${parts.join(', ')}`);
     } else if (stepDays) {
-      showToast(`Backup importado: passos de ${plural(stepDays, 'dia', 'dias')}`);
+      showToast(`Backup importado: ${[`passos de ${plural(stepDays, 'dia', 'dias')}`, ...also].join(', ')}`);
+    } else if (also.length) {
+      showToast(`Backup importado: ${also.join(', ')}`);
     } else {
       showToast('Metas do backup aplicadas');
     }
@@ -894,6 +905,13 @@ export default function App() {
                 <div className="space-y-3">
                   {/* App Android: aviso de versão nova (no site, não aparece). */}
                   <AppUpdateCard />
+                  {/* Há algo só neste aparelho mais novo do que o último backup completo. */}
+                  <BackupReminder
+                    entries={entries}
+                    settings={settings}
+                    notify={showToast}
+                    cloudCovered={driveCovered}
+                  />
                   <Card highlight>
                     <WeekStrip date={date} today={today} onChange={changeDate} entriesByDate={entriesByDate} />
                   </Card>

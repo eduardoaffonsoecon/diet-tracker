@@ -3,7 +3,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { test } from 'node:test';
 
-// O registro privado fica neste aparelho. A única saída além do arquivo de backup é o backup no
+// O registro privado fica neste aparelho. Além dos arquivos de backup, a única saída é o backup no
 // Google Drive da própria pessoa, que ela liga em Ajustes: uma camada à parte (lib/drive-sync.js
 // e src/drive.js), conferida em drive-privacy.test.js. Estes testes provam que:
 // 1. o resumo compartilhado (imagem, texto, versão para imprimir) e o CSV não leem o registro
@@ -236,17 +236,71 @@ const OUTBOUND = [
   'components/settings-context.js',
 ];
 
-test('os módulos de rede e de compartilhamento não carregam o registro privado nem o backup', () => {
+// Os arquivos de backup levam o registro privado: o backup em JSON e o backup completo (.zip), que
+// embrulha o JSON com as fotos. Com eles, as telas e os hooks que exportam, importam e lembram do
+// backup (o lembrete lê as horas do registro para saber se há algo novo).
+const BACKUP_MODULES = [
+  'lib/backup.js',
+  'lib/full-backup.js',
+  'lib/backup-reminder.js',
+  'components/backup-export.js',
+  'components/use-backup.js',
+  'components/use-backup-reminder.js',
+  'components/BackupSection.jsx',
+  'components/BackupReminder.jsx',
+];
+
+test('os módulos de rede e de compartilhamento não carregam o registro privado nem os backups', () => {
   assert.ok(sourceFiles.includes('lib/private-log.js'));
+  for (const file of BACKUP_MODULES) {
+    assert.ok(sourceFiles.includes(file), `${file} não existe mais: atualize a lista deste teste`);
+  }
   for (const file of OUTBOUND) {
     assert.ok(sourceFiles.includes(file), `${file} não existe mais: atualize a lista deste teste`);
     const loaded = [...closure(file)];
     // Nem a camada do backup no Drive, que lê o registro para enviá-lo ao Drive da pessoa.
     const leaks = loaded.filter(
-      (dependency) => isPrivateModule(dependency) || dependency === 'lib/backup.js' || isDriveLayer(dependency),
+      (dependency) => isPrivateModule(dependency) || BACKUP_MODULES.includes(dependency) || isDriveLayer(dependency),
     );
     assert.deepEqual(leaks, [], `${file} carrega ${leaks.join(', ')}`);
   }
+});
+
+test('os módulos do backup que leem o registro privado não fazem requisições', () => {
+  for (const file of BACKUP_MODULES) {
+    const source = readFileSync(join(SRC, file), 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
+    assert.doesNotMatch(source, /\bfetch\s*\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource|firebase/i, file);
+    // Nem importam diretamente a camada de rede ou a de compartilhamento.
+    assert.doesNotMatch(
+      source,
+      /(?:from\s+|import\s*\(\s*|import\s+)['"][^'"]*\/(http|database|auth|storage|config|app-update|share|share-platform|share-card|report-summary)\.js['"]/,
+      file,
+    );
+  }
+  // Controle: o grafo enxerga o caminho do backup completo e do lembrete até o registro.
+  assert.ok(closure('lib/full-backup.js').has('lib/private-log.js'));
+  assert.ok(closure('components/use-backup-reminder.js').has('lib/private-log.js'));
+  assert.ok(closure('components/BackupReminder.jsx').has('lib/full-backup.js'));
+});
+
+test('o lembrete de backup guarda só horas: nada do registro privado vai para a chave dele', async () => {
+  const { BACKUP_REMINDER_KEY, backupReminder, deviceDataSpan, shouldRemindBackup } =
+    await import('./backup-reminder.js');
+  // O que o lembrete lê do registro: a hora da mudança mais antiga e a da mais recente.
+  const span = deviceDataSpan({ privateRecords: privateLog.records(), privatePrefs: privatePrefs.get() });
+  assert.deepEqual(Object.keys(span), ['first', 'last']);
+  assert.equal(shouldRemindBackup({ now: '2027-01-15T12:00:00.000Z', deviceData: span }), true);
+  // Tudo o que o lembrete grava: o backup feito, o intervalo e o adiamento.
+  backupReminder.setInterval('monthly');
+  backupReminder.snooze();
+  backupReminder.recordBackup('2027-01-15T12:00:00.000Z');
+  const stored = data.get(BACKUP_REMINDER_KEY);
+  assert.deepEqual(Object.keys(JSON.parse(stored)), ['lastBackupAt', 'interval', 'snoozedUntil']);
+  assert.doesNotMatch(stored, LEAK);
+  for (const date of Object.keys(DAYS)) assert.ok(!stored.includes(date), `a chave do lembrete cita ${date}`);
+  assert.ok(!stored.includes(AT));
 });
 
 test('o grafo de importações enxerga os módulos do registro (controle do teste)', () => {

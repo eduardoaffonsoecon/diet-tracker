@@ -86,7 +86,12 @@ test('só a camada do Drive usa o cliente, a autorização e a sincronização',
     'components/use-drive-backup.js',
     'main.jsx',
   ]);
-  assert.deepEqual(importersOf('components/use-drive-backup.js'), ['components/DriveBackupSection.jsx']);
+  // O estado do backup para as telas: a seção de Ajustes e quem decide o lembrete de backup.
+  assert.deepEqual(importersOf('components/use-drive-backup.js'), [
+    'App.jsx',
+    'components/DriveBackupSection.jsx',
+    'components/SettingsView.jsx',
+  ]);
   assert.deepEqual(importersOf('components/DriveBackupSection.jsx'), ['components/SettingsView.jsx']);
 });
 
