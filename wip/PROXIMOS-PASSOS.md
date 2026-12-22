@@ -38,6 +38,25 @@ O dono mandou seguir até estourar o semanal do Fable. Continuam valendo as outr
 - Agentes em andamento: Drive (`a70738d960faaf9a7`), meta de peso e medidas (`a3c57f5bc8970dea0`) e, novo, histórico de longo prazo com índice base 100 e resumo para o médico (`acb46740db29f26da`, portas 9661/4411/4413, capturas em `round3-history`).
 - O resumo para o médico deixa um ponto marcado para as medidas corporais; ligar depois de juntar o ramo da meta.
 
+## PAUSA em 22/12/2026, 14:50 UTC, a pedido do dono
+
+O dono pediu para pausar o projeto: quer usar o Fable para outras coisas até o Natal. **Não há retomada agendada e nenhum agente rodando. Só retomar quando ele mandar.**
+
+Estado do ramo `claude/optimistic-maxwell-awul4t` (tudo no GitHub): login ligado com a chave do projeto, backup completo em um arquivo com restauração e lembrete, exportações pela folha de compartilhamento no app Android. No conjunto: lint, formato, 650 testes unitários e build; e2e 194 de 194 no ramo do agente sobre o mesmo código.
+
+Trabalho parado, salvo em `wip/rodada3.bundle` (e nos worktrees, enquanto o contêiner viver):
+
+| Ramo            | Ponta     | Onde parou                                                                                                                                                                                                                                                                                                                                                                                                          |
+| --------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `wip/drive`     | `e280841` | Backup no Google Drive quase pronto: módulos, testes unitários e e2e (Drive e Google Identity falsos), tela em Ajustes, ponte e autorização no Android, README. Já contém o ramo de desenvolvimento até `da042bf`. Lint e 729 testes unitários passam. O agente estava conferindo as capturas de tela; **falta confirmar** build, e2e completo, checks do Android (Gradle) e ler o relatório final, que não chegou. |
+| `wip/meta`      | `8856b28` | Meta de peso com previsão e medidas corporais quase prontas: folha da meta, formulário, relatório, resumo para compartilhar. Já contém o ramo até `da042bf`. Lint e 694 testes unitários passam. **Falta confirmar** build, e2e completo, capturas e o relatório final (formato dos dados, arquivos compartilhados, decisões para o dono).                                                                          |
+| `wip/historico` | `9f20b9f` | Histórico de longo prazo, índice base 100 e resumo para o médico: só o começo (4 arquivos). O briefing completo está na conversa; em resumo: mês a mês, ano contra ano, retrospectiva, índice de rotina em base 100 com metodologia aberta, e resumo médico de 3, 6 ou 12 meses que não importa os módulos do registro privado nem das fotos (com guarda de teste).                                                 |
+| `wip/widget`    | `d0876e4` | Só o começo (1 arquivo Kotlin).                                                                                                                                                                                                                                                                                                                                                                                     |
+
+Ao retomar, nesta ordem: (1) terminar e juntar `wip/meta`; (2) terminar e juntar `wip/drive` (os dois mexem em Ajustes e no backup, então juntar um de cada vez e rodar tudo); (3) retomar o histórico e ligar as medidas ao resumo médico; (4) seguir a fila abaixo. Os agentes podem ser retomados com SendMessage se os worktrees ainda existirem (`a3c57f5bc8970dea0` meta, `a70738d960faaf9a7` Drive, `acb46740db29f26da` histórico); senão, restaurar o pacote e abrir agentes novos.
+
+Pendências com o dono: escolher o ícone do Áureo (quatro opções enviadas; a sugestão foi o monograma Á); dizer o site dos exames; dizer se quer um teto semanal de uso menor.
+
 ## Regras de uso combinadas
 
 - Parar perto de 70% do limite de 5 horas.
