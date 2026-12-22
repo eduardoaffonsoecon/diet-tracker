@@ -37,6 +37,9 @@ export default defineConfig({
       env: {
         VITE_FIREBASE_DATABASE_URL: `http://localhost:${MOCK_PORT}`,
         VITE_USER_ID: 'teste',
+        // Aviso de atualização do app Android: nunca o GitHub real. O mock responde 404 ("sem
+        // release") e os testes do aviso respondem neste endereço com page.route.
+        VITE_UPDATE_API_URL: `http://localhost:${MOCK_PORT}/__update/releases/latest`,
       },
     },
   ],

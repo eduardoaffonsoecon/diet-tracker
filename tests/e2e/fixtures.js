@@ -1,6 +1,9 @@
 import { test as base, expect } from '@playwright/test';
 
 export const MOCK = `http://localhost:${process.env.E2E_MOCK_PORT || 9400}`;
+// Endereço que o app de teste consulta no lugar do GitHub (playwright.config.js); sem page.route,
+// o mock responde 404, como um repositório sem release.
+export const UPDATE_API = `${MOCK}/__update/releases/latest`;
 
 export const mock = {
   reset: () => fetch(`${MOCK}/__reset`, { method: 'POST' }),
@@ -16,7 +19,7 @@ export const mock = {
   log: async () => (await fetch(`${MOCK}/__log`)).json(),
 };
 
-// Toda página de teste: mock zerado, nenhuma requisição ao Firebase real
+// Toda página de teste: mock zerado, nenhuma requisição ao Firebase real nem à API do GitHub
 // (qualquer tentativa é bloqueada e faz o teste falhar) e confirmações aceitas.
 export const test = base.extend({
   page: async ({ page }, use) => {
@@ -26,9 +29,15 @@ export const test = base.extend({
       realFirebase.push(route.request().url());
       return route.abort();
     });
+    const realGitHub = [];
+    await page.route(/^https?:\/\/([^/]*\.)?github\.com\//, (route) => {
+      realGitHub.push(route.request().url());
+      return route.abort();
+    });
     page.on('dialog', (dialog) => dialog.accept());
     await use(page);
     expect(realFirebase, 'o app tentou acessar o Firebase real').toEqual([]);
+    expect(realGitHub, 'o app tentou acessar o GitHub real').toEqual([]);
   },
 });
 
