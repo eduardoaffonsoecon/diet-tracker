@@ -12,6 +12,7 @@ import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import com.diettracker.app.health.HealthDay
 import com.diettracker.app.health.HealthSteps
+import com.diettracker.app.lock.AppLock
 import com.diettracker.app.log.LogNotifier
 import com.diettracker.app.log.LogPlan
 import com.diettracker.app.log.LogReminderStore
@@ -42,7 +43,8 @@ import java.time.format.DateTimeParseException
 /**
  * Ponte nativa do Diet Tracker, usada por src/native/index.js (registerPlugin('DietNative')):
  * passos, sono, exercício e peso do Health Connect, permissão de notificações, lembretes de
- * caminhada e o lembrete de registro (com o evento "openRegister" ao tocar nele).
+ * caminhada, o lembrete de registro (com o evento "openRegister" ao tocar nele) e o bloqueio do app
+ * (digital, rosto ou bloqueio de tela do celular, em lock/AppLock.kt).
  */
 @CapacitorPlugin(
     name = "DietNative",
@@ -339,6 +341,34 @@ class DietNativePlugin : Plugin() {
         }
         LogReminderStore.saveSyncTarget(context, target)
         call.resolve()
+    }
+
+    // ---- Bloqueio do app (lock/AppLock.kt) --------------------------------------------------------
+
+    private val lockPrompter = AppLock.Prompter()
+
+    @PluginMethod
+    fun getDeviceLockStatus(call: PluginCall) {
+        call.resolve(AppLock.status(context).toJs())
+    }
+
+    @PluginMethod
+    fun authenticateWithDevice(call: PluginCall) {
+        // O aviso do sistema precisa da activity e da thread principal.
+        activity.runOnUiThread {
+            lockPrompter.authenticate(activity, call.getString("title"), call.getString("subtitle")) { outcome ->
+                call.resolve(outcome.toJs())
+            }
+        }
+    }
+
+    @PluginMethod
+    fun setSecureScreen(call: PluginCall) {
+        val on = call.getBoolean("enabled", false) == true
+        activity.runOnUiThread {
+            AppLock.setSecureScreen(activity.window, on)
+            call.resolve()
+        }
     }
 
     // ---- Apoio ----------------------------------------------------------------------------------
