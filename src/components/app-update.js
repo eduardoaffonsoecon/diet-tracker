@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { UPDATE_API_URL } from '../config.js';
+import { UPDATE_API_URL, UPDATE_REPO } from '../config.js';
 import { createAppUpdateStore } from '../lib/app-update.js';
 import * as native from '../native/index.js';
 
@@ -14,6 +14,13 @@ const storage = () => {
   }
 };
 
-export const appUpdate = createAppUpdateStore({ native, storage: storage(), apiUrl: UPDATE_API_URL });
+// Só o repositório (e, nos testes, o endereço no lugar do GitHub) chega à consulta: nada do
+// usuário, do banco ou do login.
+export const appUpdate = createAppUpdateStore({
+  native,
+  storage: storage(),
+  repo: UPDATE_REPO,
+  apiUrl: UPDATE_API_URL,
+});
 
 export const useAppUpdate = () => useSyncExternalStore(appUpdate.subscribe, appUpdate.getState);

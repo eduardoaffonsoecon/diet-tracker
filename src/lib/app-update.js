@@ -5,7 +5,11 @@
 // é o último release (GET /repos/{repo}/releases/latest, sem autenticação) e compara o <build> da
 // tag com o versionCode instalado.
 //
-// - A consulta não leva nenhum dado da pessoa: sem cookies, sem referrer e sem identificadores.
+// - A consulta não leva nenhum dado da pessoa: é um GET no endereço fixo do repositório, só com o
+//   cabeçalho Accept, sem cookies, sem referrer, sem token e sem o id do usuário (este módulo nem
+//   conhece o banco ou o login: só importa lib/http.js).
+// - O download só é aberto se o endereço começar em https://github.com/{repo}/releases/download/,
+//   com o {repo} da configuração: um endereço vindo da resposta nunca é seguido sem essa conferência.
 // - Automática: no máximo uma a cada 12 horas (ao abrir o app e ao voltar para ele), lembrada no
 //   localStorage ('diet-app-update'), junto com o último release visto, para o aviso reaparecer
 //   sem nova consulta. Se ela falhar, não avisa nada e tenta de novo depois de 1 hora (ou depois
@@ -58,10 +62,14 @@ export function normalizeDigest(value) {
 }
 
 // Linha de assinatura das notas do release → { mode: 'release' | 'temporary' | null, digest }.
+// Só vale dentro de um comentário HTML, numa linha só, e vale a última: é assim que o workflow a
+// escreve, no fim das notas. O mesmo texto solto (no "O que mudou", que vem do assunto de um
+// commit e do qual o workflow tira os marcadores de comentário) não é lido como assinatura.
 export function parseSigning(body) {
-  const line = typeof body === 'string' ? /diet-tracker-signing:([^\n\r]*)/.exec(body) : null;
+  const lines = typeof body === 'string' ? [...body.matchAll(/<!--[ \t]*diet-tracker-signing:([^\n\r]*?)-->/g)] : [];
+  const line = lines.at(-1);
   if (!line) return { mode: null, digest: null };
-  const fields = line[1].replace(/-->.*$/, '');
+  const fields = line[1];
   const mode = /(?:^|\s)mode=(release|temporary)(?=\s|$)/.exec(fields)?.[1] ?? null;
   const digest = normalizeDigest(/(?:^|\s)cert-sha256=([0-9a-fA-F:]+)(?=\s|$)/.exec(fields)?.[1]);
   return { mode, digest };
@@ -119,28 +127,46 @@ export function extractChangeSummary(body, max = MAX_NOTES_LENGTH) {
   return summary || null;
 }
 
-// Só links https do github.com são abertos (é de lá que o release vem).
-export function isTrustedDownloadUrl(url) {
-  if (typeof url !== 'string') return false;
+// Repositório do GitHub no formato 'dono/nome', ou null.
+export function normalizeRepo(repo) {
+  const text = typeof repo === 'string' ? repo.trim() : '';
+  return /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?\/[A-Za-z0-9._-]{1,100}$/.test(text) && !/\/\.{1,2}$/.test(text)
+    ? text
+    : null;
+}
+
+// Endereços do repositório: a consulta do último release e onde ficam os arquivos dos releases.
+export const releaseApiUrl = (repo) => `https://api.github.com/repos/${repo}/releases/latest`;
+export const downloadPrefix = (repo) => `https://github.com/${repo}/releases/download/`;
+
+// O endereço do APK, já normalizado, se ele for do próprio repositório do app: https, github.com e
+// dentro de /{repo}/releases/download/ (o GitHub não distingue maiúsculas no dono e no nome).
+// Qualquer outro endereço (outro site, outro repositório, http, '..' para sair da pasta) → null.
+export function trustedDownloadUrl(url, repo) {
+  const prefix = normalizeRepo(repo) ? downloadPrefix(repo.trim()) : null;
+  if (!prefix || typeof url !== 'string') return null;
+  let href;
   try {
-    const { protocol, hostname, username, password } = new URL(url);
-    return protocol === 'https:' && hostname === 'github.com' && !username && !password;
+    // new URL() resolve '..' e '%2e%2e' antes da comparação.
+    href = new URL(url.trim()).href;
   } catch {
-    return false;
+    return null;
   }
+  const file = href.slice(prefix.length).split(/[?#]/)[0];
+  const inRepo = href.slice(0, prefix.length).toLowerCase() === prefix.toLowerCase();
+  return inRepo && file.endsWith(`/${APK_ASSET_NAME}`) ? href : null;
 }
 
 // O APK entre os arquivos do release → { url, size } (size em bytes, ou null), ou null.
-export function findApkAsset(assets) {
+export function findApkAsset(assets, repo) {
   if (!Array.isArray(assets)) return null;
-  const asset = assets.find(
-    (item) =>
-      isPlainObject(item) &&
-      item.name === APK_ASSET_NAME &&
-      (item.state === undefined || item.state === 'uploaded') &&
-      isTrustedDownloadUrl(item.browser_download_url),
-  );
-  return asset ? { url: asset.browser_download_url, size: positiveInt(asset.size) } : null;
+  for (const item of assets) {
+    if (!isPlainObject(item) || item.name !== APK_ASSET_NAME) continue;
+    if (item.state !== undefined && item.state !== 'uploaded') continue;
+    const url = trustedDownloadUrl(item.browser_download_url, repo);
+    if (url) return { url, size: positiveInt(item.size) };
+  }
+  return null;
 }
 
 // "Diet Tracker Android 1.0.0.57" → '1.0.0.57'.
@@ -148,11 +174,11 @@ const versionFromName = (name) =>
   typeof name === 'string' ? (/(\d+(?:\.\d+){1,4})\s*$/.exec(name)?.[1] ?? null) : null;
 
 // Resposta de /releases/latest → release do app Android, ou null se não servir: rascunho,
-// pré-release, tag fora do padrão android-v<N> ou sem o diet-tracker.apk.
-export function parseRelease(json) {
+// pré-release, tag fora do padrão android-v<N> ou sem o diet-tracker.apk do repositório `repo`.
+export function parseRelease(json, repo) {
   if (!isPlainObject(json) || json.draft === true || json.prerelease === true) return null;
   const build = parseBuildTag(json.tag_name);
-  const asset = build === null ? null : findApkAsset(json.assets);
+  const asset = build === null ? null : findApkAsset(json.assets, repo);
   if (!asset) return null;
   return {
     build,
@@ -166,16 +192,17 @@ export function parseRelease(json) {
 }
 
 // O release guardado no aparelho passa pela mesma validação do que vem da rede.
-function normalizeStoredRelease(raw) {
+function normalizeStoredRelease(raw, repo) {
   if (!isPlainObject(raw)) return null;
   const build = positiveInt(raw.build);
-  if (build === null || !isTrustedDownloadUrl(raw.url)) return null;
+  const url = trustedDownloadUrl(raw.url, repo);
+  if (build === null || !url) return null;
   const mode = raw.signing?.mode;
   return {
     build,
     tag: typeof raw.tag === 'string' ? raw.tag : `android-v${build}`,
     version: typeof raw.version === 'string' && /^\d+(?:\.\d+){1,4}$/.test(raw.version) ? raw.version : null,
-    url: raw.url,
+    url,
     size: positiveInt(raw.size),
     notes: toPlainText(raw.notes) || null,
     signing: {
@@ -324,6 +351,8 @@ const INITIAL_STATE = {
 
 // Estado do aviso de atualização, para a interface (components/app-update.js o liga ao React).
 // `native` são as funções de src/native/index.js; fetch, armazenamento e relógio são injetados.
+// `repo` ('dono/nome') fixa de onde vêm a consulta e o download; `apiUrl` só existe para os testes
+// responderem no lugar do GitHub.
 //   getState() / subscribe(listener): estado atual (objeto novo a cada mudança) e inscrição.
 //   start(): consulta automática agora e a cada volta ao app; devolve a função que cancela.
 //   check({ manual }): consulta; a manual ignora o intervalo e preenche state.result.
@@ -334,11 +363,14 @@ export function createAppUpdateStore({
   fetchImpl = globalThis.fetch?.bind(globalThis),
   storage = globalThis.localStorage,
   now = Date.now,
+  repo,
   apiUrl,
   timeoutMs = REQUEST_TIMEOUT_MS,
   checkInterval = UPDATE_CHECK_INTERVAL_MS,
   retryInterval = UPDATE_RETRY_INTERVAL_MS,
 }) {
+  const ownRepo = normalizeRepo(repo);
+  const endpoint = apiUrl || (ownRepo ? releaseApiUrl(ownRepo) : null);
   let state = INITIAL_STATE;
   let memory = EMPTY_SAVED; // vale quando o armazenamento está bloqueado
   let ready = null;
@@ -359,7 +391,7 @@ export function createAppUpdateStore({
       return {
         checkedAt: time(raw.checkedAt),
         nextCheckAt: time(raw.nextCheckAt),
-        release: normalizeStoredRelease(raw.release),
+        release: normalizeStoredRelease(raw.release, ownRepo),
         dismissedBuild: positiveInt(raw.dismissedBuild),
       };
     } catch {
@@ -396,7 +428,8 @@ export function createAppUpdateStore({
   // Lê a versão e a assinatura instaladas (uma vez só).
   function init() {
     ready ??= (async () => {
-      if (!native.isNativeApp()) return;
+      // Sem repositório válido na configuração não há de onde (nem para onde) atualizar.
+      if (!ownRepo || !native.isNativeApp()) return;
       const [info, digest] = await Promise.all([
         native.getNativeInfo().catch(() => null),
         native.getSigningDigest().catch(() => null),
@@ -423,7 +456,8 @@ export function createAppUpdateStore({
 
   async function fetchAndStore() {
     try {
-      const release = parseRelease(await fetchLatestRelease({ fetchImpl, apiUrl, timeoutMs, now }));
+      const json = await fetchLatestRelease({ fetchImpl, apiUrl: endpoint, timeoutMs, now });
+      const release = parseRelease(json, ownRepo);
       const t = now();
       save({ checkedAt: t, nextCheckAt: t + checkInterval, release });
       refresh();
@@ -460,8 +494,11 @@ export function createAppUpdateStore({
   async function openDownload() {
     const update = state.update;
     if (!update) return false;
+    // Conferido de novo na hora de abrir: só sai do app um endereço dos releases do repositório.
+    const url = trustedDownloadUrl(update.url, ownRepo);
     try {
-      await native.openExternalUrl(update.url);
+      if (!url) throw new Error('endereço fora do repositório');
+      await native.openExternalUrl(url);
       set({ opened: true, openFailed: false });
       return true;
     } catch {

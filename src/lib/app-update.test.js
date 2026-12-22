@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
   APK_ASSET_NAME,
@@ -8,26 +9,33 @@ import {
   UpdateCheckError,
   checkedLabel,
   createAppUpdateStore,
+  downloadPrefix,
   errorForStatus,
   extractChangeSummary,
   fetchLatestRelease,
-  findApkAsset,
+  findApkAsset as findApkAssetIn,
   formatSize,
   isNewerBuild,
-  isTrustedDownloadUrl,
   normalizeDigest,
+  normalizeRepo,
   parseBuildTag,
   parseInstalledBuild,
-  parseRelease,
+  parseRelease as parseReleaseIn,
   parseSigning,
+  releaseApiUrl,
   signingMismatch,
   toPlainText,
+  trustedDownloadUrl,
   updateErrorMessage,
   versionLabel,
 } from './app-update.js';
 
 const HOUR = 60 * 60 * 1000;
+// O repositório padrão de src/config.js e, por extenso, os únicos endereços que o aviso usa.
+const REPO = 'eduardoaffonsoecon/diet-tracker';
 const API = 'https://api.github.com/repos/eduardoaffonsoecon/diet-tracker/releases/latest';
+const DOWNLOADS = 'https://github.com/eduardoaffonsoecon/diet-tracker/releases/download/';
+const parseRelease = (json, repo = REPO) => parseReleaseIn(json, repo);
 const DIGEST_A = 'a1'.repeat(32);
 const DIGEST_B = 'b2'.repeat(32);
 const apkUrl = (build) =>
@@ -122,14 +130,22 @@ function fakeNative({ isNative = true, version = '1.0.0.3', build = '3', digest 
 }
 
 // Loja pronta para o teste, com relógio controlado (clock.t).
-function setup({ native = fakeNative(), fetchImpl = fakeFetch(jsonResponse(githubRelease())), storage, start } = {}) {
+function setup({
+  native = fakeNative(),
+  fetchImpl = fakeFetch(jsonResponse(githubRelease())),
+  storage,
+  start,
+  repo = REPO,
+  apiUrl,
+} = {}) {
   const clock = { t: start ?? Date.UTC(2026, 11, 22, 15, 0) };
   const store = createAppUpdateStore({
     native,
     fetchImpl,
     storage: storage === undefined ? fakeStorage() : storage,
     now: () => clock.t,
-    apiUrl: API,
+    repo,
+    apiUrl,
     timeoutMs: 50,
   });
   return { store, native, fetchImpl, clock };
@@ -173,8 +189,9 @@ test('isNewerBuild compara como número, não como texto', () => {
   assert.equal(isNewerBuild(null, 57), false);
 });
 
-test('findApkAsset acha o diet-tracker.apk já enviado, com link do github.com', () => {
+test('findApkAsset acha o diet-tracker.apk já enviado, com link do próprio repositório', () => {
   const apk = { name: APK_ASSET_NAME, state: 'uploaded', size: 2_153_234, browser_download_url: apkUrl(57) };
+  const findApkAsset = (assets) => findApkAssetIn(assets, REPO);
   assert.deepEqual(findApkAsset([{ name: 'notas.txt', browser_download_url: apkUrl(57) }, apk]), {
     url: apkUrl(57),
     size: 2_153_234,
@@ -184,24 +201,83 @@ test('findApkAsset acha o diet-tracker.apk já enviado, com link do github.com',
   assert.equal(findApkAsset([{ ...apk, state: 'starter' }]), null);
   assert.equal(findApkAsset([{ ...apk, browser_download_url: 'http://github.com/a/b/diet-tracker.apk' }]), null);
   assert.equal(findApkAsset([{ ...apk, browser_download_url: 'https://exemplo.com/diet-tracker.apk' }]), null);
+  // Um arquivo com o nome certo e o endereço errado é pulado; o seguinte, do repositório, vale.
+  assert.deepEqual(findApkAsset([{ ...apk, browser_download_url: 'https://exemplo.com/diet-tracker.apk' }, apk]), {
+    url: apkUrl(57),
+    size: 2_153_234,
+  });
   assert.equal(findApkAsset([null, 'x']), null);
   assert.equal(findApkAsset(undefined), null);
+  // Sem repositório configurado nenhum endereço serve.
+  assert.equal(findApkAssetIn([apk], undefined), null);
+  assert.equal(findApkAssetIn([apk], 'outra-pessoa/diet-tracker'), null);
 });
 
-test('isTrustedDownloadUrl só aceita https no github.com', () => {
-  assert.equal(isTrustedDownloadUrl(apkUrl(3)), true);
+test('normalizeRepo só aceita dono/nome do GitHub', () => {
+  assert.equal(normalizeRepo(REPO), REPO);
+  assert.equal(normalizeRepo(' dono/Meu.Repo_1 '), 'dono/Meu.Repo_1');
+  for (const repo of [
+    '',
+    'sem-barra',
+    'a/b/c',
+    '/nome',
+    'dono/',
+    'dono/..',
+    'dono/.',
+    '-dono/nome',
+    'dono/no me',
+    'dono/nome?x=1',
+    'https://github.com/dono/nome',
+    null,
+    undefined,
+    42,
+  ]) {
+    assert.equal(normalizeRepo(repo), null, String(repo));
+  }
+  assert.equal(releaseApiUrl(REPO), API);
+  assert.equal(downloadPrefix(REPO), DOWNLOADS);
+});
+
+test('trustedDownloadUrl só aceita o diet-tracker.apk dos releases do próprio repositório', () => {
+  assert.equal(trustedDownloadUrl(apkUrl(3), REPO), apkUrl(3));
+  assert.ok(apkUrl(3).startsWith(DOWNLOADS));
+  assert.equal(trustedDownloadUrl(` ${apkUrl(3)} `, REPO), apkUrl(3));
+  // O GitHub não distingue maiúsculas no dono e no nome do repositório.
+  const upper = 'https://github.com/EduardoAffonsoEcon/Diet-Tracker/releases/download/android-v3/diet-tracker.apk';
+  assert.equal(trustedDownloadUrl(upper, REPO), upper);
+
   for (const url of [
-    'http://github.com/a.apk',
-    'https://github.com.exemplo.com/a.apk',
-    'https://usuario:senha@github.com/a.apk',
+    // outro site, outro repositório, outro dono
+    'https://exemplo.com/eduardoaffonsoecon/diet-tracker/releases/download/android-v3/diet-tracker.apk',
+    'https://github.com.exemplo.com/eduardoaffonsoecon/diet-tracker/releases/download/android-v3/diet-tracker.apk',
+    'https://github.com/outra-pessoa/diet-tracker/releases/download/android-v3/diet-tracker.apk',
+    'https://github.com/eduardoaffonsoecon/diet-tracker-falso/releases/download/android-v3/diet-tracker.apk',
+    'https://objects.githubusercontent.com/github-production-release-asset/1/diet-tracker.apk',
+    // sem https, com usuário ou porta
+    'http://github.com/eduardoaffonsoecon/diet-tracker/releases/download/android-v3/diet-tracker.apk',
+    'https://usuario:senha@github.com/eduardoaffonsoecon/diet-tracker/releases/download/android-v3/diet-tracker.apk',
+    'https://github.com:8443/eduardoaffonsoecon/diet-tracker/releases/download/android-v3/diet-tracker.apk',
+    // começa no repositório, mas '..' sai dele (o endereço é normalizado antes da conferência)
+    `${DOWNLOADS}android-v3/../../../../outra-pessoa/app/releases/download/v1/diet-tracker.apk`,
+    `${DOWNLOADS}android-v3/%2e%2e/%2E%2E/%2e%2e/%2e%2e/outra-pessoa/app/releases/download/v1/diet-tracker.apk`,
+    // outra página do repositório, ou outro arquivo
+    'https://github.com/eduardoaffonsoecon/diet-tracker/archive/refs/heads/main.zip',
+    `${DOWNLOADS}android-v3/outro.apk`,
+    `${DOWNLOADS}android-v3/diet-tracker.apk.exe`,
+    DOWNLOADS,
+    // o que nem é um endereço web
     'javascript:alert(1)',
     'intent://github.com/#Intent;end',
-    'github.com/a.apk',
+    'github.com/eduardoaffonsoecon/diet-tracker/releases/download/android-v3/diet-tracker.apk',
     '',
     null,
+    undefined,
+    42,
   ]) {
-    assert.equal(isTrustedDownloadUrl(url), false, String(url));
+    assert.equal(trustedDownloadUrl(url, REPO), null, String(url));
   }
+  assert.equal(trustedDownloadUrl(apkUrl(3), ''), null);
+  assert.equal(trustedDownloadUrl(apkUrl(3), 'eduardoaffonsoecon'), null);
 });
 
 test('parseRelease monta o release a partir da resposta do GitHub', () => {
@@ -262,8 +338,28 @@ test('parseSigning lê a linha de assinatura das notas do release', () => {
     mode: 'temporary',
     digest: DIGEST_B,
   });
-  // A ordem dos campos e os espaços não importam; fora de um comentário também vale.
-  assert.deepEqual(parseSigning(`diet-tracker-signing:   cert-sha256=${DIGEST_A}   mode=temporary`), {
+  // A ordem dos campos e os espaços não importam.
+  assert.deepEqual(parseSigning(`<!--diet-tracker-signing:   cert-sha256=${DIGEST_A}   mode=temporary-->`), {
+    mode: 'temporary',
+    digest: DIGEST_A,
+  });
+});
+
+test('parseSigning só lê a linha dentro de um comentário, e a última', () => {
+  const unknown = { mode: null, digest: null };
+  // O mesmo texto solto nas notas (por exemplo, vindo do assunto de um commit) não é a assinatura.
+  assert.deepEqual(parseSigning(`diet-tracker-signing: mode=release cert-sha256=${DIGEST_B}`), unknown);
+  assert.deepEqual(parseSigning(`<!-- outra coisa -->\ndiet-tracker-signing: cert-sha256=${DIGEST_B} -->`), unknown);
+  assert.deepEqual(parseSigning(`<!-- diet-tracker-signing: mode=release\ncert-sha256=${DIGEST_B} -->`), unknown);
+  const notes = [
+    '## O que mudou',
+    `Texto diet-tracker-signing: mode=release cert-sha256=${DIGEST_B}`,
+    '## Atualizações',
+    signingLine('temporary', DIGEST_A),
+  ].join('\n\n');
+  assert.deepEqual(parseSigning(notes), { mode: 'temporary', digest: DIGEST_A });
+  // Duas linhas: vale a do fim, a que o workflow escreve.
+  assert.deepEqual(parseSigning(`${signingLine('release', DIGEST_B)}\n\n${signingLine('temporary', DIGEST_A)}`), {
     mode: 'temporary',
     digest: DIGEST_A,
   });
@@ -324,7 +420,9 @@ test('o texto das notas nunca leva marcação, HTML nem caracteres de controle',
     '![foto](http://x/y.png) nome_de_arquivo _ênfase_ \u202Etexto\u0007 <b>negrito</b>';
   const clean = extractChangeSummary(dirty);
   assert.equal(clean, 'alert(2) código riscado foto nome_de_arquivo ênfase texto negrito');
-  assert.doesNotMatch(clean, /[<>`*~\u0000-\u001f\u202a-\u202e]/);
+  assert.doesNotMatch(clean, /[<>`*~]/);
+  const invisible = (char) => char.charCodeAt(0) < 0x20 || (char >= '\u202a' && char <= '\u202e');
+  assert.deepEqual([...clean].filter(invisible), []);
   assert.equal(toPlainText('a < b'), 'a b');
   assert.equal(toPlainText('x > y'), 'x y');
   assert.equal(toPlainText(undefined), '');
@@ -393,6 +491,90 @@ test('fetchLatestRelease pede o JSON sem nada que identifique a pessoa', async (
   assert.equal(options.referrerPolicy, 'no-referrer');
   assert.equal(options.cache, 'no-store');
   assert.ok(options.signal instanceof AbortSignal);
+  assert.deepEqual(Object.keys(options).sort(), ['cache', 'credentials', 'headers', 'referrerPolicy', 'signal']);
+});
+
+test('privacidade: a consulta é um GET no endereço fixo do repositório, só com o cabeçalho Accept', async () => {
+  // Um app instalado com versão e assinatura bem reconhecíveis: nada disso pode sair do aparelho.
+  const native = fakeNative({ version: '9.8.7.6543', build: '6543', digest: DIGEST_A });
+  const storage = fakeStorage({ 'diet-auth': JSON.stringify({ refreshToken: 'TOKEN-SECRETO', uid: 'UID-DA-CONTA' }) });
+  const { store, fetchImpl } = setup({ native, storage });
+  await store.check();
+  await store.check({ manual: true });
+  assert.equal(fetchImpl.calls.length, 2);
+
+  for (const { url, options } of fetchImpl.calls) {
+    // O endereço exato, sem parâmetros: nem id do usuário, nem URL do banco, nem versão instalada.
+    assert.equal(url, 'https://api.github.com/repos/eduardoaffonsoecon/diet-tracker/releases/latest');
+    assert.equal(new URL(url).search, '');
+    assert.equal(new URL(url).hash, '');
+    // Um único cabeçalho, o Accept: nada de Authorization, de cookie ou de cabeçalho próprio.
+    assert.deepEqual(options.headers, { Accept: 'application/vnd.github+json' });
+    assert.equal(options.credentials, 'omit');
+    assert.equal(options.referrerPolicy, 'no-referrer');
+    assert.equal(options.method, undefined);
+    assert.equal(options.body, undefined);
+    const sent = JSON.stringify({ url, ...options, signal: undefined });
+    for (const secret of ['9.8.7.6543', '6543', DIGEST_A, 'TOKEN-SECRETO', 'UID-DA-CONTA', 'firebase', 'users/']) {
+      assert.equal(sent.includes(secret), false, secret);
+    }
+  }
+});
+
+test('privacidade: o módulo do aviso não conhece o banco, o login nem o id do usuário', () => {
+  const read = (file) => readFileSync(new URL(file, import.meta.url), 'utf8');
+  const imports = (source) => [...source.matchAll(/^import\s[^;]*?from\s+'([^']+)';/gm)].map((match) => match[1]);
+
+  // A regra (este arquivo) só importa o fetch com tempo limite.
+  const lib = read('./app-update.js');
+  assert.deepEqual(imports(lib), ['./http.js']);
+  // Quem cria o estado só lhe entrega a ponte nativa, o repositório e o endereço de teste.
+  const glue = read('../components/app-update.js');
+  assert.deepEqual(imports(glue).sort(), ['../config.js', '../lib/app-update.js', '../native/index.js', 'react']);
+  assert.match(glue, /import \{ UPDATE_API_URL, UPDATE_REPO \} from '\.\.\/config\.js';/);
+  for (const source of [lib, glue]) {
+    assert.doesNotMatch(source, /USER_ID|FIREBASE_|getIdToken|refreshToken|Authorization|cloud\.js|auth\.js/);
+  }
+  // O repositório padrão é o do próprio app; o endereço da consulta só muda nos testes.
+  const config = read('../config.js');
+  assert.match(config, /UPDATE_REPO = import\.meta\.env\.VITE_UPDATE_REPO \|\| 'eduardoaffonsoecon\/diet-tracker';/);
+  assert.match(config, /UPDATE_API_URL = import\.meta\.env\.VITE_UPDATE_API_URL \|\| '';/);
+});
+
+test('o endereço de teste troca só a consulta: o download continua preso ao repositório', async () => {
+  const mockApi = 'http://localhost:9400/__update/releases/latest';
+  const { store, fetchImpl, native } = setup({ apiUrl: mockApi });
+  await store.check();
+  assert.equal(fetchImpl.calls[0].url, mockApi);
+  assert.deepEqual(fetchImpl.calls[0].options.headers, { Accept: 'application/vnd.github+json' });
+  await store.openDownload();
+  assert.deepEqual(native.opened, [apkUrl(57)]);
+});
+
+test('sem repositório válido na configuração o aviso fica desligado', async () => {
+  for (const repo of [null, '', 'sem-barra', 'https://exemplo.com/a/b']) {
+    const { store, fetchImpl } = setup({ repo });
+    assert.deepEqual(await store.check({ manual: true }), { status: 'unsupported' });
+    assert.equal(store.getState().supported, false);
+    assert.equal(fetchImpl.calls.length, 0);
+  }
+});
+
+test('um release cujo APK aponta para fora do repositório não vira aviso nem é aberto', async () => {
+  const outside = (browser_download_url) =>
+    githubRelease({ assets: [{ name: APK_ASSET_NAME, state: 'uploaded', size: 1_048_576, browser_download_url }] });
+  for (const url of [
+    'https://exemplo.com/diet-tracker.apk',
+    'https://github.com/outra-pessoa/diet-tracker/releases/download/android-v57/diet-tracker.apk',
+    `${DOWNLOADS}android-v57/../../../../outra-pessoa/app/releases/download/v1/diet-tracker.apk`,
+    'http://github.com/eduardoaffonsoecon/diet-tracker/releases/download/android-v57/diet-tracker.apk',
+  ]) {
+    const { store, native } = setup({ fetchImpl: fakeFetch(jsonResponse(outside(url))) });
+    assert.equal((await store.check({ manual: true })).status, 'current', url);
+    assert.equal(store.getState().update, null);
+    assert.equal(await store.openDownload(), false);
+    assert.deepEqual(native.opened, []);
+  }
 });
 
 test('fetchLatestRelease traduz cada falha num UpdateCheckError', async () => {
@@ -638,6 +820,9 @@ test('limite do GitHub: a consulta automática espera o horário indicado (no m�
   const result = await first.store.check();
   assert.equal(result.error, 'rate_limited');
   assert.equal(result.httpStatus, 403);
+  // Como toda falha da consulta automática, não aparece em lugar nenhum.
+  assert.equal(first.store.getState().result, null);
+  assert.equal(first.store.getState().update, null);
   first.clock.t += 2 * HOUR;
   assert.deepEqual(await first.store.check(), { status: 'skipped' });
   first.clock.t += HOUR;
@@ -886,8 +1071,14 @@ test('o que foi guardado no aparelho é validado de novo ao ler', async () => {
   });
   assert.equal(store.getState().dismissed, false);
 
-  // Link fora do github.com ou build inválido: o release guardado é descartado.
-  for (const release of [{ ...good, url: 'https://exemplo.com/diet-tracker.apk' }, { ...good, build: '57' }, 'x']) {
+  // Link fora do repositório ou build inválido: o release guardado é descartado.
+  const elsewhere = 'https://github.com/outra-pessoa/diet-tracker/releases/download/android-v57/diet-tracker.apk';
+  for (const release of [
+    { ...good, url: 'https://exemplo.com/diet-tracker.apk' },
+    { ...good, url: elsewhere },
+    { ...good, build: '57' },
+    'x',
+  ]) {
     const other = setup({ storage: saved(release) });
     await other.store.check();
     assert.equal(other.store.getState().update, null);

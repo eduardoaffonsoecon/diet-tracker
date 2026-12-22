@@ -22,10 +22,10 @@ export const FIREBASE_AUTH_URL = import.meta.env.VITE_FIREBASE_AUTH_URL || 'http
 export const FIREBASE_TOKEN_URL =
   import.meta.env.VITE_FIREBASE_TOKEN_URL || 'https://securetoken.googleapis.com/v1/token';
 
-// Aviso de atualização do app Android (lib/app-update.js): repositório do GitHub cujo último
-// release traz o APK. A consulta é pública, sem chave e sem nenhum dado da pessoa.
+// Aviso de atualização do app Android (lib/app-update.js): repositório do GitHub ('dono/nome')
+// cujo último release traz o APK. A consulta é pública, sem chave e sem nenhum dado da pessoa, e o
+// download só é aberto se o endereço for de um release deste mesmo repositório.
 export const UPDATE_REPO = import.meta.env.VITE_UPDATE_REPO || 'eduardoaffonsoecon/diet-tracker';
 
-// Endereço consultado. A variável existe para os testes responderem no lugar do GitHub.
-export const UPDATE_API_URL =
-  import.meta.env.VITE_UPDATE_API_URL || `https://api.github.com/repos/${UPDATE_REPO}/releases/latest`;
+// Só para os testes: outro endereço no lugar de api.github.com/repos/{UPDATE_REPO}/releases/latest.
+export const UPDATE_API_URL = import.meta.env.VITE_UPDATE_API_URL || '';
