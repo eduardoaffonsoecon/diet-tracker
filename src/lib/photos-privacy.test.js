@@ -186,9 +186,11 @@ test('nenhum módulo que acessa a rede ou monta o que é compartilhado carrega o
     'lib/share-platform.js',
     'lib/share-card.js',
     'lib/report-summary.js',
+    'lib/doctor-summary.js',
     'native/index.js',
     'components/ShareReport.jsx',
     'components/PrintReport.jsx',
+    'components/DoctorSummaryCard.jsx',
     'components/steps-context.js',
     'components/settings-context.js',
   ]);

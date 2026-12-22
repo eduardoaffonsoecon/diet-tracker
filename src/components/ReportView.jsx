@@ -10,6 +10,7 @@ import { formatSteps, stepsChartData, summarizeSteps } from '../lib/steps.js';
 import { isNativeApp } from '../native/index.js';
 import DailyBarChart from './DailyBarChart.jsx';
 import { exportCSV as exportCSVFile, exportFailure } from './data-export.js';
+import DoctorSummaryCard from './DoctorSummaryCard.jsx';
 import InsightsCard from './InsightsCard.jsx';
 import MeasuresCard from './MeasuresCard.jsx';
 import PrivateYearCard from './PrivateYearCard.jsx';
@@ -619,6 +620,9 @@ export default function ReportView({ entries, today = todayISO(), userId, onRegi
 
       {/* Índice de rotina, base 100: a série inteira, mês a mês, sem seguir o período. */}
       <RoutineIndexCard entries={entries} today={today} />
+
+      {/* Resumo para o médico: 3, 6 ou 12 meses, sem fotos, anotações nem o que fica só no aparelho. */}
+      <DoctorSummaryCard entries={entries} today={today} notify={notify} />
 
       {/* Registro privado: ano-calendário, só neste aparelho; fica fora do resumo compartilhado e do CSV */}
       <PrivateYearCard today={today} />

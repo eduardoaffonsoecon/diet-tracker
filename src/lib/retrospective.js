@@ -51,7 +51,15 @@ export function retrospectiveYears(months, today = todayISO()) {
 // - `weight`: primeira e última pesagem do ano, variação, mínimo e máximo (null sem pesagem);
 // - `index`: o índice no fim do ano e a variação no ano: contra dezembro do ano anterior
 //   (`kind: 'year'`) ou, sem ele, desde o primeiro mês do ano com índice (`kind: 'since'`).
-export function buildRetrospective({ entries = [], steps = {}, settings = {}, today = todayISO(), year, months, index }) {
+export function buildRetrospective({
+  entries = [],
+  steps = {},
+  settings = {},
+  today = todayISO(),
+  year,
+  months,
+  index,
+}) {
   const allMonths = months ?? buildMonths({ entries, steps, settings, today });
   const series = index ?? buildRoutineIndex(allMonths);
   const currentYear = Number(today.slice(0, 4));

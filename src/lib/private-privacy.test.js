@@ -60,6 +60,7 @@ const { privateLog } = await import('./private-log.js');
 const { privatePrefs } = await import('./private-prefs.js');
 const { buildPrintRows, buildReportSummary, formatSummaryText, summaryAltText, summaryFileName, summaryParts } =
   await import('./report-summary.js');
+const { buildDoctorSummary, formatDoctorSummary } = await import('./doctor-summary.js');
 const { cardTiles } = await import('./share-card.js');
 const { entriesToCSV } = await import('./csv.js');
 const { createBackup } = await import('./backup.js');
@@ -100,6 +101,7 @@ const sharedTexts = (entries) => {
     tiles: JSON.stringify(cardTiles(summary)),
     fileName: summaryFileName(summary),
     printRows: JSON.stringify(rows),
+    doctor: formatDoctorSummary(buildDoctorSummary({ entries, steps: STEPS, today: TODAY, months: 12 })),
     csv: entriesToCSV(entries, STEPS),
   };
 };
@@ -224,6 +226,7 @@ const OUTBOUND = [
   'lib/stats.js',
   'lib/insights.js',
   'lib/report-summary.js',
+  'lib/doctor-summary.js',
   'lib/share-card.js',
   'lib/share.js',
   'lib/share-platform.js',
@@ -232,6 +235,7 @@ const OUTBOUND = [
   'native/plan.js',
   'components/ShareReport.jsx',
   'components/PrintReport.jsx',
+  'components/DoctorSummaryCard.jsx',
   'components/steps-context.js',
   'components/settings-context.js',
 ];

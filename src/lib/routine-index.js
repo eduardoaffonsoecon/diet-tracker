@@ -26,7 +26,13 @@ import { MIN_RECORDED_DAYS, shiftMonth, yearOf } from './long-term.js';
 export const INDEX_COMPONENTS = [
   { key: 'diet', label: 'Dieta', weight: 40, measure: 'dias com a dieta cumprida', basis: 'dias registrados' },
   { key: 'exercise', label: 'Exercício', weight: 20, measure: 'dias com exercício', basis: 'dias registrados' },
-  { key: 'sleep', label: 'Sono', weight: 20, measure: 'dias com 6 h ou mais de sono', basis: 'dias com sono informado' },
+  {
+    key: 'sleep',
+    label: 'Sono',
+    weight: 20,
+    measure: 'dias com 6 h ou mais de sono',
+    basis: 'dias com sono informado',
+  },
   { key: 'steps', label: 'Passos', weight: 10, measure: 'dias com a meta de passos batida', basis: 'dias com passos' },
   { key: 'study', label: 'Estudo', weight: 10, measure: 'dias com estudo', basis: 'dias registrados' },
 ];
