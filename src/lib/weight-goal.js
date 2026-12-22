@@ -402,7 +402,7 @@ export function goalMessages(projection, today) {
     const text = {
       passed: `O prazo de ${date} já passou. Vale escolher outra data.`,
       ahead: `Dentro do prazo de ${date}, mesmo no cenário mais lento.`,
-      'on-track': `No ritmo para chegar antes de ${date}.`,
+      'on-track': `No ritmo para chegar antes de ${date}, mas o cenário mais lento passa do prazo.`,
       tight: `Prazo de ${date} apertado: só no cenário mais rápido. Seria preciso ${needed}${versus}.`,
       behind: `No ritmo atual, não chega até ${date}. Seria preciso ${needed}${versus}.`,
       unknown: needed ? `Para chegar até ${date}: ${needed}.` : `Prazo: ${date}.`,
