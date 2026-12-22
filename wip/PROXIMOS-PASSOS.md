@@ -13,7 +13,17 @@ O que ele resolveu nesta data:
 - Secrets da assinatura: ele informa que colou os dois. Daqui não dá para conferir (a API de secrets devolve 403); a confirmação vem na primeira build, pela linha de assinatura nas notas do release.
 - Os ramos `claude/wip-android-app` e `claude/wip-gold-theme` continuam existindo (só limpeza).
 
-Ao retomar, ligar o login: colocar a chave como padrão em `src/config.js` (os testes continuam desligando o login com a variável vazia), rodar tudo e avisar o dono de que o GitHub ou o Google podem mandar um aviso automático de chave pública, o que é esperado para chave de API do Firebase. A versão web fica na Vercel, então a chave no código dispensa configurar variável lá. Depois de criar a conta dele: desligar o cadastro de novos usuários no Authentication e publicar as regras geradas pelo app.
+## Retomada em 22/12/2026, 12:00 UTC
+
+O dono mandou seguir até estourar o semanal do Fable. Continuam valendo as outras duas travas: 70% da janela de 5 horas e 95% do semanal "all models" (`seven_day`). Se o Fable estourar, o trabalho é cortado sem aviso; há uma retomada agendada para 14:12 UTC (depois do reset das 14:00).
+
+- **Login ligado** no ramo (`b8ceeba`): a chave é o padrão em `src/config.js`. Com ela: lint, formato, 589 testes unitários, build e e2e 187 de 187. Avisar o dono na entrega: criar a conta na versão nova, publicar as regras, desligar novos cadastros e restringir a chave às APIs Identity Toolkit e Token Service.
+- **Agentes em andamento** (worktrees em `.claude/worktrees/agent-<id>`):
+  - `aeec526b7fcdf301c`: backup completo; já juntou o ramo e escreveu README e política; falta a rodada final de checks e as capturas.
+  - `a70738d960faaf9a7`: backup no Drive; juntou o ramo e está escrevendo testes; faltam tela, parte nativa, guardas e README.
+  - `a3c57f5bc8970dea0`: meta de peso com previsão e medidas corporais; base `9d7106e`, portas 9651/4401/4403, capturas em `round3-goal`.
+- **Ícone do Áureo**: quatro opções enviadas ao dono (espiral áurea, monograma Á, phi, barras áureas), cada uma em fundo preto e branco; aguardando a escolha. O gerador dos SVG está em `wip/marca/gen.py` (`python3 gen.py && node shot.js`).
+- **Troca do nome para Áureo**: 94 ocorrências de "Diet Tracker" em 41 arquivos. Fazer depois de juntar os agentes, em um commit só. Não mudar identificadores: `appId`, `BACKUP_APP`, nomes de arquivo de backup já exportados, o nome `diet-tracker.apk` e o formato do título do release que `src/lib/app-update.js` lê (ou deixar o leitor tolerante aos dois nomes).
 
 ## Regras de uso combinadas
 
