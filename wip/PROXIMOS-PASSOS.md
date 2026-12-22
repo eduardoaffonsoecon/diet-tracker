@@ -11,8 +11,12 @@ A primeira entrega está completa no ramo `claude/optimistic-maxwell-awul4t`. En
 - **Nome Áureo e ícone** (monograma Á em fundo preto, escolhido pelo dono), no site, no app Android, no relatório impresso e na imagem de compartilhar. Identificadores não mudaram (`appId`, `BACKUP_APP`, nomes de arquivo, `diet-tracker.apk`).
 - **Longo prazo no Relatório:** mês a mês, ano contra ano e retrospectiva.
 - **Widget da tela inicial** (`widget/TodayWidget.kt`, `widget/TodayWidgetState.kt`).
+- **Registro privado em tom pérola** no lugar do rosa, que lembrava o alerta de dieta não cumprida.
+- **Capturas do README** refeitas com o nome e o ícone novos.
 - **Revisão de segurança** do diff completo, com as correções abaixo.
 - **Assinatura confirmada:** a build do ramo no GitHub saiu com a chave fixa (`SIGNING: release`, certificado `cae619c1…88889c`). Os secrets estão certos.
+
+Checks no conjunto: lint, formato e build limpos; 833 testes unitários; e2e completo 235 de 235. Android: 77 testes JVM, lint sem erros e APK de depuração; no GitHub, o APK de release também sai.
 
 ### Revisão de segurança: o que mudou
 
@@ -34,8 +38,8 @@ A primeira entrega está completa no ramo `claude/optimistic-maxwell-awul4t`. En
 
 ## O que falta para publicar
 
-1. Acabamento visual: avaliar um tema claro branco e dourado; harmonizar o rosa do registro privado.
-2. Capturas novas em `docs/screenshots` (as atuais têm o nome e o ícone antigos).
+1. Acabamento visual: avaliar um tema claro branco e dourado.
+2. Ver o widget desenhado: ele compila e passa nos testes de regras e textos, mas ninguém viu ainda como fica na tela (a tentativa de desenhá-lo com o Robolectric parou no limite de downloads do Maven Central, erro 429).
 3. Revisão de código do diff completo.
 4. Remover `wip/`, abrir o pull request, mostrar as telas ao dono e **pedir o ok antes de juntar na `main`**.
 

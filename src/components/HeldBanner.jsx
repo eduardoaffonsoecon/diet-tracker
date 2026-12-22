@@ -63,7 +63,7 @@ export default function HeldBanner({ count, onRestore, onDiscard }) {
         description={`${one ? 'Ele já não está' : 'Eles já não estão'} na nuvem: depois disso, só um backup ${one ? 'o' : 'os'} traz de volta.`}
         Icon={Trash2}
         iconClass="bg-rose-400/15 text-rose-300"
-        confirmLabel="Excluir daqui também"
+        confirmLabel="Excluir daqui"
         onConfirm={() => {
           setConfirming(false);
           onDiscard();

@@ -11,7 +11,7 @@ O app se chamava Diet Tracker. O repositório, o `appId` do Android e os nomes d
 </p>
 <p align="center">
   <img src="docs/screenshots/historico.png" alt="Histórico em lista, com etiquetas por hábito, peso e anotação" width="250" />
-  <img src="docs/screenshots/destaques.png" alt="Card de destaques com sequência, recorde e padrões" width="250" />
+  <img src="docs/screenshots/longo-prazo.png" alt="Longo prazo no relatório: o mês a mês de cada hábito" width="250" />
   <img src="docs/screenshots/ajustes.png" alt="Tela de ajustes com metas, backup e sincronização" width="250" />
 </p>
 <p align="center">
@@ -884,13 +884,18 @@ Sem os dois primeiros _secrets_, cada build é assinado com uma chave temporári
 - [x] Resumo para o médico, sem fotos, anotações nem o registro privado.
 - [x] Longo prazo no relatório: mês a mês, ano contra ano e retrospectiva do ano.
 - [x] Nome e ícone próprios: Áureo, com o monograma Á.
+- [x] Widget na tela inicial do Android: passos de hoje, registro do dia e sequência na dieta.
+- [x] Registros que somem da nuvem continuam no aparelho, e outra conta não abre os dados guardados nele.
 - [x] Bloqueio do app Android com a digital, o rosto ou o bloqueio de tela do celular, com o conteúdo oculto nos apps recentes.
 - [x] Backup automático das fotos de progresso e do registro privado no Google Drive da própria pessoa (opcional; falta só a configuração no Google Cloud para ligar).
 - [x] Aviso de atualização dentro do app Android, com download pelo navegador e alerta quando a assinatura do APK novo é diferente da instalada.
 
 ### A fazer
 
-- [ ] Conta própria, somente de leitura, para o(a) nutricionista (hoje, quem acompanha os dados entra com a mesma conta).
+- [ ] Hábitos personalizados.
+- [ ] Diário de refeições por foto.
+- [ ] Frequência cardíaca de repouso no resumo para o médico.
+- [ ] Exames e consultas.
 - [ ] Mais metas configuráveis (sono mínimo etc.).
 
 ## Licença

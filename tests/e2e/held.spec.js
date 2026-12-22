@@ -38,7 +38,7 @@ test('exclusão de propósito: confirma e tira os registros deste aparelho tamb�
   await dialog.getByRole('button', { name: 'Cancelar' }).click();
   await expect(banner(page)).toBeVisible();
   await banner(page).getByRole('button', { name: 'Fui eu que excluí' }).click();
-  await dialog.getByRole('button', { name: 'Excluir daqui também' }).click();
+  await dialog.getByRole('button', { name: 'Excluir daqui' }).click();
   await expect(banner(page)).toHaveCount(0);
   await page.reload();
   await page.getByRole('button', { name: 'Histórico' }).click();
