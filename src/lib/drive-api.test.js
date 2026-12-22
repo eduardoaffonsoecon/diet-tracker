@@ -37,8 +37,6 @@ function setup({ baseUrl = BASE, before } = {}) {
   return { drive, api, calls, asked, currentToken: () => token };
 }
 
-const text = (content) => Buffer.from(content).toString();
-
 test('cria, lista, baixa, substitui e apaga na pasta do app', async () => {
   const { drive, api, calls } = setup();
   const created = await api.upload({
