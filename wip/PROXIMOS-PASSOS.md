@@ -25,6 +25,13 @@ O dono mandou seguir até estourar o semanal do Fable. Continuam valendo as outr
 - **Ícone do Áureo**: quatro opções enviadas ao dono (espiral áurea, monograma Á, phi, barras áureas), cada uma em fundo preto e branco; aguardando a escolha. O gerador dos SVG e da página de comparação está em `wip/marca/gen.py` (`python3 gen.py` cria `aureo.html` e os SVG; a captura é feita com o Playwright).
 - **Troca do nome para Áureo**: 94 ocorrências de "Diet Tracker" em 41 arquivos. Fazer depois de juntar os agentes, em um commit só. Não mudar identificadores: `appId`, `BACKUP_APP`, nomes de arquivo de backup já exportados, o nome `diet-tracker.apk` e o formato do título do release que `src/lib/app-update.js` lê (ou deixar o leitor tolerante aos dois nomes).
 
+## Corte e retomada em 22/12/2026
+
+- 12:22 UTC: o semanal do Fable chegou a 100% e os três agentes foram cortados. Nada se perdeu (todos tinham commits recentes).
+- 14:12 UTC: limites renovados (5 horas, semanal e Fable em 0%). Os três agentes foram retomados com SendMessage: Drive (`a70738d960faaf9a7`), meta de peso e medidas (`a3c57f5bc8970dea0`) e o ajuste das exportações JSON/CSV no Android (`aeec526b7fcdf301c`).
+- O e2e do conjunto com o backup completo junto passou: 192 de 192 (ramo em `879e17a`).
+- Semana nova: valem 70% da janela de 5 horas e 95% do semanal "all models". O dono ainda não disse se quer um teto semanal menor para esta semana.
+
 ## Regras de uso combinadas
 
 - Parar perto de 70% do limite de 5 horas.
