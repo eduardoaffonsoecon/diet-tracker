@@ -207,7 +207,7 @@ function RulesBlock({ rules, notify }) {
           rel="noreferrer"
           className={cx(
             BUTTON.secondary,
-            'flex h-12 min-w-fit flex-1 items-center justify-center gap-2 rounded-2xl px-4 font-semibold transition-colors',
+            'flex h-12 min-w-fit flex-1 items-center justify-center gap-2 rounded-2xl px-4 font-semibold transition-colors motion-reduce:transition-none',
           )}
         >
           Abrir o Firebase
@@ -283,7 +283,7 @@ function OpenDatabaseCard({ rules, notify, onRecheck, rechecking }) {
         type="button"
         onClick={rechecking ? undefined : onRecheck}
         aria-disabled={rechecking}
-        className="mx-auto mt-2 flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-gold-300 transition-colors hover:text-gold-200"
+        className="mx-auto mt-2 flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-gold-300 transition-colors motion-reduce:transition-none hover:text-gold-200"
       >
         {rechecking ? <Spinner size={15} /> : <RefreshCw size={15} strokeWidth={2.4} aria-hidden />}
         Já publiquei: conferir de novo
@@ -359,7 +359,7 @@ function LoginOffCard() {
             href={README_URL}
             target="_blank"
             rel="noreferrer"
-            className="mt-1 inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-gold-300 transition-colors hover:text-gold-200"
+            className="mt-1 inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-gold-300 transition-colors motion-reduce:transition-none hover:text-gold-200"
           >
             Ver o passo a passo
             <ExternalLink size={14} strokeWidth={2.4} aria-hidden />
@@ -470,7 +470,7 @@ function SignedInAccount({ user, pendingCount, notify }) {
               onClick={dismissTip}
               aria-label="Já desativei os novos cadastros: esconder esta dica"
               title="Já fiz"
-              className="-mr-2 -mt-2 grid h-11 w-11 shrink-0 place-items-center rounded-full text-zinc-400 transition-colors hover:bg-white/6 hover:text-zinc-100"
+              className="-mr-2 -mt-2 grid h-11 w-11 shrink-0 place-items-center rounded-full text-zinc-400 transition-colors motion-reduce:transition-none hover:bg-white/6 hover:text-zinc-100"
             >
               <X size={17} strokeWidth={2.4} aria-hidden />
             </button>

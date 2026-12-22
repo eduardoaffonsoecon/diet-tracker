@@ -25,7 +25,7 @@ export default function AccessBanner({ onOpenAccount }) {
           onClick={onOpenAccount}
           className={cx(
             BUTTON.secondary,
-            'mt-3 flex h-11 items-center gap-1 rounded-2xl pl-4 pr-2.5 text-sm font-bold transition-colors',
+            'mt-3 flex h-11 items-center gap-1 rounded-2xl pl-4 pr-2.5 text-sm font-bold transition-colors motion-reduce:transition-none',
           )}
         >
           Ver em Ajustes → Conta

@@ -337,7 +337,7 @@ export default function LoginScreen({ auth, notice = null }) {
                       onClick={() => setShowPassword((shown) => !shown)}
                       aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
                       aria-pressed={showPassword}
-                      className="absolute right-1 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-xl text-zinc-400 transition-colors hover:bg-white/6 hover:text-zinc-100"
+                      className="absolute right-1 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-xl text-zinc-400 transition-colors motion-reduce:transition-none hover:bg-white/6 hover:text-zinc-100"
                     >
                       {showPassword ? (
                         <EyeOff size={19} strokeWidth={2.2} aria-hidden />
@@ -416,7 +416,7 @@ export default function LoginScreen({ auth, notice = null }) {
               <button
                 type="button"
                 onClick={() => switchMode('reset')}
-                className="mx-auto mt-1.5 flex min-h-11 items-center rounded-xl px-3 text-sm font-semibold text-gold-300 transition-colors hover:text-gold-200"
+                className="mx-auto mt-1.5 flex min-h-11 items-center rounded-xl px-3 text-sm font-semibold text-gold-300 transition-colors motion-reduce:transition-none hover:text-gold-200"
               >
                 Esqueci a senha
               </button>
@@ -431,7 +431,7 @@ export default function LoginScreen({ auth, notice = null }) {
           <button
             type="button"
             onClick={() => switchMode(mode === 'signin' ? 'signup' : 'signin')}
-            className="flex min-h-11 items-center rounded-xl px-2 font-bold text-gold-300 transition-colors hover:text-gold-200"
+            className="flex min-h-11 items-center rounded-xl px-2 font-bold text-gold-300 transition-colors motion-reduce:transition-none hover:text-gold-200"
           >
             {mode === 'signin' ? 'Criar conta' : 'Entrar'}
           </button>
