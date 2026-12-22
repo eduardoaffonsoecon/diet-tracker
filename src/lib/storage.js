@@ -89,9 +89,10 @@ export function createEntryStore({
   const writeHeld = (entries) => writeJSON(HELD_KEY, entries);
 
   // Os registros retidos depois deste load: os que já estavam retidos e continuam fora da nuvem e,
-  // se sumiu muita coisa de uma vez, os que havia neste aparelho e não vieram.
-  const holdMissing = (remote) => {
-    const present = new Set(remote.map((e) => e.id));
+  // se sumiu muita coisa de uma vez, os que havia neste aparelho e não vieram. `changed`: o que mudou
+  // aqui durante o load, que o retrato da nuvem pode ainda não mostrar.
+  const holdMissing = (remote, changed) => {
+    const present = new Set([...remote.map((e) => e.id), ...changed.map(([id]) => id)]);
     const pending = readPending();
     const missing = (entries) => entries.filter((e) => !present.has(e.id) && !pending[e.id]);
     const before = readHeld();
@@ -287,7 +288,8 @@ export function createEntryStore({
         const remote = Object.entries(data && typeof data === 'object' ? data : {})
           .map(([key, entry]) => normalizeEntry(entry, key))
           .filter(Boolean);
-        const merged = applyOps(applyPending([...remote, ...holdMissing(remote)]), changesSince(startedAt));
+        const changed = changesSince(startedAt);
+        const merged = applyOps(applyPending([...remote, ...holdMissing(remote, changed)]), changed);
         return { entries: setCurrent(merged), status: status(), rejected, ...(denied && { denied }) };
       } catch (error) {
         denied ||= isAccessDenied(error);

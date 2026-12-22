@@ -532,3 +532,15 @@ test('excluir aqui o último registro não retém nada', async () => {
   assert.deepEqual((await s.load()).entries, []);
   assert.equal(s.heldCount(), 0);
 });
+
+test('primeiro registro salvo durante o load não parece perdido na nuvem', async () => {
+  const firebase = fakeFirebase();
+  const s = createEntryStore({ baseUrl: BASE, userId: 'eu', storage: memoryStorage(), fetchImpl: firebase.fetch });
+  firebase.holdGets = true;
+  const loading = s.load();
+  await tick();
+  await s.save(entry('2026-01-06', '2026-01-06')); // confirmado antes de a leitura (vazia) voltar
+  firebase.release();
+  assert.equal((await loading).entries.length, 1);
+  assert.equal(s.heldCount(), 0);
+});
