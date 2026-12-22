@@ -311,6 +311,123 @@ test('app Android: o backup completo vai para o cache do app e para a folha de c
   );
 });
 
+test('app Android: o backup em JSON e o CSV saem pela folha de compartilhamento, sem download', async ({ page }) => {
+  // A WebView do Android não baixa blobs: no app, estes arquivos vão para o cache e para a folha de
+  // compartilhamento, como o backup completo.
+  await fakeAndroid(page);
+  await fakeNativeFiles(page);
+  await seedPrivate(page, records(['2026-01-10'], stamp(1)), { labelAt: stamp(1) });
+  await openApp(page);
+  const today = await todayIn(page);
+  const entries = await mock.entries();
+  const count = Object.keys(entries).length;
+  const stepDays = Object.keys(await mock.steps()).length;
+  let downloads = 0;
+  page.on('download', () => (downloads += 1));
+  const others = page.locator('[data-other-exports]');
+  const sharing = (path, title) => ({
+    title,
+    dialogTitle: 'Salvar ou compartilhar',
+    files: [`file:///cache/${path}`],
+  });
+
+  // ---- Ajustes > Dados > Exportar backup (JSON) ----
+  await openSettings(page);
+  // A pessoa fecha a folha sem escolher: não é erro, e nada é avisado.
+  await page.evaluate(() => {
+    window.__nativeFiles.cancelShare = true;
+  });
+  await others.getByRole('button', { name: /^Exportar backup \(JSON\)/ }).click();
+  await expect.poll(async () => (await nativeFiles(page)).shares.length).toBe(1);
+  await expect(toast(page, 'Backup exportado')).toHaveCount(0);
+  await expect(page.getByText(/Não foi possível exportar/)).toHaveCount(0);
+  // Agora ela escolhe um destino.
+  await page.evaluate(() => {
+    window.__nativeFiles.cancelShare = false;
+  });
+  await others.getByRole('button', { name: /^Exportar backup \(JSON\)/ }).click();
+  await expect(toast(page, 'Backup exportado')).toHaveText(
+    `Backup exportado com ${count} registros e passos de ${stepDays} dias`,
+  );
+  const jsonPath = `fotos-exportadas/diet-tracker-backup-${today}.json`;
+  let native = await nativeFiles(page);
+  expect(Object.keys(native.files)).toEqual([jsonPath]);
+  expect(native.shares).toEqual([
+    sharing(jsonPath, 'Backup do Diet Tracker'),
+    sharing(jsonPath, 'Backup do Diet Tracker'),
+  ]);
+  // O arquivo é o backup em JSON de sempre: o próprio app o abre como backup.
+  const opened = await openExported(native.files[jsonPath]);
+  expect(opened.kind).toBe('json');
+  expect(Object.fromEntries(opened.backup.entries.map((entry) => [entry.id, entry]))).toEqual(entries);
+  expect(Object.keys(opened.backup.privateLog.records)).toEqual(['2026-01-10']);
+
+  // ---- Ajustes > Dados > Exportar CSV ----
+  await others.getByRole('button', { name: /^Exportar CSV/ }).click();
+  const csvPath = `fotos-exportadas/dieta_teste_${today}.csv`;
+  await expect.poll(async () => (await nativeFiles(page)).shares.length).toBe(3);
+  native = await nativeFiles(page);
+  // Um arquivo exportado por vez no cache: o JSON de antes saiu.
+  expect(Object.keys(native.files)).toEqual([csvPath]);
+  expect(native.shares[2]).toEqual(sharing(csvPath, 'Histórico do Diet Tracker'));
+  const csv = native.files[csvPath];
+  expect([...csv.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]); // BOM, para o Excel
+  const lines = csv.subarray(3).toString('utf8').split('\n');
+  expect(lines[0]).toMatch(/^"Data","Dieta","Exercício"/);
+  expect(lines.filter((line) => /^"\d{4}-\d{2}-\d{2}",/.test(line))).toHaveLength(count);
+  // O CSV nunca leva o registro privado.
+  expect(csv.toString('utf8')).not.toMatch(LEAK);
+
+  // ---- Relatório > Exportar CSV (o período escolhido) ----
+  await tab(page, 'Relatório').click();
+  await page.getByRole('button', { name: 'Tudo', exact: true }).click();
+  await expect(page.getByText(`${count} de ${count} registros no período`)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Baixar CSV' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Exportar CSV' }).click();
+  await expect.poll(async () => (await nativeFiles(page)).shares.length).toBe(4);
+  native = await nativeFiles(page);
+  expect(Object.keys(native.files)).toEqual([csvPath]);
+  expect(native.shares[3]).toEqual(sharing(csvPath, 'Histórico do Diet Tracker'));
+  expect(Buffer.compare(native.files[csvPath], csv)).toBe(0);
+
+  await expect(page.getByText(/Não foi possível exportar/)).toHaveCount(0);
+  expect(downloads).toBe(0);
+  // Exportar não grava nada na nuvem.
+  expect(writes(await mock.log())).toEqual([]);
+});
+
+test('app Android: a tela de erro entrega os dados do aparelho pela folha de compartilhamento', async ({ page }) => {
+  await fakeAndroid(page);
+  await fakeNativeFiles(page);
+  await openApp(page);
+  const today = await todayIn(page);
+  const count = Object.keys(await mock.entries()).length;
+  let downloads = 0;
+  page.on('download', () => (downloads += 1));
+
+  // Simula um erro ao desenhar: a próxima tela que formatar uma data quebra.
+  await page.evaluate(() => {
+    Date.prototype.toLocaleDateString = () => {
+      throw new Error('falha simulada');
+    };
+  });
+  await tab(page, 'Histórico').click();
+  await expect(page.getByRole('heading', { name: 'Algo deu errado' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Exportar dados do aparelho' }).click();
+  await expect(page.getByText('Backup salvo. Ele pode ser importado em Ajustes.')).toBeVisible();
+  const path = `fotos-exportadas/diet-tracker-backup-${today}.json`;
+  const native = await nativeFiles(page);
+  expect(Object.keys(native.files)).toEqual([path]);
+  expect(native.shares).toEqual([
+    { title: 'Backup do Diet Tracker', dialogTitle: 'Salvar ou compartilhar', files: [`file:///cache/${path}`] },
+  ]);
+  const backup = JSON.parse(native.files[path].toString('utf8'));
+  expect(backup).toMatchObject({ app: 'diet-tracker', version: 1, settings: { cheatLimitPerWeek: 2 } });
+  expect(backup.entries).toHaveLength(count);
+  expect(downloads).toBe(0);
+});
+
 test('trocar de celular: o backup completo devolve registros, fotos e registro privado a um navegador limpo', async ({
   page,
   browser,
