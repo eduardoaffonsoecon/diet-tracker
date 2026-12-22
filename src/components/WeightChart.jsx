@@ -1,28 +1,46 @@
-import { ArrowDownRight, ArrowRight, ArrowUpRight } from 'lucide-react';
+import { ArrowDownRight, ArrowRight, ArrowUpRight, Scale } from 'lucide-react';
 import { useId, useMemo } from 'react';
 import { CartesianGrid, Line, LineChart, Tooltip, XAxis, YAxis } from 'recharts';
-import { formatDayMonth, formatFull, formatWeekdayName } from '../lib/dates.js';
+import { formatDayMonth, formatFull, formatWeekdayName, todayISO } from '../lib/dates.js';
 import {
   MOVING_AVERAGE_DAYS,
+  TREND_MIN_POINTS,
   dayTicks,
   formatWeight,
   formatWeightChange,
   fromDayNumber,
+  hasWeight,
   weightAxis,
   weightReport,
 } from '../lib/weight.js';
+import { describeNextWeighIn } from '../lib/weighin.js';
 import { cx } from '../lib/cx.js';
+import NextWeighIn from './NextWeighIn.jsx';
+import { useSettings } from './settings-context.js';
 import { BODY, CHART, SURFACE } from './theme.js';
 import { Card } from './ui.jsx';
 
-// A média móvel é contexto para a linha do peso (platina): cinza médio e tracejado, sem competir
-// com ela e distinto dela também sem cor. zinc-500, 4:1 sobre o cartão.
+// A linha de contexto (média móvel ou tendência) acompanha a linha do peso (platina): cinza médio
+// e tracejado, sem competir com ela e distinta dela também sem cor. zinc-500, 4:1 sobre o cartão.
 const AVERAGE_COLOR = '#71717a';
 const AVERAGE_DASH = '5 4';
 const AXIS_TICK = { fill: CHART.axis, fontSize: 11 };
-const AVERAGE_LABEL = `Média de ${MOVING_AVERAGE_DAYS} dias`;
+// Linha de contexto conforme a cadência das pesagens do período (lib/weight.js):
+// quase diárias, a média móvel de 7 dias; semanais ou espaçadas, a reta de tendência (quando há
+// pesagens suficientes para uma).
+const CONTEXT = {
+  average: { key: 'average', label: `Média de ${MOVING_AVERAGE_DAYS} dias`, curve: 'monotone' },
+  trend: { key: 'trend', label: 'Tendência', curve: 'linear' },
+};
 // Acima disso os pontos se sobrepõem no celular: fica só a linha (o ponto aparece no toque).
 const MAX_DOTS = 20;
+
+// O que falta para o ritmo aparecer (summary.paceNeeds).
+const PACE_NEEDS = {
+  period: 'em um período maior',
+  count: `a partir da ${TREND_MIN_POINTS}ª pesagem`,
+  span: 'a partir de 2 semanas',
+};
 
 const kg = (value) => `${formatWeight(value)} kg`;
 
@@ -36,7 +54,7 @@ function Swatch({ color, line }) {
   );
 }
 
-function WeightTooltip({ active, payload }) {
+function WeightTooltip({ active, payload, context }) {
   if (!active || !payload?.length) return null;
   const point = payload[0].payload;
   return (
@@ -46,41 +64,60 @@ function WeightTooltip({ active, payload }) {
         <Swatch color={BODY.hex} /> Peso:{' '}
         <span className="font-semibold tabular-nums text-zinc-200">{kg(point.weight)}</span>
       </p>
-      <p className="flex items-center gap-1.5 text-zinc-400">
-        <Swatch color={AVERAGE_COLOR} line /> {AVERAGE_LABEL}:{' '}
-        <span className="font-semibold tabular-nums text-zinc-200">{kg(point.average)}</span>
-      </p>
+      {context && (
+        <p className="flex items-center gap-1.5 text-zinc-400">
+          <Swatch color={AVERAGE_COLOR} line /> {context.label}:{' '}
+          <span className="font-semibold tabular-nums text-zinc-200">{kg(point[context.key])}</span>
+        </p>
+      )}
     </div>
   );
 }
 
-function ExtremeTile({ label, point }) {
+// Número do resumo: rótulo, valor em destaque (com a unidade menor) e um detalhe, à direita do
+// valor ou, com `stacked`, na linha de baixo (textos que não cabem ao lado no celular).
+// `spoken` troca o valor para leitores de tela (ex.: o travessão de "sem dados").
+function Tile({ label, value, unit, detail, spoken, stacked = false }) {
   return (
     <div className="rounded-2xl bg-white/4 px-3 py-2.5">
       <dt className="text-xs font-medium text-zinc-400">{label}</dt>
-      <dd className="mt-0.5 flex flex-wrap items-baseline justify-between gap-x-2">
+      <dd className={cx('mt-0.5', !stacked && 'flex flex-wrap items-baseline justify-between gap-x-2')}>
         <span className="whitespace-nowrap text-lg font-bold tabular-nums text-zinc-100">
-          {formatWeight(point.weight)}
-          <span className="ml-0.5 text-xs font-semibold text-zinc-400"> kg</span>
-        </span>
-        <span className="text-xs tabular-nums text-zinc-400">{formatDayMonth(point.date)}</span>
+          <span aria-hidden={spoken ? true : undefined}>{value}</span>
+          {spoken && <span className="sr-only">{spoken}</span>}
+          {unit && <span className="ml-0.5 text-xs font-semibold text-zinc-400"> {unit}</span>}
+        </span>{' '}
+        <span className={cx('text-xs tabular-nums text-zinc-400', stacked && 'block')}>{detail}</span>
       </dd>
     </div>
   );
 }
 
-// Seção "Peso" do relatório: peso atual, variação, gráfico com a média móvel, mínimo e máximo.
-// Não aparece quando o período não tem nenhuma pesagem.
-export default function WeightChart({ entries, periodEntries }) {
+// Seção "Peso" do relatório: peso atual, variação desde a pesagem anterior, gráfico, variação no
+// período, ritmo por semana, mínimo, máximo e a próxima pesagem. O gráfico se adapta à cadência
+// das pesagens do período: quase diárias, a média móvel de 7 dias; semanais ou espaçadas, os
+// pontos ligados e a reta de tendência. Não aparece quando o período não tem nenhuma pesagem.
+export default function WeightChart({ entries, periodEntries, today = todayISO() }) {
   const titleId = useId();
   const captionId = useId();
-  const { points, summary } = useMemo(() => weightReport(entries, periodEntries), [entries, periodEntries]);
+  const { weighInDay } = useSettings();
+  const { points, summary, cadence } = useMemo(() => weightReport(entries, periodEntries), [entries, periodEntries]);
+  const next = useMemo(
+    () =>
+      describeNextWeighIn(
+        today,
+        weighInDay,
+        entries.some((e) => e.date === today && hasWeight(e)),
+      ),
+    [entries, today, weighInDay],
+  );
   if (!summary) return null;
 
-  const { count, first, current, change, min, max } = summary;
+  const { count, first, current, change, min, max, previous, sincePrevious, pace, paceNeeds } = summary;
   const hasLine = count > 1;
-  const Arrow = change < 0 ? ArrowDownRight : change > 0 ? ArrowUpRight : ArrowRight;
-  const axis = hasLine ? weightAxis(points) : null;
+  const context = cadence.kind === 'daily' ? CONTEXT.average : pace !== null ? CONTEXT.trend : null;
+  const Arrow = sincePrevious < 0 ? ArrowDownRight : sincePrevious > 0 ? ArrowUpRight : ArrowRight;
+  const axis = hasLine ? weightAxis(points, context ? ['weight', context.key] : ['weight']) : null;
   const ticks = hasLine ? dayTicks(first.day, current.day) : [];
 
   return (
@@ -103,22 +140,24 @@ export default function WeightChart({ entries, periodEntries }) {
           <p className="text-xs text-zinc-400">Atual · {formatDayMonth(current.date)}</p>
         </div>
         <div className="text-right">
+          {/* O número da semana para quem se pesa uma vez por semana: a variação desde a pesagem
+              anterior, mesmo que ela seja de antes do período. */}
           <p className="inline-flex items-center gap-1 rounded-full bg-white/6 px-2.5 py-1 text-sm font-bold tabular-nums text-zinc-200">
-            <span className="sr-only">Variação no período: </span>
-            {hasLine ? (
+            <span className="sr-only">Variação desde a pesagem anterior: </span>
+            {previous ? (
               <>
                 <Arrow size={16} strokeWidth={2.4} className="text-zinc-400" aria-hidden />
-                {formatWeightChange(change)} kg
+                {formatWeightChange(sincePrevious)} kg
               </>
             ) : (
               <>
                 <span aria-hidden>—</span>
-                <span className="sr-only">sem outra pesagem para comparar</span>
+                <span className="sr-only">sem pesagem anterior para comparar</span>
               </>
             )}
           </p>
           <p className="mt-1 text-xs text-zinc-400">
-            {hasLine ? `Variação desde ${formatDayMonth(first.date)}` : 'Variação no período'}
+            {previous ? `Desde a pesagem de ${formatDayMonth(previous.date)}` : 'Primeira pesagem'}
           </p>
         </div>
       </div>
@@ -127,7 +166,9 @@ export default function WeightChart({ entries, periodEntries }) {
         <figure className="mt-4">
           <figcaption id={captionId} className="sr-only">
             Gráfico do peso de {formatDayMonth(first.date)} a {formatDayMonth(current.date)}, de {kg(first.weight)} a{' '}
-            {kg(current.weight)}, com a {AVERAGE_LABEL.toLowerCase()}.
+            {kg(current.weight)}
+            {context === CONTEXT.average && `, com a ${context.label.toLowerCase()}`}
+            {context === CONTEXT.trend && `, com a linha de tendência: ${formatWeightChange(pace)} kg por semana`}.
           </figcaption>
           {/* O gráfico é uma imagem nomeada pela legenda; os valores de cada pesagem estão na tabela. */}
           <div className="-mx-1" role="img" aria-labelledby={captionId}>
@@ -162,20 +203,22 @@ export default function WeightChart({ entries, periodEntries }) {
               />
               <Tooltip
                 cursor={{ stroke: CHART.cursor, strokeWidth: 1 }}
-                content={<WeightTooltip />}
+                content={<WeightTooltip context={context} />}
                 isAnimationActive={false}
               />
-              <Line
-                dataKey="average"
-                type="monotone"
-                stroke={AVERAGE_COLOR}
-                strokeWidth={2}
-                strokeDasharray={AVERAGE_DASH}
-                strokeLinecap="round"
-                dot={false}
-                activeDot={false}
-                isAnimationActive={false}
-              />
+              {context && (
+                <Line
+                  dataKey={context.key}
+                  type={context.curve}
+                  stroke={AVERAGE_COLOR}
+                  strokeWidth={2}
+                  strokeDasharray={AVERAGE_DASH}
+                  strokeLinecap="round"
+                  dot={false}
+                  activeDot={false}
+                  isAnimationActive={false}
+                />
+              )}
               <Line
                 dataKey="weight"
                 type="linear"
@@ -195,7 +238,7 @@ export default function WeightChart({ entries, periodEntries }) {
                 <tr>
                   <th scope="col">Data</th>
                   <th scope="col">Peso</th>
-                  <th scope="col">{AVERAGE_LABEL}</th>
+                  {context && <th scope="col">{context.label}</th>}
                 </tr>
               </thead>
               <tbody>
@@ -205,31 +248,66 @@ export default function WeightChart({ entries, periodEntries }) {
                       {formatWeekdayName(point.date)}, {formatFull(point.date)}
                     </th>
                     <td>{kg(point.weight)}</td>
-                    <td>{kg(point.average)}</td>
+                    {context && <td>{kg(point[context.key])}</td>}
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-400" aria-hidden>
-            <span className="flex items-center gap-1.5">
-              <Swatch color={BODY.hex} /> Peso
-            </span>
-            <span className="flex items-center gap-1.5">
-              <Swatch color={AVERAGE_COLOR} line /> {AVERAGE_LABEL}
-            </span>
-          </div>
+          {context && (
+            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-400" aria-hidden>
+              <span className="flex items-center gap-1.5">
+                <Swatch color={BODY.hex} /> Peso
+              </span>
+              <span className="flex items-center gap-1.5">
+                <Swatch color={AVERAGE_COLOR} line /> {context.label}
+              </span>
+            </div>
+          )}
         </figure>
       ) : (
         <p className="mt-4 text-balance rounded-2xl border border-dashed border-white/10 px-4 py-3 text-center text-xs text-zinc-400">
-          Só uma pesagem no período. Registre o peso em outros dias para ver a evolução.
+          Só uma pesagem no período.{' '}
+          {previous ? 'Escolha um período maior para ver o gráfico.' : 'A evolução aparece a partir da próxima.'}
         </p>
       )}
 
       <dl className="mt-3 grid grid-cols-2 gap-2">
-        <ExtremeTile label="Mínimo" point={min} />
-        <ExtremeTile label="Máximo" point={max} />
+        {hasLine ? (
+          <Tile
+            stacked
+            label="No período"
+            value={formatWeightChange(change)}
+            unit="kg"
+            detail={`desde ${formatDayMonth(first.date)}`}
+          />
+        ) : (
+          <Tile stacked label="No período" value="—" spoken="sem outra pesagem para comparar" detail="só uma pesagem" />
+        )}
+        {pace !== null ? (
+          <Tile stacked label="Ritmo" value={formatWeightChange(pace)} unit="kg" detail="por semana" />
+        ) : (
+          <Tile
+            stacked
+            label="Ritmo"
+            value="—"
+            spoken="ainda sem pesagens para calcular"
+            detail={PACE_NEEDS[paceNeeds]}
+          />
+        )}
+        <Tile label="Mínimo" value={formatWeight(min.weight)} unit="kg" detail={formatDayMonth(min.date)} />
+        <Tile label="Máximo" value={formatWeight(max.weight)} unit="kg" detail={formatDayMonth(max.date)} />
       </dl>
+
+      <p className="mt-3 flex items-center gap-2 px-1 text-xs text-zinc-400" data-next-weigh-in>
+        <Scale size={14} strokeWidth={2.2} className={cx('shrink-0', BODY.text)} aria-hidden />
+        <span>
+          Próxima pesagem:{' '}
+          <strong className="font-semibold text-zinc-200">
+            <NextWeighIn next={next} />
+          </strong>
+        </span>
+      </p>
     </Card>
   );
 }

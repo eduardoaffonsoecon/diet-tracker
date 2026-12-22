@@ -32,6 +32,7 @@ import { hapticsEnabled, setHapticsEnabled } from '../lib/haptics.js';
 import { SETTINGS_FIELDS, sameSettings } from '../lib/settings.js';
 import { formatSteps, planStepsImport } from '../lib/steps.js';
 import { describeDays } from '../lib/walk.js';
+import { WEIGH_IN_WEEKDAYS } from '../lib/weighin.js';
 import ConfirmDialog from './ConfirmDialog.jsx';
 import { GOLD_ICON, RowIcon, RowText, Section, pressableRow, rowClass } from './settings-ui.jsx';
 import Stepper from './Stepper.jsx';
@@ -39,6 +40,7 @@ import { useSteps } from './steps-context.js';
 import { HABITS } from './theme.js';
 import { Card, Spinner, Switch } from './ui.jsx';
 import WalkSettings from './WalkSettings.jsx';
+import WeighInSettings from './WeighInSettings.jsx';
 
 // Versão do package.json, injetada pelo Vite (vite.config.js → define).
 const APP_VERSION = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev';
@@ -87,6 +89,7 @@ function describeBackupSettings(settings) {
     );
   }
   if (settings.stepGoal !== undefined) parts.push(`meta de ${formatSteps(settings.stepGoal)} passos`);
+  if (settings.weighInDay !== undefined) parts.push(`pesagem ${WEIGH_IN_WEEKDAYS[settings.weighInDay].every}`);
   if (settings.walkPlan) {
     const { enabled, days, time } = settings.walkPlan;
     parts.push(
@@ -314,6 +317,8 @@ export default function SettingsView({
           />
         </Card>
       </Section>
+
+      <WeighInSettings settings={settings} onSettingsChange={onSettingsChange} />
 
       <WalkSettings settings={settings} onSettingsChange={onSettingsChange} notify={notify} />
 

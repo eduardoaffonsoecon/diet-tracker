@@ -492,7 +492,7 @@ export default function ReportView({ entries, today = todayISO(), userId, onRegi
           <StepsReport range={range} today={today} />
 
           {/* Peso (só aparece com alguma pesagem no período) */}
-          <WeightChart entries={entries} periodEntries={filtered} />
+          <WeightChart entries={entries} periodEntries={filtered} today={today} />
 
           {/* Refeições livres por semana */}
           {cheats.weeks.length > 0 && (

@@ -104,6 +104,7 @@ export const BODY = {
   text: 'text-slate-300',
   light: 'text-slate-200',
   badge: 'bg-slate-300/12 text-slate-200',
+  solid: 'bg-slate-300 text-zinc-950',
 };
 
 export const EXERCISE_ICONS = { Caminhada: Footprints, Musculação: Dumbbell };
