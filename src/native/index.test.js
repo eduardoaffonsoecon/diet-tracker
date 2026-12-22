@@ -3,16 +3,23 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import {
+  getHealthPermissions,
   getHealthStatus,
   getNativeInfo,
   getNotificationStatus,
   isNativeApp,
   onAppResume,
+  onOpenRegister,
   openHealthSettings,
   readDailySteps,
+  readDaySummary,
   requestHealthPermission,
+  requestHealthPermissions,
   requestNotificationPermission,
+  scheduleLogReminder,
   scheduleWalkReminders,
+  setLoggedDays,
+  setSyncTarget,
 } from './index.js';
 
 afterEach(() => {
@@ -42,6 +49,26 @@ test('scheduleWalkReminders não agenda nada', async () => {
     scheduled: 0,
     conditional: false,
   });
+});
+
+test('sem o app, nenhum dado de saúde: permissões false e o dia vazio', async () => {
+  const none = { steps: false, sleep: false, exercise: false, weight: false };
+  assert.deepEqual(await getHealthPermissions(), none);
+  assert.deepEqual(await requestHealthPermissions(['sleep', 'exercise', 'weight']), none);
+  const empty = { sleepMinutes: null, exercises: [], weightKg: null };
+  assert.deepEqual(await readDaySummary('2026-12-21'), empty);
+  assert.deepEqual(await readDaySummary('ontem'), empty);
+});
+
+test('lembrete de registro: nada é agendado, guardado ou ouvido fora do app', async () => {
+  assert.deepEqual(await scheduleLogReminder({ enabled: true, time: '21:00' }), { scheduled: false });
+  assert.deepEqual(await scheduleLogReminder({ enabled: true, time: 'x' }), { scheduled: false });
+  assert.equal(await setLoggedDays(['2026-12-21']), undefined);
+  assert.equal(await setSyncTarget({ databaseUrl: 'https://exemplo.firebaseio.com', userId: 'eu' }), undefined);
+  assert.equal(await setSyncTarget(), undefined);
+  const stop = onOpenRegister(() => assert.fail('não deve ser chamado'));
+  assert.doesNotThrow(stop);
+  assert.throws(() => onOpenRegister(null), TypeError);
 });
 
 test('openHealthSettings não faz nada e getNativeInfo devolve null', async () => {

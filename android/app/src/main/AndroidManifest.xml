@@ -14,8 +14,12 @@
     <uses-permission android:name="android.permission.health.READ_STEPS" />
     <!-- Ler os passos com o app fechado, para o lembrete só tocar abaixo da meta. -->
     <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND" />
+    <!-- Sono, exercício e peso: pedidos só quando a pessoa toca em "Conectar", para preencher o Registrar. -->
+    <uses-permission android:name="android.permission.health.READ_SLEEP" />
+    <uses-permission android:name="android.permission.health.READ_EXERCISE" />
+    <uses-permission android:name="android.permission.health.READ_WEIGHT" />
 
-    <!-- Lembretes de caminhada. -->
+    <!-- Lembretes de caminhada e de registro. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Alarmes no horário exato quando a pessoa permitir ("Alarmes e lembretes"); sem ela, janela de ~10 min. -->
@@ -75,6 +79,22 @@
         <!-- Reagenda os lembretes quando o sistema apaga ou desloca os alarmes. -->
         <receiver
             android:name=".walk.WalkRescheduleReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Lembrete de registro: disparo diário e reagendamento (mesmos eventos da caminhada). -->
+        <receiver
+            android:name=".log.LogReminderReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".log.LogRescheduleReceiver"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

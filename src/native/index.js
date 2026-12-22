@@ -22,6 +22,28 @@
  *     Dias sem dado podem faltar. Sem permissão (ou fora do app), devolve {}. Rejeita em erros do Health Connect
  *     (ex.: limite de consultas) e com datas inválidas (TypeError).
  *
+ *   getHealthPermissions(): Promise<{ steps: boolean, sleep: boolean, exercise: boolean, weight: boolean }>
+ *     Quais tipos de dado o app pode ler no Health Connect agora (todos false sem o Health Connect pronto).
+ *   requestHealthPermissions(types): Promise<mesmo formato>
+ *     types: lista com 'steps', 'sleep', 'exercise' e/ou 'weight' (os outros são ignorados). Pede só esses ao
+ *     Health Connect, quando a pessoa toca em conectar (o pedido incremental: os passos continuam valendo sozinhos),
+ *     e devolve as permissões depois do pedido. Cada tipo é independente: aceitar só parte vale. Sem o Health
+ *     Connect pronto, ou com tudo já concedido, só devolve as permissões atuais. Depois de duas recusas o Android
+ *     não mostra mais o pedido: as permissões voltam iguais, e quem chama oferece openHealthSettings.
+ *   readDaySummary(dateISO): Promise<{ sleepMinutes: number | null,
+ *                                      exercises: { type: string, minutes: number }[],
+ *                                      weightKg: number | null }>
+ *     Dados de um dia local no Health Connect (o Samsung Health grava sono, exercícios e peso lá), só dos tipos
+ *     permitidos; os outros, e os sem dado, voltam null ou [].
+ *     - sleepMinutes: minutos dormidos nas sessões de sono que terminam no dia entre 00:00 e 18:00 (a noite que
+ *       termina nesse dia, mais cochilos até o fim da tarde): o tempo da sessão menos as fases acordado, fora da
+ *       cama e acordado na cama (sem fases, a sessão inteira). Sessões sobrepostas (celular e relógio) contam uma vez.
+ *     - exercises: sessões de exercício que começam no dia, somadas por tipo e do maior para o menor. type é a
+ *       chave do tipo no Health Connect ('walking', 'running', 'strength_training'…; 'other' para os demais;
+ *       lista completa em health/HealthDay.kt e os nomes em src/lib/health.js).
+ *     - weightKg: a última pesagem do dia, em kg (sem arredondar).
+ *     Rejeita com TypeError se a data for inválida e em erros do Health Connect.
+ *
  *   getNotificationStatus(): Promise<'unavailable' | 'prompt' | 'denied' | 'granted'>
  *   requestNotificationPermission(): Promise<mesmo status>
  *     Mostra o pedido do Android 13+. Se as notificações já estiverem negadas de vez (ou desligadas), abre os
@@ -37,6 +59,25 @@
  *     conditional: true quando o app consegue ler os passos em segundo plano na hora do lembrete (aí o aviso
  *     com onlyIfBelowGoal só aparece se a meta ainda não foi batida; sem isso, o lembrete sempre aparece).
  *
+ *   scheduleLogReminder(plan): Promise<{ scheduled: boolean }>
+ *     plan = { enabled: boolean, time: 'HH:MM', weighInDay: 0–6 (0 = domingo; padrão 0) }. Lembrete diário de
+ *     registro ("Como foi seu dia? 📝"; no dia da pesagem, o texto fala do peso), com
+ *     alarme e reagendamento iguais aos da caminhada, num canal de notificação próprio ("Lembrete de registro").
+ *     Substitui o anterior; enabled=false cancela. Na hora, não avisa se o dia já tiver registro: confere os dias
+ *     de setLoggedDays e, com setSyncTarget, o registro de hoje na nuvem. Tocar na notificação abre o app e
+ *     chama os callbacks de onOpenRegister. Rejeita com TypeError se estiver ligado com horário inválido.
+ *     scheduled: true quando há um alarme agendado.
+ *   setLoggedDays(dates): Promise<void>
+ *     Datas AAAA-MM-DD recentes com registro (a interface manda depois de cada carga e de cada gravação). O app
+ *     guarda a última lista no aparelho; datas inválidas são ignoradas.
+ *   setSyncTarget({ databaseUrl, userId }): Promise<void>
+ *     Onde o app confere, na hora do lembrete, se o registro de hoje já está na nuvem (registros novos usam a
+ *     data como id; os antigos, "data-horário"): GET {databaseUrl}/users/{userId}/entries.json com
+ *     orderBy="$key" e a faixa de chaves do dia, com até 5 s. Sem resposta, vale a lista de setLoggedDays. Rejeita com TypeError se a URL ou o usuário forem inválidos.
+ *   onOpenRegister(callback): () => void
+ *     Chama callback(dateISO) quando a pessoa toca no lembrete de registro, inclusive quando o toque abriu o app
+ *     (o evento espera o primeiro callback). dateISO é o dia do lembrete. Devolve a função que cancela.
+ *
  *   onAppResume(callback): () => void
  *     Chama callback quando o app volta ao primeiro plano (no navegador, quando a aba volta a ficar visível).
  *     Devolve a função que cancela.
@@ -45,12 +86,24 @@
  *     Versão do app Android (versionName e versionCode), ou null fora dele.
  *
  * Fora do app Android (navegador): isNativeApp() é false, os status são 'unavailable', readDailySteps devolve {},
- * scheduleWalkReminders devolve { scheduled: 0, conditional: false }, openHealthSettings não faz nada e
- * getNativeInfo devolve null. Nada disso lança erro.
+ * as permissões de saúde são todas false, readDaySummary devolve { sleepMinutes: null, exercises: [],
+ * weightKg: null }, scheduleWalkReminders devolve { scheduled: 0, conditional: false }, scheduleLogReminder
+ * devolve { scheduled: false }, openHealthSettings, setLoggedDays e setSyncTarget não fazem nada,
+ * onOpenRegister nunca chama o callback e getNativeInfo devolve null. Nada disso lança erro.
  */
 import { App } from '@capacitor/app';
 import { Capacitor, registerPlugin } from '@capacitor/core';
-import { normalizePlan, sanitizeDailySteps, toDateRange } from './plan.js';
+import {
+  normalizeDaySummary,
+  normalizeHealthPermissions,
+  normalizeLogPlan,
+  normalizePlan,
+  sanitizeDailySteps,
+  sanitizeHealthTypes,
+  sanitizeLoggedDays,
+  toDateRange,
+  toLocalDay,
+} from './plan.js';
 
 const DietNative = registerPlugin('DietNative');
 
@@ -96,6 +149,31 @@ export async function readDailySteps(startISO, endISO) {
   return sanitizeDailySteps(days);
 }
 
+export async function getHealthPermissions() {
+  if (!isNativeApp()) return normalizeHealthPermissions(null);
+  try {
+    return normalizeHealthPermissions(await DietNative.getHealthPermissions());
+  } catch {
+    return normalizeHealthPermissions(null);
+  }
+}
+
+export async function requestHealthPermissions(types) {
+  if (!isNativeApp()) return normalizeHealthPermissions(null);
+  try {
+    return normalizeHealthPermissions(await DietNative.requestHealthPermissions({ types: sanitizeHealthTypes(types) }));
+  } catch {
+    return getHealthPermissions();
+  }
+}
+
+export async function readDaySummary(dateISO) {
+  if (!isNativeApp()) return normalizeDaySummary(null);
+  const date = toLocalDay(dateISO);
+  if (!date) throw new TypeError(`Data inválida para os dados do dia: ${dateISO}`);
+  return normalizeDaySummary(await DietNative.readDaySummary({ date }));
+}
+
 export async function getNotificationStatus() {
   if (!isNativeApp()) return 'unavailable';
   try {
@@ -122,22 +200,53 @@ export async function scheduleWalkReminders(plan) {
   return { scheduled: Number(scheduled) || 0, conditional: conditional === true };
 }
 
+export async function scheduleLogReminder(plan) {
+  if (!isNativeApp()) return { scheduled: false };
+  const { scheduled } = await DietNative.scheduleLogReminder(normalizeLogPlan(plan));
+  return { scheduled: scheduled === true };
+}
+
+export async function setLoggedDays(dates) {
+  if (!isNativeApp()) return;
+  await DietNative.setLoggedDays({ dates: sanitizeLoggedDays(dates) });
+}
+
+export async function setSyncTarget({ databaseUrl, userId } = {}) {
+  if (!isNativeApp()) return;
+  if (typeof databaseUrl !== 'string' || !/^https?:\/\/[^/]/.test(databaseUrl.trim())) {
+    throw new TypeError(`URL inválida para conferir os registros: ${databaseUrl}`);
+  }
+  if (typeof userId !== 'string' || !userId.trim()) throw new TypeError('Usuário inválido para conferir os registros');
+  await DietNative.setSyncTarget({ databaseUrl: databaseUrl.trim().replace(/\/+$/, ''), userId: userId.trim() });
+}
+
+// Inscreve um ouvinte de evento do plugin; o pedido é assíncrono, então cancelar antes de ele
+// terminar remove o ouvinte assim que ele existir.
+function listen(plugin, event, handler) {
+  let removed = false;
+  let handle = null;
+  plugin
+    .addListener(event, handler)
+    .then((listener) => {
+      if (removed) listener.remove();
+      else handle = listener;
+    })
+    .catch(() => {});
+  return () => {
+    removed = true;
+    handle?.remove();
+  };
+}
+
+export function onOpenRegister(callback) {
+  if (typeof callback !== 'function') throw new TypeError('onOpenRegister espera uma função');
+  if (!isNativeApp()) return () => {};
+  return listen(DietNative, 'openRegister', (event) => callback(toLocalDay(event?.date)));
+}
+
 export function onAppResume(callback) {
   if (typeof callback !== 'function') throw new TypeError('onAppResume espera uma função');
-  if (isNativeApp()) {
-    let removed = false;
-    let handle = null;
-    App.addListener('resume', () => callback())
-      .then((listener) => {
-        if (removed) listener.remove();
-        else handle = listener;
-      })
-      .catch(() => {});
-    return () => {
-      removed = true;
-      handle?.remove();
-    };
-  }
+  if (isNativeApp()) return listen(App, 'resume', () => callback());
   if (typeof document === 'undefined') return () => {};
   const onVisibilityChange = () => {
     if (document.visibilityState === 'visible') callback();
