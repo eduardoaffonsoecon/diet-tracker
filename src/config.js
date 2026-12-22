@@ -12,10 +12,10 @@ export const USER_ID = import.meta.env.VITE_USER_ID || 'eduardoaffonso';
 // dados são as regras do banco. Vazia, o login fica desligado e o app funciona como antes,
 // sem autenticação (veja "Login e proteção dos dados" no README).
 //
-// O valor padrão é o depois de `??`: para ligar o login em todos os builds, ponha a chave ali.
-// Uma variável VITE_FIREBASE_API_KEY definida e vazia continua desligando o login (os testes de
+// O valor padrão é o depois de `??`: é a chave do projeto, e com ela o login vem ligado em todos
+// os builds. Uma variável VITE_FIREBASE_API_KEY definida e vazia desliga o login (os testes de
 // ponta a ponta usam isso), por isso `??` e não `||`.
-export const FIREBASE_API_KEY = import.meta.env.VITE_FIREBASE_API_KEY ?? '';
+export const FIREBASE_API_KEY = import.meta.env.VITE_FIREBASE_API_KEY ?? 'AIzaSyDHLCwwgw1iBqVlq84Yq0HEWCv0Dk1jlyk';
 
 // Endereços do Firebase Authentication. Só mudam nos testes, que apontam para um servidor falso.
 export const FIREBASE_AUTH_URL = import.meta.env.VITE_FIREBASE_AUTH_URL || 'https://identitytoolkit.googleapis.com/v1';

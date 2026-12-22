@@ -335,6 +335,15 @@ export function createIndexedDBBackend({ indexedDB = globalThis.indexedDB, name 
   };
 }
 
+// Uma importação atômica falhou e não foi possível desfazer o que ela já tinha gravado: parte das
+// fotos ficou no aparelho. `cause` é o erro que parou a importação.
+export class PhotoRollbackError extends Error {
+  constructor(cause) {
+    super('A importação das fotos parou no meio e não foi possível desfazer.', { cause });
+    this.name = 'PhotoRollbackError';
+  }
+}
+
 const EMPTY = Object.freeze({
   ready: false,
   available: true,
@@ -383,7 +392,10 @@ const describe = (entry) =>
 //   subscribeChanges(listener)        avisa cada gravação e exclusão:
 //                                     { type: 'put' | 'delete', date, pose, updatedAt, origin }
 //   exportAll()                       gerador assíncrono de { meta, bytes } em ordem de data
-//   importAll(photos, onProgress)     mescla: só entra o que ainda não existe; nunca exclui
+//   importAll(photos, onProgress, { atomic })
+//                                     mescla: só entra o que ainda não existe; nunca exclui. Com
+//                                     atomic, é tudo ou nada: se uma foto falhar, as já gravadas
+//                                     por esta importação são desfeitas
 //   persist()                         pede ao navegador para não descartar os dados
 //
 // options de put e remove: { origin: 'remote', updatedAt } aplica uma mudança vinda de outro
@@ -528,6 +540,26 @@ export function createPhotoStore({
     return meta;
   }
 
+  // Desfaz o que uma importação atômica gravou: tira a imagem e a miniatura e devolve ao índice o
+  // que havia antes (nada, ou a lápide de uma exclusão). Só mexe no que continua sendo o registro
+  // gravado pela importação: uma foto refeita pela pessoa nesse meio-tempo fica.
+  const rollback = (written) =>
+    serial(async () => {
+      const mine = written.filter(({ key, meta }) => index.get(key) === meta);
+      if (!mine.length) return;
+      await backend.write(
+        mine.flatMap(({ key, previous }) => [
+          { store: 'full', key, value: undefined },
+          { store: 'thumb', key, value: undefined },
+          { store: 'index', key, value: previous },
+        ]),
+      );
+      for (const { key, previous } of mine) {
+        if (previous) index.set(key, previous);
+        else index.delete(key);
+      }
+    });
+
   return {
     load,
     persist,
@@ -624,27 +656,36 @@ export function createPhotoStore({
     // inválidos são ignorados. O updatedAt do backup é mantido (o mesmo acervo em dois aparelhos
     // fica igual); uma foto que volta depois de excluída aqui ganha um carimbo novo, para a volta
     // valer mais do que a exclusão. Devolve { added, skipped, invalid }.
-    async importAll(photos, onProgress) {
+    //
+    // Com { atomic: true } (a restauração de um backup), é tudo ou nada: um item inválido ou uma
+    // gravação que falha (sem espaço, por exemplo) desfaz o que esta importação já gravou, sem
+    // deixar lápides, e o erro é lançado; o acervo fica como estava. Os avisos de mudança só saem
+    // depois que tudo entrou. Se nem desfazer for possível, o erro é um PhotoRollbackError.
+    async importAll(photos, onProgress, { atomic = false } = {}) {
       await load();
       const result = { added: 0, skipped: 0, invalid: 0 };
+      const written = []; // só com atomic: { key, meta, previous } do que esta importação gravou
       let done = 0;
       try {
         for await (const photo of photos) {
           done += 1;
           if (!photo || !isISODate(photo.date) || !isPose(photo.pose) || photo.date > today()) {
+            if (atomic) throw new TypeError('Foto inválida na importação.');
             result.invalid += 1;
           } else {
             const outcome = await serial(async () => {
-              const current = index.get(photoKey(photo.date, photo.pose));
+              const key = photoKey(photo.date, photo.pose);
+              const current = index.get(key);
               if (isMeta(current)) return 'skipped';
               try {
                 const at = now().toISOString();
                 const stamp = localStamp(current, at, photo.updatedAt);
-                await writePhoto(photo.date, photo.pose, photo, at, stamp);
-                emit('put', photo.date, photo.pose, stamp, 'local');
+                const meta = await writePhoto(photo.date, photo.pose, photo, at, stamp);
+                if (atomic) written.push({ key, meta, previous: current });
+                else emit('put', photo.date, photo.pose, stamp, 'local');
                 return 'added';
               } catch (error) {
-                if (!(error instanceof TypeError)) throw error;
+                if (atomic || !(error instanceof TypeError)) throw error;
                 return 'invalid';
               }
             });
@@ -652,6 +693,20 @@ export function createPhotoStore({
           }
           onProgress?.(done);
         }
+      } catch (error) {
+        if (!atomic) throw error;
+        const undone = await rollback(written).then(
+          () => true,
+          () => false,
+        );
+        if (undone) {
+          result.added = 0;
+          publish();
+          throw error;
+        }
+        // Nem desfazer deu: o que entrou fica, e é avisado como qualquer outra gravação.
+        for (const { meta } of written) emit('put', meta.date, meta.pose, meta.updatedAt, 'local');
+        throw new PhotoRollbackError(error);
       } finally {
         // Mesmo se a gravação parar no meio (ex.: sem espaço), o que já entrou aparece na tela.
         if (result.added) {
@@ -659,6 +714,7 @@ export function createPhotoStore({
           persist();
         }
       }
+      for (const { meta } of written) emit('put', meta.date, meta.pose, meta.updatedAt, 'local');
       return result;
     },
   };
