@@ -81,6 +81,40 @@
  *   onAppResume(callback): () => void
  *     Chama callback quando o app volta ao primeiro plano (no navegador, quando a aba volta a ficar visível).
  *     Devolve a função que cancela.
+ *   onAppPause(callback): () => void
+ *     Chama callback quando o app sai do primeiro plano: outro app, a tela inicial, a tela apagada e também as
+ *     telas do sistema abertas pelo próprio app (câmera, seletor de arquivos, compartilhar, Health Connect, o
+ *     aviso de desbloqueio). No navegador, quando a aba deixa de ficar visível. Devolve a função que cancela.
+ *
+ *   Bloqueio do app (digital, rosto ou o bloqueio de tela do celular; quem confere é o Android, e o app só
+ *   recebe o resultado). As regras de quando bloquear ficam em src/lib/app-lock.js.
+ *   getDeviceLockStatus(): Promise<{ available: boolean, reason: null | 'no_screen_lock' | 'unsupported' | 'unavailable' }>
+ *     O aparelho consegue confirmar a identidade? Quando não: 'no_screen_lock' (sem PIN, padrão ou senha, e por
+ *     isso sem digital ou rosto: basta configurar um bloqueio de tela no Android), 'unsupported' (este Android
+ *     não oferece a confirmação) ou 'unavailable' (há bloqueio de tela, mas a confirmação não está disponível
+ *     agora, ou o app não respondeu).
+ *   authenticateWithDevice({ title, subtitle }?): Promise<{ result: 'success' | 'cancelled' | 'failed', reason }>
+ *     Mostra o aviso do sistema (digital ou rosto, com PIN, padrão ou senha como alternativa) com o título e o
+ *     subtítulo dados (sem eles, "Desbloquear o Diet Tracker"). Nunca rejeita.
+ *     - 'success': identidade confirmada (reason null).
+ *     - 'cancelled': a pessoa fechou o aviso ou o sistema o fechou (reason null), ou o app não estava na tela e
+ *       nenhum aviso apareceu (reason 'background').
+ *     - 'failed': reason é 'lockout' (muitas tentativas; tente em instantes), 'lockout_permanent' (biometria
+ *       travada até desbloquear o celular), 'timeout', 'no_screen_lock', 'unavailable', 'unsupported' ou 'error'.
+ *     Um pedido por vez: se chegar outro com o aviso aberto, o anterior termina como 'cancelled'.
+ *   setSecureScreen(on): Promise<boolean>
+ *     Liga ou desliga a tela protegida (FLAG_SECURE): o conteúdo some da lista de apps recentes e as capturas e
+ *     gravações de tela ficam bloqueadas. Devolve true quando o app Android aplicou. O app Android guarda o
+ *     último valor e o repõe sozinho ao abrir, antes de a interface carregar.
+ *
+ *   getSigningDigest(): Promise<string | null>
+ *     SHA-256 (64 hexadecimais minúsculos) do certificado que assinou o app instalado, o mesmo número que
+ *     `apksigner verify --print-certs` mostra para o APK. O aviso de atualização (lib/app-update.js) compara com o
+ *     do release: se forem diferentes, o Android não instala por cima. null fora do app ou se não der para ler.
+ *   openExternalUrl(url): Promise<void>
+ *     Abre um endereço https no navegador do sistema (no app, um ACTION_VIEW que escolhe o navegador padrão mesmo
+ *     que outro app abra links daquele site; fora do app, uma aba nova). É como o download do APK novo começa.
+ *     Rejeita com TypeError se o endereço não for https e com erro se nada puder abri-lo.
  *
  *   getNativeInfo(): Promise<{ version: string, build: string } | null>
  *     Versão do app Android (versionName e versionCode), ou null fora dele.
@@ -95,10 +129,13 @@
  * as permissões de saúde são todas false, readDaySummary devolve { sleepMinutes: null, exercises: [],
  * weightKg: null }, scheduleWalkReminders devolve { scheduled: 0, conditional: false }, scheduleLogReminder
  * devolve { scheduled: false }, openHealthSettings, setLoggedDays, setSyncTarget e setCloudAuth não fazem nada,
- * onOpenRegister nunca chama o callback e getNativeInfo devolve null. Nada disso lança erro.
+ * onOpenRegister nunca chama o callback e getNativeInfo devolve null. O bloqueio do app não existe:
+ * getDeviceLockStatus devolve { available: false, reason: 'unsupported' }, authenticateWithDevice devolve
+ * { result: 'failed', reason: 'unsupported' } e setSecureScreen devolve false. Nada disso lança erro.
  */
 import { App } from '@capacitor/app';
 import { Capacitor, registerPlugin } from '@capacitor/core';
+import { normalizeAuthResult, normalizeLockStatus, normalizePrompt } from './lock.js';
 import {
   normalizeDaySummary,
   normalizeHealthPermissions,
@@ -259,6 +296,72 @@ export function onAppResume(callback) {
   };
   document.addEventListener('visibilitychange', onVisibilityChange);
   return () => document.removeEventListener('visibilitychange', onVisibilityChange);
+}
+
+export function onAppPause(callback) {
+  if (typeof callback !== 'function') throw new TypeError('onAppPause espera uma função');
+  if (isNativeApp()) return listen(App, 'pause', () => callback());
+  if (typeof document === 'undefined') return () => {};
+  const onVisibilityChange = () => {
+    if (document.visibilityState === 'hidden') callback();
+  };
+  document.addEventListener('visibilitychange', onVisibilityChange);
+  return () => document.removeEventListener('visibilitychange', onVisibilityChange);
+}
+
+export async function getDeviceLockStatus() {
+  if (!isNativeApp()) return { available: false, reason: 'unsupported' };
+  try {
+    return normalizeLockStatus(await DietNative.getDeviceLockStatus());
+  } catch {
+    return { available: false, reason: 'unavailable' };
+  }
+}
+
+export async function authenticateWithDevice(prompt) {
+  if (!isNativeApp()) return { result: 'failed', reason: 'unsupported' };
+  try {
+    return normalizeAuthResult(await DietNative.authenticateWithDevice(normalizePrompt(prompt ?? {})));
+  } catch {
+    return { result: 'failed', reason: 'error' };
+  }
+}
+
+export async function setSecureScreen(on) {
+  if (!isNativeApp()) return false;
+  try {
+    await DietNative.setSecureScreen({ enabled: on === true });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function getSigningDigest() {
+  if (!isNativeApp()) return null;
+  try {
+    const { sha256 } = await DietNative.getSigningDigest();
+    return typeof sha256 === 'string' && /^[0-9a-f]{64}$/i.test(sha256) ? sha256.toLowerCase() : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function openExternalUrl(url) {
+  let target = null;
+  try {
+    target = new URL(url);
+  } catch {
+    // Trata abaixo, junto com os outros endereços recusados.
+  }
+  if (target?.protocol !== 'https:') throw new TypeError(`Endereço inválido para abrir no navegador: ${url}`);
+  if (isNativeApp()) {
+    await DietNative.openUrl({ url: target.href });
+    return;
+  }
+  const opened = globalThis.window?.open?.(target.href, '_blank', 'noopener,noreferrer');
+  // Com "noopener" o navegador devolve null mesmo quando abre: só a falta de window.open é erro.
+  if (opened === undefined) throw new Error('Não foi possível abrir o endereço.');
 }
 
 export async function getNativeInfo() {

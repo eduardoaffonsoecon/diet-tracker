@@ -34,11 +34,14 @@ import { SETTINGS_FIELDS, sameSettings } from '../lib/settings.js';
 import { formatSteps, planStepsImport } from '../lib/steps.js';
 import { describeDays } from '../lib/walk.js';
 import AccountSection from './AccountSection.jsx';
+import AppUpdateCard from './AppUpdateCard.jsx';
+import AppVersionRows from './AppVersionRows.jsx';
 import { WEIGH_IN_WEEKDAYS } from '../lib/weighin.js';
 import ConfirmDialog from './ConfirmDialog.jsx';
 import LogReminderSettings from './LogReminderSettings.jsx';
 import PhotosSettings from './photos/PhotosSettings.jsx';
 import PrivateSettings, { PrivateImportNote } from './PrivateSettings.jsx';
+import SecuritySettings from './SecuritySettings.jsx';
 import { GOLD_ICON, RowIcon, RowText, Section, pressableRow, rowClass } from './settings-ui.jsx';
 import Stepper from './Stepper.jsx';
 import { useSteps } from './steps-context.js';
@@ -364,6 +367,8 @@ export default function SettingsView({
         </Card>
       </Section>
 
+      <SecuritySettings notify={notify} />
+
       <PrivateSettings />
 
       <Section title="Dados">
@@ -452,12 +457,10 @@ export default function SettingsView({
             <RowText title="ID de usuário" hint="Quem usar o mesmo ID vê os mesmos dados" />
             <span className="max-w-[40%] truncate font-mono text-sm text-zinc-300">{userId}</span>
           </div>
-          <div className={rowClass}>
-            <RowIcon Icon={Info} className="bg-white/6 text-zinc-300" />
-            <RowText title="Versão do app" hint="Diet Tracker" />
-            <span className="font-mono text-sm tabular-nums text-zinc-300">{APP_VERSION}</span>
-          </div>
+          {/* No app Android: a versão instalada e "Procurar atualização". */}
+          <AppVersionRows webVersion={APP_VERSION} />
         </Card>
+        <AppUpdateCard placement="settings" />
       </Section>
 
       <ConfirmDialog

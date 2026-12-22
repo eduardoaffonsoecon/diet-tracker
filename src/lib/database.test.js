@@ -724,8 +724,11 @@ test('só lib/database.js monta endereços do banco e só ele e lib/auth.js faze
         flag('concatena a URL do banco');
       }
     }
-    // Requisições: lib/http.js (o fetch com tempo limite), o cliente do banco e o login.
-    if (!['lib/http.js', 'lib/database.js', 'lib/auth.js'].includes(file)) {
+    // Requisições: lib/http.js (o fetch com tempo limite), o cliente do banco e o login. E
+    // lib/app-update.js, que só faz um GET público ao GitHub (o último release do app), sem token,
+    // sem o id do usuário e sem nada do banco: app-update.test.js confere o endereço e os
+    // cabeçalhos exatos, e as regras acima (endereços do banco) continuam valendo para ele.
+    if (!['lib/http.js', 'lib/database.js', 'lib/auth.js', 'lib/app-update.js'].includes(file)) {
       if (/\bfetch\s*\(/.test(code)) flag('chama fetch direto');
       if (/import\s*\{[^}]*\brequest\b[^}]*\}\s*from\s*['"][^'"]*http\.js['"]/.test(code)) {
         flag('importa request de lib/http.js');

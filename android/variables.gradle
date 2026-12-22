@@ -18,4 +18,6 @@ ext {
     healthConnectVersion = '1.1.0'
     kotlinCoroutinesVersion = '1.11.0'
     orgJsonVersion = '20260814'
+    // Bloqueio do app por digital, rosto ou bloqueio de tela (app/src/main/java/com/diettracker/app/lock).
+    biometricVersion = '1.4.0'
 }

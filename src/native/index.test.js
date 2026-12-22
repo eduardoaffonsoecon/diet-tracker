@@ -3,13 +3,18 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import {
+  authenticateWithDevice,
+  getDeviceLockStatus,
   getHealthPermissions,
   getHealthStatus,
   getNativeInfo,
   getNotificationStatus,
+  getSigningDigest,
   isNativeApp,
+  onAppPause,
   onAppResume,
   onOpenRegister,
+  openExternalUrl,
   openHealthSettings,
   readDailySteps,
   readDaySummary,
@@ -20,11 +25,13 @@ import {
   scheduleWalkReminders,
   setCloudAuth,
   setLoggedDays,
+  setSecureScreen,
   setSyncTarget,
 } from './index.js';
 
 afterEach(() => {
   delete globalThis.document;
+  delete globalThis.window;
 });
 
 test('isNativeApp é false fora do app Android', () => {
@@ -83,6 +90,32 @@ test('setCloudAuth não faz nada (com sessão, sem sessão ou com um valor inesp
   assert.equal(await setCloudAuth('texto'), undefined);
 });
 
+test('aviso de atualização: sem assinatura instalada, e o link abre numa aba nova', async () => {
+  assert.equal(await getSigningDigest(), null);
+
+  const apk = 'https://github.com/eduardoaffonsoecon/diet-tracker/releases/download/android-v57/diet-tracker.apk';
+  // Sem window.open (aqui, no Node) não há como abrir.
+  await assert.rejects(openExternalUrl(apk), /Não foi possível abrir/);
+
+  const opened = [];
+  globalThis.window = { open: (...args) => (opened.push(args), null) };
+  assert.equal(await openExternalUrl(apk), undefined);
+  assert.deepEqual(opened, [[apk, '_blank', 'noopener,noreferrer']]);
+
+  // Só https: nada de http, de esquemas que executam código ou de texto que não é endereço.
+  for (const url of [
+    'http://github.com/a.apk',
+    'javascript:alert(1)',
+    'intent://x#Intent;end',
+    'github.com',
+    '',
+    null,
+  ]) {
+    await assert.rejects(openExternalUrl(url), TypeError, String(url));
+  }
+  assert.equal(opened.length, 1);
+});
+
 test('onAppResume sem document devolve uma função que não faz nada', () => {
   const stop = onAppResume(() => {});
   assert.equal(typeof stop, 'function');
@@ -109,4 +142,36 @@ test('onAppResume usa visibilitychange no navegador', () => {
   stop();
   target.dispatchEvent(new Event('visibilitychange'));
   assert.equal(calls, 1);
+});
+
+test('onAppPause: o contrário do onAppResume, com as mesmas garantias', () => {
+  assert.doesNotThrow(onAppPause(() => {}));
+  assert.throws(() => onAppPause(null), TypeError);
+
+  const target = new EventTarget();
+  globalThis.document = {
+    visibilityState: 'visible',
+    addEventListener: target.addEventListener.bind(target),
+    removeEventListener: target.removeEventListener.bind(target),
+  };
+  let calls = 0;
+  const stop = onAppPause(() => calls++);
+
+  target.dispatchEvent(new Event('visibilitychange')); // ainda visível
+  assert.equal(calls, 0);
+  globalThis.document.visibilityState = 'hidden';
+  target.dispatchEvent(new Event('visibilitychange'));
+  assert.equal(calls, 1);
+
+  stop();
+  target.dispatchEvent(new Event('visibilitychange'));
+  assert.equal(calls, 1);
+});
+
+test('o bloqueio do app não existe fora do app Android: nada confirma, nada protege a tela', async () => {
+  assert.deepEqual(await getDeviceLockStatus(), { available: false, reason: 'unsupported' });
+  assert.deepEqual(await authenticateWithDevice({ title: 'Desbloquear' }), { result: 'failed', reason: 'unsupported' });
+  assert.deepEqual(await authenticateWithDevice(), { result: 'failed', reason: 'unsupported' });
+  assert.equal(await setSecureScreen(true), false);
+  assert.equal(await setSecureScreen(false), false);
 });

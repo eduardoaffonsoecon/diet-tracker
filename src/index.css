@@ -180,6 +180,13 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
+  /* Bloqueio do app (components/AppLock.jsx): com a tela de bloqueio aberta, mais nada do documento
+     é pintado nem lido pelo leitor de tela, inclusive os diálogos e as telas cheias desenhados
+     direto no body. Fica nesta camada, com !important, para valer sobre qualquer classe. */
+  html[data-app-locked] body > :not([data-app-lock-screen]) {
+    visibility: hidden !important;
+  }
+
   /* O Tailwind 4 deixou de usar o cursor de "mãozinha" nos botões; mantém o comportamento anterior. */
   button:not(:disabled),
   [role='button']:not(:disabled) {

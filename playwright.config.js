@@ -21,7 +21,14 @@ const appServer = (port, outDir, env, previewFlags = '') => ({
   url: `http://localhost:${port}`,
   reuseExistingServer: false,
   timeout: 120_000,
-  env: { VITE_FIREBASE_DATABASE_URL: MOCK, VITE_USER_ID: 'teste', ...env },
+  env: {
+    VITE_FIREBASE_DATABASE_URL: MOCK,
+    VITE_USER_ID: 'teste',
+    // Aviso de atualização do app Android: nunca o GitHub real. O mock responde 404 ("sem
+    // release") e os testes do aviso respondem neste endereço com page.route.
+    VITE_UPDATE_API_URL: `${MOCK}/__update/releases/latest`,
+    ...env,
+  },
 });
 
 export default defineConfig({
