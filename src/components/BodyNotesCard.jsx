@@ -41,7 +41,8 @@ function weightHint(kg, lastWeight) {
 
 // Cartão "Corpo e notas" do formulário: peso (kg) e anotação do dia, ambos opcionais.
 // Recebe os textos dos campos e devolve as alterações por onChange({ weight }) ou onChange({ note }).
-export default function BodyNotesCard({ weight, note, lastWeight, onChange }) {
+// weightTag: etiqueta ao lado do rótulo do peso (o peso veio do Samsung Health).
+export default function BodyNotesCard({ weight, note, lastWeight, onChange, weightTag }) {
   const id = useId();
   const error = weightError(weight);
   const kg = error ? null : parseWeightInput(weight);
@@ -58,6 +59,7 @@ export default function BodyNotesCard({ weight, note, lastWeight, onChange }) {
       <div>
         <label htmlFor={`${id}-weight`} className={labelClass}>
           Peso (kg)
+          {weightTag && <span className="ml-2 align-middle">{weightTag}</span>}
         </label>
         {/* Com texto ampliado, a dica desce para baixo do campo em vez de espremê-lo. */}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">

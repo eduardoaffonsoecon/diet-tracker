@@ -10,7 +10,13 @@ import androidx.activity.result.ActivityResult
 import androidx.core.net.toUri
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
+import com.diettracker.app.health.HealthDay
 import com.diettracker.app.health.HealthSteps
+import com.diettracker.app.log.LogNotifier
+import com.diettracker.app.log.LogPlan
+import com.diettracker.app.log.LogReminderStore
+import com.diettracker.app.log.LogReminders
+import com.diettracker.app.log.SyncTarget
 import com.diettracker.app.walk.WalkNotifier
 import com.diettracker.app.walk.WalkPlan
 import com.diettracker.app.walk.WalkPlanStore
@@ -30,11 +36,13 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.format.DateTimeParseException
 
 /**
  * Ponte nativa do Diet Tracker, usada por src/native/index.js (registerPlugin('DietNative')):
- * passos do Health Connect, permissão de notificações e lembretes de caminhada.
+ * passos, sono, exercício e peso do Health Connect, permissão de notificações, lembretes de
+ * caminhada e o lembrete de registro (com o evento "openRegister" ao tocar nele).
  */
 @CapacitorPlugin(
     name = "DietNative",
@@ -49,6 +57,22 @@ class DietNativePlugin : Plugin() {
         // cada abertura do app os recria a partir do plano salvo (sem perder um lembrete de agora há pouco
         // que o sistema ainda não entregou).
         WalkReminders.apply(context, WalkPlanStore.load(context), catchUp = true)
+        LogNotifier.ensureChannel(context)
+        LogReminders.apply(context, LogReminderStore.loadPlan(context), catchUp = true)
+        // O app foi aberto pelo lembrete de registro: o JavaScript recebe o evento quando começar a ouvir.
+        activity?.intent?.let(::forwardOpenRegister)
+    }
+
+    override fun handleOnNewIntent(intent: Intent) {
+        super.handleOnNewIntent(intent)
+        forwardOpenRegister(intent)
+    }
+
+    private fun forwardOpenRegister(intent: Intent) {
+        val date = intent.getStringExtra(LogReminders.EXTRA_OPEN_REGISTER) ?: return
+        // Tirado do intent para não repetir quando a tela for recriada (rotação, tema).
+        intent.removeExtra(LogReminders.EXTRA_OPEN_REGISTER)
+        notifyListeners(OPEN_REGISTER, JSObject().put("date", date), true)
     }
 
     override fun handleOnDestroy() {
@@ -96,6 +120,77 @@ class DietNativePlugin : Plugin() {
                 bridge.releaseCall(call)
             }
         }
+    }
+
+    // ---- Sono, exercício e peso (pedido incremental, só quando a pessoa pede) --------------------
+
+    @PluginMethod
+    fun getHealthPermissions(call: PluginCall) {
+        launch(call) { call.resolve(permissionsResult(grantedHealthPermissions())) }
+    }
+
+    @PluginMethod
+    fun requestHealthPermissions(call: PluginCall) {
+        val array = call.getArray("types")
+        val types = (0 until (array?.length() ?: 0)).mapNotNull { array?.optString(it) }
+        val wanted = types.mapNotNull { HealthDay.TYPES[it] }.toSet()
+        launch(call) {
+            val client = HealthSteps.clientOrNull(context)
+            if (client == null || wanted.isEmpty()) {
+                call.resolve(permissionsResult(grantedHealthPermissions()))
+                return@launch
+            }
+            val granted = client.permissionController.getGrantedPermissions()
+            val missing = wanted - granted
+            if (missing.isEmpty()) {
+                call.resolve(permissionsResult(granted))
+                return@launch
+            }
+            // Só o que falta: o que já foi concedido (os passos) continua como está.
+            val intent = PermissionController.createRequestPermissionResultContract(HealthSteps.PROVIDER_PACKAGE)
+                .createIntent(context, missing)
+            startActivityForResult(call, intent, "onHealthPermissionsResult")
+        }
+    }
+
+    @ActivityCallback
+    fun onHealthPermissionsResult(call: PluginCall?, @Suppress("UNUSED_PARAMETER") result: ActivityResult) {
+        if (call == null) return
+        // Concessão parcial é normal (sono sim, peso não): devolve o que está permitido agora.
+        launch(call) {
+            try {
+                call.resolve(permissionsResult(grantedHealthPermissions()))
+            } finally {
+                bridge.releaseCall(call)
+            }
+        }
+    }
+
+    @PluginMethod
+    fun readDaySummary(call: PluginCall) {
+        val date = parseDate(call.getString("date"))
+        if (date == null) {
+            call.reject("Data inválida: use AAAA-MM-DD.", "INVALID_DATE")
+            return
+        }
+        launch(call) {
+            val client = HealthSteps.clientOrNull(context)
+            if (client == null) {
+                call.resolve(HealthDay.Summary.EMPTY.toJs())
+                return@launch
+            }
+            val granted = client.permissionController.getGrantedPermissions()
+            call.resolve(HealthDay.read(client, date, ZoneId.systemDefault(), granted).toJs())
+        }
+    }
+
+    private suspend fun grantedHealthPermissions(): Set<String> =
+        HealthSteps.clientOrNull(context)?.permissionController?.getGrantedPermissions() ?: emptySet()
+
+    private fun permissionsResult(granted: Set<String>): JSObject {
+        val result = JSObject()
+        HealthDay.TYPES.forEach { (type, permission) -> result.put(type, permission in granted) }
+        return result
     }
 
     @PluginMethod
@@ -211,6 +306,41 @@ class DietNativePlugin : Plugin() {
         }
     }
 
+    // ---- Lembrete de registro --------------------------------------------------------------------
+
+    @PluginMethod
+    fun scheduleLogReminder(call: PluginCall) {
+        val plan = LogPlan.fromJson(call.data)
+        if (plan == null) {
+            call.reject("Lembrete inválido: o horário deve estar no formato HH:MM.", "INVALID_PLAN")
+            return
+        }
+        val previous = LogReminderStore.loadPlan(context)
+        LogReminderStore.savePlan(context, plan)
+        LogNotifier.ensureChannel(context)
+        val scheduled = LogReminders.apply(context, plan, catchUp = plan.sameAlarm(previous))
+        call.resolve(JSObject().put("scheduled", scheduled))
+    }
+
+    @PluginMethod
+    fun setLoggedDays(call: PluginCall) {
+        val array = call.getArray("dates")
+        val dates = (0 until (array?.length() ?: 0)).mapNotNull { array?.optString(it) }
+        LogReminderStore.saveLoggedDays(context, dates)
+        call.resolve()
+    }
+
+    @PluginMethod
+    fun setSyncTarget(call: PluginCall) {
+        val target = SyncTarget.of(call.getString("databaseUrl"), call.getString("userId"))
+        if (target == null) {
+            call.reject("Destino inválido: databaseUrl deve começar com http(s):// e userId não pode ser vazio.", "INVALID_TARGET")
+            return
+        }
+        LogReminderStore.saveSyncTarget(context, target)
+        call.resolve()
+    }
+
     // ---- Apoio ----------------------------------------------------------------------------------
 
     private fun launch(call: PluginCall, block: suspend CoroutineScope.() -> Unit) {
@@ -262,5 +392,6 @@ class DietNativePlugin : Plugin() {
 
     companion object {
         const val NOTIFICATIONS = "notifications"
+        const val OPEN_REGISTER = "openRegister"
     }
 }

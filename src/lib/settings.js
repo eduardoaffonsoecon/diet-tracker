@@ -1,4 +1,4 @@
-// Ajustes do app (metas e plano de caminhada), sincronizados entre aparelhos.
+// Ajustes do app (metas, plano de caminhada e lembrete de registro), sincronizados entre aparelhos.
 //
 // Ficam em /users/{userId}/settings.json no Firebase, fora de /entries: o app antigo só escreve
 // em /entries.json e não apaga este nó. Uma cópia fica no localStorage ('diet-settings'), então
@@ -7,7 +7,8 @@
 // O envio é um PATCH só com os campos alterados neste aparelho: mudar uma meta aqui não desfaz
 // a outra, alterada em outro aparelho. O plano de caminhada vai parte por parte ('walkPlan/time',
 // 'walkPlan/days'…, a atualização em vários caminhos do Firebase): mudar o horário num aparelho
-// não desfaz os dias escolhidos em outro. Os campos ainda não confirmados pela nuvem ficam em
+// não desfaz os dias escolhidos em outro. O lembrete de registro segue o mesmo caminho
+// ('logReminder/enabled', 'logReminder/time'). Os campos ainda não confirmados pela nuvem ficam em
 // 'diet-settings-pending' (também offline) e são reenviados na próxima sincronização; enquanto
 // estiverem pendentes, o valor local prevalece sobre o da nuvem.
 //
@@ -39,17 +40,26 @@ export const DEFAULT_WALK_PLAN = Object.freeze({
   onlyIfBelowGoal: true,
 });
 
-// Todos os ajustes guardados na nuvem: os numéricos e o plano de caminhada.
-export const SETTINGS_KEYS = [...Object.keys(SETTINGS_FIELDS), 'walkPlan'];
+// Lembrete diário para registrar o dia (no app Android), no horário escolhido. Desligado por padrão.
+export const DEFAULT_LOG_REMINDER = Object.freeze({ enabled: false, time: '21:00' });
 
-// Campos sincronizados um a um: cada ajuste numérico e cada parte do plano de caminhada, pelo
-// caminho dela no Firebase ('walkPlan/time').
+// Todos os ajustes guardados na nuvem: os numéricos, o plano de caminhada e o lembrete de registro.
+export const SETTINGS_KEYS = [...Object.keys(SETTINGS_FIELDS), 'walkPlan', 'logReminder'];
+
+// Ajustes com partes (objetos), cada parte sincronizada pelo seu caminho no Firebase ('walkPlan/time').
+const GROUPS = { walkPlan: DEFAULT_WALK_PLAN, logReminder: DEFAULT_LOG_REMINDER };
+
+// Campos sincronizados um a um: cada ajuste numérico e cada parte dos ajustes com partes.
 const WALK_PREFIX = 'walkPlan/';
-const WALK_KEYS = Object.keys(DEFAULT_WALK_PLAN).map((key) => WALK_PREFIX + key);
-const FIELD_KEYS = [...Object.keys(SETTINGS_FIELDS), ...WALK_KEYS];
+const GROUP_KEYS = Object.entries(GROUPS).flatMap(([group, defaults]) =>
+  Object.keys(defaults).map((part) => `${group}/${part}`),
+);
+const FIELD_KEYS = [...Object.keys(SETTINGS_FIELDS), ...GROUP_KEYS];
 const isWalkKey = (key) => key.startsWith(WALK_PREFIX);
-const fieldValue = (settings, key) =>
-  isWalkKey(key) ? settings.walkPlan[key.slice(WALK_PREFIX.length)] : settings[key];
+const fieldValue = (settings, key) => {
+  const [group, part] = key.split('/');
+  return part === undefined ? settings[group] : settings[group][part];
+};
 
 const isPlainObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 
@@ -74,6 +84,16 @@ export function normalizeWalkPlan(raw) {
   };
 }
 
+// Lembrete de registro com tipos seguros. Uma parte ausente usa o padrão (desligado, 21:00): ao
+// contrário do plano de caminhada, um lembrete só com o horário na nuvem continua válido.
+export function normalizeLogReminder(raw) {
+  const source = isPlainObject(raw) ? raw : {};
+  return {
+    enabled: source.enabled === true,
+    time: normalizeTime(source.time) ?? DEFAULT_LOG_REMINDER.time,
+  };
+}
+
 // Completa com os padrões o que falta ou é inválido e limita cada valor à sua faixa.
 // Chaves desconhecidas são descartadas.
 export function normalizeSettings(raw) {
@@ -86,6 +106,7 @@ export function normalizeSettings(raw) {
       : field.default;
   }
   settings.walkPlan = normalizeWalkPlan(source.walkPlan);
+  settings.logReminder = normalizeLogReminder(source.logReminder);
   return settings;
 }
 
@@ -100,7 +121,7 @@ export function pickSettings(raw) {
 
 export const DEFAULT_SETTINGS = Object.freeze(normalizeSettings());
 
-// Os números se comparam direto; o plano de caminhada, pelo conteúdo.
+// Os números se comparam direto; os ajustes com partes, pelo conteúdo.
 const sameValue = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
 
 // Compara os ajustes nas chaves dadas (por padrão, em todas).
@@ -186,8 +207,7 @@ export function createSettingsStore({
           const wholePlan = !walkPlanInCloud && fields.some(isWalkKey);
           const body = {};
           for (const key of fields) {
-            if (!isWalkKey(key)) body[key] = settings[key];
-            else if (!wholePlan) body[key] = fieldValue(settings, key);
+            if (!(wholePlan && isWalkKey(key))) body[key] = fieldValue(settings, key);
           }
           if (wholePlan) body.walkPlan = settings.walkPlan;
           if (updatedAt) body.updatedAt = updatedAt;
@@ -225,7 +245,12 @@ export function createSettingsStore({
     const pick = (key) => fieldValue(kept.includes(key) ? settings : remote, key);
     const next = normalizeSettings({
       ...Object.fromEntries(Object.keys(SETTINGS_FIELDS).map((key) => [key, pick(key)])),
-      walkPlan: Object.fromEntries(WALK_KEYS.map((key) => [key.slice(WALK_PREFIX.length), pick(key)])),
+      ...Object.fromEntries(
+        Object.entries(GROUPS).map(([group, defaults]) => [
+          group,
+          Object.fromEntries(Object.keys(defaults).map((part) => [part, pick(`${group}/${part}`)])),
+        ]),
+      ),
     });
     if (!sameSettings(next, settings)) settings = next;
     walkPlanInCloud = isPlainObject(data?.walkPlan);

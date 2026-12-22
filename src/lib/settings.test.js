@@ -6,6 +6,7 @@ import {
   SETTINGS_KEY,
   SETTINGS_PENDING_KEY,
   createSettingsStore,
+  normalizeLogReminder,
   normalizeSettings,
   normalizeWalkPlan,
   pickSettings,
@@ -92,6 +93,7 @@ test('normalizeSettings completa com os padrões e limita os valores', () => {
     exerciseDaysPerWeek: 0,
     stepGoal: 8000,
     walkPlan: { enabled: false, days: [1, 3, 5], time: '18:00', onlyIfBelowGoal: true },
+    logReminder: { enabled: false, time: '21:00' },
   });
   assert.deepEqual(normalizeSettings('lixo'), DEFAULT_SETTINGS);
   assert.deepEqual(normalizeSettings([3]), DEFAULT_SETTINGS);
@@ -150,6 +152,17 @@ test('normalizeWalkPlan valida dias, horário e opções', () => {
   });
 });
 
+test('normalizeLogReminder: desligado às 21:00 por padrão; parte ausente usa o padrão', () => {
+  assert.deepEqual(normalizeLogReminder(undefined), { enabled: false, time: '21:00' });
+  assert.deepEqual(normalizeLogReminder([true]), { enabled: false, time: '21:00' });
+  assert.deepEqual(normalizeLogReminder({ enabled: true, time: '7:5' }), { enabled: true, time: '21:00' });
+  assert.deepEqual(normalizeLogReminder({ enabled: true, time: '22:30' }), { enabled: true, time: '22:30' });
+  // Só uma parte na nuvem (PATCH de 'logReminder/time' feito por outro aparelho).
+  assert.deepEqual(normalizeLogReminder({ time: '20:15' }), { enabled: false, time: '20:15' });
+  assert.deepEqual(normalizeLogReminder({ enabled: 'sim' }), { enabled: false, time: '21:00' });
+  assert.deepEqual(DEFAULT_SETTINGS.logReminder, { enabled: false, time: '21:00' });
+});
+
 test('pickSettings fica só com os ajustes presentes, já validados', () => {
   assert.equal(pickSettings(null), null);
   assert.equal(pickSettings({}), null);
@@ -161,6 +174,9 @@ test('pickSettings fica só com os ajustes presentes, já validados', () => {
   assert.deepEqual(pickSettings({ stepGoal: 9000, walkPlan: { enabled: true, days: [2], time: '6:00' } }), {
     stepGoal: 9000,
     walkPlan: { enabled: true, days: [2], time: '06:00', onlyIfBelowGoal: true },
+  });
+  assert.deepEqual(pickSettings({ logReminder: { enabled: true, time: '9:30' } }), {
+    logReminder: { enabled: true, time: '09:30' },
   });
 });
 
@@ -515,4 +531,46 @@ test('parte do plano pendente vale sobre a nuvem; as outras partes vêm da nuvem
   const { settings } = await open().load();
   assert.deepEqual(settings.walkPlan, { enabled: true, days: [1], time: '06:30', onlyIfBelowGoal: true });
   assert.deepEqual(firebase.value.walkPlan, { enabled: true, days: [1], time: '06:30', onlyIfBelowGoal: true });
+});
+
+test('lembrete de registro: PATCH parte por parte, sem desfazer a parte alterada em outro aparelho', async () => {
+  firebase.value = { cheatLimitPerWeek: 3 };
+  const phoneStorage = memoryStorage();
+  const webStorage = memoryStorage();
+  storage = phoneStorage;
+  const phone = open();
+  await phone.load();
+  storage = webStorage;
+  const web = open();
+  await web.load();
+
+  // No celular, o lembrete liga: só a parte que mudou vai para a nuvem.
+  await phone.save({ logReminder: { ...phone.get().logReminder, enabled: true } });
+  assert.deepEqual(firebase.bodies.at(-1), { 'logReminder/enabled': true, updatedAt: NOW.toISOString() });
+
+  // No site (com a cópia antiga, desligado), só o horário muda: o lembrete continua ligado.
+  await web.save({ logReminder: { ...web.get().logReminder, time: '22:15' } });
+  assert.deepEqual(firebase.bodies.at(-1), { 'logReminder/time': '22:15', updatedAt: NOW.toISOString() });
+  assert.deepEqual(firebase.value.logReminder, { enabled: true, time: '22:15' });
+  assert.equal(firebase.value.cheatLimitPerWeek, 3);
+
+  // Cada aparelho junta as duas alterações na próxima carga.
+  assert.deepEqual((await phone.load()).settings.logReminder, { enabled: true, time: '22:15' });
+  assert.deepEqual((await web.load()).settings.logReminder, { enabled: true, time: '22:15' });
+});
+
+test('lembrete de registro alterado offline fica pendente e vale sobre o da nuvem', async () => {
+  const store = open();
+  await store.load();
+  firebase.online = false;
+  await store.save({ logReminder: { enabled: true, time: '20:00' } });
+  assert.deepEqual(JSON.parse(storage.getItem(SETTINGS_PENDING_KEY)), ['logReminder/enabled', 'logReminder/time']);
+
+  // Outro aparelho desligou o lembrete enquanto este estava offline; a alteração daqui é mais nova.
+  firebase.value = { logReminder: { enabled: false, time: '21:00' } };
+  firebase.online = true;
+  const { settings } = await open().load();
+  assert.deepEqual(settings.logReminder, { enabled: true, time: '20:00' });
+  assert.deepEqual(firebase.value.logReminder, { enabled: true, time: '20:00' });
+  assert.equal(storage.getItem(SETTINGS_PENDING_KEY), null);
 });

@@ -6,6 +6,10 @@ export const EXERCISE_TYPES = [
   { value: 'Musculação', label: 'Musculação' },
 ];
 
+// Exercício sem tipo no formulário (registro com minutos e sem tipo, ou um exercício do Samsung
+// Health que não é caminhada nem musculação): aparece como "Outro" e é gravado com exercise: null.
+export const GENERIC_EXERCISE = '(outro)';
+
 export const EXERCISE_DURATIONS = [
   { value: 30, label: '30 min' },
   { value: 45, label: '45 min' },

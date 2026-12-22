@@ -1,6 +1,18 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { normalizePlan, normalizeTime, sanitizeDailySteps, toDateRange, toLocalDay } from './plan.js';
+import {
+  HEALTH_TYPES,
+  normalizeDaySummary,
+  normalizeHealthPermissions,
+  normalizeLogPlan,
+  normalizePlan,
+  normalizeTime,
+  sanitizeDailySteps,
+  sanitizeHealthTypes,
+  sanitizeLoggedDays,
+  toDateRange,
+  toLocalDay,
+} from './plan.js';
 
 test('toLocalDay aceita AAAA-MM-DD, ISO completo e Date, e recusa datas inválidas', () => {
   assert.equal(toLocalDay('2026-12-20'), '2026-12-20');
@@ -62,4 +74,69 @@ test('normalizePlan recusa horário inválido só quando há lembretes para agen
   assert.throws(() => normalizePlan({ enabled: true, days: [1], time: '25:00' }), TypeError);
   assert.doesNotThrow(() => normalizePlan({ enabled: true, days: [], time: '25:00' }));
   assert.doesNotThrow(() => normalizePlan({ enabled: false, days: [1], time: '25:00' }));
+});
+
+test('normalizeLogPlan: ligado exige horário válido; desligado usa 21:00; pesagem no domingo', () => {
+  assert.deepEqual(normalizeLogPlan({ enabled: true, time: '9:05' }), { enabled: true, time: '09:05', weighInDay: 0 });
+  assert.deepEqual(normalizeLogPlan({ enabled: false, time: 'x' }), { enabled: false, time: '21:00', weighInDay: 0 });
+  assert.deepEqual(normalizeLogPlan(), { enabled: false, time: '21:00', weighInDay: 0 });
+  assert.equal(normalizeLogPlan({ enabled: true, time: '21:00', weighInDay: 3 }).weighInDay, 3);
+  for (const day of [7, -1, 1.5, '3', null]) assert.equal(normalizeLogPlan({ weighInDay: day }).weighInDay, 0);
+  assert.throws(() => normalizeLogPlan({ enabled: true, time: '24:00' }), TypeError);
+});
+
+test('sanitizeLoggedDays mantém datas válidas, sem repetição, em ordem e no máximo 31', () => {
+  assert.deepEqual(sanitizeLoggedDays(['2026-12-21', '2026-12-20', 'x', '2026-02-30', '2026-12-21', 5]), [
+    '2026-12-20',
+    '2026-12-21',
+  ]);
+  assert.deepEqual(sanitizeLoggedDays(null), []);
+  const many = Array.from({ length: 40 }, (_, i) => `2026-11-${String((i % 30) + 1).padStart(2, '0')}`);
+  assert.equal(sanitizeLoggedDays(many).length, 30);
+  const longer = Array.from({ length: 40 }, (_, i) => new Date(Date.UTC(2026, 0, i + 1)).toISOString().slice(0, 10));
+  assert.deepEqual(sanitizeLoggedDays(longer), longer.slice(-31));
+});
+
+test('normalizeHealthPermissions e sanitizeHealthTypes aceitam só os tipos conhecidos', () => {
+  assert.deepEqual(normalizeHealthPermissions({ steps: true, sleep: 'sim', weight: true, extra: true }), {
+    steps: true,
+    sleep: false,
+    exercise: false,
+    weight: true,
+  });
+  assert.deepEqual(normalizeHealthPermissions(null), { steps: false, sleep: false, exercise: false, weight: false });
+  assert.deepEqual(sanitizeHealthTypes(['weight', 'sleep', 'heart', 'sleep']), ['sleep', 'weight']);
+  assert.deepEqual(sanitizeHealthTypes('sleep'), []);
+  assert.deepEqual(HEALTH_TYPES, ['steps', 'sleep', 'exercise', 'weight']);
+});
+
+test('normalizeDaySummary descarta minutos e pesos inválidos', () => {
+  assert.deepEqual(
+    normalizeDaySummary({
+      sleepMinutes: 432.4,
+      exercises: [
+        { type: 'walking', minutes: 35 },
+        { type: '', minutes: '20' },
+        { type: 'running', minutes: 0 },
+        { type: 'biking', minutes: 2000 },
+        null,
+      ],
+      weightKg: 82.44,
+    }),
+    {
+      sleepMinutes: 432,
+      exercises: [
+        { type: 'walking', minutes: 35 },
+        { type: 'other', minutes: 20 },
+      ],
+      weightKg: 82.44,
+    },
+  );
+  assert.deepEqual(normalizeDaySummary(undefined), { sleepMinutes: null, exercises: [], weightKg: null });
+  assert.deepEqual(normalizeDaySummary({ sleepMinutes: -5, exercises: 'x', weightKg: 'abc' }), {
+    sleepMinutes: null,
+    exercises: [],
+    weightKg: null,
+  });
+  assert.equal(normalizeDaySummary({ weightKg: null }).weightKg, null);
 });

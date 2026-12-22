@@ -11,12 +11,14 @@ const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 const STATUS_TEXT = {
   new: 'Novo registro',
   dirty: 'Alterações não salvas',
+  filled: 'Dados do Samsung Health ainda não salvos',
   saved: 'Registro salvo',
 };
 
 // Anel do dia, ao lado do título da aba Registrar: um arco por hábito, que acende na cor dele
 // quando o campo foi respondido. Registro salvo mostra um check dourado no centro (com "pop" logo
-// depois de salvar); alterações não salvas, um ponto laranja no canto. O estado também fica em texto
+// depois de salvar); alterações não salvas, um ponto laranja no canto; só dados que o Samsung
+// Health preencheu (ainda não salvos), um ponto dourado. O estado também fica em texto
 // para leitores de tela (e para os testes).
 export default function DayRing({ arcs, status, celebrate = false }) {
   const arcLength = (CIRCUMFERENCE * (360 / arcs.length - GAP_DEG)) / 360;
@@ -66,6 +68,9 @@ export default function DayRing({ arcs, status, celebrate = false }) {
       )}
       {status === 'dirty' && (
         <span aria-hidden className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-orange-400" />
+      )}
+      {status === 'filled' && (
+        <span aria-hidden className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-gold-300" />
       )}
 
       <span className="sr-only">

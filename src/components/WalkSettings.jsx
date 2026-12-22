@@ -1,7 +1,6 @@
 import {
   BellOff,
   BellRing,
-  Clock3,
   Download,
   Footprints,
   HeartPulse,
@@ -10,14 +9,16 @@ import {
   Target,
   TriangleAlert,
 } from 'lucide-react';
-import { useEffect, useId, useState } from 'react';
+import { Fragment, useEffect, useId, useState } from 'react';
 import { cx } from '../lib/cx.js';
 import { toISODate } from '../lib/dates.js';
 import { SETTINGS_FIELDS } from '../lib/settings.js';
+import { describeHealthTypes } from '../lib/health.js';
 import { formatSteps, stepsOf } from '../lib/steps.js';
 import { WALK_WEEKDAYS, describeDays, describeReminder, nextReminder } from '../lib/walk.js';
-import { normalizeTime } from '../native/plan.js';
-import { RowIcon, RowText, Section, rowClass } from './settings-ui.jsx';
+import { canReadHealthDay } from './health-data.js';
+import HealthDataRow from './HealthDataRow.jsx';
+import { RowAction, RowIcon, RowText, Section, TimeRow, rowClass } from './settings-ui.jsx';
 import Stepper from './Stepper.jsx';
 import { useSteps } from './steps-context.js';
 import { BUTTON, HABITS } from './theme.js';
@@ -40,28 +41,10 @@ function useNow() {
 
 const capitalize = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 
-// Botão pequeno à direita das linhas de status. O ::before completa a área de toque de 44px.
-function RowAction({ primary = false, busy = false, onClick, children, label }) {
-  return (
-    <button
-      type="button"
-      onClick={busy ? undefined : onClick}
-      aria-disabled={busy}
-      aria-label={label}
-      className={cx(
-        primary ? BUTTON.primary : BUTTON.secondary,
-        "relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-bold transition active:scale-[0.97] before:absolute before:-inset-y-1 before:inset-x-0 before:content-[''] motion-reduce:transition-none",
-      )}
-    >
-      {busy && <Spinner size={14} />}
-      {children}
-    </button>
-  );
-}
-
 // Situação no celular (só no app Android): leitura de passos pelo Health Connect e notificações.
 function DeviceStatus() {
-  const { health, notifications, connectHealth, openHealthSettings, requestNotifications } = useSteps();
+  const { health, healthPermissions, notifications, connectHealth, openHealthSettings, requestNotifications } =
+    useSteps();
   const [busy, setBusy] = useState(null); // 'health' | 'notifications'
   const [refused, setRefused] = useState(false);
   const checking = health === 'checking';
@@ -84,7 +67,8 @@ function DeviceStatus() {
   const healthRow = {
     checking: { hint: 'Verificando…' },
     granted: {
-      hint: 'Conectado · passos lidos pelo Health Connect',
+      // Com sono, exercício ou peso também permitidos, a lista dos tipos conectados.
+      hint: `Conectado · ${canReadHealthDay(healthPermissions) ? describeHealthTypes(healthPermissions) : 'passos lidos pelo Health Connect'}`,
       ok: true,
       action: { label: 'Permissões', run: openHealthSettings, spoken: 'Permissões no Health Connect' },
     },
@@ -137,33 +121,37 @@ function DeviceStatus() {
     <>
       <Card className="divide-y divide-white/6 overflow-hidden p-0!" aria-label="Neste celular">
         {rows.map((row) => (
-          <div key={row.key} className={rowClass} data-status-row={row.key}>
-            <RowIcon Icon={row.Icon} className={row.ok ? STEPS.badge : 'bg-white/6 text-zinc-300'} />
-            <RowText
-              title={row.title}
-              hint={
-                <span className="inline-flex items-center gap-1.5">
-                  {!checking && (
-                    <span
-                      aria-hidden
-                      className={cx('h-1.5 w-1.5 shrink-0 rounded-full', row.ok ? 'bg-sky-300' : 'bg-orange-400')}
-                    />
-                  )}
-                  {row.hint}
-                </span>
-              }
-            />
-            {row.action && (
-              <RowAction
-                primary={row.action.primary}
-                busy={busy === row.key}
-                label={row.action.spoken}
-                onClick={() => run(row.key, row.action.run)}
-              >
-                {row.action.label}
-              </RowAction>
-            )}
-          </div>
+          <Fragment key={row.key}>
+            <div className={rowClass} data-status-row={row.key}>
+              <RowIcon Icon={row.Icon} className={row.ok ? STEPS.badge : 'bg-white/6 text-zinc-300'} />
+              <RowText
+                title={row.title}
+                hint={
+                  <span className="inline-flex items-center gap-1.5">
+                    {!checking && (
+                      <span
+                        aria-hidden
+                        className={cx('h-1.5 w-1.5 shrink-0 rounded-full', row.ok ? 'bg-sky-300' : 'bg-orange-400')}
+                      />
+                    )}
+                    {row.hint}
+                  </span>
+                }
+              />
+              {row.action && (
+                <RowAction
+                  primary={row.action.primary}
+                  busy={busy === row.key}
+                  label={row.action.spoken}
+                  onClick={() => run(row.key, row.action.run)}
+                >
+                  {row.action.label}
+                </RowAction>
+              )}
+            </div>
+            {/* Sono, exercício e peso: logo abaixo do Samsung Health. */}
+            {row.key === 'health' && <HealthDataRow />}
+          </Fragment>
         ))}
       </Card>
       <p className="flex gap-2 px-1 text-xs leading-snug text-zinc-400">
@@ -215,39 +203,6 @@ function InstallCard() {
         Arquivo .apk do GitHub · na primeira vez, o Android pede para permitir a instalação
       </p>
     </Card>
-  );
-}
-
-// Horário do lembrete. O campo guarda o que está sendo digitado; só um horário completo é salvo,
-// e ao sair do campo com um valor incompleto ele volta ao horário salvo.
-function TimeRow({ value, onChange }) {
-  const titleId = useId();
-  const hintId = useId();
-  const [draft, setDraft] = useState(value);
-  const [shown, setShown] = useState(value);
-  if (shown !== value) {
-    setShown(value);
-    setDraft(value);
-  }
-  return (
-    <div className={rowClass}>
-      <RowIcon Icon={Clock3} className={STEPS.badge} />
-      <RowText id={titleId} hintId={hintId} title="Horário" hint="Do lembrete" />
-      <input
-        type="time"
-        value={draft}
-        aria-labelledby={titleId}
-        aria-describedby={hintId}
-        onChange={(event) => {
-          const next = event.target.value;
-          setDraft(next);
-          const time = normalizeTime(next);
-          if (time && time !== value) onChange(time);
-        }}
-        onBlur={() => setDraft(value)}
-        className="h-11 shrink-0 rounded-xl bg-white/5 px-3 text-lg font-extrabold tabular-nums text-zinc-50 ring-1 ring-inset ring-white/8 [color-scheme:dark] hover:bg-white/8"
-      />
-    </div>
   );
 }
 
@@ -423,7 +378,7 @@ export default function WalkSettings({ settings, onSettingsChange, notify }) {
 
           <DaysRow days={plan.days} today={now.getDay()} onChange={(days) => savePlan({ days })} />
 
-          <TimeRow value={plan.time} onChange={(time) => savePlan({ time })} />
+          <TimeRow value={plan.time} iconClass={STEPS.badge} onChange={(time) => savePlan({ time })} />
 
           <label className={cx(rowClass, 'cursor-pointer')}>
             <RowIcon Icon={Target} className={STEPS.badge} />
