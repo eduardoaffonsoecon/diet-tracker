@@ -123,6 +123,17 @@ test.describe('ligar e desligar em Ajustes', () => {
     await expect(recentsSwitch(page)).toHaveAttribute('aria-checked', 'true');
     await expect(security(page).getByText('bloqueia capturas de tela')).toBeVisible();
     await expect(security(page).getByText('o app nunca vê nem guarda a sua digital')).toBeVisible();
+
+    // Ligado de verdade: ao abrir de novo, o app começa bloqueado.
+    await page.addInitScript(() => {
+      window.__native.auth = ['hold'];
+    });
+    await page.reload();
+    await expect(lockScreen(page)).toBeVisible();
+    await expect(page.locator('#root')).toBeEmpty();
+    await expect.poll(() => prompts(page)).toEqual(['Desbloquear o Diet Tracker']);
+    await answerAuth(page);
+    await expect(syncButton(page)).toBeVisible();
   });
 
   test('uma falha ao confirmar aparece na seção e o bloqueio continua desligado', async ({ page }) => {
