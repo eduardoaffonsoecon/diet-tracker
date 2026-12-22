@@ -71,6 +71,7 @@ export default function GoalSheet({ goal, points, today, onSave, onClose }) {
   // O ritmo que a data pede, a partir do peso atual (a mesma conta do cartão do relatório).
   const deadline = next && !dateError && next.date ? projectWeightGoal({ points, goal: next, today }).deadline : null;
   const needed = deadline?.requiredPerWeek ?? null;
+  const canSave = changed && !dateError;
 
   return (
     <ConfirmDialog
@@ -80,7 +81,7 @@ export default function GoalSheet({ goal, points, today, onSave, onClose }) {
       title={editing ? 'Meta de peso' : 'Definir meta de peso'}
       description="O peso que você quer alcançar e, se quiser, até quando."
       confirmLabel="Salvar meta"
-      confirmDisabled={!changed || Boolean(dateError)}
+      confirmDisabled={!canSave}
       onConfirm={() => onSave(next)}
       onCancel={onClose}
     >
@@ -99,6 +100,13 @@ export default function GoalSheet({ goal, points, today, onSave, onClose }) {
                 data-autofocus={editing ? undefined : true}
                 value={target}
                 onChange={(event) => setTarget(sanitizeWeightInput(event.target.value))}
+                // Enter no campo salva, como o botão (quando há o que salvar).
+                onKeyDown={(event) => {
+                  if (event.key !== 'Enter' || !canSave) return;
+                  event.preventDefault();
+                  onSave(next);
+                }}
+                enterKeyHint="done"
                 placeholder="Ex.: 78,0"
                 aria-invalid={targetError ? true : undefined}
                 aria-describedby={`${id}-target-hint`}

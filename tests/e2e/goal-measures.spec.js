@@ -330,7 +330,9 @@ test('meta de peso definida sem conexão fica pendente e chega à nuvem depois',
   await goalCard(page).getByRole('button', { name: 'Definir meta' }).click();
   const sheet = goalSheet(page, 'Definir meta de peso');
   await sheet.getByLabel('Peso desejado (kg)').fill('82');
-  await sheet.getByRole('button', { name: 'Salvar meta' }).click();
+  // Enter no campo salva, como o botão.
+  await sheet.getByLabel('Peso desejado (kg)').press('Enter');
+  await expect(sheet).toBeHidden();
   await expect(goalCard(page)).toContainText('faltam 2,5 kg');
   await expect(page.getByRole('button', { name: 'Envio pendente. Sincronizar agora' })).toBeVisible();
 
