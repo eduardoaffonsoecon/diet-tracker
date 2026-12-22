@@ -1,17 +1,25 @@
 package com.diettracker.app
 
 import android.Manifest
+import android.app.Activity
+import android.app.PendingIntent
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.IntentSender
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.result.ActivityResult
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.net.toUri
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import com.diettracker.app.auth.CloudAuth
 import com.diettracker.app.auth.CloudSession
+import com.diettracker.app.drive.DriveAuth
+import com.diettracker.app.drive.DriveAuthLogic
 import com.diettracker.app.health.HealthDay
 import com.diettracker.app.health.HealthSteps
 import com.diettracker.app.lock.AppLock
@@ -35,6 +43,7 @@ import com.getcapacitor.annotation.ActivityCallback
 import com.getcapacitor.annotation.CapacitorPlugin
 import com.getcapacitor.annotation.Permission
 import com.getcapacitor.annotation.PermissionCallback
+import com.google.android.gms.common.api.ApiException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.MainScope
@@ -48,8 +57,9 @@ import java.time.format.DateTimeParseException
  * Ponte nativa do Diet Tracker, usada por src/native/index.js (registerPlugin('DietNative')):
  * passos, sono, exercício e peso do Health Connect, permissão de notificações, lembretes de
  * caminhada, o lembrete de registro (com o evento "openRegister" ao tocar nele), o bloqueio do app
- * (digital, rosto ou bloqueio de tela do celular, em lock/AppLock.kt) e o apoio ao aviso de
- * atualização (assinatura do app instalado e abertura do download no navegador).
+ * (digital, rosto ou bloqueio de tela do celular, em lock/AppLock.kt), o apoio ao aviso de
+ * atualização (assinatura do app instalado e abertura do download no navegador) e a autorização do
+ * Google Drive para o backup (drive/DriveAuth.kt).
  */
 @CapacitorPlugin(
     name = "DietNative",
@@ -70,6 +80,12 @@ class DietNativePlugin : Plugin() {
         activity?.intent?.let(::forwardOpenRegister)
         // Bloqueio do app com "ocultar nos apps recentes": a janela já nasce protegida.
         activity?.let { screen -> screen.runOnUiThread { AppLock.restoreSecureScreen(screen) } }
+        // A tela de permissão do Google (backup no Drive) devolve o resultado por aqui. O registro precisa
+        // acontecer antes de a activity começar, por isso é feito já, e não no primeiro pedido.
+        driveConsent = bridge.registerForActivityResult(
+            ActivityResultContracts.StartIntentSenderForResult(),
+            ::onDriveConsentResult,
+        )
     }
 
     override fun handleOnNewIntent(intent: Intent) {
@@ -407,6 +423,126 @@ class DietNativePlugin : Plugin() {
     fun setCloudAuth(call: PluginCall) {
         CloudAuth.setSession(context, CloudSession.fromJson(call.data.optJSONObject("session")))
         call.resolve()
+    }
+
+    // ---- Backup no Google Drive (drive/DriveAuth.kt) ----------------------------------------------
+
+    private var driveConsent: ActivityResultLauncher<IntentSenderRequest>? = null
+
+    /** O pedido que espera a tela de permissão do Google: a chamada e o canal por onde o token vai. */
+    private var pendingDriveConsent: Pair<PluginCall, String>? = null
+
+    /** O último token entregue, só na memória: é o que clearDriveToken tira do Google Play services. */
+    private var lastDriveToken: String? = null
+
+    /**
+     * `{ interactive, channel }` → `{ status }`. O token de acesso nunca vai no resultado: é entregue à
+     * interface pela função de uso único `channel` (src/native/drive.js). A tela do Google só abre com
+     * `interactive` true. Nunca rejeita por falha do Google: o motivo vem em `status`.
+     */
+    @PluginMethod
+    fun authorizeDrive(call: PluginCall) {
+        val interactive = call.getBoolean("interactive", false) == true
+        val channel = call.getString("channel")
+        if (channel == null || !DriveAuthLogic.isChannel(channel)) {
+            call.reject("Canal inválido.", "INVALID_CHANNEL")
+            return
+        }
+        val screen = activity
+        if (screen == null || !DriveAuth.playServicesAvailable(context)) {
+            call.resolve(statusResult(DriveAuthLogic.UNAVAILABLE))
+            return
+        }
+        try {
+            DriveAuth.client(screen).authorize(DriveAuth.request())
+                .addOnSuccessListener { result ->
+                    val step = DriveAuthLogic.afterAuthorize(result.hasResolution(), result.accessToken, interactive)
+                    finishDriveStep(call, channel, step, result.pendingIntent)
+                }
+                .addOnFailureListener { error -> call.resolve(statusResult(driveFailure(error))) }
+        } catch (error: RuntimeException) {
+            call.resolve(statusResult(driveFailure(error)))
+        }
+    }
+
+    private fun finishDriveStep(call: PluginCall, channel: String, step: DriveAuthLogic.Step, consent: PendingIntent?) {
+        when (step) {
+            is DriveAuthLogic.Step.Deliver -> deliverDriveToken(call, channel, step.token)
+            is DriveAuthLogic.Step.Finish -> call.resolve(statusResult(step.status))
+            DriveAuthLogic.Step.AskConsent -> openDriveConsent(call, channel, consent)
+        }
+    }
+
+    private fun openDriveConsent(call: PluginCall, channel: String, consent: PendingIntent?) {
+        val launcher = driveConsent
+        if (consent == null || launcher == null) {
+            call.resolve(statusResult(DriveAuthLogic.ERROR))
+            return
+        }
+        // Uma tela por vez: um pedido anterior ainda aberto termina como fechado.
+        pendingDriveConsent?.first?.resolve(statusResult(DriveAuthLogic.CANCELLED))
+        pendingDriveConsent = call to channel
+        try {
+            launcher.launch(IntentSenderRequest.Builder(consent.intentSender).build())
+        } catch (_: ActivityNotFoundException) {
+            failDriveConsent(call)
+        } catch (_: IntentSender.SendIntentException) {
+            failDriveConsent(call)
+        } catch (_: IllegalStateException) {
+            failDriveConsent(call)
+        }
+    }
+
+    private fun failDriveConsent(call: PluginCall) {
+        pendingDriveConsent = null
+        call.resolve(statusResult(DriveAuthLogic.ERROR))
+    }
+
+    private fun onDriveConsentResult(result: ActivityResult) {
+        val (call, channel) = pendingDriveConsent ?: return
+        pendingDriveConsent = null
+        val screen = activity
+        val data = result.data
+        try {
+            val completed = result.resultCode == Activity.RESULT_OK && data != null && screen != null
+            val token = if (completed) DriveAuth.client(screen!!).getAuthorizationResultFromIntent(data).accessToken else null
+            finishDriveStep(call, channel, DriveAuthLogic.afterConsent(completed, token), null)
+        } catch (error: RuntimeException) {
+            call.resolve(statusResult(driveFailure(error)))
+        } catch (error: ApiException) {
+            call.resolve(statusResult(driveFailure(error)))
+        }
+    }
+
+    // Só o status sai daqui: nem a mensagem do erro nem o token vão para o log ou para a interface.
+    private fun driveFailure(error: Exception): String = DriveAuthLogic.failureStatus((error as? ApiException)?.statusCode)
+
+    private fun deliverDriveToken(call: PluginCall, channel: String, token: String) {
+        val script = DriveAuthLogic.deliveryScript(channel, token)
+        if (script == null) {
+            call.resolve(statusResult(DriveAuthLogic.ERROR))
+            return
+        }
+        lastDriveToken = token
+        // Primeiro o token chega ao canal; só então a chamada responde, e a interface o recolhe.
+        bridge.eval(script) { call.resolve(statusResult(DriveAuthLogic.GRANTED)) }
+    }
+
+    /** Depois de um 401 do Drive, ou ao desconectar: o Google Play services esquece o token guardado. */
+    @PluginMethod
+    fun clearDriveToken(call: PluginCall) {
+        val token = lastDriveToken
+        lastDriveToken = null
+        val screen = activity
+        if (token == null || screen == null || !DriveAuth.playServicesAvailable(context)) {
+            call.resolve()
+            return
+        }
+        try {
+            DriveAuth.client(screen).clearToken(DriveAuth.clearRequest(token)).addOnCompleteListener { call.resolve() }
+        } catch (_: RuntimeException) {
+            call.resolve()
+        }
     }
 
     // ---- Apoio ----------------------------------------------------------------------------------
