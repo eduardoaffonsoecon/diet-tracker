@@ -2,12 +2,14 @@ import { BarChart3, BookOpen, CalendarCheck, Download, Eye, EyeOff, Pizza, Plus,
 import { useId, useMemo, useState } from 'react';
 import { cx } from '../lib/cx.js';
 import { EXERCISE_TYPES, RANGE_OPTIONS, SLEEP_OPTIONS, STUDY_OPTIONS } from '../lib/constants.js';
-import { downloadCSV, entriesToCSV } from '../lib/csv.js';
+import { entriesToCSV } from '../lib/csv.js';
 import { addDays, formatDayMonth, todayISO } from '../lib/dates.js';
 import { exerciseName, hasExercise } from '../lib/entries.js';
 import { filterByRange, summarize, toChartData, weeklyCheats } from '../lib/stats.js';
 import { formatSteps, stepsChartData, summarizeSteps } from '../lib/steps.js';
+import { isNativeApp } from '../native/index.js';
 import DailyBarChart from './DailyBarChart.jsx';
+import { exportCSV as exportCSVFile, exportFailure } from './data-export.js';
 import InsightsCard from './InsightsCard.jsx';
 import PrivateYearCard from './PrivateYearCard.jsx';
 import ShareReport from './ShareReport.jsx';
@@ -348,7 +350,14 @@ export default function ReportView({ entries, today = todayISO(), userId, onRegi
     { key: 'study', habit: HABITS.study, label: 'Estudo', days: stats.studyDays },
   ];
 
-  const exportCSV = () => downloadCSV(`dieta_${userId}_${todayISO()}.csv`, entriesToCSV(filtered, steps));
+  // No navegador, um download; no app Android, a folha de compartilhamento (a WebView não baixa).
+  const exportCSV = async () => {
+    try {
+      await exportCSVFile(`dieta_${userId}_${todayISO()}.csv`, entriesToCSV(filtered, steps));
+    } catch (error) {
+      notify?.(exportFailure(error), 'error');
+    }
+  };
 
   return (
     <div className="space-y-3 motion-safe:animate-fade-up">
@@ -536,7 +545,7 @@ export default function ReportView({ entries, today = todayISO(), userId, onRegi
                   PRIMARY_BUTTON,
                 )}
               >
-                <Download size={18} strokeWidth={2.4} aria-hidden /> Baixar CSV
+                <Download size={18} strokeWidth={2.4} aria-hidden /> {isNativeApp() ? 'Exportar CSV' : 'Baixar CSV'}
               </button>
               <button
                 type="button"
