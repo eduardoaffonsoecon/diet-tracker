@@ -14,18 +14,19 @@ Pasta temporária. Guarda o trabalho interrompido em 22/12/2026, 01:35 UTC, quan
 
 Tudo com lint, formatação, build e testes unitários passando (234 de 234).
 
-| Item                                                           | Estado                                                  |
-| -------------------------------------------------------------- | ------------------------------------------------------- |
-| Assinatura do APK com dois secrets                             | pronto; faltam os secrets no GitHub                     |
-| Resumo para compartilhar (imagem, texto, impressão)            | pronto; e2e 78 de 78 no ramo do agente                  |
-| Samsung Health preenche sono, exercício e peso sozinho         | pronto; e2e 82 de 82 no ramo do agente                  |
-| Lembrete de registro à noite                                   | pronto                                                  |
-| Pilates e Fisioterapia nas atividades                          | pronto; e2e dos arquivos afetados passando              |
-| Pesagem semanal no dia escolhido                               | pronto; junto ao ramo                                   |
-| Regras do backup automático do Android (sem as fotos)          | pronto                                                  |
-| Login com e-mail e senha (desligado até a chave de API chegar) | pronto; junto ao ramo; lembrete nativo já manda o token |
+| Item                                                               | Estado                                                  |
+| ------------------------------------------------------------------ | ------------------------------------------------------- |
+| Assinatura do APK com dois secrets                                 | pronto; faltam os secrets no GitHub                     |
+| Resumo para compartilhar (imagem, texto, impressão)                | pronto; e2e 78 de 78 no ramo do agente                  |
+| Samsung Health preenche sono, exercício e peso sozinho             | pronto; e2e 82 de 82 no ramo do agente                  |
+| Lembrete de registro à noite                                       | pronto                                                  |
+| Pilates e Fisioterapia nas atividades                              | pronto; e2e dos arquivos afetados passando              |
+| Pesagem semanal no dia escolhido                                   | pronto; junto ao ramo                                   |
+| Regras do backup automático do Android (sem as fotos)              | pronto                                                  |
+| Login com e-mail e senha (desligado até a chave de API chegar)     | pronto; junto ao ramo; lembrete nativo já manda o token |
+| Fotos de progresso (frente e lado), acervo pronto para sincronizar | pronto; junto ao ramo                                   |
 
-Com o login junto: a suíte e2e completa passou (124 de 124), e também os testes JVM, o lint e o build de depuração do Android.
+Com login e fotos juntos: a suíte e2e completa passou (138 de 138), e também os 382 testes unitários, os testes JVM, o lint e o build de depuração do Android.
 
 ## Trabalho interrompido (em `wip/rodada3.bundle`)
 
@@ -35,13 +36,12 @@ Para recuperar os ramos:
 git fetch wip/rodada3.bundle 'refs/heads/wip/*:refs/heads/wip/*'
 ```
 
-| Ramo              | Base      | Ponta        | Onde parou                                                                             |
-| ----------------- | --------- | ------------ | -------------------------------------------------------------------------------------- |
-| `wip/fotos`       | `4c046c4` | ver o pacote | Retomado; perto do fim, preparando a loja para a sincronização                         |
-| `wip/privado`     | `96a955d` | ver o pacote | Cópia sem histórico do registro privado; em andamento (lojas prontas para sincronizar) |
-| `wip/atualizacao` | `db16de7` | `c204293`    | Meio do caminho (17 arquivos)                                                          |
-| `wip/digital`     | `db16de7` | `9bd3837`    | Início para o meio (8 arquivos)                                                        |
-| `wip/widget`      | `db16de7` | `d0876e4`    | Só o começo (1 arquivo)                                                                |
+| Ramo              | Base      | Ponta        | Onde parou                                                            |
+| ----------------- | --------- | ------------ | --------------------------------------------------------------------- |
+| `wip/privado`     | `96a955d` | ver o pacote | Cópia sem histórico; testes e2e e README feitos, agente ainda rodando |
+| `wip/atualizacao` | `db16de7` | `c204293`    | Meio do caminho (17 arquivos)                                         |
+| `wip/digital`     | `db16de7` | `9bd3837`    | Início para o meio (8 arquivos)                                       |
+| `wip/widget`      | `db16de7` | `d0876e4`    | Só o começo (1 arquivo)                                               |
 
 Nenhum desses ramos foi revisado nem passou pelos checks. Um sétimo ramo, o registro privado, não está no pacote: ficou fora do repositório público até o dono decidir sobre a visibilidade (ver "Decisões pendentes").
 
