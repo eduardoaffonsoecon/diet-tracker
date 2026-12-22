@@ -3,6 +3,7 @@ import {
   CircleAlert,
   CircleCheck,
   CircleX,
+  CloudAlert,
   CloudCheck,
   CloudOff,
   CloudUpload,
@@ -15,17 +16,28 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { Suspense, lazy, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { cloud } from './cloud.js';
 import { FIREBASE_DATABASE_URL, USER_ID } from './config.js';
+import AccessBanner from './components/AccessBanner.jsx';
+import HeldBanner from './components/HeldBanner.jsx';
+import AppUpdateCard from './components/AppUpdateCard.jsx';
+import BackupReminder from './components/BackupReminder.jsx';
+import BrandGlyph from './components/BrandGlyph.jsx';
+import { useDriveCovered } from './components/use-drive-backup.js';
 import EntryForm from './components/EntryForm.jsx';
 import HistoryTab from './components/HistoryTab.jsx';
 import Skeleton from './components/Skeleton.jsx';
 import UpdatePrompt from './components/UpdatePrompt.jsx';
 import WeekStrip from './components/WeekStrip.jsx';
+import WeekSummaryCard from './components/WeekSummaryCard.jsx';
+import { useLogReminderSync } from './components/log-reminder-sync.js';
 import { SettingsContext } from './components/settings-context.js';
 import { StepsContext, useStepsSync } from './components/steps-context.js';
 import { useToday } from './components/use-today.js';
+import { useWidgetSync } from './components/widget-sync.js';
 import { Card, EmptyState, PageTitle, Spinner } from './components/ui.jsx';
+import { APP_NAME } from './lib/brand.js';
 import { cx } from './lib/cx.js';
 import { formatDayMonth, formatFull, todayISO } from './lib/dates.js';
 import { tap, tapOnToggle } from './lib/haptics.js';
@@ -39,10 +51,12 @@ import * as native from './native/index.js';
 const ReportView = lazy(() => import('./components/ReportView.jsx'));
 const SettingsView = lazy(() => import('./components/SettingsView.jsx'));
 
-const store = createEntryStore({ baseUrl: FIREBASE_DATABASE_URL, userId: USER_ID });
-const settingsStore = createSettingsStore({ baseUrl: FIREBASE_DATABASE_URL, userId: USER_ID });
+// Os três stores falam com o banco pelo mesmo cliente (cloud.js), que põe o token do login nas
+// requisições quando o login está ligado.
+const store = createEntryStore({ db: cloud });
+const settingsStore = createSettingsStore({ db: cloud });
 // Passos (Samsung Health, pelo app Android): caminho próprio, fora da fila dos registros.
-const stepsStore = createStepsStore({ baseUrl: FIREBASE_DATABASE_URL, userId: USER_ID });
+const stepsStore = createStepsStore({ db: cloud });
 
 // Aviso com ação (ex.: "Desfazer"): fica mais tempo, com uma barra que mostra o tempo restante.
 const UNDO_TOAST_MS = 9000;
@@ -63,6 +77,10 @@ function rejectionMessage(rejected) {
     : `Não foi possível salvar o registro${day}: o servidor recusou os dados`;
 }
 
+// Alteração guardada no aparelho mas ainda não enviada. Com o login ligado, o motivo pode ser o
+// banco negando o acesso à conta (`denied`), e não a falta de conexão.
+const DENIED = 'o banco recusou o acesso';
+
 // Registros e ajustes, em paralelo.
 const loadAll = () => Promise.all([store.load(), settingsStore.load()]);
 
@@ -72,7 +90,6 @@ const TABS = [
   { id: 'report', label: 'Relatório', Icon: BarChart3 },
 ];
 
-const APP_NAME = 'Diet Tracker';
 const PAGE_TITLES = { input: 'Registrar', history: 'Histórico', report: 'Relatório', settings: 'Ajustes' };
 
 // Marca, só deste aparelho, de que os dados já vieram da nuvem alguma vez. Sem ela (e sem cópia
@@ -130,6 +147,8 @@ function revealFocused(event) {
 
 // Título (h2) da tela atual; recebe o foco ao trocar de aba.
 const pageTitle = () => document.querySelector('main [data-page-title]');
+// Título da seção Conta dos Ajustes (components/AccountSection.jsx).
+const accountTitle = () => document.querySelector('main [data-account-title]');
 
 // Foca o elemento assim que ele existir (as abas carregadas sob demanda mostram a silhueta antes).
 // Devolve a função que cancela a espera.
@@ -159,6 +178,8 @@ const SYNC_BADGES = {
   synced: { label: 'Sincronizado', short: null, className: 'text-gold-300', Icon: CloudCheck },
   pending: { label: 'Envio pendente', short: 'Pendente', className: 'text-orange-400', Icon: CloudUpload },
   offline: { label: 'Offline', short: 'Offline', className: 'text-zinc-400', Icon: CloudOff },
+  // Login ligado e o banco recusando a conta: as alterações ficam na fila (veja AccessBanner).
+  denied: { label: 'Acesso negado pelo banco', short: 'Negado', className: 'text-rose-300', Icon: CloudAlert },
 };
 
 const syncLabel = (status, pending) =>
@@ -170,6 +191,7 @@ const SYNC_ANNOUNCEMENTS = {
   synced: 'Tudo sincronizado',
   pending: 'Envio pendente: será enviado quando a internet voltar',
   offline: 'Sem conexão: as alterações ficam no aparelho',
+  denied: 'O banco recusou o acesso: as alterações ficam no aparelho',
 };
 
 // aria-disabled (e não disabled) para o botão não perder o foco enquanto sincroniza.
@@ -295,25 +317,11 @@ function Toast({ toast, onAction, onClose, onPause, onResume }) {
   );
 }
 
-// Folha dourada sobre preto, a mesma do ícone do app (public/favicon.svg), com um brilho sutil.
+// O monograma do ícone do app sobre preto, com um brilho sutil.
 function Logo() {
-  const gradientId = `logo-gold-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   return (
     <span className="relative grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-[#0a0a0a] shadow-[0_0_22px_-6px] shadow-gold-400/45 ring-1 ring-inset ring-gold-400/25">
-      <svg viewBox="0 0 512 512" className="h-10 w-10" aria-hidden focusable="false">
-        <defs>
-          <linearGradient id={gradientId} gradientUnits="userSpaceOnUse" x1="112" y1="400" x2="380" y2="140">
-            <stop offset="0" stopColor="#a87b0f" />
-            <stop offset="0.5" stopColor="#d4a017" />
-            <stop offset="1" stopColor="#f7d774" />
-          </linearGradient>
-        </defs>
-        <g transform="translate(10 -14)">
-          <path d="M140 372C140 228 236 140 380 140C380 284 292 372 140 372Z" fill={`url(#${gradientId})`} />
-          <path d="M170 342L300 212" stroke="#0a0a0a" strokeWidth="20" strokeLinecap="round" />
-          <path d="M140 372L112 400" stroke={`url(#${gradientId})`} strokeWidth="26" strokeLinecap="round" />
-        </g>
-      </svg>
+      <BrandGlyph className="h-10 w-10" />
     </span>
   );
 }
@@ -378,9 +386,12 @@ export default function App() {
   const [view, setView] = useState('input');
   const [entries, setEntries] = useState([]);
   const [status, setStatus] = useState('syncing');
+  const [held, setHeld] = useState(0); // registros que sumiram da nuvem e continuam aqui
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
   const [date, setDate] = useState(todayISO);
+  // Backup no Google Drive ligado e em dia: o lembrete de backup não precisa aparecer.
+  const driveCovered = useDriveCovered();
   // O formulário tem alterações não salvas? (informado pelo próprio EntryForm)
   const unsavedForm = useRef(false);
   const trackUnsavedForm = useCallback((unsaved) => {
@@ -413,6 +424,8 @@ export default function App() {
   const celebrationSeq = useRef(0);
   const [scrolled, setScrolled] = useState(() => window.scrollY > 8);
   const [firstRun] = useState(() => !loadedBefore());
+  // Login ligado e o banco recusando as requisições desta conta (401/403 mesmo com o token renovado).
+  const accessDenied = useSyncExternalStore(cloud.onAccessChange, cloud.accessDenied);
 
   useEffect(() => {
     entriesRef.current = entries;
@@ -462,6 +475,7 @@ export default function App() {
     // gravação feita nesse meio-tempo já está no store.
     setEntries(store.entries());
     setStatus(result.status);
+    setHeld(store.heldCount());
     setLoaded(true);
   }, []);
 
@@ -531,7 +545,7 @@ export default function App() {
     const request = focusRequest.current;
     if (request?.view !== view) return undefined;
     return focusWhenReady(
-      () => (request.target === 'title' ? pageTitle() : request.target),
+      () => (request.target === 'title' ? pageTitle() : request.target === 'account' ? accountTitle() : request.target),
       () => {
         if (focusRequest.current === request) focusRequest.current = null;
       },
@@ -580,6 +594,7 @@ export default function App() {
       return false;
     }
     if (result.synced) showToast(existing ? 'Registro atualizado' : 'Registro salvo');
+    else if (result.denied) showToast(`Salvo no aparelho: ${DENIED}`, 'warning');
     else showToast('Sem conexão: salvo no aparelho, envio quando a internet voltar', 'warning');
     return true;
   };
@@ -599,6 +614,7 @@ export default function App() {
     setStatus(result.status);
     if (reportRejected(result.rejected)) sync();
     else if (result.synced) showToast('Registro restaurado');
+    else if (result.denied) showToast(`Restaurado no aparelho: ${DENIED}`, 'warning');
     else showToast('Sem conexão: restaurado no aparelho, envio quando a internet voltar', 'warning');
   };
 
@@ -630,7 +646,10 @@ export default function App() {
       setStatus(result.status);
       if (reportRejected(result.rejected)) sync();
       else if (!result.synced)
-        updateToast(toastId, { tone: 'warning', detail: 'Sem conexão: envio quando a internet voltar' });
+        updateToast(toastId, {
+          tone: 'warning',
+          detail: result.denied ? `Fica no aparelho: ${DENIED}` : 'Sem conexão: envio quando a internet voltar',
+        });
     });
   };
 
@@ -649,10 +668,35 @@ export default function App() {
     [showToast, sync],
   );
 
+  // Registros que sumiram da nuvem (HeldBanner): enviar de novo ou aceitar a exclusão.
+  const restoreHeld = async () => {
+    setStatus('syncing');
+    const result = await store.restoreHeld();
+    setEntries(store.entries());
+    setStatus(result.status);
+    setHeld(store.heldCount());
+    if (reportRejected(result.rejected)) return;
+    if (result.synced) showToast('Registros de volta na nuvem');
+    else
+      showToast(
+        result.denied ? `Na fila do aparelho: ${DENIED}` : 'Na fila: envio quando a internet voltar',
+        'warning',
+      );
+  };
+  const discardHeld = () => {
+    setEntries(store.discardHeld());
+    setHeld(store.heldCount());
+    showToast('Excluídos deste aparelho', 'neutral');
+  };
+
   // Importação de backup (modo mesclar): grava registro a registro pelo store, nunca exclui.
   // Tudo entra na fila antes do primeiro envio, então uma recarga no meio não perde nada.
   // Os passos do arquivo (só os dias novos ou diferentes) vão pelo store dos passos.
-  const importBackup = async ({ entries: incoming, settings: imported, steps, added, replaced }, onProgress) => {
+  // `also`: o que a mesma importação já gravou só no aparelho ("2 fotos"), para o aviso final.
+  const importBackup = async (
+    { entries: incoming, settings: imported, steps, added, replaced, also = [] },
+    onProgress,
+  ) => {
     const result = await store.saveMany(incoming, onProgress);
     const { unsynced, rejected } = result;
     if (incoming.length) {
@@ -675,7 +719,9 @@ export default function App() {
       sync(); // a tela volta a mostrar o que está na nuvem
     } else if (unsynced) {
       showToast(
-        `Backup importado no aparelho: ${plural(unsynced, 'envio pendente', 'envios pendentes')} até a internet voltar`,
+        `Backup importado no aparelho: ${plural(unsynced, 'envio pendente', 'envios pendentes')} ${
+          result.denied ? `(${DENIED})` : 'até a internet voltar'
+        }`,
         'warning',
       );
     } else if (incoming.length) {
@@ -683,10 +729,13 @@ export default function App() {
         added && plural(added, 'novo', 'novos'),
         replaced && plural(replaced, 'atualizado', 'atualizados'),
         stepDays && `passos de ${plural(stepDays, 'dia', 'dias')}`,
+        ...also,
       ].filter(Boolean);
       showToast(`Backup importado: ${parts.join(', ')}`);
     } else if (stepDays) {
-      showToast(`Backup importado: passos de ${plural(stepDays, 'dia', 'dias')}`);
+      showToast(`Backup importado: ${[`passos de ${plural(stepDays, 'dia', 'dias')}`, ...also].join(', ')}`);
+    } else if (also.length) {
+      showToast(`Backup importado: ${also.join(', ')}`);
     } else {
       showToast('Metas do backup aplicadas');
     }
@@ -719,6 +768,21 @@ export default function App() {
     goTo('input');
   };
 
+  // Lembrete de registro no app Android; tocar nele abre o Registrar no dia do lembrete. No dia da
+  // pesagem (settings.weighInDay, domingo por padrão) o texto fala do peso.
+  useLogReminderSync({
+    native,
+    reminder: settings.logReminder,
+    weighInDay: settings.weighInDay ?? 0,
+    entries,
+    today,
+    loaded,
+    databaseUrl: FIREBASE_DATABASE_URL,
+    userId: USER_ID,
+    onOpen: (day) => editDate(day && day <= today ? day : today),
+  });
+  useWidgetSync({ native, entries, today, loaded, stepGoal: settings.stepGoal });
+
   // Ajustes é uma tela própria, aberta pela engrenagem; "Voltar" leva à aba de onde veio
   // e devolve o foco à engrenagem.
   const closeSettings = () => goTo(returnView.current, settingsButtonRef.current);
@@ -727,13 +791,20 @@ export default function App() {
     returnView.current = view;
     goTo('settings');
   };
+  // Do aviso de acesso negado direto para Ajustes → Conta.
+  const openAccount = () => {
+    returnView.current = view;
+    goTo('settings', 'account');
+  };
 
   const pendingCount = store.pendingCount() + settingsPending;
-  const shownStatus = status === 'synced' && settingsPending ? 'pending' : status;
+  const shownStatus =
+    accessDenied && status !== 'syncing' ? 'denied' : status === 'synced' && settingsPending ? 'pending' : status;
   const syncAnnouncement =
     shownStatus === 'pending' ? `${syncLabel('pending', pendingCount)}: será enviado quando a internet voltar` : '';
   // Primeira abertura offline: no lugar do conteúdo da aba, um aviso (Ajustes continua acessível).
-  const offlineFirstRun = firstRun && status === 'offline' && entries.length === 0 && view !== 'settings';
+  const offlineFirstRun =
+    firstRun && status === 'offline' && !accessDenied && entries.length === 0 && view !== 'settings';
   const celebrateFlame = Boolean(celebration?.streakUp);
 
   // Fechar o aviso ou usar a ação dele tira o aviso da tela: se o foco estava ali, ele vai para
@@ -840,14 +911,29 @@ export default function App() {
               onClick={tapOnToggle}
               className="mx-auto max-w-md px-4 pb-[calc(7rem+var(--prompt-space,0rem)+env(safe-area-inset-bottom))] pt-5"
             >
+              {accessDenied && view !== 'settings' && <AccessBanner onOpenAccount={openAccount} />}
+              {held > 0 && view !== 'settings' && (
+                <HeldBanner count={held} onRestore={restoreHeld} onDiscard={discardHeld} />
+              )}
               {offlineFirstRun && (
                 <OfflineFirstRun title={PAGE_TITLES[view]} onRetry={sync} retrying={status === 'syncing'} />
               )}
               {!offlineFirstRun && view === 'input' && (
                 <div className="space-y-3">
+                  {/* App Android: aviso de versão nova (no site, não aparece). */}
+                  <AppUpdateCard />
+                  {/* Há algo só neste aparelho mais novo do que o último backup completo. */}
+                  <BackupReminder
+                    entries={entries}
+                    settings={settings}
+                    notify={showToast}
+                    cloudCovered={driveCovered}
+                  />
                   <Card highlight>
                     <WeekStrip date={date} today={today} onChange={changeDate} entriesByDate={entriesByDate} />
                   </Card>
+                  {/* No dia da pesagem: como foram os 7 dias anteriores. */}
+                  {date === today && <WeekSummaryCard entriesByDate={entriesByDate} today={today} />}
                   <EntryForm
                     key={`${date}|${existing?.updatedAt ?? existing?.id ?? 'novo'}`}
                     date={date}
@@ -856,6 +942,7 @@ export default function App() {
                     entriesByDate={entriesByDate}
                     onSave={submitEntry}
                     onUnsavedChange={trackUnsavedForm}
+                    onSettingsChange={changeSettings}
                     saving={saving}
                     justSaved={celebration?.date === date}
                   />
@@ -872,7 +959,14 @@ export default function App() {
               )}
               {!offlineFirstRun && view === 'report' && (
                 <Suspense fallback={<Skeleton label="Carregando relatório…" />}>
-                  <ReportView entries={entries} today={today} userId={USER_ID} onRegister={() => editDate(today)} />
+                  <ReportView
+                    entries={entries}
+                    today={today}
+                    userId={USER_ID}
+                    onRegister={() => editDate(today)}
+                    onSettingsChange={changeSettings}
+                    notify={showToast}
+                  />
                 </Suspense>
               )}
               {view === 'settings' && (

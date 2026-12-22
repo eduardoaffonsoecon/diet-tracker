@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { entriesToCSV, neutralizeFormula } from './csv.js';
+import { CSV_MIME, csvFileText, entriesToCSV, neutralizeFormula } from './csv.js';
 
 // Leitor de CSV (RFC 4180) só para os testes: campos entre aspas podem ter vírgulas,
 // aspas duplicadas e quebras de linha.
@@ -116,4 +116,12 @@ test('entriesToCSV traz os passos do dia na última coluna', () => {
     rows.map((row) => row.at(-1)),
     ['8240', '', '0'],
   );
+});
+
+test('csvFileText põe o BOM na frente, para o Excel reconhecer o UTF-8', () => {
+  const text = csvFileText('"Data"\n"2026-12-22"');
+  assert.equal(text.charCodeAt(0), 0xfeff);
+  assert.equal(text.slice(1), '"Data"\n"2026-12-22"');
+  assert.deepEqual([...new TextEncoder().encode(text).subarray(0, 3)], [0xef, 0xbb, 0xbf]);
+  assert.match(CSV_MIME, /^text\/csv;charset=utf-8/);
 });

@@ -3,20 +3,38 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import {
+  authenticateWithDevice,
+  authorizeDrive,
+  clearDriveToken,
+  getDeviceLockStatus,
+  getHealthPermissions,
   getHealthStatus,
   getNativeInfo,
   getNotificationStatus,
+  getSigningDigest,
   isNativeApp,
+  onAppPause,
   onAppResume,
+  onOpenRegister,
+  openExternalUrl,
   openHealthSettings,
   readDailySteps,
+  readDaySummary,
   requestHealthPermission,
+  requestHealthPermissions,
   requestNotificationPermission,
+  scheduleLogReminder,
   scheduleWalkReminders,
+  setCloudAuth,
+  setLoggedDays,
+  setWidgetData,
+  setSecureScreen,
+  setSyncTarget,
 } from './index.js';
 
 afterEach(() => {
   delete globalThis.document;
+  delete globalThis.window;
 });
 
 test('isNativeApp é false fora do app Android', () => {
@@ -44,9 +62,63 @@ test('scheduleWalkReminders não agenda nada', async () => {
   });
 });
 
+test('sem o app, nenhum dado de saúde: permissões false e o dia vazio', async () => {
+  const none = { steps: false, sleep: false, exercise: false, weight: false };
+  assert.deepEqual(await getHealthPermissions(), none);
+  assert.deepEqual(await requestHealthPermissions(['sleep', 'exercise', 'weight']), none);
+  const empty = { sleepMinutes: null, exercises: [], weightKg: null };
+  assert.deepEqual(await readDaySummary('2026-12-21'), empty);
+  assert.deepEqual(await readDaySummary('ontem'), empty);
+});
+
+test('lembrete de registro: nada é agendado, guardado ou ouvido fora do app', async () => {
+  assert.deepEqual(await scheduleLogReminder({ enabled: true, time: '21:00' }), { scheduled: false });
+  assert.deepEqual(await scheduleLogReminder({ enabled: true, time: 'x' }), { scheduled: false });
+  assert.equal(await setLoggedDays(['2026-12-21']), undefined);
+  assert.equal(await setWidgetData({ date: '2026-12-21', streak: 3, stepGoal: 8000 }), undefined);
+  assert.equal(await setWidgetData(), undefined);
+  assert.equal(await setSyncTarget({ databaseUrl: 'https://exemplo.firebaseio.com', userId: 'eu' }), undefined);
+  assert.equal(await setSyncTarget(), undefined);
+  const stop = onOpenRegister(() => assert.fail('não deve ser chamado'));
+  assert.doesNotThrow(stop);
+  assert.throws(() => onOpenRegister(null), TypeError);
+});
+
 test('openHealthSettings não faz nada e getNativeInfo devolve null', async () => {
   assert.equal(await openHealthSettings(), undefined);
   assert.equal(await getNativeInfo(), null);
+});
+
+test('setCloudAuth não faz nada (com sessão, sem sessão ou com um valor inesperado)', async () => {
+  assert.equal(await setCloudAuth({ apiKey: 'k', tokenUrl: 'https://token.test', refreshToken: 'r' }), undefined);
+  assert.equal(await setCloudAuth(null), undefined);
+  assert.equal(await setCloudAuth('texto'), undefined);
+});
+
+test('aviso de atualização: sem assinatura instalada, e o link abre numa aba nova', async () => {
+  assert.equal(await getSigningDigest(), null);
+
+  const apk = 'https://github.com/eduardoaffonsoecon/diet-tracker/releases/download/android-v57/diet-tracker.apk';
+  // Sem window.open (aqui, no Node) não há como abrir.
+  await assert.rejects(openExternalUrl(apk), /Não foi possível abrir/);
+
+  const opened = [];
+  globalThis.window = { open: (...args) => (opened.push(args), null) };
+  assert.equal(await openExternalUrl(apk), undefined);
+  assert.deepEqual(opened, [[apk, '_blank', 'noopener,noreferrer']]);
+
+  // Só https: nada de http, de esquemas que executam código ou de texto que não é endereço.
+  for (const url of [
+    'http://github.com/a.apk',
+    'javascript:alert(1)',
+    'intent://x#Intent;end',
+    'github.com',
+    '',
+    null,
+  ]) {
+    await assert.rejects(openExternalUrl(url), TypeError, String(url));
+  }
+  assert.equal(opened.length, 1);
 });
 
 test('onAppResume sem document devolve uma função que não faz nada', () => {
@@ -75,4 +147,42 @@ test('onAppResume usa visibilitychange no navegador', () => {
   stop();
   target.dispatchEvent(new Event('visibilitychange'));
   assert.equal(calls, 1);
+});
+
+test('onAppPause: o contrário do onAppResume, com as mesmas garantias', () => {
+  assert.doesNotThrow(onAppPause(() => {}));
+  assert.throws(() => onAppPause(null), TypeError);
+
+  const target = new EventTarget();
+  globalThis.document = {
+    visibilityState: 'visible',
+    addEventListener: target.addEventListener.bind(target),
+    removeEventListener: target.removeEventListener.bind(target),
+  };
+  let calls = 0;
+  const stop = onAppPause(() => calls++);
+
+  target.dispatchEvent(new Event('visibilitychange')); // ainda visível
+  assert.equal(calls, 0);
+  globalThis.document.visibilityState = 'hidden';
+  target.dispatchEvent(new Event('visibilitychange'));
+  assert.equal(calls, 1);
+
+  stop();
+  target.dispatchEvent(new Event('visibilitychange'));
+  assert.equal(calls, 1);
+});
+
+test('o bloqueio do app não existe fora do app Android: nada confirma, nada protege a tela', async () => {
+  assert.deepEqual(await getDeviceLockStatus(), { available: false, reason: 'unsupported' });
+  assert.deepEqual(await authenticateWithDevice({ title: 'Desbloquear' }), { result: 'failed', reason: 'unsupported' });
+  assert.deepEqual(await authenticateWithDevice(), { result: 'failed', reason: 'unsupported' });
+  assert.equal(await setSecureScreen(true), false);
+  assert.equal(await setSecureScreen(false), false);
+});
+
+test('backup no Drive: fora do app não há autorização nativa, e nada lança erro', async () => {
+  assert.deepEqual(await authorizeDrive({ interactive: true }), { status: 'unavailable', accessToken: null });
+  assert.deepEqual(await authorizeDrive(), { status: 'unavailable', accessToken: null });
+  assert.equal(await clearDriveToken(), undefined);
 });

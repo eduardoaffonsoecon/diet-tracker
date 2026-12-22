@@ -1,6 +1,8 @@
-# 🥗 Diet Tracker
+# Áureo
 
 Aplicação web _mobile-first_ para registrar hábitos diários — dieta, atividade física, sono, estudo e refeições livres — e acompanhar a evolução em relatórios e gráficos. Os dados são sincronizados com o **Firebase Realtime Database**, o que permite compartilhá-los com um(a) nutricionista, e podem ser exportados em CSV. Também existe como **app Android**, que lê os passos do Samsung Health (pelo Health Connect) e lembra você de caminhar nos dias escolhidos.
+
+O app se chamava Diet Tracker. O repositório, o `appId` do Android e os nomes dos arquivos de backup e do APK continuam com o nome antigo de propósito: trocá-los faria o Android tratar o app como outro e quebraria os backups já feitos.
 
 <p align="center">
   <img src="docs/screenshots/registrar.png" alt="Tela de registro, com a faixa da semana, o anel do dia e os passos de hoje" width="250" />
@@ -9,7 +11,7 @@ Aplicação web _mobile-first_ para registrar hábitos diários — dieta, ativi
 </p>
 <p align="center">
   <img src="docs/screenshots/historico.png" alt="Histórico em lista, com etiquetas por hábito, peso e anotação" width="250" />
-  <img src="docs/screenshots/destaques.png" alt="Card de destaques com sequência, recorde e padrões" width="250" />
+  <img src="docs/screenshots/longo-prazo.png" alt="Longo prazo no relatório: o mês a mês de cada hábito" width="250" />
   <img src="docs/screenshots/ajustes.png" alt="Tela de ajustes com metas, backup e sincronização" width="250" />
 </p>
 <p align="center">
@@ -27,10 +29,13 @@ Aplicação web _mobile-first_ para registrar hábitos diários — dieta, ativi
 - [Estrutura do projeto](#estrutura-do-projeto)
 - [Como executar](#como-executar)
 - [Configuração do Firebase](#configuração-do-firebase)
+- [Login e proteção dos dados](#login-e-proteção-dos-dados)
+- [Backup no Google Drive](#backup-no-google-drive)
 - [Sincronização e uso offline](#sincronização-e-uso-offline)
 - [Modelo de dados](#modelo-de-dados)
 - [Regras de cálculo dos relatórios](#regras-de-cálculo-dos-relatórios)
 - [Exportação CSV](#exportação-csv)
+- [Compartilhar o resumo](#compartilhar-o-resumo)
 - [Deploy](#deploy)
 - [App Android](#app-android)
 - [Próximos passos](#próximos-passos)
@@ -45,19 +50,25 @@ A navegação fica na parte de baixo da tela, com três abas. A engrenagem no to
 - **Um registro por dia.** Ao abrir um dia já registrado, o formulário carrega os dados salvos para edição.
 - **Campos:**
 
-  | Hábito           | Opções                                             |
-  | ---------------- | -------------------------------------------------- |
-  | Dieta            | Segui / Escapei                                    |
-  | Atividade física | Caminhada ou Musculação · 30 min, 45 min ou 60 min |
-  | Sono             | < 6 h, 6–8 h ou > 8 h                              |
-  | Estudo           | Sim/não · < 2 h, 2–4 h ou > 4 h                    |
-  | Refeição livre   | Sim/não · o que foi comido                         |
-  | Corpo e notas    | Peso em kg · anotação do dia (opcionais)           |
+  | Hábito           | Opções                                                                    |
+  | ---------------- | ------------------------------------------------------------------------- |
+  | Dieta            | Segui / Escapei                                                           |
+  | Atividade física | Caminhada, Musculação, Pilates ou Fisioterapia · 30 min, 45 min ou 60 min |
+  | Sono             | < 6 h, 6–8 h ou > 8 h                                                     |
+  | Estudo           | Sim/não · < 2 h, 2–4 h ou > 4 h                                           |
+  | Refeição livre   | Sim/não · o que foi comido                                                |
+  | Corpo e notas    | Peso em kg (semanal) · anotação do dia (opcionais)                        |
 
 - **Validação:** o app avisa quando falta a duração do exercício ou o tempo de estudo.
-- **Peso e anotação** são opcionais. O peso aceita vírgula ou ponto, com uma casa decimal, de 30 a 300 kg, e o campo mostra o último peso registrado antes daquele dia. A anotação tem até 280 caracteres, com contador.
+- **Pesagem semanal:** o peso é pedido uma vez por semana, no **dia da pesagem** (domingo por padrão; muda em Ajustes). Nesse dia, o cartão **Peso** aparece em destaque no topo do formulário, com o selo **Dia de pesagem**, o campo grande e o último peso como referência. Nos outros dias não há campo de peso: o cartão "Corpo e notas" mostra só "Próxima pesagem: domingo" e o link **Registrar peso hoje**, que abre o campo para uma pesagem extra. Um dia que já tem peso mostra sempre o campo, editável.
+- **Pesagem atrasada:** se o dia da pesagem passou sem peso, nos 2 dias seguintes o formulário de hoje mostra o lembrete "Você não se pesou no domingo. **Registrar hoje?**", que abre o campo em destaque (selo **Pesagem da semana**); o peso salvo continua nesse cartão, porque vale pela pesagem que faltou. O ✕ dispensa o lembrete naquela semana, só naquele aparelho (o link **Registrar peso hoje** continua lá). Ele some sozinho quando o peso é registrado e não aparece para quem ainda não tem nenhuma pesagem.
+- **Peso e anotação** são opcionais. O peso aceita vírgula ou ponto, com uma casa decimal, de 30 a 300 kg, e o campo mostra o último peso registrado antes daquele dia e a diferença para ele. A anotação funciona todos os dias e tem até 280 caracteres, com contador.
+- **Meta de peso:** junto do campo de peso fica um resumo da meta ("Meta 80,0 kg · faltam 3,2 kg", a barra de progresso e a previsão em uma frase, como "No ritmo atual, por volta de meados de fevereiro de 2027"). Ele acompanha a pesagem que está sendo digitada, e um toque abre a folha para **definir, editar ou remover** a meta: o peso desejado e, se quiser, uma data. Sem meta, aparece só o link **Definir meta de peso** (depois da primeira pesagem). A previsão completa fica no Relatório.
+- **Resumo da semana:** no dia da pesagem, um cartão recolhido acima do formulário traz os **7 dias completos anteriores** (no domingo, de domingo a sábado). Aberto, mostra dieta, exercício, sono, refeições livres, passos e o peso de hoje contra a pesagem anterior, com a semana antes deles ao lado ("antes: 4 de 7 dias"). Os totais são sempre sobre os dias registrados, para um dia sem registro não virar falta. Precisa de pelo menos 3 registros na semana, pode ser dispensado e volta na semana seguinte.
+- **Medidas corporais** (opcionais): cintura, quadril, peito, braço e coxa, em centímetros, com uma casa decimal (de 10 a 300). No dia da pesagem, o cartão **Peso** convida com **Adicionar medidas**; nos outros dias, o link **Registrar medidas** aparece junto do campo de peso; um dia que já tem medidas mostra sempre os campos, para corrigir. Cada campo lembra o último registro daquela medida ("última: 91,5 · 13/12") e mostra a variação ao digitar. **Onde medir** abre o guia de onde passar a fita em cada medida (medir sempre do mesmo jeito importa mais que o milímetro). Nenhuma medida é obrigatória, e elas são salvas com o registro do dia.
 - **Botão de salvar fixo** na parte de baixo. Quando não há alterações, ele mostra "Tudo salvo".
 - **Passos do dia:** um cartão no topo do formulário mostra os passos do dia escolhido, com anel de progresso até a meta (8.000 por padrão), quanto falta, **"Meta atingida"**, a fonte (Samsung Health · Health Connect) e a hora da última atualização. Os passos vêm do [app Android](#app-android); no app sem permissão de leitura, o cartão vira o convite **Conectar Samsung Health** (ou leva à instalação/atualização do Health Connect). No site, sem nenhum passo sincronizado, nada aparece.
+- **Sono, exercício e peso do Samsung Health** (só no app Android, com as permissões conectadas em Ajustes): assim que os dados do dia chegam, o app **preenche sozinho os campos vazios**: a faixa de sono, o tipo e os minutos de exercício e, quando há pesagem no dia, o peso. Cada campo preenchido assim ganha a etiqueta **Samsung Health**, e uma linha abaixo dos passos diz o que foi preenchido e mostra os números do relógio (ex.: "sono 7 h 12 · caminhada 35 min"). O que você escolheu ou digitou e o que já está gravado no dia **nunca mudam**; mexer num campo tira a etiqueta e ele não é mais preenchido naquele dia, nem depois de reabrir o app. Nada é salvo sozinho: os valores entram no registro quando você toca em Salvar. Um formulário só com valores preenchidos assim não conta como alteração sua (na virada do dia, ele passa para o novo dia). Se os dados mudam com o app aberto (volta de um treino), os campos ainda preenchidos pelo Samsung Health acompanham.
 
 ### 📋 Histórico
 
@@ -77,28 +88,82 @@ O seletor **Lista | Calendário** troca a lista por um **calendário do mês**: 
 - **Gráficos por dia** de sono e de exercício, com cores por categoria e rolagem horizontal.
 - **Refeições livres por semana:** últimas 6 semanas, com destaque quando o limite (2 por padrão, ajustável) é ultrapassado.
 - **Passos por dia:** barras em azul claro nos dias com a meta batida e em azul escuro nos outros, com a meta numa linha tracejada dourada, a média por dia e os dias na meta (ex.: "8 de 14"). Só aparece quando há passos no período.
-- **Peso:** gráfico de linha com a média móvel de 7 dias, peso atual, variação no período, mínimo e máximo. Só aparece quando há alguma pesagem no período; com uma só, mostra os números sem o gráfico.
+- **Peso:** peso atual, variação desde a pesagem anterior, variação no período, **ritmo** (ex.: "−0,3 kg por semana"), mínimo, máximo e a **próxima pesagem** (ex.: "domingo"). O gráfico de linha se adapta à frequência das pesagens do período: com pesagens semanais ou espaçadas, mostra os pontos ligados e uma reta de **tendência**; com pesagens quase diárias, mantém a **média móvel de 7 dias**. Só aparece quando há alguma pesagem no período; com uma só, mostra os números sem o gráfico.
+- **Meta de peso:** o peso desejado, quanto falta, o progresso desde o ponto de partida e a **previsão** de quando a meta seria alcançada no ritmo recente, sempre como um período ("por volta do fim de março de 2027", "Faixa provável: entre 12/03 e 03/04"), nunca um dia exato. O gráfico mostra as pesagens, a tendência, o caminho previsto com a **faixa provável** abrindo em leque, a linha da meta e as marcas de hoje e da data desejada. O app diz cada situação como ela é: poucas pesagens ("Ainda sem previsão", com o que falta), peso parado, peso se afastando da meta, meta atingida, pesagens antigas demais. Com data desejada, diz se o ritmo chega a tempo e, se não, o **ritmo que seria preciso**; um ritmo acima de 1% do peso por semana ganha um aviso curto, sem sermão. Usa todas as pesagens, não só as do período escolhido. Sem meta, o cartão convida a definir uma. Veja [as regras da previsão](#regras-de-cálculo-dos-relatórios).
+- **Índice de rotina:** um número por mês em **base 100**, como um índice econômico: 100 é a média dos 3 primeiros meses fechados. Combina dieta (40%), exercício (20%), sono (20%), passos (10%) e estudo (10%); o peso corporal não entra. Mostra a variação no mês, no ano e em 12 meses, o gráfico, quanto cada hábito puxou o índice e, em **Como é calculado**, a metodologia. Não segue o período escolhido no topo. O mês corrente é uma prévia, e um mês com menos de 10 dias registrados (ou menos da metade dos dias) fica sem índice: nada é interpolado.
+- **Longo prazo:** todo o histórico, sem seguir o período do topo. **Meses** compara mês com mês (dieta, exercício, sono, passos, estudo, refeições livres ou peso), **Anos** põe o mesmo período de dois anos lado a lado, e **Retrospectiva** resume cada ano: totais, maior sequência, evolução do peso, melhor mês e mês mais difícil. Períodos com poucos registros aparecem, mas não são comparados.
+- **Resumo para o médico:** 3, 6 ou 12 meses só em números (peso, medidas, atividade física, passos, sono e alimentação), na tela e como texto para compartilhar ou copiar. Ficam de fora as anotações, a descrição das refeições livres, as fotos e o registro privado; testes automáticos conferem que esse código não tem acesso às fotos nem ao registro privado.
+- **Medidas:** o valor atual de cada medida corporal, a variação **desde o registro anterior** e **desde o primeiro**, e o gráfico da medida escolhida (um toque na lista troca a medida). Também usa todos os registros. Só aparece quando há alguma medida.
 - **Exportação CSV**, com prévia dos 5 últimos registros.
+- **Compartilhar com o(a) nutricionista:** o botão **Compartilhar**, ao lado do título, abre uma folha com a prévia de uma **imagem do resumo** do período escolhido (PNG preto e dourado, 1080 × 1350, pronta para o WhatsApp) e as opções **Copiar texto** (um resumo curto, com emojis e quebras de linha) e **PDF / imprimir** (versão em fundo branco com a tabela dos dias e as anotações). Detalhes em [Compartilhar o resumo](#compartilhar-o-resumo).
 
 ### ⚙️ Ajustes
 
 Tela própria, aberta pela engrenagem do cabeçalho (com botão de voltar).
 
+- **Conta:** com o login ligado, mostra o e-mail conectado, o botão **Sair** (com confirmação; os dados continuam no aparelho) e a proteção do banco: "Seus dados estão protegidos" ou, se o banco ainda aceitar acesso sem login, o aviso "Seu banco ainda está aberto", com o passo a passo e as regras prontas para copiar. Sem a chave de API, um cartão curto explica o que falta. Veja [Login e proteção dos dados](#login-e-proteção-dos-dados).
 - **Metas:** refeições livres por semana (0 a 7, padrão 2), usada no relatório, e dias de exercício por semana (0 a 7, padrão sem meta). Com uma meta de exercício, a faixa da semana mostra o progresso da semana. As metas ficam no Firebase, valem em todos os aparelhos e também funcionam offline.
-- **Passos e caminhada:** meta diária de passos (1.000 a 30.000, de 500 em 500, padrão 8.000) e o plano de caminhada: dias da semana (botões D S T Q Q S S; padrão segunda, quarta e sexta), horário (padrão 18:00), **Lembrete de caminhada** (desligado por padrão) e **Só se eu ainda não bati a meta** (ligado por padrão), com a linha "Próximo lembrete: quarta, 18:00". Meta e plano ficam no Firebase, como as outras metas, e o app Android reagenda os lembretes sempre que eles mudam. No app, ligar o lembrete pede antes a permissão de notificações, e a seção mostra a situação do Health Connect e das notificações, com os botões para conceder ou abrir os ajustes. No site, um cartão convida a instalar o app Android (os passos e os lembretes só funcionam nele).
-- **Preferências:** vibração ao tocar (ligada por padrão), ao salvar, excluir e alternar opções. Vale só para o aparelho e só funciona em navegadores com suporte (Android).
-- **Dados:** exportar backup em JSON (registros, passos e metas), importar backup e exportar CSV de todo o histórico. A importação valida o arquivo (tipos, faixas, peso de 30 a 300 kg, anotação de até 280 caracteres e nomes de campo aceitos pelo Firebase), mostra uma prévia (novos, que vão substituir e iguais), pede confirmação e grava registro a registro, **sem nunca excluir** o que não está no arquivo. Como há um registro por dia, a correspondência é pela data: um registro do backup substitui o do mesmo dia (que mantém o seu `id`) e nunca move um registro para outro dia. Se o arquivo tiver dois registros no mesmo dia, entra só o mais recente, e a prévia avisa. Os passos do backup também voltam pela data: entram só os dias novos ou com outro total.
-- **Sobre:** estado da sincronização, alterações pendentes, ID de usuário e versão do app.
+- **Peso:** o **dia da pesagem**, escolhido nos botões D S T Q Q S S (um só; padrão domingo). É o dia em que o peso aparece em destaque em Registrar e o que o relatório mostra como próxima pesagem. Fica no Firebase, como as metas. A linha **Meta de peso** mostra a meta atual e abre a mesma folha de Registrar e do Relatório para definir, editar ou remover.
+- **Passos e caminhada:** meta diária de passos (1.000 a 30.000, de 500 em 500, padrão 8.000) e o plano de caminhada: dias da semana (botões D S T Q Q S S; padrão segunda, quarta e sexta), horário (padrão 18:00), **Lembrete de caminhada** (desligado por padrão) e **Só se eu ainda não bati a meta** (ligado por padrão), com a linha "Próximo lembrete: quarta, 18:00". Meta e plano ficam no Firebase, como as outras metas, e o app Android reagenda os lembretes sempre que eles mudam. No app, ligar o lembrete pede antes a permissão de notificações, e a seção mostra a situação do Health Connect e das notificações, com os botões para conceder ou abrir os ajustes. No site, um cartão convida a instalar o app Android (os passos e os lembretes só funcionam nele). No app, a linha **Sono e exercício** mostra quais dados do Samsung Health estão conectados (sono, exercício e, opcional, peso) e o botão **Conectar**, que pede só o que falta; a linha do Samsung Health lista os tipos conectados ("Conectado · passos, sono e exercício").
+- **Lembrete de registro:** **Lembrar de registrar o dia** (desligado por padrão) e o horário (padrão 21:00), com a linha "Próximo lembrete: hoje, 21:00" (ou "amanhã… · hoje já está registrado"; no dia da pesagem, "· dia de pesagem"). Fica no Firebase, sincronizado campo a campo como o plano de caminhada. No app, ligar pede antes a permissão de notificações.
+- **Preferências:** a **aparência** (escuro, preto e dourado, que é o padrão; claro, branco e dourado; ou automático, que acompanha o aparelho) vale só para o aparelho. Vibração ao tocar (ligada por padrão), ao salvar, excluir e alternar opções. Vale só para o aparelho e só funciona em navegadores com suporte (Android).
+- **Segurança** (só no app Android): **Bloquear o app** com a digital, o rosto ou o bloqueio de tela do celular, o tempo para **bloquear de novo** (imediatamente, 1 minuto ou 5 minutos) e **Ocultar nos apps recentes**, que também bloqueia capturas de tela. Vale só para o aparelho. Veja [Bloqueio do app](#bloqueio-do-app).
+- **Dados:** o **backup completo** em um arquivo .zip (registros, passos, metas, fotos e registro privado), **Importar backup**, o **lembrete de backup** e, em **Outras exportações**, o backup só em JSON, o zip só das fotos e o CSV de todo o histórico. Veja [Backup completo](#-backup-completo). A importação valida o arquivo (tipos, faixas, peso de 30 a 300 kg, medidas de 10 a 300 cm, anotação de até 280 caracteres e nomes de campo aceitos pelo Firebase), mostra uma prévia (novos, que vão substituir e iguais), pede confirmação e grava registro a registro, **sem nunca excluir** o que não está no arquivo. Como há um registro por dia, a correspondência é pela data: um registro do backup substitui o do mesmo dia (que mantém o seu `id`), a menos que o daqui tenha sido alterado depois do backup, e nunca move um registro para outro dia. Se o arquivo tiver dois registros no mesmo dia, entra só o mais recente, e a prévia avisa. Os passos do backup também voltam pela data: entram só os dias novos ou com outro total, e um total lido depois do backup fica.
+- **Backup no Google Drive:** guarda sozinho uma cópia das fotos de progresso e do registro privado numa pasta oculta do app no seu Google Drive. Tem **Conectar**, a situação em palavras simples ("Tudo salvo no Drive · há 2 min", "Enviando 3 de 12 fotos", "Sem conexão: tento de novo depois", "Toque para reconectar"), **Sincronizar agora** e **Desconectar**, que pergunta se a cópia do Drive fica ou é apagada. Vem desligado: enquanto o projeto no Google Cloud não estiver configurado, a seção mostra só o que falta. Veja [Backup no Google Drive](#backup-no-google-drive).
+- **Sobre:** estado da sincronização, alterações pendentes, ID de usuário e versão do app. No app Android, a linha mostra a versão instalada e o build, e **Procurar atualização** confere na hora se saiu uma versão nova (veja [Atualizações do app](#atualizações-do-app)).
+
+### 📷 Fotos de progresso
+
+Duas fotos por dia, **de frente** e **de lado**, sempre nas mesmas poses, para comparar o corpo ao longo do tempo.
+
+- **Fotos do dia:** um cartão no fim do formulário do Registrar tem um quadro para cada pose. Vazio, ele mostra a silhueta da pose e **Tirar foto**; com foto, a miniatura, que abre a foto inteira com **Refazer** e **Excluir** (com confirmação). As fotos são gravadas na hora, sem depender do botão de salvar, e valem para o dia escolhido na faixa da semana (hoje ou dias passados, nunca futuros).
+- **Poses e dicas:** **Como tirar** mostra as duas silhuetas (de frente: em pé, pés na largura dos ombros e braços um pouco afastados; de lado: de perfil, braços relaxados e olhando para a frente) e as dicas para as fotos saírem sempre iguais: mesmo lugar e mesma luz, celular na altura do peito a uns 2 metros, corpo inteiro no quadro, mesma roupa e mesmo horário (de manhã, em jejum).
+- **Câmera do app:** tela cheia com a silhueta da pose por cima da imagem, câmera frontal por padrão (com botão para trocar), **temporizador** (sem, 3 s ou 10 s; padrão 10 s) com contagem em números grandes, bipe a cada segundo e vibração no disparo, e o **Fantasma**, que sobrepõe a foto anterior da mesma pose para alinhar. Depois do disparo: **Usar foto** ou **Tirar outra**; depois da de frente, o app oferece a de lado. A foto da câmera frontal é guardada espelhada, como aparece na tela. A câmera é desligada ao sair da tela e quando o app vai para o segundo plano.
+- **Sem a câmera do app** (permissão negada ou navegador sem suporte): depois do guia de poses, **Abrir a câmera do celular** ou **Escolher da galeria**.
+- **Histórico → Fotos:** linha do tempo por mês, com a frente e o lado de cada dia. Tocar abre a foto; as setas do teclado, os botões ou o deslize passam pelos dias. No alto fica o **Antes e depois**: duas datas (por padrão, a primeira foto e a mais recente), um divisor que desliza sobre as duas fotos (também pelo teclado), a opção **Lado a lado**, **Frente | Lado** e os dias entre as fotos.
+- **As fotos ficam no aparelho.** São fotos do corpo, e o banco do app é aberto: por isso elas não vão para o Firebase e não entram no registro do dia, nos ajustes, no backup em JSON nem no CSV. Ficam no IndexedDB do navegador (banco `diet-photos`), reduzidas para até 1600 px no maior lado (JPEG), com uma miniatura de 320 px. No app Android, as fotos ficam fora do backup automático do Google na nuvem, que tem limite de 25 MB por app (veja [Backup automático do Android](#backup-automático-do-android)). Um teste unitário e os testes de ponta a ponta conferem que o código das fotos não fala com a rede e que nenhuma requisição leva dados de foto. Para guardá-las em outro lugar, faça o [backup completo](#-backup-completo) ou ligue o [backup no Google Drive](#backup-no-google-drive), que é opcional, vem desligado e envia as fotos só para o Drive da sua própria conta.
+- **Backup das fotos:** as fotos vão no **backup completo** de **Ajustes → Dados**, junto de todo o resto. **Se o app for desinstalado ou os dados dele forem limpos, as fotos se perdem**, a menos que o [backup no Google Drive](#backup-no-google-drive) esteja ligado: faça o backup de vez em quando e guarde o arquivo em outro lugar. Em **Ajustes → Fotos de progresso** ficam a quantidade de fotos e o espaço usado. Quem quiser só as fotos tem **Exportar fotos (.zip)** em **Outras exportações**: um JPEG por foto (`AAAA-MM-DD_frente.jpg`, `AAAA-MM-DD_lado.jpg`), que abre em qualquer descompactador. A importação **só acrescenta** as fotos que faltam: nunca apaga nem substitui.
+
+### 🔒 Registro privado
+
+Um registro à parte, com o nome e o ícone que você escolhe (padrão: "Privado"), para marcar os dias de algo que só interessa a você. **Fica só neste aparelho. O backup leva junto.** Não vai para o Firebase e não entra no resumo compartilhado, na versão para imprimir nem no CSV. Com o [backup no Google Drive](#backup-no-google-drive) ligado (opcional), uma cópia fica também na pasta oculta do app no seu Drive, e as telas passam a dizer isso.
+
+- **Registrar:** um cartão depois dos hábitos marca ou desmarca o dia escolhido (nunca um dia futuro). Grava na hora, sem depender do botão de salvar. No primeiro uso, pergunta uma vez o nome e o ícone.
+- **Relatório:** o cartão "{nome} em {ano}" mostra os dias marcados no ano inteiro (não segue o período escolhido), as barras por mês, a média por mês e o último dia, e abre o **Histórico privado**: a grade do ano (toque num dia para marcar ou desmarcar, com Desfazer), os dias por mês e por dia da semana, o ritmo (médias, maior sequência de semanas seguidas, maior intervalo), a comparação com o ano anterior e os totais desde o início.
+- **Calendário:** uma marca pequena nos dias marcados e uma linha no detalhe do dia.
+- **Ajustes → Privado:** liga ou desliga o registro (desligado, ele some das telas e os dias continuam guardados), muda o nome e o ícone e tem a opção **Ocultar números no relatório** (os números só aparecem ao tocar em **Mostrar**).
+- **Backup:** o backup completo (e o backup só em JSON) leva o registro numa seção própria do `backup.json` (`privateLog`), com um registro por data (`{ "on": true, "at": "…" }`, inclusive os dias desmarcados) e o nome e o ícone com a hora da escolha. Ao importar, vale o mais novo de cada dia e de cada escolha; nada é apagado, e os backups antigos, sem a seção, continuam valendo.
+
+### 💾 Backup completo
+
+Um arquivo só com tudo o que o app guarda, para trocar de celular ou reinstalar o app sem perder nada. Os registros (com o peso, a anotação e as medidas corporais), os passos e as metas (inclusive a meta de peso) também ficam na nuvem; **as fotos e o registro privado só existem no aparelho**, e é este arquivo que os leva.
+
+- **Fazer o backup:** **Ajustes → Dados → Fazer backup completo (.zip)**. No navegador, o arquivo é baixado. No app Android, ele é gravado na pasta de cache do app e entregue à folha de compartilhamento do sistema: escolha **Salvar no Drive** (ou Arquivos, ou outro destino). O app não envia o arquivo a lugar nenhum por conta própria.
+- **O arquivo** se chama `diet-tracker-backup-AAAA-MM-DD.zip` e abre em qualquer descompactador:
+
+  | Item                                                        | O que é                                                          |
+  | ----------------------------------------------------------- | ---------------------------------------------------------------- |
+  | `backup.json`                                               | Registros, passos, metas e registro privado (o backup em JSON)   |
+  | `fotos/AAAA-MM-DD_frente.jpg` e `fotos/AAAA-MM-DD_lado.jpg` | As fotos de progresso, um JPEG por foto                          |
+  | `fotos/manifest.json`                                       | O índice das fotos (data, pose, hora em que foi tirada, tamanho) |
+  | `LEIA-ME.txt`                                               | Como restaurar                                                   |
+
+- **Restaurar:** **Ajustes → Dados → Importar backup**. Uma importação só aceita o backup completo, o backup em JSON de versões anteriores e o zip só das fotos. Antes de gravar, o app mostra em um diálogo tudo o que vai mudar (registros novos, atualizados e iguais; fotos novas e fotos que já estão no aparelho; o que muda no registro privado) e só aplica depois da confirmação. As regras de sempre continuam: importar **nunca exclui** fotos nem registros, e o registro privado é mesclado dia a dia, valendo o mais novo.
+- **Arquivo quebrado ou adulterado:** o arquivo vem de fora, então é conferido inteiro antes de qualquer mudança. Só entram os nomes que o app escreve (nada de `..`, caminho absoluto, outra pasta ou outro tipo de arquivo), há limite para a quantidade de itens (20.000) e para o tamanho de cada um (40 MB por foto, 5 MB para o `backup.json`), o CRC de cada item é verificado e cada foto precisa ser um JPEG. Qualquer problema recusa o arquivo inteiro, com uma mensagem que diz o motivo, e **nada é alterado no aparelho**. Se uma foto falhar no meio da gravação, as que já tinham entrado são desfeitas. Por isso, um zip de fotos remontado à mão, com outros nomes ou pastas, não é aceito: use o arquivo como o app exportou.
+- **Memória:** um ano de fotos pode passar de 200 MB. O zip é montado em partes, lendo uma foto por vez, e a importação lê um item por vez; o arquivo nunca é carregado inteiro.
+- **Lembrete de backup** (só dentro do app, sem notificação do sistema): o aparelho guarda quando foi o último backup completo. Quando há fotos ou registro privado mais novos do que ele e o intervalo escolhido já passou, aparece um aviso no alto do **Registrar**, com **Fazer backup agora** e **Depois** (volta em 3 dias). Em **Ajustes → Dados**, a linha "Último backup completo: há 9 dias" mostra a situação, e **Lembrete de backup** escolhe o intervalo: toda semana (padrão), a cada 15 dias, todo mês ou nunca. Sem nada novo no aparelho, o aviso não aparece.
+- **No app Android, toda exportação sai pela folha de compartilhamento:** a WebView do Android não baixa arquivos, então o backup completo, o zip só das fotos, o backup em JSON, o CSV (dos Ajustes e do Relatório) e os dados exportados pela tela de erro vão para a pasta de cache do app e, dali, para a folha de compartilhamento do sistema. No navegador, todos são um download. Como as exportações do app usam a mesma pasta, esvaziada no começo de cada uma, vale uma por vez: uma segunda, no meio da primeira, é recusada com um aviso.
+- **No código:** [`src/lib/full-backup.js`](src/lib/full-backup.js) grava, confere e restaura o arquivo; [`src/lib/backup-reminder.js`](src/lib/backup-reminder.js) tem a regra do lembrete em uma função pura, `shouldRemindBackup({ now, lastBackupAt, interval, snoozedUntil, deviceData, cloudCovered })`. O `cloudCovered` vem do [backup no Google Drive](#backup-no-google-drive): com ele ligado e em dia, o aviso fica quieto. Os testes de privacidade conferem que esses módulos não falam com a rede.
 
 ### Outros detalhes
 
 - Visual **preto e dourado**. Cada hábito tem uma cor própria (dieta em dourado, exercício em azul, sono em violeta, estudo em verde-água, refeição livre em coral, peso em platina), com textos em contraste de pelo menos 4,5:1 e cores que continuam distintas para quem tem daltonismo vermelho-verde.
 - Pode ser instalado na tela inicial do celular (ícone e manifesto próprios) e **abre mesmo sem internet**: um _service worker_ guarda o app no aparelho.
 - Quando sai uma versão nova, aparece o aviso **"Nova versão disponível"**; ela só entra ao tocar em **Atualizar**.
-- O indicador no canto superior direito mostra se está tudo sincronizado, se há envio pendente ou se o app está offline. Tocar nele sincroniza na hora.
+- O indicador no canto superior direito mostra se está tudo sincronizado, se há envio pendente, se o app está offline ou se o banco negou o acesso à conta. Tocar nele sincroniza na hora.
 - O cabeçalho mostra a sequência atual de dias na dieta.
 - Com o app aberto na virada do dia, "hoje" acompanha a data: o formulário que estava no dia anterior, sem alterações, passa para o novo dia.
-- Um erro inesperado mostra uma tela de erro com **Recarregar** e a opção de exportar os dados do aparelho em JSON, em vez de uma tela em branco.
+- Um erro inesperado mostra uma tela de erro com **Recarregar** e a opção de exportar os dados do aparelho em JSON (no app Android, pela folha de compartilhamento), em vez de uma tela em branco.
 
 ## Tecnologias
 
@@ -111,6 +176,7 @@ Tela própria, aberta pela engrenagem do cabeçalho (com botão de voltar).
 | Gráficos           | [Recharts 3](https://recharts.github.io/)                                                                                                           |
 | PWA / offline      | [`vite-plugin-pwa`](https://vite-pwa-org.netlify.app/) (Workbox)                                                                                    |
 | Persistência       | [Firebase Realtime Database](https://firebase.google.com/docs/database) (API REST via `fetch`) + `localStorage`                                     |
+| Backup no Drive    | [API do Google Drive v3](https://developers.google.com/workspace/drive/api) (REST via `fetch`), só na pasta oculta do app; opcional                 |
 | Testes             | Executor nativo do Node (`node --test`) e [Playwright](https://playwright.dev/) contra um Firebase falso                                            |
 | App Android        | [Capacitor 9](https://capacitorjs.com/) + plugin próprio em Kotlin (Health Connect e `AlarmManager`)                                                |
 | Qualidade          | ESLint, Prettier e GitHub Actions (`.github/workflows/ci.yml`)                                                                                      |
@@ -127,25 +193,48 @@ diet-tracker/
 ├── capacitor.config.json      # App Android (Capacitor): id, nome, fundo e barras do sistema
 ├── android/                   # Projeto Android nativo, com o plugin DietNative em Kotlin
 ├── assets/icon.svg            # Fonte do ícone e da splash do app Android
-├── scripts/                   # generate-android-assets.js (ícones e splash do Android)
+├── scripts/                   # generate-icons.js (ícones do site, ícones e splash do Android)
 ├── public/                    # Favicon, ícones do app e política de privacidade
-├── tests/e2e/                 # Testes de ponta a ponta (Playwright) e o Firebase falso
+├── tests/e2e/                 # Testes de ponta a ponta (Playwright), o Firebase falso e o Google Drive falso
 ├── docs/screenshots/          # Capturas usadas neste README
 └── src/
     ├── main.jsx               # Ponto de entrada do React
     ├── App.jsx                # Layout, navegação, sincronização e avisos
-    ├── config.js              # URL do Firebase e ID do usuário
+    ├── config.js              # URL do Firebase, ID do usuário, chave de API do login, repositório das atualizações e ID de cliente do Google
+    ├── cloud.js               # O login e o cliente do banco usados pelo app inteiro
+    ├── app-lock.js            # O bloqueio do app deste aparelho, ligado ao app Android
+    ├── drive.js               # O backup no Google Drive deste aparelho: liga a sincronização aos acervos, ao Drive e à autorização
     ├── index.css              # Estilos globais: fundo preto com brilho dourado, foco e animações
     ├── theme.css              # Tema preto e dourado: escala gold, coral, superfícies e botões
+    ├── light.css              # Tema claro (opcional): as mesmas cores, com texto escuro sobre branco e creme
     ├── palette.css            # Paleta de cores do Tailwind 3, mantida no Tailwind 4
-    ├── native/                # Ponte com o app Android (index.js) e validação dos dados (plan.js)
+    ├── native/                # Ponte com o app Android (index.js), validação dos dados (plan.js), respostas do bloqueio (lock.js) e canal do token do Drive (drive.js)
     ├── components/
+    │   ├── AppLock.jsx        # Tela de bloqueio do app Android: fica acima de tudo, inclusive do login
+    │   ├── AuthGate.jsx       # Com o login ligado, mostra a tela de login até alguém entrar
+    │   ├── LoginScreen.jsx    # Tela de login: entrar, criar conta e pedir nova senha
+    │   ├── AppMark.jsx        # Marca do app (o monograma Á) nas telas de login e de bloqueio
+    │   ├── BrandGlyph.jsx     # Desenho do monograma, usado no cabeçalho, no login e na impressão
+    │   ├── AccountSection.jsx # Seção "Conta" dos Ajustes: sair e proteção do banco
+    │   ├── AccessBanner.jsx   # Aviso de que o banco recusou o acesso da conta
+    │   ├── OwnerGate.jsx      # Outra conta neste aparelho só entra se o banco a aceitar
+    │   ├── HeldBanner.jsx     # Aviso de registros que sumiram da nuvem: enviar de novo ou excluir
     │   ├── EntryForm.jsx      # Aba Registrar
     │   ├── StepsCard.jsx      # Passos do dia no Registrar (ou o convite para conectar o Samsung Health)
     │   ├── DayRing.jsx        # Anel do dia ao lado do título do formulário
-    │   ├── BodyNotesCard.jsx  # Cartão de peso e anotação do formulário
+    │   ├── BodyNotesCard.jsx  # Cartão de peso e anotação do formulário (fora do dia de pesagem, o link do peso)
+    │   ├── WeighInCard.jsx    # Peso em destaque no dia de pesagem e o lembrete de pesagem atrasada
+    │   ├── WeekSummaryCard.jsx # Resumo da semana no dia da pesagem
+    │   ├── WeightField.jsx    # Campo de peso, usado nos dois cartões
+    │   ├── NextWeighIn.jsx    # "Próxima pesagem: domingo" (Registrar e Relatório)
+    │   ├── use-weigh-in.js    # Onde o campo de peso aparece no dia aberto (useWeighIn)
+    │   ├── MeasuresSection.jsx # Medidas corporais no formulário: convite, campos e guia de onde medir
+    │   ├── GoalSummary.jsx    # Resumo da meta de peso junto do campo de peso
+    │   ├── GoalSheet.jsx      # Folha para definir, editar ou remover a meta de peso
+    │   ├── use-weight-goal.js # Meta, pesagens e previsão para os componentes (useWeightGoal)
+    │   ├── field-styles.js    # Classes dos campos de texto do formulário
     │   ├── WeekStrip.jsx      # Faixa com os 7 dias até hoje, acima do formulário
-    │   ├── HistoryTab.jsx     # Aba Histórico: alterna entre lista e calendário
+    │   ├── HistoryTab.jsx     # Aba Histórico: alterna entre lista, calendário e fotos
     │   ├── HistoryView.jsx    # Histórico em lista
     │   ├── EntryNote.jsx      # Anotação do dia no histórico (expande ao tocar)
     │   ├── CalendarHeatmap.jsx # Histórico em calendário mensal
@@ -153,9 +242,31 @@ diet-tracker/
     │   ├── InsightsCard.jsx   # Card "Destaques" do relatório
     │   ├── DailyBarChart.jsx  # Gráfico de barras por dia
     │   ├── WeightChart.jsx    # Seção de peso do relatório
+    │   ├── WeightGoalCard.jsx # Meta de peso no relatório: progresso, previsão e gráfico em leque
+    │   ├── RoutineIndexCard.jsx # Índice de rotina (base 100) no relatório: variações, gráfico e metodologia
+    │   ├── LongHistoryCard.jsx # Longo prazo no relatório: mês a mês, ano contra ano e retrospectiva
+    │   ├── DoctorSummaryCard.jsx # Resumo para o médico no relatório (3, 6 ou 12 meses)
+    │   ├── MeasuresCard.jsx   # Medidas corporais no relatório: histórico e variação de cada medida
+    │   ├── ShareReport.jsx    # Botão "Compartilhar" do relatório e a folha com a prévia da imagem
+    │   ├── PrintReport.jsx    # Versão do resumo para imprimir ou salvar em PDF
     │   ├── UpdatePrompt.jsx   # Registro do service worker e aviso de nova versão (fora do app Android)
+    │   ├── AppUpdateCard.jsx  # App Android: cartão "Nova versão disponível" (Registrar e Ajustes)
+    │   ├── AppVersionRows.jsx # Ajustes → Sobre: versão instalada e "Procurar atualização"
+    │   ├── app-update.js      # Estado do aviso de atualização para os componentes (useAppUpdate)
     │   ├── SettingsView.jsx   # Tela de Ajustes (carregada sob demanda)
+    │   ├── BackupSection.jsx  # Seção "Dados" dos Ajustes: backup completo, importação com prévia, lembrete e outras exportações
+    │   ├── BackupReminder.jsx # Aviso "Hora de fazer um backup" no alto do Registrar
+    │   ├── backup-export.js   # Exporta o backup completo e o zip das fotos (download ou compartilhamento)
+    │   ├── export-sink.js     # Escolhe o destino do arquivo exportado: download na web, folha de compartilhamento no app
+    │   ├── data-export.js     # Exporta o backup em JSON e o CSV pelo mesmo destino
+    │   ├── use-backup.js      # Estado das exportações para os componentes (progresso, erro)
+    │   ├── use-backup-reminder.js # Situação do lembrete de backup para os componentes (useBackupReminder)
+    │   ├── DriveBackupSection.jsx # Seção "Backup no Google Drive" dos Ajustes: conectar, situação, sincronizar e desconectar
+    │   ├── DrivePlace.jsx     # Texto de onde as fotos e o registro privado ficam (só no aparelho ou também no Drive)
+    │   ├── use-drive-backup.js # Estado do backup no Drive para os componentes (useDriveBackup, useDriveCovered)
     │   ├── WalkSettings.jsx   # Seção "Passos e caminhada" dos Ajustes
+    │   ├── WeighInSettings.jsx # Seção "Peso" dos Ajustes (dia da pesagem e meta de peso)
+    │   ├── SecuritySettings.jsx # Seção "Segurança" dos Ajustes (bloqueio do app; só no app Android)
     │   ├── settings-ui.jsx    # Seções e linhas da tela de Ajustes
     │   ├── ConfirmDialog.jsx  # Diálogo de confirmação acessível do app
     │   ├── Stepper.jsx        # Seletor numérico −/+
@@ -165,6 +276,7 @@ diet-tracker/
     │   ├── use-today.js       # Data de hoje que acompanha a virada do dia (useToday)
     │   ├── ErrorBoundary.jsx  # Tela de erro com "Recarregar" e exportação dos dados do aparelho
     │   ├── Skeleton.jsx       # Silhueta da tela enquanto os dados ou uma aba carregam
+    │   ├── photos/            # Fotos de progresso: cartão do Registrar, câmera, visualizador, linha do tempo, antes e depois
     │   ├── ui.jsx             # Componentes visuais reutilizáveis (cartões, botões, anéis…)
     │   ├── theme.js           # Cores da marca, dos gráficos e de cada hábito, e ícones
     │   └── theme.test.js      # Contraste e distinção das cores (inclusive para daltonismo)
@@ -172,17 +284,49 @@ diet-tracker/
         ├── storage.js         # Firebase + cópia local + fila de envios pendentes
         ├── entries.js         # Normalização, um registro por dia e regra de exercício
         ├── http.js            # Requisições com tempo limite e erros que valem reenvio
+        ├── app-update.js      # Aviso de atualização do app Android: consulta ao último release, versão e assinatura
+        ├── auth.js            # Login (Firebase Authentication por REST): sessão e renovação do token
+        ├── database.js        # Cliente do banco: monta os endereços e põe o token nas requisições
+        ├── firebase-console.js # Links para o console do Firebase mostrados nos Ajustes
         ├── settings.js        # Ajustes: padrões, validação, Firebase + cópia local + reenvio
         ├── steps.js           # Passos: Firebase + cópia local, leitura do Health Connect, resumos
         ├── walk.js            # Plano de caminhada: dias da semana e próximo lembrete
         ├── backup.js          # Backup em JSON: exportação, validação e plano de mesclagem
+        ├── full-backup.js     # Backup completo em .zip: gravação, conferência do arquivo e restauração
+        ├── backup-reminder.js # Lembrete de backup: último backup, intervalo e a regra de quando avisar
+        ├── drive-api.js       # Cliente da API do Google Drive (pasta oculta do app): o único módulo que fala com o Drive
+        ├── drive-auth.js      # Autorização do Google: Google Identity Services no navegador, Google Play services no app
+        ├── drive-merge.js     # Manifesto do backup no Drive, mesclagem por registro e plano de cada sincronização
+        ├── drive-sync.js      # Sincronização com o Drive: quando roda, o que baixa, envia e apaga, e o estado para a tela
+        ├── drive-status.js    # Textos da situação do backup no Drive
+        ├── drive-prefs.js     # O que o aparelho lembra do backup no Drive: ligado e a última sincronização
         ├── haptics.js         # Vibração ao tocar (preferência do aparelho)
+        ├── app-lock.js        # Bloqueio do app: preferências do aparelho e regras de quando bloquear
+        ├── photos.js          # Fotos de progresso: acervo no IndexedDB do aparelho, índice por dia e pose, comparação
+        ├── photo-image.js     # Redução, JPEG e miniatura das fotos (canvas)
+        ├── photo-archive.js   # Fotos dentro de um .zip: exportação, manifesto e importação que só acrescenta
+        ├── zip.js             # Gravador de ZIP sem compressão e leitor com limites, com CRC-32
+        ├── file-sink.js       # Destino de um arquivo gerado: download no navegador, compartilhamento no app Android (um por vez)
         ├── stats.js           # Filtros por período, médias, semanas, sequência, dados dos gráficos
-        ├── weight.js          # Peso e anotação: validação, formatação, média móvel, resumo
+        ├── weight.js          # Peso e anotação: validação, formatação, média móvel, tendência, resumo
+        ├── weighin.js         # Pesagem semanal: dia da pesagem, próxima pesagem e pesagem atrasada
+        ├── brand.js           # Nome do app e o desenho da marca (o mesmo de assets/icon.svg)
+        ├── long-term.js       # Histórico de longo prazo: números de cada mês e ano contra ano
+        ├── history-view.js    # O que a tela de longo prazo mostra de cada mês e de cada ano
+        ├── doctor-summary.js  # Resumo para o médico: seções e texto, sem anotações, fotos nem registro privado
+        ├── routine-index.js   # Índice de rotina em base 100: nota do mês, encadeamento, variações e contribuições
+        ├── retrospective.js   # Retrospectiva do ano: totais, sequências, melhor mês e índice
+        ├── week-summary.js    # Resumo da semana: os 7 dias antes do dia da pesagem e a semana anterior
+        ├── weight-goal.js     # Meta de peso: tendência, previsão com faixa provável, prazo, textos e dados do gráfico
+        ├── measures.js        # Medidas corporais: as cinco medidas, validação, campos do formulário e histórico
         ├── insights.js        # Recorde, dieta por dia da semana e padrões automáticos
         ├── calendar.js        # Grade do mês, navegação e rótulos acessíveis do calendário
         ├── dates.js           # Datas locais (AAAA-MM-DD)
-        ├── csv.js             # Geração e download do CSV
+        ├── csv.js             # Geração do CSV
+        ├── report-summary.js  # Resumo do período para compartilhar: números, texto e linhas da tabela
+        ├── share-card.js      # Imagem do resumo (PNG 1080 × 1350) desenhada no Canvas 2D
+        ├── share.js           # Regras de envio: imagem e texto no app Android e no navegador
+        ├── share-platform.js  # Plugins Share e Filesystem, Web Share, download e área de transferência
         ├── cx.js              # Junta classes CSS
         └── constants.js       # Opções dos campos e limite padrão de refeições livres
 ```
@@ -202,7 +346,7 @@ npm run build        # build de produção (pasta dist/)
 npm run preview      # serve o build localmente
 ```
 
-Na primeira vez, os testes de ponta a ponta precisam do Chromium do Playwright: `npx playwright install chromium`. O mesmo conjunto de verificações roda no GitHub Actions a cada _push_ e _pull request_.
+Na primeira vez, os testes de ponta a ponta precisam do Chromium do Playwright: `npx playwright install chromium`. Eles compilam o app três vezes: sem chave de API (login desligado) e sem ID de cliente do Google, para quase todos os testes; com chave e um Firebase Authentication falso, para os testes de login (`tests/e2e/auth.spec.js`); e com um ID de cliente de teste e um Google Drive falso, para os testes do backup no Drive (`tests/e2e/drive.spec.js`). Nenhum teste fala com o Google nem com o Firebase de verdade. O mesmo conjunto de verificações roda no GitHub Actions a cada _push_ e _pull request_.
 
 O _service worker_ só é gerado no build: para testar o uso offline, use `npm run build` e `npm run preview`.
 
@@ -223,7 +367,169 @@ Quem usar o mesmo `USER_ID` (por exemplo, o(a) nutricionista) verá os mesmos da
 
 As variáveis de ambiente facilitam trocar de banco, mas não escondem os valores: eles continuam visíveis no código publicado.
 
-> ⚠️ **Segurança:** as requisições são feitas **sem autenticação**. Para o app funcionar, as regras do banco precisam permitir leitura e escrita públicas nesse caminho, ou seja, qualquer pessoa que descubra a URL e o `USER_ID` pode ler, alterar ou apagar os dados. Veja [Próximos passos](#próximos-passos).
+> ⚠️ **Segurança:** enquanto o login não estiver ligado e as regras do banco não forem publicadas, as requisições são feitas **sem autenticação**: qualquer pessoa que descubra a URL e o `USER_ID` pode ler, alterar ou apagar os dados. A seção seguinte mostra como fechar o banco.
+
+## Login e proteção dos dados
+
+O app tem login por **e-mail e senha** (Firebase Authentication, pela API REST, sem SDK). Com ele, as regras do banco passam a aceitar só a sua conta. São seis passos, nesta ordem; os três primeiros e os dois últimos são no [console do Firebase](https://console.firebase.google.com/).
+
+1. **Ative o login por e-mail e senha.** No console, abra o seu projeto e vá em **Authentication** (no menu, dentro de "Criação"). Clique em **Vamos começar**, abra a aba **Método de login** (Sign-in method), escolha **E-mail/senha**, ligue a primeira chave (**Ativar**) e clique em **Salvar**. Deixe "Link do e-mail (login sem senha)" desligado.
+2. **Copie a chave de API da Web.** Clique na engrenagem ao lado de "Visão geral do projeto" → **Configurações do projeto** → aba **Geral**. Copie o valor de **Chave de API da Web** (começa com `AIza`). Ela aparece depois que o Authentication é ativado.
+3. **Ponha a chave no app.** Há dois jeitos:
+   - variável de ambiente `VITE_FIREBASE_API_KEY` (na Vercel: Settings → Environment Variables, e depois um novo deploy; no computador: arquivo `.env.local`); ou
+   - valor padrão em `src/config.js`, na linha de `FIREBASE_API_KEY` (troque o `''` depois de `??` pela chave). É o caminho mais simples para o **app Android**, que é compilado pelo GitHub Actions a partir do código.
+
+   A chave identifica o projeto e **não é um segredo**: ela fica visível no código publicado, como a URL do banco. Quem protege os dados são as regras do passo 5.
+
+4. **Crie a sua conta no app.** Com a chave, o app abre na tela de login. Toque em **Criar conta**, informe o e-mail e uma senha de pelo menos 8 caracteres. Você já entra no app.
+5. **Feche o banco.** No app, abra **Ajustes → Conta**: o aviso "Seu banco ainda está aberto" traz as regras prontas, já com o seu `USER_ID` e o código (UID) da sua conta. Toque em **Copiar regras**. No console, vá em **Realtime Database → Regras**, apague o que estiver lá, cole e clique em **Publicar**. De volta ao app, a seção passa a mostrar "Seus dados estão protegidos". As regras têm este formato:
+
+   ```json
+   {
+     "rules": {
+       ".read": false,
+       ".write": false,
+       "users": {
+         "SEU_USER_ID": {
+           ".read": "auth != null && auth.uid === 'UID_DA_SUA_CONTA'",
+           ".write": "auth != null && auth.uid === 'UID_DA_SUA_CONTA'"
+         }
+       }
+     }
+   }
+   ```
+
+6. **Desative novos cadastros (recomendado).** No console, vá em **Authentication → Configurações → Ações do usuário** (Settings → User actions), desmarque **Ativar criação (inscrição)** e salve. Assim ninguém mais cria conta no seu projeto. Uma conta de outra pessoa não leria os seus dados (as regras só liberam o seu UID), mas não há por que deixar a porta aberta.
+
+> **Publique as regras só depois de entrar com a conta em todos os aparelhos.** Um aparelho com uma versão antiga do app, ou com o login desligado, deixa de ler e de gravar assim que o banco é fechado. Quem acompanha os seus dados (por exemplo, o(a) nutricionista) passa a entrar com a mesma conta.
+
+Como funciona:
+
+- **A senha nunca é guardada.** Ao entrar, o Firebase devolve um _ID token_, que vale cerca de 1 hora e fica só na memória, e um _refresh token_, guardado no `localStorage` (`diet-auth`) junto com o e-mail e o UID. É o refresh token que mantém você conectado ao reabrir o app.
+- **Toda requisição ao banco leva o ID token** (`?auth=`). Um único módulo (`src/lib/database.js`) monta os endereços e põe o token; um teste falha se outro módulo falar com o banco por conta própria.
+- **O token é renovado sozinho**, cerca de 5 minutos antes de vencer. Se o banco responder 401 ou 403, o app renova o token e tenta mais uma vez.
+- **Nada se perde por falta de permissão.** Se o banco continuar recusando (regras publicadas para outra conta, por exemplo), a alteração fica na fila do aparelho, o indicador mostra "Acesso negado pelo banco" e um aviso leva a Ajustes → Conta, que explica como liberar. Quando o acesso volta, a fila é enviada.
+- **Sessão encerrada pelo Firebase** (senha trocada, conta desativada ou apagada): o app volta para a tela de login com o motivo. Os dados e a fila continuam no aparelho.
+- **Sair** (Ajustes → Conta) apaga só a sessão; os registros guardados no aparelho ficam. Sair em uma aba encerra a sessão nas outras.
+- **Esqueci a senha** envia o e-mail de redefinição do próprio Firebase.
+- **A conferência do banco** ("está aberto ou protegido?") é um único `GET` sem token ao nó do usuário, com `shallow=true`, feito ao abrir a seção Conta e quando o app volta para a tela. Ela nunca envia dados.
+- **No app Android**, a sessão também é entregue ao código nativo (`setCloudAuth`), que a guarda nas preferências privadas do app e renova o token por conta própria (`CloudAuth.kt`) quando precisa falar com o banco com o app fechado.
+- Não restrinja a chave de API por "referenciador HTTP" no Google Cloud: o app Android não envia esse cabeçalho e deixaria de entrar. O que vale a pena é a **restrição por API**: em Google Cloud → APIs e serviços → Credenciais, abra a chave e deixe marcadas só **Identity Toolkit API** e **Token Service API**, as duas que o login usa. Assim a chave, que é pública, não serve para mais nada.
+
+**Neste repositório a chave já está em `src/config.js`**, então o login vem ligado: os passos 1 a 3 estão feitos e faltam os passos 4 a 6. **Sem a chave** (valor padrão trocado por `''`, ou a variável `VITE_FIREBASE_API_KEY` definida e vazia), o login fica desligado e o app funciona sem tela de login, com requisições sem autenticação. Em Ajustes, o cartão "Proteção com login" lembra o que falta.
+
+### Outra conta no mesmo aparelho
+
+Sair da conta não apaga o que está guardado no aparelho (registros em cache, fotos e registro privado). Por isso o app lembra qual conta entrou primeiro ([`src/lib/device-owner.js`](src/lib/device-owner.js)). Se outra entrar, nada do app aparece até o banco aceitá-la: recusada pelas regras, ela volta à tela de login com o motivo. Se você trocar de conta e publicar as regras com o UID novo, a conta nova passa a ser a dona. Com o banco ainda aberto, qualquer conta passa: publicar as regras continua sendo o passo que protege os dados.
+
+## Backup no Google Drive
+
+As fotos de progresso e o registro privado não vão para o Firebase. Para que não dependam de um arquivo exportado à mão, o app pode guardar uma cópia deles, sozinho, **no seu próprio Google Drive**. O recurso é opcional e **vem desligado**: ele só existe depois da [configuração no Google Cloud](#configuração-no-google-cloud-uma-vez-só) e só começa quando você toca em **Conectar**, em **Ajustes → Backup no Google Drive**. Enquanto o ID de cliente não estiver no app, nada é carregado do Google, nenhuma requisição sai e os Ajustes mostram só o cartão "Backup automático desligado", com o que falta.
+
+### O que é guardado e onde
+
+- **O que vai:** as fotos de progresso (o JPEG inteiro de cada uma) e o registro privado (os dias marcados, o nome e o ícone). **Só isso.** Os registros do dia, os passos e as metas continuam no Firebase e não vão para o Drive.
+- **Onde fica:** na **pasta oculta do app** no seu Drive (`appDataFolder`). Ela não aparece na lista de arquivos do Drive e só este app a lê. O app pede ao Google um único escopo, `https://www.googleapis.com/auth/drive.appdata`, que dá acesso só a essa pasta: ele **não enxerga os seus outros arquivos**. O espaço usado conta na cota da sua conta; dá para ver e apagar esses dados em drive.google.com → **Configurações → Gerenciar apps**.
+- **Formato:** um arquivo por foto (`AAAA-MM-DD_frente.jpg`, `AAAA-MM-DD_lado.jpg`) e um `manifest.json` pequeno, com o índice das fotos (inclusive as excluídas, para a exclusão chegar aos outros aparelhos) e o registro privado, no mesmo formato da seção `privateLog` do backup em JSON. As miniaturas não vão: cada aparelho refaz as suas ao baixar.
+- **Sem criptografia extra:** os arquivos ficam protegidos pela sua conta do Google, como qualquer arquivo do Drive. Quem entra na sua conta do Google e autoriza este app consegue baixá-los.
+- **O token de acesso** (a permissão temporária que o Google entrega) fica só na memória do app: não é gravado no aparelho, não aparece em mensagens de erro nem no manifesto e só é enviado ao endereço da API do Drive. Não há chave secreta de cliente em lugar nenhum do app.
+
+### Quando sincroniza
+
+Só **com o app aberto**, uma rodada por vez:
+
+- ao conectar e ao abrir o app;
+- quando o app volta para a tela e quando a conexão volta;
+- cerca de 4 segundos depois de uma mudança (foto tirada, refeita ou excluída; dia marcado ou desmarcado; nome ou ícone trocados);
+- ao tocar em **Sincronizar agora**;
+- de novo depois de uma falha passageira (em 15 segundos, em 1 minuto e depois a cada 5 minutos).
+
+Cada rodada compara o que há no aparelho com o que há no Drive e faz só o que falta: baixa o que é mais novo lá e envia o que é mais novo aqui. Para cada foto (data e pose) e para cada dia do registro privado **vale a mudança mais recente**; no empate, fica a do aparelho. Uma foto só é apagada do aparelho quando o Drive traz a **exclusão** dela, mais nova do que a foto. Não há fila: fechar o app no meio não estraga nada, e a rodada seguinte continua de onde a anterior parou. Dois aparelhos que sincronizam, um depois do outro, terminam iguais.
+
+A linha de situação diz o que está acontecendo em palavras simples: "Tudo salvo no Drive · há 2 min", "Enviando 3 de 12 fotos", "Baixando 5 de 40 fotos", "Sem conexão: tento de novo depois", "Toque para reconectar", "Seu Google Drive está cheio. Libere espaço lá e toque em Sincronizar agora.". Nenhuma falha do Drive apaga ou bloqueia o que está no aparelho. Com o backup ligado e em dia, o [lembrete de backup](#-backup-completo) não aparece, e a seção **Dados** deixa de alertar que as fotos e o registro privado só existem no aparelho.
+
+**No navegador**, o Google só entrega a permissão depois de um toque: a cada abertura do site, a linha mostra "Toque para reconectar" e um toque basta (em geral, sem a tela de consentimento). **No app Android**, o Google Play services renova a permissão em silêncio, e a sincronização acontece sozinha ao abrir o app.
+
+### Celular novo
+
+Instale o app, entre na sua conta e toque em **Conectar** em **Ajustes → Backup no Google Drive**, com a **mesma conta do Google**. A primeira sincronização baixa tudo ("Baixando 5 de 40 fotos") e junta com o que já houver no aparelho. O [backup completo](#-backup-completo) em .zip continua valendo como cópia a mais.
+
+### Desconectar
+
+**Desconectar** pergunta o que fazer com a cópia: **manter** (ela continua no Drive e volta quando você conectar de novo, aqui ou em outro celular) ou **apagar** (uma segunda confirmação diz quantas fotos e se o registro privado serão apagados do Drive). Nos dois casos, nada é apagado do aparelho.
+
+Desconectar não retira a permissão que o app recebeu na sua conta do Google. Para retirá-la, abra [myaccount.google.com/connections](https://myaccount.google.com/connections), escolha o app e remova o acesso. **Atenção:** se você desconectar o app pelo próprio Drive (**Configurações → Gerenciar apps → Desconectar do Drive**), o Google apaga a pasta oculta, e a cópia se perde. O app nunca faz isso sozinho.
+
+### Configuração no Google Cloud (uma vez só)
+
+O projeto do Google Cloud é o mesmo do Firebase: **`diet-tracker-eduardo`**. Hoje ele não tem tela de consentimento nem cliente OAuth. Faça os passos nesta ordem, no [console do Google Cloud](https://console.cloud.google.com/), com o projeto `diet-tracker-eduardo` escolhido no seletor do alto da página. Os nomes dos menus são os do console em português e podem mudar um pouco com o tempo.
+
+1. **Ative a API do Google Drive.** Menu **APIs e serviços → Biblioteca**, procure **Google Drive API**, abra e clique em **Ativar**. Atalho: <https://console.cloud.google.com/apis/library/drive.googleapis.com?project=diet-tracker-eduardo>.
+2. **Crie a tela de consentimento.** Menu **APIs e serviços → Tela de permissão OAuth** (o console também chama essa área de **Google Auth Platform**; atalho: <https://console.cloud.google.com/auth/overview?project=diet-tracker-eduardo>). Clique em **Vamos começar** e preencha:
+   - **Informações do app:** o nome que vai aparecer na tela do Google (por exemplo, "Áureo") e o seu e-mail de suporte;
+   - **Público-alvo:** **Externo** (a opção "Interno" só existe para contas de empresa, do Google Workspace);
+   - **Dados de contato:** o seu e-mail.
+
+   Aceite a política de dados e clique em **Criar**.
+
+3. **Declare o escopo.** Em **Acesso a dados** (Data Access), clique em **Adicionar ou remover escopos** e marque `https://www.googleapis.com/auth/drive.appdata` ("Ver e gerenciar os dados de configuração do app no seu Google Drive"). Se ele não estiver na lista, cole o endereço no campo de escopos manuais. Salve. O Google classifica esse escopo como **não sensível**. Não adicione nenhum outro.
+4. **Publique o app, para não repetir a permissão toda semana.** Em **Público-alvo** (Audience), o status começa em **Testando**. Enquanto ele está assim:
+   - só as contas listadas em **Usuários de teste** conseguem autorizar o app (no máximo 100); as outras recebem "acesso bloqueado";
+   - **cada autorização vale 7 dias.** Passada uma semana, o Google esquece a permissão: o app mostra "Toque para reconectar" e a tela do Google volta a pedir o consentimento. Nada é apagado do Drive nem do aparelho, mas o backup fica parado até você autorizar de novo, **toda semana**.
+
+   Para evitar isso, clique em **Publicar app** e confirme: o status passa para **Em produção**, e a autorização deixa de vencer em 7 dias. Como o app pede só um escopo não sensível, a verificação de escopos sensíveis ou restritos não se aplica; se o console oferecer a verificação da marca (nome e logotipo), ela é opcional para o uso pessoal. Em produção, qualquer conta do Google consegue autorizar o app, mas cada pessoa só alcança a pasta oculta do **próprio** Drive: ninguém vê os seus dados por causa disso. Se você autorizou o app enquanto o status era Testando, autorize de novo depois de publicar (a autorização antiga continua com o prazo de 7 dias). Se preferir ficar em Testando, adicione o seu e-mail em **Usuários de teste** e conte com a reautorização semanal.
+
+5. **Crie o cliente OAuth do app Android.** Em **Clientes** (Clients; no menu antigo, **Credenciais → Criar credenciais → ID do cliente OAuth**), clique em **Criar cliente** e preencha:
+   - **Tipo de aplicativo:** **Android**;
+   - **Nome:** qualquer um (por exemplo, "Áureo Android");
+   - **Nome do pacote:** `com.diettracker.app`;
+   - **Impressão digital do certificado SHA-1:** **cole aqui o SHA-1 da chave de assinatura do release** (20 pares de letras e números separados por dois-pontos, como `AB:CD:…`). É o da chave fixa dos _secrets_ `ANDROID_KEYSTORE_*` (veja [Assinatura do APK](#assinatura-do-apk)); com o arquivo da chave em mãos, `keytool -list -v -keystore diet-tracker-release.jks -alias diet-tracker` mostra o mesmo valor. Atenção: é o **SHA-1**, não o SHA-256 que aparece nas notas do release.
+
+   Clique em **Criar**. Esse cliente não gera nada para pôr no código: o Google reconhece o app instalado pelo pacote e pela assinatura. Por isso, um APK assinado com outra chave (o de debug de `npm run android:build`, ou um build do GitHub Actions sem os _secrets_ de assinatura) não é reconhecido, e **Conectar** responde "O Google não reconheceu este app". Para testar um APK de debug, crie outro cliente Android com o SHA-1 da chave de debug (`keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android`).
+
+6. **Crie o cliente OAuth da Web.** De novo em **Clientes → Criar cliente**:
+   - **Tipo de aplicativo:** **Aplicativo da Web**;
+   - **Nome:** por exemplo, "Áureo Web";
+   - **Origens JavaScript autorizadas:** o endereço do site publicado, sem barra no fim (o domínio da Vercel, `https://…`) e, para desenvolver, `http://localhost:5173` e `http://localhost`;
+   - **URIs de redirecionamento autorizados:** deixe vazio.
+
+   Clique em **Criar** e copie o **ID do cliente** (termina em `.apps.googleusercontent.com`). **Não copie a chave secreta do cliente** (_client secret_): o app não a usa, e ela não pode ir para o repositório.
+
+7. **Ponha o ID do cliente no app.** Como na chave do login, há dois jeitos:
+   - valor padrão em `src/config.js`, na linha de `GOOGLE_CLIENT_ID` (troque o `''` depois de `??` pelo ID). É o caminho para o **app Android**, que é compilado pelo GitHub Actions a partir do código; ou
+   - variável de ambiente `VITE_GOOGLE_CLIENT_ID` (na Vercel: Settings → Environment Variables, e depois um novo deploy; no computador: arquivo `.env.local`).
+
+   O ID do cliente da Web é **público**: fica visível no site, como a URL do banco. É ele que **liga o recurso**, no site e no app Android. No app Android ele não é enviado ao Google (quem identifica o app é o cliente do passo 5), mas sem ele o app também mostra só o cartão "Backup automático desligado".
+
+8. **Atualize e conecte.** Com o site publicado de novo e o APK novo instalado, abra **Ajustes → Backup no Google Drive → Conectar**, escolha a conta e aceite. A tela do Google deve pedir só o acesso aos dados de configuração do próprio app no Drive.
+
+A [restrição por API](#login-e-proteção-dos-dados) da chave de API do login não atrapalha: o Drive é acessado com o token do OAuth, não com a chave.
+
+| Variável                | Padrão                                   | Para quê                                                                                                    |
+| ----------------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `VITE_GOOGLE_CLIENT_ID` | `''` (recurso desligado)                 | ID do cliente OAuth da Web. Vazio, o backup no Drive não existe no build                                    |
+| `VITE_DRIVE_API_URL`    | `https://www.googleapis.com`             | Endereço da API do Drive. Só muda nos testes; o cliente se recusa a enviar o token a qualquer outra origem  |
+| `VITE_GOOGLE_GSI_URL`   | `https://accounts.google.com/gsi/client` | Script do Google Identity Services, carregado só no navegador e só com o recurso ligado. Só muda nos testes |
+
+### Como funciona no código
+
+- [`src/lib/drive-api.js`](src/lib/drive-api.js) é o **único módulo que faz requisições ao Drive** (API REST v3, com `fetch`): lista, baixa, envia (em uma parte só ou, acima de 5 MB, em envio retomável) e apaga, sempre na pasta `appDataFolder`. Ele confere o endereço antes de cada requisição e não envia o token a outra origem. Num 401, pede um token novo uma vez e repete.
+- [`src/lib/drive-auth.js`](src/lib/drive-auth.js) esconde de onde vem o token atrás de uma interface só (`getAccessToken({ interactive })` e `disconnect()`): no navegador, o Google Identity Services, carregado sob demanda; no app Android, o método `authorizeDrive` do plugin, que usa o `AuthorizationClient` do Google Play services e só abre a tela do Google quando a pessoa tocou em conectar ([`drive/DriveAuth.kt`](android/app/src/main/java/com/diettracker/app/drive/DriveAuth.kt)). O token do app Android chega à interface por um canal de uso único, e não pelo resultado do plugin, que o Capacitor escreve no console em builds de depuração.
+- [`src/lib/drive-merge.js`](src/lib/drive-merge.js) tem o formato do manifesto e as regras, em funções puras: mesclar dois manifestos e montar o plano de uma rodada (o que baixar, enviar e apagar).
+- [`src/lib/drive-sync.js`](src/lib/drive-sync.js) executa a rodada e mantém o estado que a tela mostra; [`src/drive.js`](src/drive.js) liga tudo aos acervos do aparelho, e [`src/components/DriveBackupSection.jsx`](src/components/DriveBackupSection.jsx) é a seção dos Ajustes.
+- **Travas:** [`src/lib/drive-privacy.test.js`](src/lib/drive-privacy.test.js) falha se outro módulo passar a falar com o Drive, se a camada do Drive importar o banco ou o login do app, se aparecer um endereço que não seja do Google, se o token for guardado ou se o ID de cliente padrão deixar de ser vazio sem que alguém mude o teste de propósito. Os testes de ponta a ponta conferem, com o backup ligado, que as fotos e o registro privado só vão para o Drive (falso), nunca para o Firebase (falso), e, com ele desligado, que nenhuma requisição sai para o Google.
+
+### O que só um celular e um projeto de verdade confirmam
+
+Os testes nunca falam com o Google: tudo roda contra um Drive e um Google Identity Services falsos (`tests/e2e/mock-drive.js`). Ficam por confirmar, no primeiro uso real:
+
+- a tela de consentimento do Google, no navegador e no app Android, e o texto que ela mostra;
+- que o Google reconhece o APK assinado com a chave do release (cliente Android com o pacote e o SHA-1 certos) e o que ele responde quando não reconhece (o app espera o erro `DEVELOPER_ERROR` e mostra "O Google não reconheceu este app");
+- a renovação silenciosa do token pelo Google Play services ao abrir o app, e o prazo de 7 dias enquanto o status é Testando;
+- as requisições do WebView do app Android (`https://localhost`) e do site à API do Drive de verdade (CORS), inclusive o cabeçalho `Location` do envio retomável, que só é usado para arquivos acima de 5 MB;
+- as respostas de erro reais (Drive cheio, API desligada, limite de requisições), que o app reconhece pelo formato documentado;
+- o comportamento do pop-up do Google em cada navegador (bloqueio de pop-ups, navegação anônima);
+- o que o Google faz com a pasta oculta quando o acesso do app é removido na conta.
 
 ## Sincronização e uso offline
 
@@ -231,13 +537,21 @@ As variáveis de ambiente facilitam trocar de banco, mas não escondem os valore
 - Cada registro é gravado ou excluído **individualmente** (`PUT`/`DELETE` em `/entries/{id}.json`). Assim, um aparelho com dados antigos não apaga registros criados em outro.
 - Toda alteração entra numa **fila no `localStorage`** (`diet-pending`) **antes** do envio e só sai dela quando o servidor confirma; recarregar ou fechar o app no meio do envio não perde nada. Cada requisição tem tempo limite de 10 s.
 - Falha de rede, tempo esgotado e erro do servidor (5xx, 408, 429) mantêm a alteração na fila, e o indicador mostra "Pendente". A fila é reenviada quando a internet volta, quando o app é reaberto ou quando você toca no indicador; sem conexão, o reenvio para no primeiro erro.
+- Com o login ligado, um **401 ou 403** não é tratado como recusa: o app renova o token, tenta de novo e, se o banco continuar negando, mantém a alteração na fila e avisa (veja [Login e proteção dos dados](#login-e-proteção-dos-dados)).
 - Uma gravação **recusada** pelo servidor (outros 4xx) sai da fila, porque repetir daria o mesmo erro: o app avisa (ex.: "Não foi possível salvar o registro de 12/10: o servidor recusou os dados") e volta a mostrar o que está na nuvem. Ela não impede o envio das alterações seguintes.
 - Um registro novo usa a **própria data como `id`**, então duas abas ou dois aparelhos gravam no mesmo nó. Se a nuvem tiver mais de um registro no mesmo dia (de versões antigas), o app mostra só o mais recente (`updatedAt`; sem `updatedAt` perde; no empate, vence o maior `id`). Abrir o app não exclui nada; ao salvar o dia, as outras cópias daquela data são excluídas.
 - Os dados lidos (nuvem, cópia local e fila) são normalizados: um campo com tipo errado é ignorado na tela, sem mudar o que está na nuvem até o registro ser salvo de novo.
 - Sem conexão, o app mostra a última cópia salva no aparelho.
 - Os ajustes seguem a mesma ideia: cópia no `localStorage` (`diet-settings`) e envio por `PATCH` só dos campos alterados, para não desfazer uma meta alterada em outro aparelho. Os campos ainda não confirmados ficam pendentes (`diet-settings-pending`, também offline) e são reenviados na próxima sincronização.
+- O lembrete de pesagem atrasada dispensado fica só no aparelho (`diet-weighin-dismissed`, com a data da pesagem perdida) e não vai para a nuvem.
+- O resumo da semana dispensado também fica só no aparelho (`diet-week-summary-dismissed`, com a data do dia da pesagem).
 - Os passos ficam em `/users/{id}/steps/{AAAA-MM-DD}`, um nó por dia, com cópia no `localStorage` (`diet-steps`). Quem grava é o app Android: ao abrir e ao voltar para a tela, ele lê os últimos 30 dias do Health Connect (que manda no total) e grava só os dias que mudaram, com uma fila própria para o que não foi enviado (`diet-steps-unsent`). O site só lê da nuvem, ao abrir e ao sincronizar.
+- As **fotos de progresso não vão para o Firebase**: ficam no IndexedDB do aparelho (banco `diet-photos`). O backup delas é o [backup completo](#-backup-completo) de **Ajustes → Dados** e, para quem ligar, o [backup no Google Drive](#backup-no-google-drive), que sincroniza as fotos e o registro privado com o Drive da própria pessoa. O acervo foi feito para isso: cada foto tem um nome de arquivo estável e um `updatedAt`, uma exclusão deixa uma lápide, `subscribeChanges` avisa cada mudança, `put` e `remove` aceitam mudanças vindas de outro aparelho (`{ origin: 'remote', updatedAt }`, a última gravação vence) e `list()` enumera tudo sem ler as imagens. Veja o comentário no topo de [`src/lib/photos.js`](src/lib/photos.js).
 - O próprio app (HTML, JS, CSS, fonte) fica no cache do _service worker_, então ele também abre sem internet. As requisições ao Firebase nunca passam por esse cache.
+
+### Quando os registros somem da nuvem
+
+O que some do banco não some do aparelho sem perguntar. Se a nuvem voltar **vazia**, ou sem **a maior parte** (5 ou mais) dos registros que este aparelho tinha, os que faltam continuam na tela e um aviso no topo pergunta o que fazer: **Enviar de novo** ou **Fui eu que excluí**, que os tira daqui também, depois de confirmar. Poucas exclusões feitas em outro aparelho continuam valendo na hora, sem aviso. Os passos, que o app nunca exclui, voltam sozinhos para a nuvem. A regra fica em [`src/lib/storage.js`](src/lib/storage.js) (`holdMissing`) e o aviso em [`HeldBanner.jsx`](src/components/HeldBanner.jsx).
 
 ## Modelo de dados
 
@@ -265,7 +579,7 @@ Exemplo de registro:
 | `id`              | string         | A data nos registros novos (nos antigos, `{data}-{timestamp}`); é a chave no Firebase |
 | `date`            | string         | Data local no formato `AAAA-MM-DD`                                                    |
 | `diet`            | boolean        | Seguiu a dieta                                                                        |
-| `exercise`        | string \| null | `Caminhada`, `Musculação` ou `null`                                                   |
+| `exercise`        | string \| null | `Caminhada`, `Musculação`, `Pilates`, `Fisioterapia` ou `null`                        |
 | `exerciseMinutes` | number         | `0`, `30`, `45` ou `60`; minutos > 0 contam como exercício, mesmo sem tipo            |
 | `sleepCategory`   | string         | `<6h`, `6-8h`, `>8h` ou vazio                                                         |
 | `sleepOk`         | boolean        | `true` se o sono foi `6-8h` ou `>8h`                                                  |
@@ -275,6 +589,7 @@ Exemplo de registro:
 | `studyHours`      | string \| null | `<2h`, `2-4h` ou `>4h`                                                                |
 | `weight`          | number         | Opcional. Peso em kg, com uma casa decimal, de 30 a 300                               |
 | `note`            | string         | Opcional. Anotação do dia, com até 280 caracteres                                     |
+| `measures`        | object         | Opcional. Medidas em cm: `{ waist, hip, chest, arm, thigh }`, só as preenchidas       |
 | `updatedAt`       | string         | Data e hora (ISO 8601) da última gravação                                             |
 
 Passos de um dia, em `/users/{id}/steps/2026-01-10` (gravados pelo app Android):
@@ -285,13 +600,16 @@ Passos de um dia, em `/users/{id}/steps/2026-01-10` (gravados pelo app Android):
 
 Ajustes, em `/users/{id}/settings` (cada campo é opcional; o que falta usa o padrão):
 
-| Campo                 | Tipo   | Descrição                                                                                      |
-| --------------------- | ------ | ---------------------------------------------------------------------------------------------- |
-| `cheatLimitPerWeek`   | number | Refeições livres por semana, de 0 a 7 (padrão 2)                                               |
-| `exerciseDaysPerWeek` | number | Meta de dias de exercício por semana, de 0 a 7 (padrão 0, sem meta)                            |
-| `stepGoal`            | number | Meta diária de passos, de 1.000 a 30.000 (padrão 8.000)                                        |
-| `walkPlan`            | object | `{ enabled, days, time, onlyIfBelowGoal }`: dias de 0 (domingo) a 6 (sábado) e horário `HH:MM` |
-| `updatedAt`           | string | Data e hora (ISO 8601) da última alteração                                                     |
+| Campo                 | Tipo   | Descrição                                                                                        |
+| --------------------- | ------ | ------------------------------------------------------------------------------------------------ |
+| `cheatLimitPerWeek`   | number | Refeições livres por semana, de 0 a 7 (padrão 2)                                                 |
+| `exerciseDaysPerWeek` | number | Meta de dias de exercício por semana, de 0 a 7 (padrão 0, sem meta)                              |
+| `stepGoal`            | number | Meta diária de passos, de 1.000 a 30.000 (padrão 8.000)                                          |
+| `walkPlan`            | object | `{ enabled, days, time, onlyIfBelowGoal }`: dias de 0 (domingo) a 6 (sábado) e horário `HH:MM`   |
+| `logReminder`         | object | `{ enabled, time }`: lembrete de registro e horário `HH:MM` (padrão desligado, 21:00)            |
+| `weighInDay`          | number | Dia da pesagem semanal, de 0 (domingo) a 6 (sábado) (padrão 0); outro valor vale como domingo    |
+| `weightGoal`          | object | `{ target, date, startWeight, startDate }`: meta de peso em kg, data desejada e ponto de partida |
+| `updatedAt`           | string | Data e hora (ISO 8601) da última alteração                                                       |
 
 ## Regras de cálculo dos relatórios
 
@@ -299,7 +617,9 @@ Ajustes, em `/users/{id}/settings` (cada campo é opcional; o que falta usa o pa
 - **Dia com exercício:** `exerciseMinutes > 0`, mesmo sem tipo (aparece como "Exercício"; no formulário, como "Outro"). A média de exercício considera só esses dias. A regra é a mesma em todas as telas (`hasExercise`, em `lib/entries.js`).
 - **Sono adequado:** faixa `6-8h` ou `>8h`.
 - **Média de estudo:** faixas convertidas em horas aproximadas (`<2h` → 1, `2-4h` → 3, `>4h` → 5), considerando só os dias com estudo.
-- **Peso:** a variação é a última pesagem do período menos a primeira. A média móvel de cada dia considera as pesagens dos 7 dias corridos que terminam nele (inclusive as de antes do período); dias sem pesagem não entram na conta.
+- **Peso:** a variação no período é a última pesagem do período menos a primeira; a variação desde a pesagem anterior compara a última pesagem com a que veio antes dela (mesmo que seja de antes do período). A **frequência** das pesagens vem da mediana dos intervalos entre pesagens seguidas do período: até 2 dias, o gráfico é o diário, com a média móvel; acima disso (ou com menos de 2 pesagens), é o de pesagens espaçadas, com a tendência. A média móvel de cada dia considera as pesagens dos 7 dias corridos que terminam nele (inclusive as de antes do período); dias sem pesagem não entram na conta. A **tendência** é a reta de mínimos quadrados das pesagens do período, e o **ritmo** é a inclinação dela em kg por semana, com uma casa decimal; os dois só aparecem com pelo menos 3 pesagens que cubram 14 dias ou mais. A **próxima pesagem** é o próximo dia da pesagem a partir de hoje (hoje mesmo, enquanto o peso do dia não foi registrado).
+- **Meta de peso (previsão):** uma reta de mínimos quadrados ajustada às pesagens das últimas 8 semanas (12, se nas 8 houver poucas), com pelo menos 4 pesagens que cubram 3 semanas; se a última pesagem tem mais de 21 dias, não há previsão. A **data provável** é onde a reta cruza a meta. A **faixa provável** vem da dispersão das pesagens em torno da reta: é onde as bordas da faixa de 80% da reta cruzam a meta, com no mínimo uma semana para cada lado e um piso de 0,2 kg para o ruído da balança; a faixa de 50% aparece só no gráfico. A previsão vale "se o ritmo recente continuar": não é uma promessa. Ritmo abaixo de 0,05 kg por semana conta como peso estável; ritmo no sentido contrário, como peso se afastando; mais de um ano até a meta, o app diz só isso. O **progresso** vai do ponto de partida (a pesagem mais recente quando a meta foi criada) até a meta. Com data desejada, o **ritmo necessário** é o que falta dividido pelas semanas até a data; o aviso de ritmo forte aparece acima de 1% do peso atual por semana.
+- **Medidas:** a variação desde o anterior compara os dois últimos registros daquela medida, e a variação desde o primeiro, o último com o mais antigo; cada medida tem o seu histórico (um dia pode ter só algumas).
 - **Semanas:** começam no domingo. Uma semana fica dentro do limite quando tem **no máximo o limite definido em Ajustes** (2 por padrão) de refeições livres. Entram as semanas com algum registro no período, mas cada uma é contada **inteira** (domingo a sábado), inclusive os dias de antes do início do período.
 - **Sequência na dieta:** dias seguidos com dieta cumprida até hoje. Se hoje ainda não foi registrado, conta a partir de ontem; um dia sem registro interrompe a sequência.
 - **Recorde:** a maior sequência de dias seguidos com dieta cumprida em todo o histórico (um dia sem registro também interrompe). Em caso de empate, vale a mais recente.
@@ -308,7 +628,7 @@ Ajustes, em `/users/{id}/settings` (cada campo é opcional; o que falta usa o pa
 
 ## Exportação CSV
 
-O botão **Baixar CSV**, no fim do relatório, baixa os registros do período selecionado no arquivo `dieta_{USER_ID}_{AAAA-MM-DD}.csv`, com as colunas:
+O botão **Baixar CSV**, no fim do relatório, baixa os registros do período selecionado no arquivo `dieta_{USER_ID}_{AAAA-MM-DD}.csv` (no app Android, o botão se chama **Exportar CSV** e entrega o arquivo pela folha de compartilhamento), com as colunas:
 
 `Data, Dieta, Exercício, Minutos, Sono, Estudou, Horas Estudo, Cheat Meal, Descrição, Peso (kg), Anotação, Passos`
 
@@ -318,6 +638,24 @@ Texto livre (descrição, anotação e os demais campos de texto) que começa co
 
 O arquivo é gerado em UTF-8 com BOM, para que os acentos apareçam corretamente no Excel.
 
+## Compartilhar o resumo
+
+O botão **Compartilhar** do Relatório resume o período selecionado (7, 14, 30, 60 dias ou tudo), com as mesmas contas da tela:
+
+- **Imagem do resumo** (a opção principal): título com o período ("Resumo · 7 a 20 de dezembro"), anéis e barras da aderência à dieta, ao sono, ao exercício e ao estudo, sequência atual e recorde, refeições livres por semana contra o limite, dias e minutos de exercício, média de passos e dias na meta (com passos no período), variação do peso entre a primeira e a última pesagem do período, com o número de pesagens (com pesagens no período), e até 2 destaques. É desenhada direto no Canvas 2D, com a fonte do app, e a folha mostra a prévia antes de enviar, com uma descrição dos números para leitores de tela.
+- **Texto:** resumo curto para colar no WhatsApp, com emojis, quebras de linha e números no formato brasileiro (sem tabelas). Com medidas corporais no período, traz a última de cada uma e a variação desde a primeira do período ("📏 Medidas: cintura 91,5 cm (−1,5) · …").
+- **PDF / imprimir** (só no navegador): abre uma versão em fundo branco, texto preto e detalhes dourados, com o resumo do período, as medidas corporais (a última de cada uma no período e a variação), os destaques, a tabela dos dias (data, dieta ✓/✕, exercício, sono, estudo, refeição livre, peso e passos, inclusive os dias sem registro) e as anotações. **Imprimir ou salvar PDF** abre o diálogo de impressão do navegador. No app Android ela não aparece, porque o WebView não imprime.
+
+Como cada opção envia:
+
+| Onde                   | Imagem                                                                                                          | Texto                              |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| App Android            | Grava o PNG no cache do app e abre o compartilhamento do Android (`@capacitor/filesystem` e `@capacitor/share`) | Compartilhamento do Android        |
+| Celular (navegador)    | Compartilhamento do sistema com o arquivo (Web Share API)                                                       | Copia para a área de transferência |
+| Computador (navegador) | Baixa `resumo-diet-tracker-AAAA-MM-DD-a-AAAA-MM-DD.png`                                                         | Copia para a área de transferência |
+
+Nada sai do aparelho sem a pessoa escolher para onde mandar. O resumo leva só números, destaques e anotações: fotos nunca entram.
+
 ## Deploy
 
 O app é publicado na Vercel a partir do GitHub. `npm run build` gera um site estático em `dist/`, que também pode ir para qualquer outra hospedagem estática (Firebase Hosting, Netlify, GitHub Pages etc.). Se o app for servido em um subcaminho (por exemplo, `usuario.github.io/diet-tracker/`), configure a opção [`base`](https://vitejs.dev/config/shared-options.html#base) no `vite.config.js` e ajuste `start_url`, `scope` e `id` do manifesto, que fica no `vite.config.js`.
@@ -326,10 +664,14 @@ O `vercel.json` define cabeçalhos de segurança para todas as rotas, cache long
 
 ## App Android
 
-O Diet Tracker também é um app Android (APK), feito com [Capacitor 9](https://capacitorjs.com/): é o mesmo site, empacotado dentro do app (abre sem internet), mais uma camada nativa que:
+O Áureo também é um app Android (APK), feito com [Capacitor 9](https://capacitorjs.com/): é o mesmo site, empacotado dentro do app (abre sem internet), mais uma camada nativa que:
 
 - lê os **passos diários** do Samsung Health por meio do [Health Connect](https://developer.android.com/health-and-fitness/guides/health-connect);
-- agenda **lembretes de caminhada** nos dias da semana e no horário escolhidos, que podem tocar só quando a meta de passos do dia ainda não foi batida.
+- lê **sono, exercício e peso** do dia, para preencher o Registrar (só se você conectar esses dados);
+- agenda **lembretes de caminhada** nos dias da semana e no horário escolhidos, que podem tocar só quando a meta de passos do dia ainda não foi batida;
+- agenda o **lembrete de registro**, que só toca nos dias ainda sem registro;
+- **bloqueia o app** com a digital, o rosto ou o bloqueio de tela do celular (opcional);
+- pede ao **Google Play services** a permissão do [backup no Google Drive](#backup-no-google-drive) (opcional), só para a pasta oculta do app.
 
 O site na Vercel continua igual. Dentro do app, o _service worker_ do PWA não é registrado (os arquivos já vêm no APK) e o aviso de "Pronto para usar offline" não aparece.
 
@@ -337,17 +679,44 @@ O site na Vercel continua igual. Dentro do app, o _service worker_ do PWA não �
 
 1. No celular, abra **<https://github.com/eduardoaffonsoecon/diet-tracker/releases/latest/download/diet-tracker.apk>** e baixe o arquivo. O link aponta sempre para a versão mais nova da `main`.
 2. Abra o `diet-tracker.apk` baixado. Na primeira vez, o Android avisa que o app vem de uma fonte desconhecida: toque em **Configurações**, ligue **Permitir desta fonte** para o navegador (ou para o Meus Arquivos), volte e toque em **Instalar**.
-3. Para atualizar, baixe de novo pelo mesmo link e instale por cima. Se o APK tiver sido gerado sem os [secrets de assinatura](#assinatura-do-apk), desinstale a versão anterior antes.
+3. Para atualizar, o próprio app avisa quando sai uma versão nova e abre o download (veja [Atualizações do app](#atualizações-do-app)); também dá para baixar de novo pelo mesmo link e instalar por cima. Se o APK tiver sido gerado sem os [secrets de assinatura](#assinatura-do-apk), desinstale a versão anterior antes.
 
 Cada execução do workflow **Android** no GitHub Actions também deixa o APK como artefato `diet-tracker.apk` (inclusive nos branches `claude/**`). O release da `main` traz o mesmo passo a passo.
 
+### Atualizações do app
+
+O app instalado avisa quando sai uma versão nova. Não há loja no meio: ele pergunta ao GitHub qual é o último release deste repositório e compara com o que está instalado.
+
+- **Onde aparece:** um cartão **Nova versão disponível** no topo do Registrar, com a versão, o tamanho do download e, quando o release traz, a linha "O que mudou". **Depois** esconde o cartão até sair um build mais novo. Em **Ajustes → Sobre**, a linha **Procurar atualização** consulta na hora e responde "Você já está na versão mais recente", "Nova versão disponível" (com o mesmo cartão logo abaixo) ou o motivo da falha (sem conexão, limite de consultas do GitHub).
+- **Atualizar:** abre o download do `diet-tracker.apk` no navegador do celular, e o cartão passa a mostrar os três passos: o download abre no navegador, toque no arquivo baixado, confirme a instalação. O app não instala nada sozinho: quem instala é o Android, depois da sua confirmação.
+- **Quando consulta:** ao abrir o app e ao voltar para ele, no máximo uma vez a cada 12 horas (a última resposta fica guardada no aparelho, e o cartão reaparece sem nova consulta). Uma consulta automática que falha não mostra nada e é repetida depois de 1 hora, ou depois do horário que o GitHub indicar quando o limite de consultas estoura. Só o app Android consulta; o site continua com o aviso do PWA.
+- **Privacidade:** a consulta é um `GET` em `https://api.github.com/repos/eduardoaffonsoecon/diet-tracker/releases/latest`, só com o cabeçalho `Accept`. Não leva o ID de usuário, o endereço do banco, o login, cookies, o endereço de origem nem a versão instalada; a comparação é feita no aparelho. O GitHub vê o que vê em qualquer acesso: o endereço IP e o navegador.
+- **De onde vem o APK:** o app só abre endereços que começam com `https://github.com/eduardoaffonsoecon/diet-tracker/releases/download/` e terminam em `diet-tracker.apk`. Um endereço diferente na resposta (outro site, outro repositório, `http`) faz o release ser ignorado. O repositório é o de `VITE_UPDATE_REPO` (padrão `eduardoaffonsoecon/diet-tracker`), fixado no build.
+- **O que protege a instalação:** o Android pede a confirmação antes de instalar e **recusa um APK assinado com uma chave diferente** da do app instalado. Por isso a [chave fixa](#assinatura-do-apk) importa: com ela, só quem tem a chave consegue publicar uma atualização que instala por cima.
+
+O release precisa de três coisas para o aviso funcionar, todas geradas pelo workflow `.github/workflows/android.yml`: a tag `android-v<build>` (o `<build>` é o `versionCode`, comparado como número com o instalado), o arquivo `diet-tracker.apk` e, no fim das notas, a linha de assinatura:
+
+```
+<!-- diet-tracker-signing: mode=release cert-sha256=<64 dígitos hexadecimais> -->
+```
+
+- `cert-sha256` é a impressão digital (SHA-256) do certificado que assinou o APK, a mesma que `apksigner verify --print-certs diet-tracker.apk` mostra em "Signer #1 certificate SHA-256 digest".
+- `mode` diz de onde veio a chave: `release` é a chave fixa dos _secrets_; `temporary` é a chave criada só para aquele build.
+- A linha é um comentário HTML: não aparece na página do release, só no texto que o app lê. Rascunhos, pré-releases e releases com outra tag ou sem o APK são ignorados.
+
+O app compara essa impressão digital com a do certificado do app instalado. Se as duas são conhecidas e diferentes, o cartão avisa **antes** do download que é preciso **desinstalar o app atual** (o Android não instala por cima e só diria "App não instalado"), lembra que os registros sincronizados ficam na nuvem e voltam ao abrir o app, e que o que fica só no aparelho (as fotos e o registro privado) precisa ser guardado antes: o backup completo de **Ajustes → Dados**, em um arquivo fora do aparelho. Se uma das duas não é conhecida (um release antigo, sem a linha), vale o fluxo normal.
+
+A seção `## O que mudou` das notas também é escrita pelo workflow, com o assunto do commit publicado (num merge, o título do pull request); o app mostra esse texto sem formatação e com até 160 caracteres.
+
+O aviso depende de o repositório ser público (a consulta não usa chave) e do limite do GitHub para consultas anônimas, de 60 por hora por endereço IP, que o intervalo de 12 horas respeita com folga.
+
 ### Passos do Samsung Health
 
-O Diet Tracker não lê o Samsung Health diretamente: o Samsung Health envia os passos para o Health Connect, e o app lê de lá.
+O Áureo não lê o Samsung Health diretamente: o Samsung Health envia os passos para o Health Connect, e o app lê de lá.
 
-1. No **Samsung Health**: **Ajustes → Health Connect**, e permita que ele envie os **passos**. No Android 14 ou mais novo, o Health Connect já faz parte do sistema; no Android 13 ou anterior, ele é um app da Play Store, e o Diet Tracker leva até a página de instalação.
-2. No **Diet Tracker**, permita a leitura de **passos** quando ele pedir e, se aparecer, a **leitura em segundo plano** (usada pelos lembretes).
-3. Para rever ou retirar as permissões: **Health Connect → Permissões de apps → Diet Tracker**.
+1. No **Samsung Health**: **Ajustes → Health Connect**, e permita que ele envie os **passos**. No Android 14 ou mais novo, o Health Connect já faz parte do sistema; no Android 13 ou anterior, ele é um app da Play Store, e o Áureo leva até a página de instalação.
+2. No **Áureo**, permita a leitura de **passos** quando ele pedir e, se aparecer, a **leitura em segundo plano** (usada pelos lembretes).
+3. Para rever ou retirar as permissões: **Health Connect → Permissões de apps → Áureo**.
 
 O total de cada dia é somado pelo próprio Health Connect, sem contar duas vezes os passos registrados ao mesmo tempo pelo celular e pelo relógio. A interface grava o total diário em `/users/{id}/steps/{AAAA-MM-DD}` (`{ count, source: 'health-connect', updatedAt }`).
 
@@ -357,9 +726,18 @@ O total de cada dia é somado pelo próprio Health Connect, sem contar duas veze
 | -------------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | Passos (Health Connect)                            | Mostrar o total de passos de cada dia                                                        |
 | Leitura em segundo plano (Health Connect)          | Conferir os passos na hora do lembrete, com o app fechado (só aparece onde o recurso existe) |
-| Notificações (Android 13+)                         | Mostrar os lembretes de caminhada                                                            |
+| Sono (Health Connect, opcional)                    | Preencher a faixa de sono do Registrar com a noite registrada pelo relógio                   |
+| Exercício (Health Connect, opcional)               | Preencher o tipo e os minutos de exercício do Registrar                                      |
+| Peso (Health Connect, opcional)                    | Preencher o peso do Registrar nos dias com pesagem no Samsung Health                         |
+| Notificações (Android 13+)                         | Mostrar os lembretes de caminhada e de registro                                              |
 | Alarmes e lembretes (opcional, nos ajustes do app) | Tocar no minuto exato; sem ela, o horário é aproximado (alguns minutos depois)               |
 | Inicialização do aparelho                          | Reagendar os lembretes depois de reiniciar o celular                                         |
+| Câmera                                             | Tirar as fotos de progresso dentro do app; as fotos ficam no aparelho                        |
+| Biometria (concedida na instalação, sem pedido)    | Abrir o aviso do Android que confere a digital, o rosto ou o bloqueio de tela                |
+
+Sono, exercício e peso são pedidos só quando você toca em **Conectar** (Ajustes → Passos e caminhada), e dá para permitir só alguns: os passos continuam funcionando sozinhos. O app só precisa de sono e exercício (o que o Galaxy Watch registra); o peso aparece quando o Samsung Health tem uma pesagem no dia (medição de composição corporal ou registro manual), e a falta dele nunca faz o app pedir de novo.
+
+O [backup no Google Drive](#backup-no-google-drive) não pede nenhuma permissão do Android: a autorização é da sua conta do Google, na tela do próprio Google, e vale só para a pasta oculta do app no Drive. Ela depende do Google Play services; sem ele, **Conectar** avisa que não é possível.
 
 O Health Connect exige uma política de privacidade: ela aparece numa tela do próprio app (aberta a partir das permissões do Health Connect) e no site, em [`/privacidade.html`](public/privacidade.html).
 
@@ -370,14 +748,58 @@ O Health Connect exige uma política de privacidade: ela aparece numa tela do pr
 - Com a opção de avisar **só abaixo da meta**, o app lê os passos na hora do lembrete e não avisa se a meta já foi batida. Isso depende da permissão de leitura em segundo plano; sem ela, o lembrete sempre aparece.
 - O plano fica salvo no aparelho (o app nativo guarda a última versão enviada pela interface).
 
+### Sono, exercício e peso
+
+Regras para o dia D (no fuso de cada registro), em `health/HealthDay.kt`:
+
+- **Sono:** a noite que termina em D, ou seja, as sessões que terminam depois das 18:00 da véspera e até as 18:00 de D (um cochilo à tarde soma; o sono da noite fica para o dia seguinte). Conta o tempo da sessão menos as fases acordado (acordado, fora da cama, acordado na cama), e sessões sobrepostas (celular e relógio) contam uma vez. A faixa do app vem dos minutos: menos de 6 h, de 6 h a 8 h (inclusive) ou mais de 8 h.
+- **Exercício:** as sessões que começam em D, somadas por tipo. Caminhada e trilha viram **Caminhada**; musculação, levantamento de peso e calistenia, **Musculação**; pilates, **Pilates**; os outros (corrida, bicicleta, natação, ioga…) entram como **Outro**, com os minutos. Com vários tipos, vale o que tem mais minutos, com o total do dia.
+- **Peso:** a última pesagem de D, com uma casa decimal.
+
+### Lembrete de registro
+
+- Um alarme por dia, no horário escolhido (padrão 21:00), refeito do mesmo jeito que os de caminhada (reinício, atualização, fuso, hora e cada abertura do app). Canal de notificação próprio: **Lembrete de registro**.
+- A notificação "**Como foi seu dia? 📝**" diz "Registre seu dia e tire as fotos de hoje."; no dia da pesagem (`weighInDay`, domingo por padrão), "Hoje é dia de pesagem ⚖️ Registre seu dia, o peso e as fotos.". Tocar nela abre o Registrar no dia do lembrete.
+- **Não toca se o dia já tem registro.** A interface manda ao app os dias registrados das últimas duas semanas depois de cada carga e de cada gravação; na hora do lembrete, o app também consulta a nuvem (`GET` dos registros do dia no Firebase, com limite de 5 s). Se qualquer um disser que o dia tem registro, o aviso não aparece; sem internet, vale só a lista do aparelho.
+
+### Bloqueio do app
+
+Em **Ajustes → Segurança**, **Bloquear o app** faz o Áureo pedir a digital, o rosto ou o bloqueio de tela do celular (PIN, padrão ou senha) antes de mostrar qualquer coisa. Quem confere é o Android, no aviso do próprio sistema ([`BiometricPrompt`](https://developer.android.com/reference/androidx/biometric/BiometricPrompt)): o app só recebe "confirmado" ou "não confirmado" e nunca vê nem guarda a digital. Ligar e desligar pedem, cada um, uma confirmação.
+
+- **Ao abrir**, o app começa bloqueado e o aviso do sistema aparece sozinho. Enquanto isso, nada do app existe na tela: nem os registros, nem as fotos, nem o registro privado, nem a tela de login. Se a pessoa cancelar, fica a tela de bloqueio com o botão **Desbloquear** e o motivo em uma linha.
+- **Ao voltar** para o app, ele bloqueia de novo se ficou fora da tela pelo tempo escolhido: **imediatamente**, **1 minuto** (padrão) ou **5 minutos**. Idas rápidas à câmera, ao seletor de arquivos, à folha de compartilhamento ou ao Health Connect cabem nesse tempo e não pedem nada; com "imediatamente", cada saída pede a confirmação uma vez. O que estava sendo preenchido continua lá depois de desbloquear, e o toque no lembrete de registro ainda abre o dia certo.
+- **Ocultar nos apps recentes** (ligado por padrão, e só vale com o bloqueio ligado) esconde o conteúdo na lista de apps recentes e **bloqueia capturas e gravações de tela** (`FLAG_SECURE`). Além disso, com o bloqueio ligado, o conteúdo é coberto assim que o app sai da tela.
+- **Sem digital cadastrada**, o mesmo aviso aceita o PIN, o padrão ou a senha: remover a digital não tranca ninguém do lado de fora.
+- **Sem bloqueio de tela no celular** não há com o que confirmar: o interruptor fica desligado, com a explicação. Se o bloqueio de tela for removido depois, o app desliga o bloqueio sozinho e avisa uma vez, em vez de ficar trancado.
+- As opções ficam **só no aparelho** (não vão para o Firebase) e não dependem de nenhuma chave guardada: depois de trocar de celular, o bloqueio passa a usar a digital ou o PIN do aparelho novo.
+
+O bloqueio protege contra quem pega o celular já desbloqueado; ele não criptografa os dados guardados no aparelho. No site, a seção não aparece. As regras ficam em [`src/lib/app-lock.js`](src/lib/app-lock.js), a tela em [`src/components/AppLock.jsx`](src/components/AppLock.jsx) e a parte nativa em `lock/AppLock.kt`.
+
+### Widget da tela inicial
+
+Segure um ponto vazio da tela inicial, toque em **Widgets** e procure por **Áureo → Hoje**. No tamanho pequeno (2×2) ele mostra os **passos de hoje** em um anel dourado que se completa na meta e se o dia **já tem registro**; esticado para os lados, mostra também a porcentagem da meta e a **sequência na dieta**. Tocar em qualquer ponto abre o **Registrar** de hoje.
+
+- Os passos são lidos do Health Connect pelo próprio app nativo. Ele se atualiza quando o app é aberto ou salva um registro, na virada do dia e, sozinho, a cada 30 minutos (a leitura com o app fechado depende da [leitura em segundo plano](#limitações); sem ela, fica o último número lido hoje).
+- Passos de ontem nunca aparecem como de hoje, e uma sequência que já se quebrou some.
+- O widget fica à vista mesmo com o [bloqueio do app](#bloqueio-do-app) ligado. Por isso só recebe a sequência, a meta de passos e os dias com registro: peso, fotos, anotações e o registro privado nunca chegam a ele. Ele não consulta a internet.
+
+As regras e os textos ficam em `widget/TodayWidgetState.kt` (testados em `TodayWidgetStateTest`), o desenho em `widget/TodayWidget.kt` e o envio dos dados em [`src/components/widget-sync.js`](src/components/widget-sync.js).
+
+### Backup automático do Android
+
+Os dados do app entram no backup automático do Google, na conta de quem usa o aparelho: o cache dos registros, os ajustes, o que é só do aparelho (o registro privado inclusive) e a sessão do login. O código de sessão guardado pela parte nativa (`cloud_auth`) fica de fora. As **fotos de progresso ficam fora desse backup em nuvem** (`data_extraction_rules.xml` e `backup_rules.xml`), porque o Android limita cada app a 25 MB e, acima disso, não copia nada; para elas valem o [backup completo](#-backup-completo) dos Ajustes, que pode ser salvo direto no Google Drive pela folha de compartilhamento, e o [backup no Google Drive](#backup-no-google-drive), que as envia sozinho. No Android 12 ou superior, a transferência direta de um aparelho para outro, na troca de celular, leva tudo, fotos inclusive.
+
 ### Limitações
 
 - **Os passos sincronizam ao abrir o app** (ou quando ele volta para a tela). Não há envio ao banco em segundo plano.
+- **O backup no Google Drive também só roda com o app aberto.** Uma foto tirada e o app fechado em seguida, antes do envio, sobe na próxima abertura.
 - O Samsung Health envia os passos ao Health Connect de tempos em tempos, não a cada passo: o número pode ficar alguns minutos atrás do que aparece no Samsung Health.
 - Sem permissão extra, o Health Connect só entrega dados a partir de 30 dias antes da primeira permissão concedida.
 - **O lembrete condicional depende da leitura em segundo plano**, que só existe com um Health Connect recente (em geral, Android 15 ou mais novo); quando o aparelho não tem o recurso, o app nem pede essa permissão. Se a leitura falhar na hora, o lembrete aparece mesmo assim.
-- No Android 14 ou mais novo, a permissão de **Alarmes e lembretes** começa desligada para apps novos como este: o lembrete chega em horário aproximado (em geral, alguns minutos depois; com o celular parado e a tela apagada, pode demorar um pouco mais). Abrir o app logo depois do horário não cancela um lembrete que ainda não chegou. Para o minuto exato, ligue em **Ajustes → Apps → Diet Tracker → Alarmes e lembretes**.
-- Em celulares Samsung, se o Diet Tracker estiver em **Apps em suspensão profunda** (Ajustes → Bateria → Limites de uso em segundo plano), os lembretes podem não tocar. Coloque o app em **Apps que nunca são suspensos** ou deixe a bateria dele como **Irrestrita** (Ajustes → Apps → Diet Tracker → Bateria). "Forçar parada" também cancela os alarmes até o app ser aberto de novo.
+- No Android 14 ou mais novo, a permissão de **Alarmes e lembretes** começa desligada para apps novos como este: o lembrete chega em horário aproximado (em geral, alguns minutos depois; com o celular parado e a tela apagada, pode demorar um pouco mais). Abrir o app logo depois do horário não cancela um lembrete que ainda não chegou. Para o minuto exato, ligue em **Ajustes → Apps → Áureo → Alarmes e lembretes**.
+- **Sono, exercício e peso são lidos com o app aberto** (ao abrir um dia no Registrar e ao voltar para a tela). O relógio sincroniza com o Samsung Health, e o Samsung Health com o Health Connect, de tempos em tempos: um treino recém-terminado pode levar alguns minutos para aparecer.
+- Um registro salvo antes de o relógio sincronizar fica como está; ao abrir o dia de novo, os campos que ficaram vazios são preenchidos (e o botão vira **Atualizar registro**).
+- Em celulares Samsung, se o Áureo estiver em **Apps em suspensão profunda** (Ajustes → Bateria → Limites de uso em segundo plano), os lembretes podem não tocar. Coloque o app em **Apps que nunca são suspensos** ou deixe a bateria dele como **Irrestrita** (Ajustes → Apps → Áureo → Bateria). "Forçar parada" também cancela os alarmes até o app ser aberto de novo.
 
 ### Desenvolvimento
 
@@ -388,8 +810,8 @@ npm run android:sync           # build do site e cópia para o projeto Android (
 npm run android:build          # sync + APK de debug em android/app/build/outputs/apk/debug/
 npm run android:build:release  # sync + APK de release (assinado só com as variáveis abaixo)
 npx cap open android           # abre o projeto no Android Studio
-(cd android && ./gradlew :app:testDebugUnitTest)  # testes JVM dos lembretes
-node scripts/generate-android-assets.js           # refaz ícones e splash a partir de assets/icon.svg
+(cd android && ./gradlew :app:testDebugUnitTest)  # testes JVM dos lembretes, das regras de sono/exercício, do bloqueio e da autorização do Drive
+node scripts/generate-icons.js                    # refaz ícones e splash a partir de assets/icon.svg
 ```
 
 A interface fala com o Android só por [`src/native/index.js`](src/native/index.js), cujo comentário no topo descreve o contrato. No navegador, as mesmas funções respondem com valores seguros (`isNativeApp()` é `false`, status `'unavailable'`, nenhum passo e nenhum lembrete). O lado nativo fica em `android/app/src/main/java/com/diettracker/app/`:
@@ -398,21 +820,28 @@ A interface fala com o Android só por [`src/native/index.js`](src/native/index.
 | --------------------------------- | ------------------------------------------------------------------------- |
 | `DietNativePlugin.kt`             | Plugin Capacitor `DietNative`: métodos chamados por `src/native/index.js` |
 | `health/HealthSteps.kt`           | Disponibilidade, permissões e passos agregados por dia no Health Connect  |
+| `health/HealthDay.kt`             | Sono, exercício e peso de um dia (regras do dia e leitura)                |
 | `health/PrivacyPolicyActivity.kt` | Política de privacidade exigida pelo Health Connect                       |
 | `walk/WalkPlan.kt`                | Plano salvo no aparelho, cálculo do próximo alarme e texto da notificação |
 | `walk/WalkReminders.kt`           | Alarmes (`AlarmManager`), canal e notificação                             |
 | `walk/WalkReceivers.kt`           | Disparo do lembrete e reagendamento (reinício, atualização, fuso, hora)   |
+| `log/LogReminder.kt`              | Lembrete de registro: plano, dias registrados, consulta à nuvem e textos  |
+| `log/LogReminders.kt`             | Alarme diário, canal e notificação do lembrete de registro                |
+| `log/LogReceivers.kt`             | Disparo (confere se o dia já tem registro) e reagendamento                |
+| `lock/AppLock.kt`                 | Bloqueio do app: situação do aparelho, aviso do sistema e tela protegida  |
+| `update/AppUpdate.kt`             | Aviso de atualização: assinatura do app instalado e links no navegador    |
+| `drive/DriveAuth.kt`              | Backup no Drive: autorização pelo Google Play services e entrega do token |
 
 ### Assinatura do APK
 
 O Android só instala uma versão nova por cima da anterior se as duas forem assinadas com a mesma chave. O workflow `.github/workflows/android.yml` assina o release com estes _secrets_ do repositório (**Settings → Secrets and variables → Actions**):
 
-| Secret                      | O que é                                                          |
-| --------------------------- | ---------------------------------------------------------------- |
-| `ANDROID_KEYSTORE_BASE64`   | O arquivo do keystore (`.jks`) codificado em base64              |
-| `ANDROID_KEYSTORE_PASSWORD` | A senha do keystore                                              |
-| `ANDROID_KEY_ALIAS`         | O nome (alias) da chave dentro do keystore                       |
-| `ANDROID_KEY_PASSWORD`      | A senha da chave (no formato padrão PKCS12, a mesma do keystore) |
+| Secret                      | O que é                                                                              |
+| --------------------------- | ------------------------------------------------------------------------------------ |
+| `ANDROID_KEYSTORE_BASE64`   | O arquivo do keystore (`.jks` ou `.p12`) codificado em base64                        |
+| `ANDROID_KEYSTORE_PASSWORD` | A senha do keystore                                                                  |
+| `ANDROID_KEY_ALIAS`         | Opcional: o nome (alias) da chave dentro do keystore. Sem ele, vale `diet-tracker`   |
+| `ANDROID_KEY_PASSWORD`      | Opcional: a senha da chave. Sem ele, vale a do keystore (o padrão do formato PKCS12) |
 
 Para criar a chave uma única vez (guarde o `.jks` e as senhas fora do git: sem eles, não dá mais para atualizar por cima):
 
@@ -423,7 +852,9 @@ base64 -w0 diet-tracker-release.jks > keystore.b64   # no macOS: base64 -i diet-
 gh secret set ANDROID_KEYSTORE_BASE64 < keystore.b64  # ou cole o conteúdo no GitHub
 ```
 
-Sem os quatro _secrets_, cada build é assinado com uma chave temporária criada no próprio job: o APK funciona, mas para instalar uma versão nova é preciso desinstalar a anterior (o resumo do job avisa). Para assinar localmente, use as variáveis de ambiente `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` e `ANDROID_KEY_PASSWORD` antes de `npm run android:build:release`.
+O [backup no Google Drive](#backup-no-google-drive) também depende dessa chave: o Google reconhece o app Android pelo pacote e pelo **SHA-1** do certificado, cadastrados no cliente OAuth do Google Cloud. Um APK assinado com outra chave não consegue conectar ao Drive.
+
+Sem os dois primeiros _secrets_, cada build é assinado com uma chave temporária criada no próprio job: o APK funciona, mas para instalar uma versão nova é preciso desinstalar a anterior (o resumo do job avisa, e o [aviso de atualização](#atualizações-do-app) do app também). A impressão digital do certificado usado em cada build aparece no resumo do job e vai para as notas do release. Para assinar localmente, use as variáveis de ambiente `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` e `ANDROID_KEY_PASSWORD` antes de `npm run android:build:release`.
 
 ## Próximos passos
 
@@ -444,11 +875,30 @@ Sem os quatro _secrets_, cada build é assinado com uma chave temporária criada
 - [x] Ajustes com metas configuráveis, backup em JSON (exportar e importar) e desfazer exclusão.
 - [x] Tema preto e dourado, com ícones novos e cores dos hábitos verificadas por testes de contraste e de daltonismo.
 - [x] Passos diários do Samsung Health (pelo app Android) no Registrar, no Histórico e no Relatório, e plano de caminhada com lembretes.
+- [x] Compartilhar o resumo do relatório com o(a) nutricionista: imagem, texto para o WhatsApp e versão para imprimir ou salvar em PDF.
+- [x] Login com e-mail e senha (Firebase Authentication) e regras do banco restritas à conta, com o passo a passo dentro do app.
+- [x] Fotos de progresso (frente e lado) com guia de poses, câmera com temporizador, antes e depois e backup em zip, guardadas no aparelho.
+- [x] Backup completo em um arquivo .zip (registros, passos, metas, fotos e registro privado), restauração com prévia e lembrete de backup dentro do app.
+- [x] Meta de peso com previsão (faixa provável, prazo e ritmo necessário) e medidas corporais com histórico.
+- [x] Resumo da semana no dia da pesagem, com a semana anterior ao lado.
+- [x] Índice de rotina em base 100, com variação no mês, no ano e em 12 meses.
+- [x] Resumo para o médico, sem fotos, anotações nem o registro privado.
+- [x] Longo prazo no relatório: mês a mês, ano contra ano e retrospectiva do ano.
+- [x] Nome e ícone próprios: Áureo, com o monograma Á.
+- [x] Widget na tela inicial do Android: passos de hoje, registro do dia e sequência na dieta.
+- [x] Registros que somem da nuvem continuam no aparelho, e outra conta não abre os dados guardados nele.
+- [x] Tema claro (branco e dourado) opcional, ou automático conforme o aparelho; o padrão continua preto e dourado.
+- [x] Bloqueio do app Android com a digital, o rosto ou o bloqueio de tela do celular, com o conteúdo oculto nos apps recentes.
+- [x] Backup automático das fotos de progresso e do registro privado no Google Drive da própria pessoa (opcional; falta só a configuração no Google Cloud para ligar).
+- [x] Aviso de atualização dentro do app Android, com download pelo navegador e alerta quando a assinatura do APK novo é diferente da instalada.
 
 ### A fazer
 
-- [ ] **Proteger o banco.** Adotar o Firebase Authentication (login com Google, por exemplo) e restringir as regras para que cada usuário acesse só `users/$uid`, com acesso somente de leitura para o(a) nutricionista. Exige mudanças no console do Firebase.
-- [ ] Visão somente leitura para o(a) nutricionista e mais metas configuráveis (sono mínimo etc.).
+- [ ] Hábitos personalizados.
+- [ ] Diário de refeições por foto.
+- [ ] Média diária dos batimentos medidos pelo relógio e, se o Samsung Health enviar, a frequência de repouso no resumo para o médico.
+- [ ] Exames e consultas.
+- [ ] Mais metas configuráveis (sono mínimo etc.).
 
 ## Licença
 

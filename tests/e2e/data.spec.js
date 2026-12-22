@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { MOCK, expect, mock, openApp, test } from './fixtures.js';
+import { MOCK, expect, mock, openApp, showWeightField, test } from './fixtures.js';
 
 // Integridade dos dados: registros malformados, duplicados e regras únicas entre as telas.
 
@@ -39,7 +39,7 @@ test('dados malformados na nuvem não derrubam o app', async ({ page }) => {
   await page.getByRole('button', { name: editName(last.date) }).click();
   await expect(formStatus(page)).toHaveText('Registro salvo');
   await expect(page.getByLabel('Anotação do dia')).toHaveValue('');
-  await expect(page.getByLabel('Peso (kg)')).toHaveValue('');
+  await expect(await showWeightField(page)).toHaveValue('');
   await expect(page.getByLabel('O que você comeu')).toHaveValue('');
 
   await page.getByRole('button', { name: 'Relatório', exact: true }).click();

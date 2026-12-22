@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Anel mostrado antes do primeiro desenho e na lista de widgets do Android. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:innerRadiusRatio="2.5"
+    android:shape="ring"
+    android:thicknessRatio="10"
+    android:useLevel="false">
+    <size android:width="96dp" android:height="96dp" />
+    <gradient android:angle="315" android:startColor="@color/gold_light" android:endColor="@color/gold" />
+</shape>

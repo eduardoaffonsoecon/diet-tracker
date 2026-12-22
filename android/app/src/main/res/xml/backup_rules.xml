@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 11 ou anterior: as mesmas regras do backup em nuvem de data_extraction_rules.xml (tudo,
+  menos as fotos de progresso e o cache do site, para caber no limite de 25 MB do Android).
+-->
+<full-backup-content>
+    <exclude domain="root" path="app_webview/Default/IndexedDB" />
+    <exclude domain="root" path="app_webview/IndexedDB" />
+    <exclude domain="root" path="app_webview/Default/Service Worker" />
+    <exclude domain="root" path="app_webview/Service Worker" />
+    <exclude domain="sharedpref" path="cloud_auth.xml" />
+</full-backup-content>

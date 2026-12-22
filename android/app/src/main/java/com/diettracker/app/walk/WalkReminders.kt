@@ -16,6 +16,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.diettracker.app.R
+import java.time.LocalDate
 import java.time.ZonedDateTime
 
 /**
@@ -25,6 +26,9 @@ import java.time.ZonedDateTime
 object WalkReminders {
     const val ACTION_REMIND = "com.diettracker.app.action.WALK_REMINDER"
     const val EXTRA_DAY = "day"
+
+    /** O dia (AAAA-MM-DD) para o qual o alarme foi marcado: um alarme aproximado pode chegar depois da meia-noite. */
+    const val EXTRA_DATE = "date"
 
     private const val REQUEST_CODE_BASE = 4200
 
@@ -56,7 +60,7 @@ object WalkReminders {
     private fun scheduleAt(context: Context, jsDay: Int, trigger: ZonedDateTime) {
         val alarmManager = context.getSystemService(AlarmManager::class.java) ?: return
         val triggerAt = trigger.toInstant().toEpochMilli()
-        val intent = pendingIntent(context, jsDay, create = true) ?: return
+        val intent = pendingIntent(context, jsDay, create = true, date = trigger.toLocalDate()) ?: return
         if (canScheduleExact(alarmManager)) {
             try {
                 alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, intent)
@@ -82,10 +86,11 @@ object WalkReminders {
     fun canScheduleExact(alarmManager: AlarmManager): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()
 
-    private fun pendingIntent(context: Context, jsDay: Int, create: Boolean): PendingIntent? {
+    private fun pendingIntent(context: Context, jsDay: Int, create: Boolean, date: LocalDate? = null): PendingIntent? {
         val intent = Intent(context, WalkReminderReceiver::class.java)
             .setAction(ACTION_REMIND)
             .putExtra(EXTRA_DAY, jsDay)
+        date?.let { intent.putExtra(EXTRA_DATE, it.toString()) }
         val flags = PendingIntent.FLAG_IMMUTABLE or if (create) PendingIntent.FLAG_UPDATE_CURRENT else PendingIntent.FLAG_NO_CREATE
         return PendingIntent.getBroadcast(context, REQUEST_CODE_BASE + jsDay, intent, flags)
     }
@@ -117,10 +122,10 @@ object WalkNotifier {
         manager.createNotificationChannel(channel)
     }
 
-    /** O canal foi silenciado nos ajustes do Android? */
-    fun isChannelBlocked(context: Context): Boolean {
+    /** O canal (o de caminhada ou o do lembrete de registro) foi bloqueado nos ajustes do Android? */
+    fun isChannelBlocked(context: Context, channel: String): Boolean {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return false
-        return manager.getNotificationChannel(CHANNEL_ID)?.importance == NotificationManager.IMPORTANCE_NONE
+        return manager.getNotificationChannel(channel)?.importance == NotificationManager.IMPORTANCE_NONE
     }
 
     fun canPost(context: Context): Boolean {

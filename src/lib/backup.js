@@ -10,8 +10,10 @@
 // Firebase ({ 'AAAA-MM-DD': { count, source, updatedAt } }), e também se casam pela data.
 // Os ajustes do arquivo valem só os que ele traz: um backup de antes da meta de passos não a
 // devolve ao padrão.
-import { isISODate } from './dates.js';
+import { isISODate, isNewer } from './dates.js';
 import { dedupeByDate, isValidWeight } from './entries.js';
+import { measuresProblem } from './measures.js';
+import { PRIVATE_BACKUP_SECTION, exportPrivateSection, parsePrivateSection } from './private-backup.js';
 import { normalizeSettings, pickSettings } from './settings.js';
 import { normalizeStepDay } from './steps.js';
 import { NOTE_MAX_LENGTH, WEIGHT_MAX, WEIGHT_MIN } from './weight.js';
@@ -23,7 +25,15 @@ export const MAX_BACKUP_BYTES = 5 * 1024 * 1024;
 export const backupFilename = (date) => `diet-tracker-backup-${date}.json`;
 
 // `steps` só entra no arquivo quando há algum dia com passos.
-export function createBackup(entries, settings, exportedAt = new Date(), steps = {}) {
+// `privateSection` é o registro privado deste aparelho (lib/private-backup.js), que vai junto no
+// arquivo. Ele não faz parte dos registros nem dos ajustes: fica na sua própria seção.
+export function createBackup(
+  entries,
+  settings,
+  exportedAt = new Date(),
+  steps = {},
+  privateSection = exportPrivateSection(),
+) {
   return {
     app: BACKUP_APP,
     version: BACKUP_VERSION,
@@ -31,6 +41,7 @@ export function createBackup(entries, settings, exportedAt = new Date(), steps =
     entries,
     settings: normalizeSettings(settings),
     ...(steps && Object.keys(steps).length > 0 && { steps }),
+    ...(privateSection && { [PRIVATE_BACKUP_SECTION]: privateSection }),
   };
 }
 
@@ -50,7 +61,7 @@ const FIELD_TYPES = {
   updatedAt: 'string',
 };
 
-const KNOWN_FIELDS = new Set(['id', 'date', 'weight', 'note', ...Object.keys(FIELD_TYPES)]);
+const KNOWN_FIELDS = new Set(['id', 'date', 'weight', 'note', 'measures', ...Object.keys(FIELD_TYPES)]);
 
 // Chaves do Firebase (ids e nomes de campo, em qualquer nível): até 768 bytes em UTF-8, sem
 // . $ # [ ] / nem caracteres de controle. Fora disso o servidor recusa a gravação (400).
@@ -103,7 +114,8 @@ function entryProblem(entry) {
   if (entry.note != null && (typeof entry.note !== 'string' || entry.note.length > NOTE_MAX_LENGTH)) {
     return `campo "note" deve ser um texto de até ${NOTE_MAX_LENGTH} caracteres`;
   }
-  return null;
+  // Medidas corporais (cm): um objeto só com números na faixa (lib/measures.js).
+  return measuresProblem(entry.measures);
 }
 
 const isScalar = (value) => ['string', 'number', 'boolean'].includes(typeof value);
@@ -134,7 +146,7 @@ export function parseBackup(text) {
   } catch {
     return fail('O arquivo não é um JSON válido.');
   }
-  if (!isObject(data) || data.app !== BACKUP_APP) return fail('Este arquivo não é um backup do Diet Tracker.');
+  if (!isObject(data) || data.app !== BACKUP_APP) return fail('Este arquivo não é um backup do Áureo.');
   if (!Number.isInteger(data.version) || data.version < 1) return fail('Versão de backup desconhecida.');
   if (data.version > BACKUP_VERSION) {
     return fail(`O backup é de uma versão mais nova do app (v${data.version}). Atualize o app e tente de novo.`);
@@ -159,6 +171,10 @@ export function parseBackup(text) {
   const { steps, error } = parseSteps(data.steps);
   if (error) return fail(error);
 
+  // Registro privado (só nos backups feitos depois que ele existe): dias a mesclar neste aparelho.
+  const privateSection = parsePrivateSection(data[PRIVATE_BACKUP_SECTION]);
+  if (privateSection.error) return fail(privateSection.error);
+
   // Um registro por dia, como no app: se o arquivo tiver mais de um na mesma data (backup feito
   // quando a nuvem tinha duplicatas), fica o mais recente e a prévia avisa quantos ficaram de fora.
   const unique = dedupeByDate(entries);
@@ -169,6 +185,7 @@ export function parseBackup(text) {
       entries: unique,
       settings: pickSettings(data.settings),
       steps,
+      privateLog: privateSection,
       duplicates: entries.length - unique.length,
     },
   };
@@ -193,6 +210,8 @@ export const sameEntry = (a, b) => comparable(a) === comparable(b);
 // mantém o seu id), e um id do arquivo que aqui já pertence a outro dia nunca move aquele
 // registro. Nesse caso o registro novo ganha o id determinístico da própria data. Resultado: no
 // máximo uma gravação por registro existente e nunca dois registros no mesmo dia.
+//
+// Um registro daqui alterado depois do backup não volta atrás: fica como está e entra em `kept`.
 export function planImport(incoming, current) {
   const byDate = new Map(dedupeByDate(current).map((e) => [e.date, e]));
   const taken = new Set(current.map((e) => e.id));
@@ -205,11 +224,13 @@ export function planImport(incoming, current) {
   const added = [];
   const replaced = [];
   const same = [];
+  const kept = [];
   for (const entry of dedupeByDate(incoming)) {
     const existing = byDate.get(entry.date);
     if (existing) {
       const next = existing.id === entry.id ? entry : { ...entry, id: existing.id };
       if (sameEntry(next, existing)) same.push(next);
+      else if (isNewer(existing.updatedAt, entry.updatedAt)) kept.push(existing);
       else replaced.push(next);
       continue;
     }
@@ -217,15 +238,10 @@ export function planImport(incoming, current) {
     taken.add(id);
     added.push(id === entry.id ? entry : { ...entry, id });
   }
-  return { total: incoming.length, added, replaced, same, writes: [...added, ...replaced] };
+  return { total: incoming.length, added, replaced, same, kept, writes: [...added, ...replaced] };
 }
 
-export function downloadJSON(filename, data) {
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
+// O texto e o tipo do arquivo de backup. Quem entrega o arquivo (download no navegador, folha de
+// compartilhamento no app Android) é a tela que exporta.
+export const BACKUP_MIME = 'application/json';
+export const backupFileText = (data) => JSON.stringify(data, null, 2);

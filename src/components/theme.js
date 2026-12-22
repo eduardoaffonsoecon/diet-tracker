@@ -1,4 +1,4 @@
-import { BookOpen, Dumbbell, Footprints, Moon, Pizza, Salad, Weight } from 'lucide-react';
+import { BookOpen, Dumbbell, Footprints, HandHeart, Moon, PersonStanding, Pizza, Salad, Weight } from 'lucide-react';
 
 // Tema preto e dourado. Os tokens do Tailwind (gold-*, coral-*, ink, surface, btn-primary…) ficam
 // em src/theme.css; aqui estão os mesmos valores em hexadecimal, para gráficos e SVGs.
@@ -9,15 +9,20 @@ export const BRAND = { gold: '#e1b446', goldLight: '#f0c967', goldDark: '#a27824
 // Fundo da página (ink), cartões (surface) e superfícies elevadas, como avisos e dicas (surface-raised).
 export const SURFACE = { page: '#000000', card: '#0e0e0f', raised: '#141415' };
 
-// Gráficos (Recharts): eixos em zinc-400, grade e trilhas em branco translúcido, dica em grafite.
+// Cor de gráfico que acompanha o tema: no escuro, o próprio valor; no claro, a versão mais fechada que
+// light.css define para os tons que sumiriam no branco. Só para SVG e estilos; o canvas usa o valor puro.
+export const tone = (hex) => `var(--tone-${hex.slice(1)}, ${hex})`;
+
+// Gráficos (Recharts): eixos em zinc-400, grade e trilhas em véu translúcido, dica em grafite. Os
+// valores de cada tema estão em light.css.
 export const CHART = {
-  axis: '#a1a1aa',
-  grid: 'rgba(255, 255, 255, 0.06)',
-  axisLine: 'rgba(255, 255, 255, 0.08)',
-  track: 'rgba(255, 255, 255, 0.04)',
-  cursor: 'rgba(255, 255, 255, 0.15)',
+  axis: 'var(--chart-axis)',
+  grid: 'var(--chart-grid)',
+  axisLine: 'var(--chart-line)',
+  track: 'var(--chart-track)',
+  cursor: 'var(--chart-cursor)',
   // Sem informação: sono não informado no gráfico e dia sem registro escolhido no calendário (zinc-700).
-  empty: '#3f3f46',
+  empty: 'var(--chart-empty)',
   tooltip: 'rounded-xl border border-gold-400/20 bg-surface-raised/95 px-3 py-2 text-xs shadow-xl shadow-black/60',
 };
 
@@ -104,13 +109,25 @@ export const BODY = {
   text: 'text-slate-300',
   light: 'text-slate-200',
   badge: 'bg-slate-300/12 text-slate-200',
+  solid: 'bg-slate-300 text-zinc-950',
 };
 
-export const EXERCISE_ICONS = { Caminhada: Footprints, Musculação: Dumbbell };
+export const EXERCISE_ICONS = {
+  Caminhada: Footprints,
+  Musculação: Dumbbell,
+  Pilates: PersonStanding,
+  Fisioterapia: HandHeart,
+};
 
-// Tipos de exercício nos gráficos: azul bem claro x azul médio e, como a cor sozinha não basta (WCAG 1.4.1),
-// a Caminhada leva listras diagonais (DailyBarChart / ReportView).
-export const EXERCISE_TONES = { Caminhada: '#bae6fd', Musculação: '#38bdf8' };
+// Tipos de exercício nos gráficos: tons de azul e, como a cor sozinha não basta (WCAG 1.4.1), uma
+// textura por tipo (ReportView): Caminhada com listras diagonais, Musculação lisa, Pilates com
+// pontos e Fisioterapia com linhas horizontais.
+export const EXERCISE_TONES = {
+  Caminhada: '#bae6fd',
+  Musculação: '#38bdf8',
+  Pilates: '#7dd3fc',
+  Fisioterapia: '#0ea5e9',
+};
 
 // Passos por dia no relatório: azul-claro nos dias com a meta batida e azul médio abaixo dela.
 // A diferença também está na altura (a linha tracejada da meta) e no texto das dicas.

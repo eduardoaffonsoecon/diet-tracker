@@ -1,23 +1,44 @@
 import { Check, CircleAlert, X } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { cx } from '../lib/cx.js';
-import { EXERCISE_DURATIONS, EXERCISE_TYPES, SLEEP_OK, SLEEP_OPTIONS, STUDY_OPTIONS } from '../lib/constants.js';
+import {
+  EXERCISE_DURATIONS,
+  EXERCISE_TYPES,
+  GENERIC_EXERCISE,
+  SLEEP_OK,
+  SLEEP_OPTIONS,
+  STUDY_OPTIONS,
+} from '../lib/constants.js';
 import { formatDayMonthLong, formatWeekdayName, relativeDayLabel, todayISO } from '../lib/dates.js';
 import { hasExercise } from '../lib/entries.js';
+import {
+  hasMeasureInput,
+  inputsToMeasures,
+  lastMeasuresBefore,
+  measuresError,
+  measuresToInputs,
+} from '../lib/measures.js';
 import { NOTE_MAX_LENGTH, lastWeightBefore, parseWeightInput, weightError, weightToInput } from '../lib/weight.js';
 import BodyNotesCard from './BodyNotesCard.jsx';
 import DayRing from './DayRing.jsx';
+import GoalSummary from './GoalSummary.jsx';
+import { HealthNote, HealthTag } from './HealthAutofill.jsx';
+import { useHealthAutofill } from './health-autofill.js';
+import MeasuresSection from './MeasuresSection.jsx';
+import PhotosCard from './photos/PhotosCard.jsx';
+import PrivateDayCard from './PrivateDayCard.jsx';
 import StepsCard from './StepsCard.jsx';
 import { BUTTON, EXERCISE_ICONS, HABITS, MISSED, SLEEP_TONES } from './theme.js';
 import { Card, ChoiceGroup, HabitCard, IconBadge, Spinner, Switch } from './ui.jsx';
+import { useWeighIn } from './use-weigh-in.js';
+import WeighInCard from './WeighInCard.jsx';
 
 // Campos de texto do formulário: o registro já chega normalizado (lib/entries.js), mas um valor
 // que não é texto nunca pode chegar ao .trim() abaixo.
 const text = (value) => (typeof value === 'string' ? value : '');
 
 // Registro com minutos de exercício mas sem tipo (vale como exercício: lib/entries.js). No
-// formulário ele aparece com o tipo "Outro", e salvar mantém os minutos.
-const GENERIC_EXERCISE = '(outro)';
+// formulário ele aparece com o tipo "Outro" (GENERIC_EXERCISE), e salvar mantém os minutos.
 const exerciseLabel = (type) => (type === GENERIC_EXERCISE ? 'Exercício' : type);
 
 const fieldsFrom = (entry) => ({
@@ -31,6 +52,7 @@ const fieldsFrom = (entry) => ({
   cheatMealDesc: text(entry?.cheatMealDesc),
   weight: weightToInput(entry?.weight),
   note: text(entry?.note),
+  measures: measuresToInputs(entry?.measures),
 });
 
 // Converte o estado do formulário no formato gravado no Firebase.
@@ -47,24 +69,29 @@ const toEntryFields = (f) => ({
   // Opcionais: undefined apaga o valor anterior ao mesclar com o registro e some do JSON gravado.
   weight: parseWeightInput(f.weight) ?? undefined,
   note: f.note.trim() || undefined,
+  measures: inputsToMeasures(f.measures),
 });
 
 const sameFields = (a, b) => JSON.stringify(toEntryFields(a)) === JSON.stringify(toEntryFields(b));
 
-// Opções do formulário mais o tipo ou a duração gravados que não estão entre elas (registro sem
-// tipo, ou de outra versão do app), para que apareçam marcados e não se percam ao salvar.
-function exerciseTypeOptions(savedType) {
+// Opções do formulário mais os tipos ou as durações gravados (ou preenchidos pelo Samsung Health) que
+// não estão entre elas (registro sem tipo, ou de outra versão do app), para que apareçam marcados
+// e não se percam ao salvar.
+function exerciseTypeOptions(...extraTypes) {
   const options = EXERCISE_TYPES.map((t) => ({ ...t, Icon: EXERCISE_ICONS[t.value] }));
-  if (savedType && !options.some((o) => o.value === savedType)) {
-    const label = savedType === GENERIC_EXERCISE ? 'Outro' : savedType;
-    options.push({ value: savedType, label, Icon: HABITS.exercise.Icon });
+  for (const type of extraTypes) {
+    if (type && !options.some((o) => o.value === type)) {
+      const label = type === GENERIC_EXERCISE ? 'Outro' : type;
+      options.push({ value: type, label, Icon: HABITS.exercise.Icon });
+    }
   }
   return options;
 }
 
-function durationOptions(savedMinutes) {
-  if (!savedMinutes || EXERCISE_DURATIONS.some((d) => d.value === savedMinutes)) return EXERCISE_DURATIONS;
-  return [...EXERCISE_DURATIONS, { value: savedMinutes, label: `${savedMinutes} min` }].sort(
+function durationOptions(...extraMinutes) {
+  const extra = extraMinutes.filter((m) => m && !EXERCISE_DURATIONS.some((d) => d.value === m));
+  if (!extra.length) return EXERCISE_DURATIONS;
+  return [...EXERCISE_DURATIONS, ...[...new Set(extra)].map((m) => ({ value: m, label: `${m} min` }))].sort(
     (a, b) => a.value - b.value,
   );
 }
@@ -73,13 +100,18 @@ function validate(f) {
   if (f.exercise && !f.exerciseMinutes) return 'Escolha a duração do exercício.';
   if (f.studied && !f.studyHours) return 'Escolha quanto tempo você estudou.';
   if (weightError(f.weight)) return weightError(f.weight);
+  if (measuresError(f.measures)) return measuresError(f.measures);
   if (f.note.length > NOTE_MAX_LENGTH) return `A anotação pode ter até ${NOTE_MAX_LENGTH} caracteres.`;
   return null;
 }
 
-// Mensagem do rodapé. O detalhe do peso já aparece ao lado do campo; aqui basta dizer o que fazer.
-const footerMessage = (error, fields) =>
-  error && error === weightError(fields.weight) ? 'Corrija o peso para salvar.' : error;
+// Mensagem do rodapé. O detalhe do peso (e de cada medida) já aparece ao lado do campo; aqui basta
+// dizer o que fazer.
+const footerMessage = (error, fields) => {
+  if (error && error === weightError(fields.weight)) return 'Corrija o peso para salvar.';
+  if (error && error === measuresError(fields.measures)) return 'Corrija as medidas para salvar.';
+  return error;
+};
 
 const eyebrow = 'text-[11px] font-bold uppercase tracking-widest';
 const invalidGroup = '-m-2 rounded-2xl p-2 ring-1 ring-rose-400/50 ring-inset';
@@ -98,34 +130,74 @@ export default function EntryForm({
   entriesByDate,
   onSave,
   onUnsavedChange,
+  onSettingsChange,
   saving,
   justSaved = false,
 }) {
   const [fields, setFields] = useState(() => fieldsFrom(existing));
-  const set = (patch) => setFields((f) => ({ ...f, ...patch }));
+  const saved = fieldsFrom(existing);
+  // No app Android, sono, exercício e peso do Samsung Health entram sozinhos nos campos vazios.
+  const health = useHealthAutofill({ date, today, fields, setFields, saved });
+  const set = (patch) => {
+    health.touch(patch);
+    setFields((f) => ({ ...f, ...patch }));
+  };
+  const healthTag = (key) => health.auto[key] && <HealthTag field={key} />;
   const id = useId();
   const formRef = useRef(null);
 
   const error = validate(fields);
-  // Algo diferente do que está gravado (ou do formulário em branco, num dia sem registro)?
-  const saved = fieldsFrom(existing);
+  // Algo diferente do que está gravado (ou do formulário em branco, num dia sem registro)? O que
+  // o Samsung Health preencheu é salvo junto, mas sozinho não conta como alteração da pessoa.
   const unsaved = !sameFields(fields, saved);
+  const unsavedByUser = !sameFields(health.userFields, saved);
   const dirty = !existing || unsaved;
   const dayLabel = relativeDayLabel(date, today);
 
   // O App precisa saber disso na virada do dia (não troca a data de um formulário em edição).
   useEffect(() => {
-    onUnsavedChange?.(unsaved);
-  }, [unsaved, onUnsavedChange]);
+    onUnsavedChange?.(unsavedByUser);
+  }, [unsavedByUser, onUnsavedChange]);
   useEffect(() => () => onUnsavedChange?.(false), [onUnsavedChange]);
   const sleepOption = SLEEP_OPTIONS.find((o) => o.value === fields.sleepCategory);
   const studyOption = STUDY_OPTIONS.find((o) => o.value === fields.studyHours);
   const lastWeight = lastWeightBefore(entriesByDate.values(), date);
+  // Pesagem semanal: onde o campo de peso aparece neste dia (destaque, "Corpo e notas" ou só o link).
+  const weighIn = useWeighIn({ date, today, weight: fields.weight, savedWeight: saved.weight, entriesByDate });
+  // Medidas corporais: abertas quando o dia já tem alguma, ou depois do toque no convite.
+  const [measuresOpen, setMeasuresOpen] = useState(() => hasMeasureInput(saved.measures));
+  const [measuresRevealed, setMeasuresRevealed] = useState(false);
+  const lastMeasures = useMemo(() => lastMeasuresBefore(entriesByDate.values(), date), [entriesByDate, date]);
+  const featured = weighIn.placement === 'featured';
+  // Acompanham a pesagem: o resumo da meta de peso e as medidas (convite no dia de pesagem; link
+  // junto do campo de peso nos outros dias; sempre os campos quando o dia tem medidas).
+  const goalSummary = (
+    <GoalSummary
+      entries={entriesByDate}
+      today={today}
+      draft={{ date, weight: fields.weight }}
+      onSettingsChange={onSettingsChange}
+    />
+  );
+  const measuresSection = (featured || measuresOpen || weighIn.placement === 'inline') && (
+    <MeasuresSection
+      inputs={fields.measures}
+      last={lastMeasures}
+      open={measuresOpen}
+      focus={measuresRevealed}
+      invite={featured ? 'card' : 'link'}
+      onOpen={() => {
+        setMeasuresOpen(true);
+        setMeasuresRevealed(true);
+      }}
+      onChange={(measures) => set({ measures })}
+    />
+  );
 
   const durationMissing = Boolean(fields.exercise) && !fields.exerciseMinutes;
   const studyMissing = Boolean(fields.studied) && !fields.studyHours;
   const blocked = Boolean(error) || !dirty || saving;
-  const status = !existing ? 'new' : dirty ? 'dirty' : 'saved';
+  const status = !existing ? 'new' : unsavedByUser ? 'dirty' : unsaved ? 'filled' : 'saved';
 
   const ringArcs = [
     { key: 'diet', hex: HABITS.diet.hex, done: typeof fields.diet === 'boolean' },
@@ -167,8 +239,24 @@ export default function EntryForm({
         <DayRing arcs={ringArcs} status={status} celebrate={justSaved && status === 'saved'} />
       </div>
 
+      {/* Dia de pesagem (ou lembrete de pesagem atrasada): o peso em destaque, antes dos hábitos. */}
+      <WeighInCard
+        weighIn={weighIn}
+        weight={fields.weight}
+        lastWeight={lastWeight}
+        date={date}
+        onChange={set}
+        weightTag={healthTag('weight')}
+      >
+        {goalSummary}
+        {measuresSection}
+      </WeighInCard>
+
       {/* Passos do dia (Samsung Health): só leitura, fora dos campos do registro. */}
       <StepsCard date={date} today={today} />
+
+      {/* O que o Samsung Health preencheu (e os números do relógio). */}
+      <HealthNote suggestion={health.suggestion} filled={Object.keys(health.auto)} />
 
       {/* Dieta */}
       <Card>
@@ -204,6 +292,7 @@ export default function EntryForm({
             : 'Nenhuma atividade'
         }
         summaryClass={fields.exercise ? HABITS.exercise.text : undefined}
+        right={healthTag('exercise')}
       >
         <ChoiceGroup
           label="Tipo de exercício"
@@ -211,7 +300,7 @@ export default function EntryForm({
           value={fields.exercise}
           activeClass={HABITS.exercise.solid}
           onChange={(exercise) => set({ exercise, exerciseMinutes: exercise ? fields.exerciseMinutes : 0 })}
-          options={exerciseTypeOptions(saved.exercise)}
+          options={exerciseTypeOptions(saved.exercise, ...health.offered.exercise)}
         />
         {fields.exercise && (
           <div className={cx('motion-safe:animate-fade-up', durationMissing && invalidGroup)}>
@@ -227,7 +316,7 @@ export default function EntryForm({
               emptyValue={0}
               activeClass={HABITS.exercise.solid}
               onChange={(exerciseMinutes) => set({ exerciseMinutes })}
-              options={durationOptions(saved.exerciseMinutes)}
+              options={durationOptions(saved.exerciseMinutes, ...health.offered.exerciseMinutes)}
               invalid={durationMissing}
               describedBy={durationMissing ? `${id}-duration` : undefined}
             />
@@ -241,6 +330,7 @@ export default function EntryForm({
         title="Sono"
         summary={sleepOption ? sleepOption.hint : 'Quantas horas você dormiu?'}
         summaryClass={sleepOption ? SLEEP_TONES[sleepOption.value].text : undefined}
+        right={healthTag('sleep')}
       >
         <ChoiceGroup
           label="Horas de sono"
@@ -312,7 +402,24 @@ export default function EntryForm({
       </HabitCard>
 
       {/* Peso e anotação (opcionais) */}
-      <BodyNotesCard weight={fields.weight} note={fields.note} lastWeight={lastWeight} onChange={set} />
+      <BodyNotesCard
+        weight={fields.weight}
+        note={fields.note}
+        lastWeight={lastWeight}
+        date={date}
+        today={today}
+        weighIn={weighIn}
+        onChange={set}
+        weightTag={healthTag('weight')}
+        goal={goalSummary}
+        measures={!featured && measuresSection}
+      />
+
+      {/* Fotos de progresso: gravadas na hora e só neste aparelho, fora do registro do dia. */}
+      <PhotosCard date={date} today={today} />
+
+      {/* Registro privado: só neste aparelho, fora do registro do dia (não passa pelo Salvar) */}
+      <PrivateDayCard date={date} today={today} />
 
       {/* Botão fixo logo acima da navegação, com fundo para não sobrepor o conteúdo.
           Em telas baixas fica mais compacto; muito baixas (zoom), deixa de ser fixo. */}

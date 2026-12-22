@@ -120,6 +120,19 @@ test('load baixa os passos da nuvem, valida e guarda a cópia local', async () =
   assert.equal((await offline.load()).status, 'offline');
 });
 
+test('banco apagado: os passos daqui ficam e voltam para a nuvem', async () => {
+  firebase.steps = { '2026-12-18': day(7000), '2026-12-19': day(9120) };
+  await open().load();
+  firebase.steps = {};
+  firebase.calls.length = 0;
+  const reopened = open();
+  const { days, status } = await reopened.load();
+  assert.equal(status, 'synced');
+  assert.deepEqual(days, { '2026-12-18': day(7000), '2026-12-19': day(9120) });
+  assert.deepEqual(writes(), [`PUT ${PATH}/2026-12-18.json`, `PUT ${PATH}/2026-12-19.json`]);
+  assert.equal(reopened.pendingCount(), 0);
+});
+
 test('cópia local corrompida começa vazia', () => {
   storage.setItem(STEPS_KEY, '{quebrado');
   storage.setItem(STEPS_UNSENT_KEY, '"lixo"');
@@ -320,4 +333,23 @@ test('updatedLabel mostra a hora local, com "ontem" e a data nos dias anteriores
   assert.equal(updatedLabel(local(18, 7, 5), '2026-12-20'), 'Atualizado em 18/12 às 07:05');
   assert.equal(updatedLabel('quando?', '2026-12-20'), null);
   assert.equal(updatedLabel(undefined, '2026-12-20'), null);
+});
+
+test('celular novo: a leitura parcial não diminui os passos que o antigo já gravou', async () => {
+  firebase.steps = { '2026-12-19': { count: 8000, source: 'health-connect', updatedAt: '2026-12-19T20:00:00.000Z' } };
+  const store = open();
+  await store.load();
+  assert.deepEqual((await store.saveReadings({ '2026-12-19': 640 })).changed, []);
+  assert.deepEqual((await store.saveReadings({ '2026-12-19': 700 })).changed, []);
+  assert.equal(store.get()['2026-12-19'].count, 8000);
+  // Passou do total antigo: vale a leitura daqui, e uma correção dela também.
+  assert.deepEqual((await store.saveReadings({ '2026-12-19': 8100 })).changed, ['2026-12-19']);
+  assert.deepEqual((await store.saveReadings({ '2026-12-19': 8050 })).changed, ['2026-12-19']);
+});
+
+test('planStepsImport: um total lido depois do backup não volta atrás', () => {
+  const file = { '2026-11-30': { count: 3100, source: 'health-connect', updatedAt: '2026-11-30T12:00:00.000Z' } };
+  const here = { '2026-11-30': { count: 9800, source: 'health-connect', updatedAt: '2026-11-30T23:00:00.000Z' } };
+  assert.deepEqual(planStepsImport(file, here).replaced, []);
+  assert.deepEqual(planStepsImport(here, file).replaced, ['2026-11-30']);
 });

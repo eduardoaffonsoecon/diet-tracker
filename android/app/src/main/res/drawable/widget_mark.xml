@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- O monograma do app (assets/icon.svg) dentro do anel do widget, quando não há passos para mostrar. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="420"
+    android:viewportHeight="420">
+    <group
+        android:translateX="-46"
+        android:translateY="-16">
+        <path
+            android:pathData="M140,396 L256,136 L372,396"
+            android:strokeWidth="46"
+            android:strokeColor="@color/gold"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M192,308 L320,308"
+            android:strokeWidth="40"
+            android:strokeColor="@color/gold"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M292,92 L334,50"
+            android:strokeWidth="34"
+            android:strokeColor="#FFFFF6D6"
+            android:strokeLineCap="round" />
+    </group>
+</vector>

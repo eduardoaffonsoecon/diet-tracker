@@ -1,0 +1,51 @@
+// As exportações em .zip (backup-export.js) para a seção Dados dos Ajustes, com o estado da tela.
+import { useState } from 'react';
+import { isSinkBusy } from '../lib/file-sink.js';
+import { formatBytes } from '../lib/photos.js';
+import { FULL_BACKUP_FAILURE, exportFullBackup, exportPhotos, fullBackupNotice } from './backup-export.js';
+import { useSteps } from './steps-context.js';
+
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+// { progress: { done, total } | null, error, busy, run() }. `start(onProgress)` exporta e devolve
+// { shared, … }; `done(result)` roda quando o arquivo de fato saiu.
+function useExport({ start, done, failure }) {
+  const [progress, setProgress] = useState(null);
+  const [error, setError] = useState(null);
+
+  const run = async () => {
+    if (progress) return;
+    setError(null);
+    setProgress({ done: 0, total: 0 });
+    try {
+      const result = await start((count, total) => setProgress({ done: count, total }));
+      if (result.shared) done(result);
+    } catch (error) {
+      setError(isSinkBusy(error) ? error.message : failure);
+    } finally {
+      setProgress(null);
+    }
+  };
+
+  return { progress, error, busy: Boolean(progress), run };
+}
+
+// Backup completo (.zip).
+export function useFullBackupExport({ entries, settings, notify }) {
+  const { steps } = useSteps();
+  return useExport({
+    failure: FULL_BACKUP_FAILURE,
+    start: (onProgress) => exportFullBackup({ entries, settings, steps, onProgress }),
+    done: ({ photos, bytes }) => notify?.(`${fullBackupNotice(entries.length, photos)} (${formatBytes(bytes)})`),
+  });
+}
+
+// Só as fotos (.zip).
+export function usePhotosExport({ notify }) {
+  return useExport({
+    failure: 'Não foi possível exportar as fotos. Confira o espaço livre no aparelho e tente de novo.',
+    start: (onProgress) => exportPhotos({ onProgress }),
+    done: ({ count, bytes }) =>
+      notify?.(`${plural(count, 'foto exportada', 'fotos exportadas')} (${formatBytes(bytes)})`),
+  });
+}

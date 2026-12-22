@@ -8,10 +8,18 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="Diet Tracker" />
+    <meta name="apple-mobile-web-app-title" content="Áureo" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <title>Diet Tracker</title>
+    <title>Áureo</title>
+    <script>
+      // Tema antes da primeira pintura (lib/theme-mode.js cuida do resto).
+      try {
+        var mode = localStorage.getItem('diet-theme');
+        if (mode === 'light' || (mode === 'auto' && matchMedia('(prefers-color-scheme: light)').matches))
+          document.documentElement.dataset.theme = 'light';
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

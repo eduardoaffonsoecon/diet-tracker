@@ -4,6 +4,10 @@
     <!-- O Health Connect é um app separado até o Android 13: o app precisa poder vê-lo. -->
     <queries>
         <package android:name="com.google.android.apps.healthdata" />
+        <!-- Fotos de progresso: "Abrir a câmera do celular" abre o app de câmera do sistema. -->
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE" />
+        </intent>
     </queries>
 
     <!-- Permissions -->
@@ -14,15 +18,27 @@
     <uses-permission android:name="android.permission.health.READ_STEPS" />
     <!-- Ler os passos com o app fechado, para o lembrete só tocar abaixo da meta. -->
     <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND" />
+    <!-- Sono, exercício e peso: pedidos só quando a pessoa toca em "Conectar", para preencher o Registrar. -->
+    <uses-permission android:name="android.permission.health.READ_SLEEP" />
+    <uses-permission android:name="android.permission.health.READ_EXERCISE" />
+    <uses-permission android:name="android.permission.health.READ_WEIGHT" />
 
-    <!-- Lembretes de caminhada. -->
+    <!-- Lembretes de caminhada e de registro. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <!-- Alarmes no horário exato quando a pessoa permitir ("Alarmes e lembretes"); sem ela, janela de ~10 min. -->
+    <!-- Alarmes no horário exato quando a pessoa permitir ("Alarmes e lembretes"); sem ela, o atraso pode chegar a 1 hora. -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 
+    <!-- Fotos de progresso (frente e lado): a câmera dentro do app. As fotos ficam só no aparelho. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+
+    <!-- As regras de backup deixam os dados da WebView (onde ficam as fotos de progresso) fora do
+         backup na nuvem do Google; a cópia direta para um aparelho novo continua valendo. -->
     <application
         android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
@@ -83,6 +99,35 @@
                 <action android:name="android.intent.action.TIME_SET" />
                 <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
+        </receiver>
+
+        <!-- Lembrete de registro: disparo diário e reagendamento (mesmos eventos da caminhada). -->
+        <receiver
+            android:name=".log.LogReminderReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".log.LogRescheduleReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Widget da tela inicial: passos de hoje, registro do dia e sequência na dieta. -->
+        <receiver
+            android:name=".widget.TodayWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/today_widget_info" />
         </receiver>
 
         <provider

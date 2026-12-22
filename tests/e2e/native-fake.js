@@ -6,8 +6,28 @@
 // src/native/index.js) e o plugin App (evento "resume"), com o estado em window.__native:
 //   health, notifications: status atuais; grantHealth/grantNotifications: o que o pedido devolve;
 //   days: passos por dia no Health Connect; conditional: leitura em segundo plano;
-//   calls: chamadas recebidas ("método" + argumentos); plans: planos enviados aos lembretes.
-// window.__native.resume() simula o app voltando para a tela.
+//   permissions: { sleep, exercise, weight } permitidos (os passos seguem `health`);
+//   grantTypes: os tipos que o pedido de permissões concede (os outros continuam negados);
+//   summaries: { 'AAAA-MM-DD': { sleepMinutes, exercises, weightKg } } no Health Connect;
+//   calls: chamadas recebidas ("método" + argumentos); plans: planos enviados aos lembretes;
+//   logPlans: lembretes de registro agendados; loggedDays: última lista de dias registrados; widget: últimos dados do widget;
+//   syncTarget: onde conferir os registros na nuvem.
+//   cloudAuth: o que setCloudAuth recebeu a cada chamada (a sessão do login, ou null).
+//   info: { version, build } do app instalado; signingDigest: SHA-256 do certificado dele (ou null);
+//   openedUrls: endereços abertos no navegador do sistema; openUrlFails: o navegador não abre.
+// Bloqueio do app:
+//   deviceLock: o que getDeviceLockStatus devolve ({ available, reason });
+//   auth: respostas das próximas confirmações, em ordem: 'success', 'cancelled', 'hold' (fica
+//   aberta até window.__native.answerAuth(resposta)) ou { result, reason }; sem fila, dá certo;
+//   authPrompts: os textos de cada aviso pedido; secureScreen: o último valor de setSecureScreen.
+// Backup no Google Drive (authorizeDrive e clearDriveToken):
+//   driveAuth: { silent, interactive }: o status que o Google Play services devolve sem tela e com
+//   a tela dele ('granted', 'needs_consent', 'cancelled', 'unavailable'…). Com 'granted', o token
+//   vem do servidor falso (driveTokenUrl, com o ID de cliente e o escopo) e é entregue pelo canal
+//   de uso único, como no app; driveCalls: os pedidos recebidos ('silent', 'interactive', 'clear').
+// window.__native.pause() e resume() simulam o app saindo da tela e voltando, e
+// window.__native.openRegister(data) simula o toque no lembrete de registro (como no Capacitor, o
+// evento espera o primeiro ouvinte).
 
 function install(options) {
   const state = {
@@ -17,12 +37,47 @@ function install(options) {
     grantNotifications: 'granted',
     days: {},
     conditional: true,
+    permissions: { sleep: false, exercise: false, weight: false },
+    grantTypes: ['sleep', 'exercise', 'weight'],
+    summaries: {},
+    deviceLock: { available: true, reason: null },
+    auth: [],
+    info: { version: '1.0.0', build: '1' },
+    signingDigest: null,
+    openUrlFails: false,
+    driveAuth: { silent: 'granted', interactive: 'granted' },
+    driveTokenUrl: null,
     ...options,
+    driveCalls: [],
+    authPrompts: [],
+    heldAuth: [],
+    secureScreen: null,
+    pauseListeners: [],
     calls: [],
     plans: [],
+    logPlans: [],
+    loggedDays: null,
+    widget: null,
+    syncTarget: null,
+    cloudAuth: [],
+    openedUrls: [],
     listeners: [],
+    openListeners: [],
+    openQueue: [],
   };
   state.resume = () => state.listeners.forEach((listener) => listener({}));
+  state.pause = () => state.pauseListeners.forEach((listener) => listener({}));
+  const authOutcome = (answer) => (typeof answer === 'string' ? { result: answer } : answer);
+  state.answerAuth = (answer = 'success') => state.heldAuth.shift()?.(authOutcome(answer));
+  state.openRegister = (date) => {
+    if (state.openListeners.length) state.openListeners.forEach((listener) => listener({ date }));
+    else state.openQueue.push({ date });
+  };
+  const ready = () => !['unavailable', 'not_installed', 'needs_update'].includes(state.health);
+  const permissions = () => ({
+    steps: state.health === 'granted',
+    ...Object.fromEntries(Object.entries(state.permissions).map(([type, on]) => [type, ready() && on])),
+  });
   window.__native = state;
   window.androidBridge = { postMessage() {} };
 
@@ -39,16 +94,85 @@ function install(options) {
           ? Object.fromEntries(Object.entries(state.days).filter(([date]) => date >= start && date <= end))
           : {},
     }),
-    getNotificationStatus: () => ({ status: state.notifications }),
-    requestNotificationPermission: () => {
+    // logChannelBlocked: só o canal do lembrete de registro bloqueado nos ajustes do Android.
+    getNotificationStatus: ({ channel } = {}) => ({
+      status: channel === 'log' && state.logChannelBlocked ? 'denied' : state.notifications,
+    }),
+    requestNotificationPermission: ({ channel } = {}) => {
       if (state.notifications === 'prompt') state.notifications = state.grantNotifications;
-      return { status: state.notifications };
+      return { status: channel === 'log' && state.logChannelBlocked ? 'denied' : state.notifications };
     },
     scheduleWalkReminders: (plan) => {
       state.plans.push(plan);
       return { scheduled: plan.enabled ? plan.days.length : 0, conditional: state.conditional };
     },
-    getInfo: () => ({ version: '1.0.0', build: '1' }),
+    getHealthPermissions: () => permissions(),
+    requestHealthPermissions: ({ types }) => {
+      if (ready()) {
+        for (const type of types)
+          if (type in state.permissions && state.grantTypes.includes(type)) state.permissions[type] = true;
+      }
+      return permissions();
+    },
+    readDaySummary: ({ date }) => {
+      const day = state.summaries[date] ?? {};
+      const allowed = permissions();
+      return {
+        sleepMinutes: allowed.sleep ? (day.sleepMinutes ?? null) : null,
+        exercises: allowed.exercise ? (day.exercises ?? []) : [],
+        weightKg: allowed.weight ? (day.weightKg ?? null) : null,
+      };
+    },
+    scheduleLogReminder: (plan) => {
+      state.logPlans.push(plan);
+      return { scheduled: plan.enabled };
+    },
+    setLoggedDays: ({ dates }) => {
+      state.loggedDays = dates;
+      return {};
+    },
+    setWidgetData: (data) => {
+      state.widget = data;
+      return {};
+    },
+    setSyncTarget: (target) => {
+      state.syncTarget = target;
+      return {};
+    },
+    setCloudAuth: ({ session }) => {
+      state.cloudAuth.push(session ?? null);
+      return {};
+    },
+    getDeviceLockStatus: () => state.deviceLock,
+    authenticateWithDevice: (prompt) => {
+      state.authPrompts.push(prompt);
+      const answer = state.auth.length ? state.auth.shift() : 'success';
+      return answer === 'hold' ? new Promise((resolve) => state.heldAuth.push(resolve)) : authOutcome(answer);
+    },
+    setSecureScreen: ({ enabled }) => {
+      state.secureScreen = enabled;
+      return {};
+    },
+    getSigningDigest: () => (state.signingDigest ? { sha256: state.signingDigest } : {}),
+    openUrl: ({ url }) => {
+      if (state.openUrlFails) throw new Error('Não foi possível abrir o navegador.');
+      state.openedUrls.push(url);
+      return {};
+    },
+    authorizeDrive: async ({ interactive, channel }) => {
+      state.driveCalls.push(interactive ? 'interactive' : 'silent');
+      const status = interactive ? state.driveAuth.interactive : state.driveAuth.silent;
+      if (status !== 'granted') return { status };
+      const answer = await (await fetch(state.driveTokenUrl, { method: 'POST' })).json();
+      // O token não volta no resultado: vai pelo canal que a interface abriu.
+      window[channel]?.(answer.access_token);
+      return { status };
+    },
+    clearDriveToken: () => {
+      state.driveCalls.push('clear');
+      return {};
+    },
+    getInfo: () => state.info,
     removeListener: () => ({}),
   };
   const promise = (name) => ({ name, rtype: 'promise' });
@@ -65,7 +189,25 @@ function install(options) {
           'getNotificationStatus',
           'requestNotificationPermission',
           'scheduleWalkReminders',
-        ].map(promise),
+          'getHealthPermissions',
+          'requestHealthPermissions',
+          'readDaySummary',
+          'scheduleLogReminder',
+          'setLoggedDays',
+          'setWidgetData',
+          'setSyncTarget',
+          'setCloudAuth',
+          'getDeviceLockStatus',
+          'authenticateWithDevice',
+          'setSecureScreen',
+          'getSigningDigest',
+          'openUrl',
+          'authorizeDrive',
+          'clearDriveToken',
+          'removeListener',
+        ]
+          .map(promise)
+          .concat({ name: 'addListener', rtype: 'callback' }),
       },
       {
         name: 'App',
@@ -73,14 +215,26 @@ function install(options) {
       },
     ],
     async nativePromise(plugin, method, args = {}) {
-      state.calls.push(method === 'readDailySteps' ? `${method} ${args.start} ${args.end}` : method);
+      const detail = {
+        readDailySteps: () => ` ${args.start} ${args.end}`,
+        readDaySummary: () => ` ${args.date}`,
+        requestHealthPermissions: () => ` ${args.types.join(',')}`,
+        setSecureScreen: () => ` ${args.enabled}`,
+      }[method];
+      state.calls.push(method + (detail ? detail() : ''));
       const handler = handlers[method];
       if (!handler) throw new Error(`${plugin}.${method} não existe no app simulado`);
       return handler(args);
     },
     nativeCallback(plugin, method, args, callback) {
       if (plugin === 'App' && method === 'addListener' && args.eventName === 'resume') state.listeners.push(callback);
-      return `callback-${state.listeners.length}`;
+      if (plugin === 'App' && method === 'addListener' && args.eventName === 'pause')
+        state.pauseListeners.push(callback);
+      if (plugin === 'DietNative' && method === 'addListener' && args.eventName === 'openRegister') {
+        state.openListeners.push(callback);
+        setTimeout(() => state.openQueue.splice(0).forEach((event) => callback(event)));
+      }
+      return `callback-${state.listeners.length + state.openListeners.length}`;
     },
   };
 }
@@ -91,6 +245,11 @@ export const fakeAndroid = (page, options = {}) => page.addInitScript(install, o
 // Estado do app simulado (sem as funções).
 export const nativeState = (page) =>
   page.evaluate(() => {
-    const { calls, plans, health, notifications } = window.__native;
-    return { calls, plans, health, notifications };
+    const { calls, plans, health, notifications, permissions, logPlans, loggedDays, syncTarget, cloudAuth } =
+      window.__native;
+    const { authPrompts, secureScreen, driveCalls, widget } = window.__native;
+    return {
+      ...{ calls, plans, health, notifications, permissions, logPlans, loggedDays, syncTarget, cloudAuth },
+      ...{ authPrompts, secureScreen, driveCalls, widget },
+    };
   });

@@ -225,7 +225,7 @@ test('rejeita arquivo inválido e o diálogo fecha com Esc sem gravar nada', asy
   const input = page.getByLabel(/^Importar backup/);
 
   await input.setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"app":"outro"}') });
-  await expect(page.getByRole('alert')).toContainText('Este arquivo não é um backup do Diet Tracker.');
+  await expect(page.getByRole('alert')).toContainText('Este arquivo não é um backup do Áureo.');
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
   await input.setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('nada') });

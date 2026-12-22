@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 12 ou superior. Os dados do app entram no backup automático do Google (na conta de quem
+  usa o aparelho): cache dos registros, ajustes, registro privado e sessão. O código de sessão
+  guardado pela parte nativa (cloud_auth) fica de fora: o app o entrega de novo ao abrir. As fotos de progresso
+  ficam de fora só desse backup em nuvem, porque o Android limita cada app a 25 MB e, acima disso,
+  nada é copiado; elas têm o backup em .zip nos Ajustes. A transferência direta de um aparelho para
+  outro (troca de celular) leva tudo, fotos inclusive.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="root" path="app_webview/Default/IndexedDB" />
+        <exclude domain="root" path="app_webview/IndexedDB" />
+        <exclude domain="root" path="app_webview/Default/Service Worker" />
+        <exclude domain="root" path="app_webview/Service Worker" />
+        <exclude domain="sharedpref" path="cloud_auth.xml" />
+    </cloud-backup>
+</data-extraction-rules>

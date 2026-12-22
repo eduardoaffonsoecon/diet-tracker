@@ -6,6 +6,7 @@ import {
   SETTINGS_KEY,
   SETTINGS_PENDING_KEY,
   createSettingsStore,
+  normalizeLogReminder,
   normalizeSettings,
   normalizeWalkPlan,
   pickSettings,
@@ -91,7 +92,10 @@ test('normalizeSettings completa com os padrões e limita os valores', () => {
     cheatLimitPerWeek: 2,
     exerciseDaysPerWeek: 0,
     stepGoal: 8000,
+    weighInDay: 0,
     walkPlan: { enabled: false, days: [1, 3, 5], time: '18:00', onlyIfBelowGoal: true },
+    logReminder: { enabled: false, time: '21:00' },
+    weightGoal: { target: null, date: null, startWeight: null, startDate: null },
   });
   assert.deepEqual(normalizeSettings('lixo'), DEFAULT_SETTINGS);
   assert.deepEqual(normalizeSettings([3]), DEFAULT_SETTINGS);
@@ -118,6 +122,23 @@ test('meta de passos: inteiro de 1.000 a 30.000, padrão 8.000', () => {
   assert.equal(normalizeSettings({ stepGoal: 1e9 }).stepGoal, 30_000);
   assert.equal(normalizeSettings({ stepGoal: 'muito' }).stepGoal, 8000);
   assert.equal(SETTINGS_FIELDS.stepGoal.step, 500);
+});
+
+test('dia da pesagem: um dia da semana de 0 (domingo) a 6, padrão domingo', () => {
+  assert.equal(DEFAULT_SETTINGS.weighInDay, 0);
+  for (let day = 0; day <= 6; day++) assert.equal(normalizeSettings({ weighInDay: day }).weighInDay, day);
+  assert.equal(normalizeSettings({ weighInDay: '3' }).weighInDay, 3);
+  // É uma escolha, não uma quantidade: fora da faixa ou quebrado volta a domingo, em vez de ir
+  // para o dia mais próximo (7 não é "quase sábado").
+  for (const invalid of [7, -1, 2.5, 99, 'sábado', '', null, undefined, true, NaN, Infinity, [1], {}]) {
+    assert.equal(normalizeSettings({ weighInDay: invalid }).weighInDay, 0, String(invalid));
+  }
+  // Não tem seletor numérico: sem passo.
+  assert.equal(SETTINGS_FIELDS.weighInDay.step, undefined);
+  // No backup, entra só quando o arquivo traz o campo.
+  assert.deepEqual(pickSettings({ weighInDay: 6 }), { weighInDay: 6 });
+  assert.deepEqual(pickSettings({ weighInDay: 8, stepGoal: 9000 }), { weighInDay: 0, stepGoal: 9000 });
+  assert.equal(sameSettings(normalizeSettings({ weighInDay: 1 }), normalizeSettings({ weighInDay: 2 })), false);
 });
 
 test('normalizeWalkPlan valida dias, horário e opções', () => {
@@ -150,6 +171,17 @@ test('normalizeWalkPlan valida dias, horário e opções', () => {
   });
 });
 
+test('normalizeLogReminder: desligado às 21:00 por padrão; parte ausente usa o padrão', () => {
+  assert.deepEqual(normalizeLogReminder(undefined), { enabled: false, time: '21:00' });
+  assert.deepEqual(normalizeLogReminder([true]), { enabled: false, time: '21:00' });
+  assert.deepEqual(normalizeLogReminder({ enabled: true, time: '7:5' }), { enabled: true, time: '21:00' });
+  assert.deepEqual(normalizeLogReminder({ enabled: true, time: '22:30' }), { enabled: true, time: '22:30' });
+  // Só uma parte na nuvem (PATCH de 'logReminder/time' feito por outro aparelho).
+  assert.deepEqual(normalizeLogReminder({ time: '20:15' }), { enabled: false, time: '20:15' });
+  assert.deepEqual(normalizeLogReminder({ enabled: 'sim' }), { enabled: false, time: '21:00' });
+  assert.deepEqual(DEFAULT_SETTINGS.logReminder, { enabled: false, time: '21:00' });
+});
+
 test('pickSettings fica só com os ajustes presentes, já validados', () => {
   assert.equal(pickSettings(null), null);
   assert.equal(pickSettings({}), null);
@@ -161,6 +193,9 @@ test('pickSettings fica só com os ajustes presentes, já validados', () => {
   assert.deepEqual(pickSettings({ stepGoal: 9000, walkPlan: { enabled: true, days: [2], time: '6:00' } }), {
     stepGoal: 9000,
     walkPlan: { enabled: true, days: [2], time: '06:00', onlyIfBelowGoal: true },
+  });
+  assert.deepEqual(pickSettings({ logReminder: { enabled: true, time: '9:30' } }), {
+    logReminder: { enabled: true, time: '09:30' },
   });
 });
 
@@ -219,6 +254,38 @@ test('save muda na hora e grava só o campo alterado (PATCH), já validado', asy
   assert.deepEqual(firebase.value, { cheatLimitPerWeek: 7, updatedAt: NOW.toISOString() });
   assert.equal(store.pendingCount(), 0);
   assert.equal(storage.getItem(SETTINGS_PENDING_KEY), null);
+});
+
+test('o dia da pesagem sincroniza como os outros ajustes: só o campo alterado, também offline', async () => {
+  firebase.value = { cheatLimitPerWeek: 3 };
+  const store = open();
+  await store.load();
+  assert.equal(store.get().weighInDay, 0);
+
+  const saved = await store.save({ weighInDay: 6 });
+  assert.equal(saved.synced, true);
+  assert.deepEqual(firebase.bodies.at(-1), { weighInDay: 6, updatedAt: NOW.toISOString() });
+  assert.deepEqual(firebase.value, { cheatLimitPerWeek: 3, weighInDay: 6, updatedAt: NOW.toISOString() });
+  assert.equal(JSON.parse(storage.getItem(SETTINGS_KEY)).weighInDay, 6);
+
+  // Escolher o mesmo dia de novo não grava nada.
+  const calls = firebase.calls.length;
+  await store.save({ weighInDay: 6 });
+  assert.equal(firebase.calls.length, calls);
+
+  // Sem conexão a escolha fica pendente e prevalece sobre a da nuvem ao reabrir.
+  firebase.online = false;
+  await store.save({ weighInDay: 1 });
+  assert.deepEqual(JSON.parse(storage.getItem(SETTINGS_PENDING_KEY)), ['weighInDay']);
+  firebase.value = { cheatLimitPerWeek: 5, weighInDay: 4 };
+  firebase.online = true;
+  const { settings } = await open().load();
+  assert.deepEqual(settings, withDefaults({ cheatLimitPerWeek: 5, weighInDay: 1 }));
+  assert.equal(firebase.value.weighInDay, 1);
+
+  // Outro aparelho troca o dia: o próximo download traz a escolha dele.
+  firebase.value = { ...firebase.value, weighInDay: 2 };
+  assert.equal((await open().load()).settings.weighInDay, 2);
 });
 
 test('alteração aqui não desfaz o campo alterado em outro aparelho', async () => {
@@ -515,4 +582,196 @@ test('parte do plano pendente vale sobre a nuvem; as outras partes vêm da nuvem
   const { settings } = await open().load();
   assert.deepEqual(settings.walkPlan, { enabled: true, days: [1], time: '06:30', onlyIfBelowGoal: true });
   assert.deepEqual(firebase.value.walkPlan, { enabled: true, days: [1], time: '06:30', onlyIfBelowGoal: true });
+});
+
+test('lembrete de registro: PATCH parte por parte, sem desfazer a parte alterada em outro aparelho', async () => {
+  firebase.value = { cheatLimitPerWeek: 3 };
+  const phoneStorage = memoryStorage();
+  const webStorage = memoryStorage();
+  storage = phoneStorage;
+  const phone = open();
+  await phone.load();
+  storage = webStorage;
+  const web = open();
+  await web.load();
+
+  // No celular, o lembrete liga: só a parte que mudou vai para a nuvem.
+  await phone.save({ logReminder: { ...phone.get().logReminder, enabled: true } });
+  assert.deepEqual(firebase.bodies.at(-1), { 'logReminder/enabled': true, updatedAt: NOW.toISOString() });
+
+  // No site (com a cópia antiga, desligado), só o horário muda: o lembrete continua ligado.
+  await web.save({ logReminder: { ...web.get().logReminder, time: '22:15' } });
+  assert.deepEqual(firebase.bodies.at(-1), { 'logReminder/time': '22:15', updatedAt: NOW.toISOString() });
+  assert.deepEqual(firebase.value.logReminder, { enabled: true, time: '22:15' });
+  assert.equal(firebase.value.cheatLimitPerWeek, 3);
+
+  // Cada aparelho junta as duas alterações na próxima carga.
+  assert.deepEqual((await phone.load()).settings.logReminder, { enabled: true, time: '22:15' });
+  assert.deepEqual((await web.load()).settings.logReminder, { enabled: true, time: '22:15' });
+});
+
+test('lembrete de registro alterado offline fica pendente e vale sobre o da nuvem', async () => {
+  const store = open();
+  await store.load();
+  firebase.online = false;
+  await store.save({ logReminder: { enabled: true, time: '20:00' } });
+  assert.deepEqual(JSON.parse(storage.getItem(SETTINGS_PENDING_KEY)), ['logReminder/enabled', 'logReminder/time']);
+
+  // Outro aparelho desligou o lembrete enquanto este estava offline; a alteração daqui é mais nova.
+  firebase.value = { logReminder: { enabled: false, time: '21:00' } };
+  firebase.online = true;
+  const { settings } = await open().load();
+  assert.deepEqual(settings.logReminder, { enabled: true, time: '20:00' });
+  assert.deepEqual(firebase.value.logReminder, { enabled: true, time: '20:00' });
+  assert.equal(storage.getItem(SETTINGS_PENDING_KEY), null);
+});
+
+// ---- Meta de peso (lib/weight-goal.js) ----------------------------------------------------------
+
+const GOAL = { target: 78, date: '2026-06-30', startWeight: 86.2, startDate: '2026-03-01' };
+const NO_GOAL = { target: null, date: null, startWeight: null, startDate: null };
+
+test('meta de peso: validada com os outros ajustes; sem peso desejado, não há meta', () => {
+  assert.deepEqual(DEFAULT_SETTINGS.weightGoal, NO_GOAL);
+  assert.deepEqual(normalizeSettings({ weightGoal: GOAL }).weightGoal, GOAL);
+  assert.deepEqual(normalizeSettings({ weightGoal: { target: '78.46' } }).weightGoal, { ...NO_GOAL, target: 78.5 });
+  assert.deepEqual(normalizeSettings({ weightGoal: { date: '2026-06-30' } }).weightGoal, NO_GOAL);
+  assert.deepEqual(normalizeSettings({ weightGoal: 'lixo' }).weightGoal, NO_GOAL);
+  assert.equal(sameSettings(normalizeSettings({ weightGoal: GOAL }), normalizeSettings({ weightGoal: GOAL })), true);
+  assert.equal(sameSettings(normalizeSettings({ weightGoal: GOAL }), DEFAULT_SETTINGS), false);
+});
+
+test('meta de peso no backup: entra só quando o arquivo traz uma meta', () => {
+  assert.deepEqual(pickSettings({ weightGoal: GOAL }), { weightGoal: GOAL });
+  // Arquivo de antes da meta existir, ou exportado sem meta: não devolve "sem meta" (não apaga a atual).
+  assert.deepEqual(pickSettings({ stepGoal: 9000 }), { stepGoal: 9000 });
+  assert.deepEqual(pickSettings({ stepGoal: 9000, weightGoal: NO_GOAL }), { stepGoal: 9000 });
+  assert.equal(pickSettings({ weightGoal: NO_GOAL }), null);
+  assert.equal(pickSettings({ weightGoal: { date: '2026-06-30' } }), null);
+});
+
+test('meta de peso: PATCH parte por parte; remover a meta apaga os caminhos na nuvem', async () => {
+  firebase.value = { cheatLimitPerWeek: 3 };
+  const store = open();
+  await store.load();
+
+  const { settings, synced } = await store.save({ weightGoal: GOAL });
+  assert.equal(synced, true);
+  assert.deepEqual(settings.weightGoal, GOAL);
+  assert.deepEqual(firebase.bodies.at(-1), {
+    'weightGoal/target': 78,
+    'weightGoal/date': '2026-06-30',
+    'weightGoal/startWeight': 86.2,
+    'weightGoal/startDate': '2026-03-01',
+    updatedAt: NOW.toISOString(),
+  });
+  assert.deepEqual(firebase.value.weightGoal, GOAL);
+  assert.equal(firebase.value.cheatLimitPerWeek, 3);
+
+  // Só o peso desejado muda: a data e o ponto de partida não são reenviados.
+  await store.save({ weightGoal: { ...GOAL, target: 77.5 } });
+  assert.deepEqual(firebase.bodies.at(-1), { 'weightGoal/target': 77.5, updatedAt: NOW.toISOString() });
+
+  // Tirar a data desejada manda null só nesse caminho (o Firebase apaga o que recebe null).
+  await store.save({ weightGoal: { ...GOAL, target: 77.5, date: null } });
+  assert.deepEqual(firebase.bodies.at(-1), { 'weightGoal/date': null, updatedAt: NOW.toISOString() });
+  assert.deepEqual(firebase.value.weightGoal, { target: 77.5, startWeight: 86.2, startDate: '2026-03-01' });
+
+  // Remover a meta: todos os caminhos vão como null, até o prazo que aqui já era nulo (outro aparelho pode
+  // ter posto um, e a próxima meta herdaria a data).
+  await store.save({ weightGoal: null });
+  assert.deepEqual(store.get().weightGoal, NO_GOAL);
+  assert.deepEqual(firebase.bodies.at(-1), {
+    'weightGoal/target': null,
+    'weightGoal/date': null,
+    'weightGoal/startWeight': null,
+    'weightGoal/startDate': null,
+    updatedAt: NOW.toISOString(),
+  });
+  assert.deepEqual(firebase.value.weightGoal, {});
+  // Ao reabrir (e em outro aparelho), continua sem meta.
+  assert.deepEqual((await open().load()).settings.weightGoal, NO_GOAL);
+  assert.equal(storage.getItem(SETTINGS_PENDING_KEY), null);
+});
+
+test('meta de peso definida offline fica pendente, sobrevive a reabrir e vale sobre a nuvem', async () => {
+  const store = open();
+  await store.load();
+  firebase.online = false;
+  const { synced } = await store.save({ weightGoal: GOAL });
+  assert.equal(synced, false);
+  assert.equal(store.pendingCount(), 1);
+  assert.deepEqual(JSON.parse(storage.getItem(SETTINGS_PENDING_KEY)), [
+    'weightGoal/target',
+    'weightGoal/date',
+    'weightGoal/startWeight',
+    'weightGoal/startDate',
+  ]);
+
+  // O app fecha e abre de novo ainda sem conexão: a meta está na cópia local.
+  const reopened = open();
+  assert.deepEqual(reopened.get().weightGoal, GOAL);
+  assert.equal((await reopened.load()).status, 'offline');
+
+  // Outro aparelho definiu outra meta nesse meio-tempo; a daqui é mais nova e vale.
+  firebase.value = { weightGoal: { target: 80, date: '2026-12-31' }, stepGoal: 9000 };
+  firebase.online = true;
+  const { settings, status } = await reopened.load();
+  assert.equal(status, 'synced');
+  assert.deepEqual(settings.weightGoal, GOAL);
+  assert.equal(settings.stepGoal, 9000);
+  assert.deepEqual(firebase.value.weightGoal, GOAL);
+  assert.equal(storage.getItem(SETTINGS_PENDING_KEY), null);
+});
+
+test('meta de peso: cada aparelho junta a parte alterada no outro; ajustes antigos seguem sem meta', async () => {
+  firebase.value = { weightGoal: GOAL };
+  const phoneStorage = memoryStorage();
+  const webStorage = memoryStorage();
+  storage = phoneStorage;
+  const phone = open();
+  await phone.load();
+  storage = webStorage;
+  const web = open();
+  await web.load();
+
+  await phone.save({ weightGoal: { ...phone.get().weightGoal, target: 76 } });
+  await web.save({ weightGoal: { ...web.get().weightGoal, date: '2026-09-30' } });
+  assert.deepEqual(firebase.value.weightGoal, { ...GOAL, target: 76, date: '2026-09-30' });
+  assert.deepEqual((await phone.load()).settings.weightGoal, { ...GOAL, target: 76, date: '2026-09-30' });
+
+  // Uma nuvem de antes da meta (só as metas antigas) carrega sem meta e sem gravar nada.
+  firebase = fakeFirebase({ cheatLimitPerWeek: 1, exerciseDaysPerWeek: 3 });
+  storage = memoryStorage();
+  const old = open();
+  assert.deepEqual((await old.load()).settings.weightGoal, NO_GOAL);
+  assert.deepEqual(firebase.calls, [`GET ${PATH}`]);
+});
+
+test('ajustes apagados na nuvem voltam deste aparelho, em vez de tudo virar o padrão', async () => {
+  const store = open();
+  await store.load();
+  await store.save({
+    stepGoal: 10000,
+    cheatLimitPerWeek: 1,
+    weightGoal: GOAL,
+    walkPlan: { enabled: true, days: [1, 3], time: '18:00' },
+  });
+  firebase.value = null;
+  const again = open();
+  const { settings, status } = await again.load();
+  assert.equal(status, 'synced');
+  assert.equal(settings.stepGoal, 10000);
+  assert.equal(settings.cheatLimitPerWeek, 1);
+  assert.deepEqual(settings.weightGoal, GOAL);
+  assert.equal(firebase.value.stepGoal, 10000);
+  assert.deepEqual(firebase.value.weightGoal, GOAL);
+  assert.deepEqual(firebase.value.walkPlan, settings.walkPlan);
+  assert.equal(settings.walkPlan.enabled, true);
+  // Um aparelho sem nada salvo segue com o padrão, e não escreve na nuvem.
+  firebase.value = null;
+  storage = memoryStorage();
+  firebase.bodies = [];
+  assert.equal((await open().load()).settings.stepGoal, 8000);
+  assert.deepEqual(firebase.bodies, []);
 });

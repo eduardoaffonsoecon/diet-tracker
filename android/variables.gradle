@@ -14,8 +14,12 @@ ext {
     androidxJunitVersion = '1.3.0'
     androidxEspressoCoreVersion = '3.7.0'
     cordovaAndroidVersion = '15.1.0'
-    // Diet Tracker: passos do Health Connect e lembretes (app/src/main/java/com/diettracker/app).
+    // Áureo: passos do Health Connect e lembretes (app/src/main/java/com/diettracker/app).
     healthConnectVersion = '1.1.0'
     kotlinCoroutinesVersion = '1.11.0'
     orgJsonVersion = '20260814'
+    // Bloqueio do app por digital, rosto ou bloqueio de tela (app/src/main/java/com/diettracker/app/lock).
+    biometricVersion = '1.4.0'
+    // Backup no Google Drive: autorização pelo Google Play services (app/src/main/java/com/diettracker/app/drive).
+    playServicesAuthVersion = '22.0.0'
 }

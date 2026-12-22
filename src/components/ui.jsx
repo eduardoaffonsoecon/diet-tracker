@@ -1,6 +1,7 @@
 import { LoaderCircle } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import { cx } from '../lib/cx.js';
+import { tone } from './theme.js';
 
 // Cartão grafite sobre o fundo preto. `highlight`: cartão de destaque, com um fio dourado fino.
 export function Card({ className, highlight = false, children, ...props }) {
@@ -52,24 +53,29 @@ export function HabitCard({ habit, title = habit.label, summary, summaryClass, r
 // Interruptor. O visual tem 32px de altura; o ::before estende a área de toque para 44px.
 // Desligado, o trilho ganha um contorno (contraste não textual); em cores forçadas, contorno e
 // botão usam as cores do sistema.
-export function Switch({ checked, onChange, label, activeClass = 'bg-gold-400' }) {
+// `disabled`: continua alcançável pelo teclado e pelo leitor de tela (aria-disabled), mas não muda;
+// `describedBy` aponta para o texto que explica por quê.
+export function Switch({ checked, onChange, label, activeClass = 'bg-gold-400', disabled = false, describedBy }) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={checked}
       aria-label={label}
-      onClick={() => onChange(!checked)}
+      aria-disabled={disabled || undefined}
+      aria-describedby={describedBy}
+      onClick={disabled ? undefined : () => onChange(!checked)}
       className={cx(
         'relative h-8 w-14 shrink-0 rounded-full transition-colors duration-200 motion-reduce:transition-none',
         "before:absolute before:-inset-x-1 before:-inset-y-1.5 before:content-['']",
         'forced-colors:outline-1 forced-colors:outline-offset-0 forced-colors:outline-[CanvasText]',
         checked ? activeClass : 'bg-zinc-700 ring-1 ring-zinc-500 ring-inset',
+        disabled && 'opacity-45',
       )}
     >
       <span
         className={cx(
-          'absolute left-1 top-1 h-6 w-6 rounded-full bg-white shadow-md transition-transform duration-200 motion-reduce:transition-none',
+          'absolute left-1 top-1 h-6 w-6 rounded-full bg-knob shadow-md transition-transform duration-200 motion-reduce:transition-none',
           'forced-colors:forced-color-adjust-none',
           checked ? 'translate-x-6 forced-colors:bg-[Highlight]' : 'forced-colors:bg-[CanvasText]',
         )}
@@ -221,8 +227,8 @@ export function ActivityRings({ rings, size = 156, stroke = 10, gap = 3, classNa
           {rings.map((ring, i) =>
             ring.gradient ? (
               <linearGradient key={ring.key ?? i} id={`${id}-ring-${i}`} x1="0" y1="1" x2="1" y2="0">
-                <stop offset="0%" stopColor={ring.gradient[0]} />
-                <stop offset="100%" stopColor={ring.gradient[1]} />
+                <stop offset="0%" stopColor={tone(ring.gradient[0])} />
+                <stop offset="100%" stopColor={tone(ring.gradient[1])} />
               </linearGradient>
             ) : null,
           )}
@@ -278,7 +284,7 @@ export function StackedBar({ segments, label }) {
             <div
               key={s.key}
               className="h-full transition-all duration-500"
-              style={{ width: `${(s.value / total) * 100}%`, backgroundColor: s.color }}
+              style={{ width: `${(s.value / total) * 100}%`, backgroundColor: tone(s.color) }}
             />
           ) : null,
         )}

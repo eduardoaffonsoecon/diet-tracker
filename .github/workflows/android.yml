@@ -3,6 +3,10 @@ name: Android
 # Gera o APK do app Android (Capacitor) a cada mudança no app. Na main, publica também um GitHub
 # Release marcado como "latest", com o link fixo:
 # https://github.com/eduardoaffonsoecon/diet-tracker/releases/latest/download/diet-tracker.apk
+#
+# O app instalado consulta esse release para avisar que saiu uma versão nova (src/lib/app-update.js).
+# Ele depende de três coisas daqui: a tag android-v<build>, o arquivo diet-tracker.apk e a linha
+# "diet-tracker-signing" no fim das notas, com a impressão digital do certificado que assinou o APK.
 on:
   push:
     branches:
@@ -37,6 +41,8 @@ jobs:
       VERSION_CODE: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false # nada depois daqui usa git com senha
 
       # O CLI do Capacitor 9 exige Node 24 (o restante do projeto roda no 22 do .nvmrc).
       - uses: actions/setup-node@v7
@@ -50,7 +56,9 @@ jobs:
           java-version: 21
           cache: gradle
 
-      - run: npm ci
+      # Sem os scripts de instalação dos pacotes: este job recebe a chave de assinatura, e nenhum pacote
+      # do projeto precisa deles no Linux.
+      - run: npm ci --ignore-scripts
 
       - name: Versão
         run: |
@@ -78,9 +86,11 @@ jobs:
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/release.jks"
-          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
-            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
-            export ANDROID_KEYSTORE_PASSWORD="$KEYSTORE_PASSWORD" ANDROID_KEY_ALIAS="$KEY_ALIAS" ANDROID_KEY_PASSWORD="$KEY_PASSWORD"
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
+            # O alias e a senha da chave são opcionais: valem "diet-tracker" e a senha do keystore.
+            printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$ANDROID_KEYSTORE_PATH"
+            export ANDROID_KEYSTORE_PASSWORD="$KEYSTORE_PASSWORD"
+            export ANDROID_KEY_ALIAS="${KEY_ALIAS:-diet-tracker}" ANDROID_KEY_PASSWORD="${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
             echo "signing=release" >> "$GITHUB_OUTPUT"
           else
             # Sem os secrets: chave descartável, criada só para este build.
@@ -95,23 +105,36 @@ jobs:
           rm -f "$ANDROID_KEYSTORE_PATH"
           mkdir -p "$RUNNER_TEMP/apk"
           cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/apk/diet-tracker.apk"
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$RUNNER_TEMP/apk/diet-tracker.apk"
+          apksigner="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          "$apksigner" verify "$RUNNER_TEMP/apk/diet-tracker.apk"
+          # Impressão digital (SHA-256) do certificado que assinou o APK. Vai para as notas do release, e o
+          # app instalado a compara com a própria assinatura para saber se a atualização instala por cima.
+          cert="$("$apksigner" verify --print-certs "$RUNNER_TEMP/apk/diet-tracker.apk" \
+            | sed -n 's/^Signer #1 certificate SHA-256 digest: \([0-9a-fA-F]\{64\}\)[[:space:]]*$/\1/p' \
+            | head -n 1 | tr 'A-F' 'a-f')"
+          if [ "${#cert}" -ne 64 ]; then
+            echo "::error::Não foi possível ler o certificado de assinatura do APK."
+            exit 1
+          fi
+          echo "cert_sha256=$cert" >> "$GITHUB_OUTPUT"
 
       - name: Resumo
         env:
           SIGNING: ${{ steps.build.outputs.signing }}
+          CERT_SHA256: ${{ steps.build.outputs.cert_sha256 }}
         run: |
           {
-            echo "## Diet Tracker ${VERSION_NAME} (build ${VERSION_CODE})"
+            echo "## Áureo ${VERSION_NAME} (build ${VERSION_CODE})"
             echo
             echo "APK: artefato \`diet-tracker.apk\` deste job."
+            echo
+            echo "Certificado de assinatura (SHA-256): \`${CERT_SHA256}\`"
             if [ "$SIGNING" = "temporary" ]; then
               echo
               echo "> [!WARNING]"
               echo "> APK assinado com uma chave temporária, criada só para este build: para instalar,"
               echo "> desinstale antes a versão anterior. Atualizar por cima só funciona com os secrets"
-              echo "> \`ANDROID_KEYSTORE_BASE64\`, \`ANDROID_KEYSTORE_PASSWORD\`, \`ANDROID_KEY_ALIAS\` e"
-              echo "> \`ANDROID_KEY_PASSWORD\` (ver o README)."
+              echo "> \`ANDROID_KEYSTORE_BASE64\` e \`ANDROID_KEYSTORE_PASSWORD\` (ver o README)."
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -127,35 +150,58 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SIGNING: ${{ steps.build.outputs.signing }}
+          CERT_SHA256: ${{ steps.build.outputs.cert_sha256 }}
           REPO_URL: ${{ github.server_url }}/${{ github.repository }}
         run: |
           tag="android-v${VERSION_CODE}"
           notes="$RUNNER_TEMP/notes.md"
+          # "O que mudou": o assunto do commit publicado, sem o "(#12)" do pull request. Num commit de merge,
+          # o título do pull request, que vem na primeira linha do corpo. O app mostra esse texto no aviso.
+          change="$(git log -1 --format=%s)"
+          case "$change" in
+            "Merge pull request "* | "Merge branch "* | "Merge remote-tracking branch "*)
+              change="$(git log -1 --format=%b | sed -n '/[^[:space:]]/{p;q;}')"
+              ;;
+          esac
+          change="$(printf '%s' "$change" | tr -d '\r' \
+            | sed -E 's/<!--|-->//g; s/[[:space:]]*\(#[0-9]+\)[[:space:]]*$//; s/^[[:space:]]+//; s/[[:space:]]+$//')"
           {
-            echo "App Android do Diet Tracker, versão ${VERSION_NAME} (build ${VERSION_CODE}, commit ${GITHUB_SHA::7})."
+            echo "App Android do Áureo, versão ${VERSION_NAME} (build ${VERSION_CODE}, commit ${GITHUB_SHA::7})."
             echo
+            if [ -n "$change" ]; then
+              echo "## O que mudou"
+              echo
+              printf '%s\n' "$change"
+              echo
+            fi
             echo "## Como instalar"
             echo
             echo "1. No celular, abra ${REPO_URL}/releases/latest/download/diet-tracker.apk e baixe o arquivo."
             echo "2. Abra o \`diet-tracker.apk\` baixado (pela notificação do download ou pelo app Meus Arquivos)."
             echo "3. Se o Android avisar que o app é de fonte desconhecida, toque em **Configurações** e ligue"
             echo "   **Permitir desta fonte** para o navegador ou o Meus Arquivos. Depois volte e toque em **Instalar**."
-            echo "4. Abra o Diet Tracker. Para os passos, ligue antes no Samsung Health: **Ajustes → Health Connect**"
-            echo "   (sincronizar os passos); depois, no Diet Tracker, permita a leitura de passos quando ele pedir."
+            echo "4. Abra o Áureo. Para os passos, ligue antes no Samsung Health: **Ajustes → Health Connect**"
+            echo "   (sincronizar os passos); depois, no Áureo, permita a leitura de passos quando ele pedir."
             echo
             echo "## Atualizações"
             echo
             if [ "$SIGNING" = "temporary" ]; then
               echo "Este APK foi assinado com uma chave temporária: **desinstale a versão anterior antes de instalar**"
               echo "(os registros ficam no banco e voltam ao abrir o app)."
+              echo "A versão antiga pode aparecer no celular com o nome anterior, Diet Tracker."
             else
               echo "Instale por cima da versão anterior: os dados e as permissões continuam."
             fi
+            # Linha lida pelo aviso de atualização do app (src/lib/app-update.js); o formato não pode mudar.
+            # mode: "release" (chave fixa dos secrets) ou "temporary" (chave criada só para este build).
+            # É um comentário HTML: não aparece na página do release.
+            echo
+            echo "<!-- diet-tracker-signing: mode=${SIGNING} cert-sha256=${CERT_SHA256} -->"
           } > "$notes"
           if gh release view "$tag" > /dev/null 2>&1; then
             gh release upload "$tag" "$RUNNER_TEMP/apk/diet-tracker.apk" --clobber
             gh release edit "$tag" --latest --notes-file "$notes"
           else
             gh release create "$tag" "$RUNNER_TEMP/apk/diet-tracker.apk" \
-              --title "Diet Tracker Android ${VERSION_NAME}" --notes-file "$notes" --latest --target "$GITHUB_SHA"
+              --title "Áureo Android ${VERSION_NAME}" --notes-file "$notes" --latest --target "$GITHUB_SHA"
           fi

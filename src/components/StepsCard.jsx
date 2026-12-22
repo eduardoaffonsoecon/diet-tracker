@@ -62,7 +62,7 @@ function ConnectCard({ health, goal }) {
               : health === 'needs_update'
                 ? 'O Samsung Health envia os passos ao Health Connect, que precisa ser atualizado.'
                 : refused
-                  ? 'O Android não mostrou o pedido? Permita a leitura de passos em Health Connect → Permissões de apps → Diet Tracker.'
+                  ? 'O Android não mostrou o pedido? Permita a leitura de passos em Health Connect → Permissões de apps → Áureo.'
                   : `Conecte o Samsung Health para ver os passos de cada dia e acompanhar a meta de ${formatSteps(goal)}.`}
           </p>
         </div>

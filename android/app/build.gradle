@@ -9,6 +9,8 @@ def healthConnectVersion = rootProject.ext.healthConnectVersion
 def kotlinCoroutinesVersion = rootProject.ext.kotlinCoroutinesVersion
 def junitVersion = rootProject.ext.junitVersion
 def orgJsonVersion = rootProject.ext.orgJsonVersion
+def biometricVersion = rootProject.ext.biometricVersion
+def playServicesAuthVersion = rootProject.ext.playServicesAuthVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
@@ -76,6 +78,8 @@ dependencies {
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation "androidx.health.connect:connect-client:$healthConnectVersion"
     implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:$kotlinCoroutinesVersion"
+    implementation "androidx.biometric:biometric:$biometricVersion"
+    implementation "com.google.android.gms:play-services-auth:$playServicesAuthVersion"
     implementation project(':capacitor-android')
     testImplementation "junit:junit:$junitVersion"
     testImplementation "org.json:json:$orgJsonVersion"

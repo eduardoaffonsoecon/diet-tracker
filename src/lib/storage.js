@@ -9,6 +9,8 @@
 // sistema fechar o app) com o envio em andamento: a fila é reenviada na próxima sincronização.
 // Só falhas de rede, tempo esgotado e erros 5xx ficam na fila. Um 4xx (o servidor recusou os
 // dados) sai da fila e volta como `rejected`, para a interface avisar; não trava os outros envios.
+// Com o login ligado, um 401/403 não é recusa dos dados: é o banco negando o acesso à conta. A
+// alteração continua na fila e o resultado traz `denied: true` (veja lib/database.js).
 //
 // Tudo o que é lido (nuvem, cópia local, fila) passa por normalizeEntry: um campo com tipo
 // errado vindo de outro aparelho ou de um backup antigo não pode derrubar a interface.
@@ -16,11 +18,21 @@
 // Um registro por dia: registros novos usam a própria data como id. Se a nuvem tiver mais de um
 // registro na mesma data (duas abas, dois aparelhos ou o app antigo), a interface mostra só o
 // mais recente; os outros são excluídos quando aquele dia é salvo ou excluído, nunca só por carregar.
+//
+// O que some da nuvem não some do aparelho sem perguntar: se um load traz o banco vazio (ou sem a maior
+// parte dos registros que havia aqui), os que faltam ficam retidos em 'diet-held', continuam na tela e
+// a pessoa decide entre enviá-los de novo (restoreHeld) ou aceitar a exclusão (discardHeld).
+import { createDatabase, isAccessDenied } from './database.js';
 import { dedupeByDate, normalizeEntries, normalizeEntry } from './entries.js';
-import { REQUEST_TIMEOUT_MS, isRetryable, request } from './http.js';
+import { isRetryable } from './http.js';
 
 const CACHE_KEY = 'diet-entries'; // mesmo nome usado pelas versões anteriores
 const PENDING_KEY = 'diet-pending';
+const HELD_KEY = 'diet-held';
+
+// Quantos registros precisam sumir de uma vez para parecer um acidente, e não exclusões feitas em
+// outro aparelho. O banco vazio sempre conta.
+const MASS_LOSS_MIN = 5;
 
 const readCache = (storage) => {
   try {
@@ -35,16 +47,17 @@ export const readCachedEntries = (storage = globalThis.localStorage) => readCach
 
 export const sortByDate = (entries) => [...entries].sort((a, b) => a.date.localeCompare(b.date));
 
+// `db` é o cliente do banco (lib/database.js), que o app cria uma vez só e divide entre os stores.
+// Sem ele, o store cria o seu a partir de baseUrl, userId, fetchImpl, timeoutMs e auth.
 export function createEntryStore({
   baseUrl,
   userId,
   storage = globalThis.localStorage,
-  fetchImpl = (...args) => globalThis.fetch(...args),
-  timeoutMs = REQUEST_TIMEOUT_MS,
+  fetchImpl,
+  timeoutMs,
+  auth,
+  db = createDatabase({ baseUrl, userId, auth, fetchImpl, timeoutMs }),
 }) {
-  const entriesUrl = `${baseUrl}/users/${encodeURIComponent(userId)}/entries`;
-  const entryUrl = (id) => `${entriesUrl}/${encodeURIComponent(id)}.json`;
-
   let current = []; // todos os registros conhecidos, inclusive mais de um no mesmo dia
   let view = []; // um por dia (o mais recente), em ordem de data: o que a interface mostra
   let seq = 0;
@@ -72,6 +85,28 @@ export function createEntryStore({
     }
   };
 
+  const readHeld = () => normalizeEntries(readJSON(HELD_KEY, []));
+  const writeHeld = (entries) => writeJSON(HELD_KEY, entries);
+
+  // Os registros retidos depois deste load: os que já estavam retidos e continuam fora da nuvem e,
+  // se sumiu muita coisa de uma vez, os que havia neste aparelho e não vieram. `changed`: o que mudou
+  // aqui durante o load, que o retrato da nuvem pode ainda não mostrar.
+  const holdMissing = (remote, changed) => {
+    const present = new Set([...remote.map((e) => e.id), ...changed.map(([id]) => id)]);
+    const pending = readPending();
+    const missing = (entries) => entries.filter((e) => !present.has(e.id) && !pending[e.id]);
+    const before = readHeld();
+    const held = missing(before);
+    const known = new Set(before.map((e) => e.id));
+    const cached = readCache(storage).filter((e) => !known.has(e.id));
+    const lost = missing(cached);
+    const suspicious =
+      lost.length > 0 && (!remote.length || (lost.length >= MASS_LOSS_MIN && lost.length > cached.length / 2));
+    const next = suspicious ? [...held, ...lost] : held;
+    if (next.length || before.length) writeHeld(next);
+    return next;
+  };
+
   const readPending = () => readJSON(PENDING_KEY, {});
   const writePending = (pending) => writeJSON(PENDING_KEY, pending);
   const setCurrent = (entries) => {
@@ -83,12 +118,11 @@ export function createEntryStore({
 
   const send = (id, op) =>
     op.type === 'delete'
-      ? request(fetchImpl, entryUrl(id), { method: 'DELETE', timeoutMs })
-      : request(fetchImpl, entryUrl(id), {
+      ? db.request(['entries', id], { method: 'DELETE' })
+      : db.request(['entries', id], {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(op.entry),
-          timeoutMs,
         });
 
   // Grava a operação na fila antes de qualquer envio. Uma operação nova do mesmo registro
@@ -122,8 +156,9 @@ export function createEntryStore({
   };
 
   // Envia a operação que estiver na fila para o registro (sempre a mais recente).
-  // Resultado: 'sent' (confirmado, ou nada mais a enviar), 'retry' (continua na fila) ou
-  // 'rejected' (o servidor recusou: sai da fila, com os dados para o aviso na tela).
+  // Resultado: 'sent' (confirmado, ou nada mais a enviar), 'retry' (continua na fila; com
+  // `denied` quando foi o banco que negou o acesso à conta) ou 'rejected' (o servidor recusou os
+  // dados: sai da fila, com os dados para o aviso na tela).
   const sendQueued = (id) =>
     serialize(id, async () => {
       const op = readPending()[id];
@@ -133,7 +168,8 @@ export function createEntryStore({
         dequeue(id, op.queuedAt);
         return { outcome: 'sent' };
       } catch (error) {
-        if (isRetryable(error)) return { outcome: 'retry' }; // sem conexão, tempo esgotado ou 5xx
+        // Sem conexão, tempo esgotado, 5xx, acesso negado à conta ou sessão encerrada: fica na fila.
+        if (isRetryable(error)) return { outcome: 'retry', denied: isAccessDenied(error) };
         dequeue(id, op.queuedAt);
         if (recent.get(id)?.queuedAt === op.queuedAt) recent.delete(id); // um load não deve reaplicá-la
         const date = op.entry?.date ?? op.date ?? null;
@@ -141,16 +177,17 @@ export function createEntryStore({
       }
     });
 
-  // Envia a fila inteira. Um envio recusado (4xx) não impede os seguintes; sem conexão, para
-  // no primeiro erro e tenta de novo na próxima sincronização. Devolve os envios recusados.
+  // Envia a fila inteira. Um envio recusado (4xx) não impede os seguintes; sem conexão (ou com o
+  // acesso negado), para no primeiro erro e tenta de novo na próxima sincronização. Devolve os
+  // envios recusados e se o banco negou o acesso.
   async function flushPending() {
     const rejected = [];
     for (const id of Object.keys(readPending())) {
-      const { outcome, rejection } = await sendQueued(id);
-      if (outcome === 'retry') break;
+      const { outcome, rejection, denied } = await sendQueued(id);
+      if (outcome === 'retry') return { rejected, denied };
       if (outcome === 'rejected') rejected.push(rejection);
     }
-    return rejected;
+    return { rejected, denied: false };
   }
 
   const applyPending = (entries) => {
@@ -183,6 +220,10 @@ export function createEntryStore({
       const queuedAt = enqueue(id, op);
       recent.set(id, { generation: ++generation, op, queuedAt });
     }
+    // Um registro retido que a pessoa gravou ou excluiu agora já não está à espera de decisão.
+    const held = readHeld();
+    const waiting = held.filter((e) => !ops.some(([id]) => id === e.id));
+    if (waiting.length !== held.length) writeHeld(waiting);
     setCurrent(applyOps(current, ops));
   }
 
@@ -196,11 +237,18 @@ export function createEntryStore({
     for (const [id, change] of recent) if (change.generation <= oldest) recent.delete(id);
   };
 
-  // synced: tudo confirmado; rejected: envios recusados pelo servidor (fora da fila).
+  // synced: tudo confirmado; rejected: envios recusados pelo servidor (fora da fila);
+  // denied: o banco negou o acesso à conta (login ligado) e os envios continuam na fila.
   const summarize = (results) => {
     const rejected = results.filter((r) => r.outcome === 'rejected').map((r) => r.rejection);
     const waiting = results.some((r) => r.outcome === 'retry');
-    return { entries: view, synced: !waiting && !rejected.length, rejected, status: waiting ? 'pending' : status() };
+    return {
+      entries: view,
+      synced: !waiting && !rejected.length,
+      rejected,
+      status: waiting ? 'pending' : status(),
+      ...(results.some((r) => r.denied) && { denied: true }),
+    };
   };
 
   async function commitAndSend(ops) {
@@ -224,7 +272,8 @@ export function createEntryStore({
     entries: () => view,
 
     // Envia o que estiver na fila e baixa a versão da nuvem.
-    // Sem conexão, devolve a cópia local.
+    // Sem conexão, devolve a cópia local. Com o login ligado, `denied: true` diz que o banco negou
+    // o acesso à conta (no envio da fila ou na leitura); a fila continua como está.
     //
     // O que mudar no aparelho durante o load (gravações e exclusões, terminadas ou não) prevalece
     // sobre o retrato da nuvem: as pendentes pela fila, as já confirmadas pelo contador de geração.
@@ -232,20 +281,39 @@ export function createEntryStore({
       const startedAt = generation;
       activeLoads.push(startedAt);
       let rejected = [];
+      let denied = false;
       try {
-        rejected = await flushPending();
-        const data = await request(fetchImpl, `${entriesUrl}.json`, { json: true, timeoutMs });
+        ({ rejected, denied } = await flushPending());
+        const data = await db.request(['entries'], { json: true });
         const remote = Object.entries(data && typeof data === 'object' ? data : {})
           .map(([key, entry]) => normalizeEntry(entry, key))
           .filter(Boolean);
-        const merged = applyOps(applyPending(remote), changesSince(startedAt));
-        return { entries: setCurrent(merged), status: status(), rejected };
-      } catch {
-        return { entries: setCurrent(applyPending(readCache(storage))), status: 'offline', rejected };
+        const changed = changesSince(startedAt);
+        const merged = applyOps(applyPending([...remote, ...holdMissing(remote, changed)]), changed);
+        return { entries: setCurrent(merged), status: status(), rejected, ...(denied && { denied }) };
+      } catch (error) {
+        denied ||= isAccessDenied(error);
+        const entries = setCurrent(applyPending(readCache(storage)));
+        return { entries, status: 'offline', rejected, ...(denied && { denied }) };
       } finally {
         activeLoads.splice(activeLoads.indexOf(startedAt), 1);
         pruneRecent();
       }
+    },
+
+    // Registros que sumiram da nuvem e continuam só neste aparelho, à espera de uma decisão.
+    heldCount: () => readHeld().length,
+
+    // Envia de novo os registros retidos (pela fila, como qualquer gravação).
+    restoreHeld() {
+      return commitAndSend(readHeld().map((entry) => [entry.id, { type: 'upsert', entry }]));
+    },
+
+    // Aceita a exclusão: os retidos saem também deste aparelho.
+    discardHeld() {
+      const gone = new Set(readHeld().map((e) => e.id));
+      writeHeld([]);
+      return setCurrent(current.filter((e) => !gone.has(e.id)));
     },
 
     // A memória e a fila mudam na hora (antes do primeiro await); o envio acontece em seguida.

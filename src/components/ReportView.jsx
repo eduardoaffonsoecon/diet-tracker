@@ -1,19 +1,39 @@
 import { BarChart3, BookOpen, CalendarCheck, Download, Eye, EyeOff, Pizza, Plus, Timer } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 import { cx } from '../lib/cx.js';
-import { RANGE_OPTIONS, SLEEP_OPTIONS, STUDY_OPTIONS } from '../lib/constants.js';
-import { downloadCSV, entriesToCSV } from '../lib/csv.js';
+import { EXERCISE_TYPES, RANGE_OPTIONS, SLEEP_OPTIONS, STUDY_OPTIONS } from '../lib/constants.js';
+import { entriesToCSV } from '../lib/csv.js';
 import { addDays, formatDayMonth, todayISO } from '../lib/dates.js';
 import { exerciseName, hasExercise } from '../lib/entries.js';
 import { filterByRange, summarize, toChartData, weeklyCheats } from '../lib/stats.js';
 import { formatSteps, stepsChartData, summarizeSteps } from '../lib/steps.js';
+import { isNativeApp } from '../native/index.js';
 import DailyBarChart from './DailyBarChart.jsx';
+import { exportCSV as exportCSVFile, exportFailure } from './data-export.js';
+import DoctorSummaryCard from './DoctorSummaryCard.jsx';
 import InsightsCard from './InsightsCard.jsx';
+import LongHistoryCard from './LongHistoryCard.jsx';
+import MeasuresCard from './MeasuresCard.jsx';
+import PrivateYearCard from './PrivateYearCard.jsx';
+import RoutineIndexCard from './RoutineIndexCard.jsx';
+import ShareReport from './ShareReport.jsx';
 import { useSettings } from './settings-context.js';
 import { useSteps } from './steps-context.js';
-import { BRAND, BUTTON, CHART, EXERCISE_TONES, HABITS, MISSED, SLEEP_TONES, STEP_TONES, STUDY_TONES } from './theme.js';
+import {
+  BRAND,
+  BUTTON,
+  CHART,
+  EXERCISE_TONES,
+  HABITS,
+  MISSED,
+  SLEEP_TONES,
+  STEP_TONES,
+  STUDY_TONES,
+  tone,
+} from './theme.js';
 import { ActivityRings, Card, EmptyState, PageTitle, Segmented, StackedBar } from './ui.jsx';
 import WeightChart from './WeightChart.jsx';
+import WeightGoalCard from './WeightGoalCard.jsx';
 
 const percent = (part, total) => (total ? Math.round((part / total) * 100) : 0);
 const decimal = (n) => n.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
@@ -27,14 +47,25 @@ const daysBetween = (from, to) =>
 
 const SLEEP_LABEL = Object.fromEntries(SLEEP_OPTIONS.map((o) => [o.value, o]));
 
-// Listras diagonais da Caminhada no gráfico e na legenda: diferença que não depende só da cor.
-function WalkPattern({ id }) {
+// Textura de cada tipo de exercício no gráfico e na legenda, para a diferença não depender só da cor:
+// Caminhada com listras diagonais, Pilates com pontos e Fisioterapia com linhas horizontais. A
+// Musculação é lisa.
+const SHADE = 'rgba(0, 0, 0, 0.42)';
+function ExercisePatterns({ ids }) {
   return (
     <svg width="0" height="0" className="absolute" aria-hidden focusable="false">
       <defs>
-        <pattern id={id} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-          <rect width="6" height="6" fill={EXERCISE_TONES.Caminhada} />
-          <rect width="2.25" height="6" fill="rgba(0, 0, 0, 0.42)" />
+        <pattern id={ids.Caminhada} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <rect width="6" height="6" fill={tone(EXERCISE_TONES.Caminhada)} />
+          <rect width="2.25" height="6" fill={SHADE} />
+        </pattern>
+        <pattern id={ids.Pilates} width="5" height="5" patternUnits="userSpaceOnUse">
+          <rect width="5" height="5" fill={tone(EXERCISE_TONES.Pilates)} />
+          <circle cx="2.5" cy="2.5" r="1.15" fill={SHADE} />
+        </pattern>
+        <pattern id={ids.Fisioterapia} width="5" height="5" patternUnits="userSpaceOnUse">
+          <rect width="5" height="5" fill={tone(EXERCISE_TONES.Fisioterapia)} />
+          <rect width="5" height="1.6" fill={SHADE} />
         </pattern>
       </defs>
     </svg>
@@ -135,10 +166,10 @@ function StepsReport({ range, today }) {
         valueHeader="Passos"
         data={data}
         dataKey="steps"
-        colorFor={(d) => (d.reached ? STEP_TONES.reached : STEP_TONES.below)}
+        colorFor={(d) => (d.reached ? tone(STEP_TONES.reached) : tone(STEP_TONES.below))}
         describe={(d) => `${formatSteps(d.steps)} passos${d.reached ? ' · meta atingida' : ''}`}
         domain={[0, Math.ceil(top * 1.08)]}
-        reference={{ value: goal, color: BRAND.goldLight }}
+        reference={{ value: goal, color: tone(BRAND.goldLight) }}
         emptyLabel="Sem dados de passos"
         intro={
           <dl className="mb-4 grid grid-cols-2 gap-2">
@@ -149,16 +180,24 @@ function StepsReport({ range, today }) {
       >
         <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-400" aria-label="Legenda">
           <li className="flex items-center gap-1.5">
-            <Swatch color={STEP_TONES.reached} />
+            <Swatch color={tone(STEP_TONES.reached)} />
             Meta atingida
           </li>
           <li className="flex items-center gap-1.5">
-            <Swatch color={STEP_TONES.below} />
+            <Swatch color={tone(STEP_TONES.below)} />
             Abaixo da meta
           </li>
           <li className="flex items-center gap-1.5">
             <svg width="16" height="10" className="shrink-0" aria-hidden focusable="false">
-              <line x1="0" y1="5" x2="16" y2="5" stroke={BRAND.goldLight} strokeWidth="1.5" strokeDasharray="4 3" />
+              <line
+                x1="0"
+                y1="5"
+                x2="16"
+                y2="5"
+                stroke={tone(BRAND.goldLight)}
+                strokeWidth="1.5"
+                strokeDasharray="4 3"
+              />
             </svg>
             Meta de {formatSteps(goal)}
           </li>
@@ -180,7 +219,7 @@ function Distribution({ title, options, counts, tones, total }) {
       <div className="mt-2 flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs" aria-hidden>
         {options.map((o) => (
           <span key={o.value} className="flex items-center gap-1.5 text-zinc-400">
-            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: tones[o.value].hex }} />
+            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: tone(tones[o.value].hex) }} />
             {o.label}
             <span className="font-semibold tabular-nums text-zinc-200">{counts[o.value]}</span>
           </span>
@@ -289,12 +328,17 @@ function CheatWeeks({ weeks, limit }) {
   );
 }
 
-export default function ReportView({ entries, today = todayISO(), userId, onRegister }) {
+export default function ReportView({ entries, today = todayISO(), userId, onRegister, onSettingsChange, notify }) {
   const [range, setRange] = useState(14);
   const [showPreview, setShowPreview] = useState(false);
   const { cheatLimitPerWeek: cheatLimit } = useSettings();
   const { steps } = useSteps();
-  const walkPatternId = `walk-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  const patternBase = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const patternIds = {
+    Caminhada: `walk-${patternBase}`,
+    Pilates: `pilates-${patternBase}`,
+    Fisioterapia: `physio-${patternBase}`,
+  };
   const previewId = useId();
 
   const filtered = useMemo(() => filterByRange(entries, range, today), [entries, range, today]);
@@ -315,7 +359,13 @@ export default function ReportView({ entries, today = todayISO(), userId, onRegi
   // Dias do período; em "Tudo", desde o primeiro registro até hoje.
   const firstDate = entries.reduce((min, e) => (e.date < min ? e.date : min), today);
   const periodDays = range === 'all' ? daysBetween(firstDate, today) : range;
-  const walkFill = `url(#${walkPatternId})`;
+  // Preenchimento de cada tipo; um exercício sem tipo ("Outro") leva o tom liso da Musculação.
+  const exerciseFill = {
+    Caminhada: `url(#${patternIds.Caminhada})`,
+    Musculação: tone(EXERCISE_TONES.Musculação),
+    Pilates: `url(#${patternIds.Pilates})`,
+    Fisioterapia: `url(#${patternIds.Fisioterapia})`,
+  };
 
   const goals = [
     { key: 'diet', habit: HABITS.diet, label: 'Dieta', days: stats.dietDays },
@@ -324,13 +374,21 @@ export default function ReportView({ entries, today = todayISO(), userId, onRegi
     { key: 'study', habit: HABITS.study, label: 'Estudo', days: stats.studyDays },
   ];
 
-  const exportCSV = () => downloadCSV(`dieta_${userId}_${todayISO()}.csv`, entriesToCSV(filtered, steps));
+  // No navegador, um download; no app Android, a folha de compartilhamento (a WebView não baixa).
+  const exportCSV = async () => {
+    try {
+      await exportCSVFile(`dieta_${userId}_${todayISO()}.csv`, entriesToCSV(filtered, steps));
+    } catch (error) {
+      notify?.(exportFailure(error), 'error');
+    }
+  };
 
   return (
     <div className="space-y-3 motion-safe:animate-fade-up">
       <PageTitle
         title="Relatório"
         subtitle={`${filtered.length} de ${plural(entries.length, 'registro', 'registros')} no período`}
+        right={filtered.length > 0 && <ShareReport entries={entries} range={range} today={today} notify={notify} />}
       />
 
       <Segmented label="Período" options={RANGE_OPTIONS} value={range} onChange={setRange} />
@@ -455,14 +513,14 @@ export default function ReportView({ entries, today = todayISO(), userId, onRegi
               valueHeader="Sono"
               data={chartData}
               dataKey="sleepValue"
-              colorFor={(d) => SLEEP_TONES[d.sleepCategory]?.hex ?? CHART.empty}
+              colorFor={(d) => (SLEEP_TONES[d.sleepCategory] ? tone(SLEEP_TONES[d.sleepCategory].hex) : CHART.empty)}
               describe={(d) => {
                 const option = SLEEP_LABEL[d.sleepCategory];
                 return option ? `${option.label} · ${option.hint.replace('Sono ', '')}` : 'Sono não informado';
               }}
               domain={[0, 9]}
             >
-              <Legend items={SLEEP_OPTIONS.map((o) => ({ label: o.label, color: SLEEP_TONES[o.value].hex }))} />
+              <Legend items={SLEEP_OPTIONS.map((o) => ({ label: o.label, color: tone(SLEEP_TONES[o.value].hex) }))} />
             </DailyBarChart>
           </Card>
 
@@ -471,20 +529,15 @@ export default function ReportView({ entries, today = todayISO(), userId, onRegi
               title="Exercício por dia"
               aside={<span className="text-xs text-zinc-400">em minutos</span>}
               valueHeader="Exercício"
-              defs={<WalkPattern id={walkPatternId} />}
+              defs={<ExercisePatterns ids={patternIds} />}
               data={chartData}
               dataKey="exerciseMinutes"
-              colorFor={(d) => (d.exercise === 'Caminhada' ? walkFill : EXERCISE_TONES.Musculação)}
+              colorFor={(d) => exerciseFill[d.exercise] ?? tone(EXERCISE_TONES.Musculação)}
               describe={(d) => (d.exercise ? `${d.exercise} · ${d.exerciseMinutes} min` : 'Sem exercício')}
               domain={[0, 60]}
               valueLabel={(v) => (v ? `${v}` : '')}
             >
-              <Legend
-                items={[
-                  { label: 'Caminhada', color: walkFill },
-                  { label: 'Musculação', color: EXERCISE_TONES.Musculação },
-                ]}
-              />
+              <Legend items={EXERCISE_TYPES.map((t) => ({ label: t.label, color: exerciseFill[t.value] }))} />
             </DailyBarChart>
           </Card>
 
@@ -492,7 +545,13 @@ export default function ReportView({ entries, today = todayISO(), userId, onRegi
           <StepsReport range={range} today={today} />
 
           {/* Peso (só aparece com alguma pesagem no período) */}
-          <WeightChart entries={entries} periodEntries={filtered} />
+          <WeightChart entries={entries} periodEntries={filtered} today={today} />
+
+          {/* Meta de peso: progresso e previsão pelo ritmo recente (todas as pesagens, não só as do período). */}
+          <WeightGoalCard entries={entries} today={today} onSettingsChange={onSettingsChange} />
+
+          {/* Medidas corporais (só aparece com alguma medida registrada; também não segue o período). */}
+          <MeasuresCard entries={entries} />
 
           {/* Refeições livres por semana */}
           {cheats.weeks.length > 0 && (
@@ -516,7 +575,7 @@ export default function ReportView({ entries, today = todayISO(), userId, onRegi
                   PRIMARY_BUTTON,
                 )}
               >
-                <Download size={18} strokeWidth={2.4} aria-hidden /> Baixar CSV
+                <Download size={18} strokeWidth={2.4} aria-hidden /> {isNativeApp() ? 'Exportar CSV' : 'Baixar CSV'}
               </button>
               <button
                 type="button"
@@ -578,6 +637,19 @@ export default function ReportView({ entries, today = todayISO(), userId, onRegi
           </Card>
         </>
       )}
+
+      {/* Resumo para o médico: 3, 6 ou 12 meses, sem fotos, anotações nem o que fica só no aparelho.
+          Longe do registro privado, para poder ser mostrado na tela durante a consulta. */}
+      <DoctorSummaryCard entries={entries} today={today} notify={notify} />
+
+      {/* Índice de rotina, base 100: a série inteira, mês a mês, sem seguir o período. */}
+      <RoutineIndexCard entries={entries} today={today} />
+
+      {/* Longo prazo: mês a mês, ano contra ano e a retrospectiva, também com o histórico inteiro. */}
+      <LongHistoryCard entries={entries} today={today} />
+
+      {/* Registro privado: ano-calendário, só neste aparelho; fica fora do resumo compartilhado e do CSV */}
+      <PrivateYearCard today={today} />
     </div>
   );
 }

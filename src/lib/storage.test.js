@@ -451,3 +451,96 @@ test('importação: registros recusados são informados e os outros seguem', asy
   assert.equal(result.unsynced, 0);
   assert.deepEqual(Object.keys(firebase.db).sort(), ['a', 'b', 'x', 'z']);
 });
+
+// ---- Registros que somem da nuvem ----
+
+const week = () =>
+  Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((d) => [`2026-01-0${d}`, entry(`2026-01-0${d}`, `2026-01-0${d}`)]));
+const opened = async (records) => {
+  const firebase = fakeFirebase(records);
+  const storage = memoryStorage();
+  const reopen = () => createEntryStore({ baseUrl: BASE, userId: 'eu', storage, fetchImpl: firebase.fetch });
+  await reopen().load();
+  return { firebase, storage, reopen };
+};
+const wipe = (db) => Object.keys(db).forEach((id) => delete db[id]);
+
+test('banco apagado: os registros continuam no aparelho e voltam para a nuvem com restoreHeld', async () => {
+  const { firebase, reopen } = await opened(week());
+  wipe(firebase.db);
+  const s = reopen();
+  assert.equal((await s.load()).entries.length, 7);
+  assert.equal(s.heldCount(), 7);
+  assert.deepEqual(firebase.db, {}, 'nada é enviado sem a pessoa pedir');
+
+  // Um registro novo depois disso não faz os retidos sumirem.
+  await s.save(entry('2026-01-08', '2026-01-08'));
+  const later = reopen();
+  assert.equal((await later.load()).entries.length, 8);
+  assert.equal(later.heldCount(), 7);
+
+  assert.equal((await later.restoreHeld()).synced, true);
+  assert.equal(later.heldCount(), 0);
+  assert.equal(Object.keys(firebase.db).length, 8);
+  assert.equal((await later.load()).entries.length, 8);
+});
+
+test('discardHeld aceita a exclusão feita na nuvem', async () => {
+  const { firebase, reopen } = await opened(week());
+  wipe(firebase.db);
+  const s = reopen();
+  await s.load();
+  assert.deepEqual(s.discardHeld(), []);
+  assert.equal(s.heldCount(), 0);
+  assert.deepEqual((await reopen().load()).entries, []);
+});
+
+test('a maior parte sumiu: retém; poucas exclusões em outro aparelho valem na hora', async () => {
+  const most = await opened(week());
+  for (const day of [1, 2, 3, 4, 5]) delete most.firebase.db[`2026-01-0${day}`];
+  const a = most.reopen();
+  assert.equal((await a.load()).entries.length, 7);
+  assert.equal(a.heldCount(), 5);
+
+  const few = await opened(week());
+  for (const day of [1, 2, 3]) delete few.firebase.db[`2026-01-0${day}`];
+  const b = few.reopen();
+  assert.equal((await b.load()).entries.length, 4);
+  assert.equal(b.heldCount(), 0);
+});
+
+test('registro retido: excluir ou salvar o tira da espera, e a volta dele na nuvem também', async () => {
+  const { firebase, reopen } = await opened(week());
+  wipe(firebase.db);
+  const s = reopen();
+  await s.load();
+  await s.remove('2026-01-01');
+  await s.save(entry('2026-01-02', '2026-01-02', { diet: false }));
+  assert.equal(s.heldCount(), 5);
+  firebase.db['2026-01-03'] = entry('2026-01-03', '2026-01-03', { notes: 'da nuvem' });
+  const { entries } = await s.load();
+  assert.equal(s.heldCount(), 4);
+  assert.equal(entries.length, 6);
+  assert.equal(entries.find((e) => e.id === '2026-01-03').notes, 'da nuvem');
+});
+
+test('excluir aqui o último registro não retém nada', async () => {
+  const { reopen } = await opened({ x: entry('x', '2026-01-06') });
+  const s = reopen();
+  await s.load();
+  await s.remove('x');
+  assert.deepEqual((await s.load()).entries, []);
+  assert.equal(s.heldCount(), 0);
+});
+
+test('primeiro registro salvo durante o load não parece perdido na nuvem', async () => {
+  const firebase = fakeFirebase();
+  const s = createEntryStore({ baseUrl: BASE, userId: 'eu', storage: memoryStorage(), fetchImpl: firebase.fetch });
+  firebase.holdGets = true;
+  const loading = s.load();
+  await tick();
+  await s.save(entry('2026-01-06', '2026-01-06')); // confirmado antes de a leitura (vazia) voltar
+  firebase.release();
+  assert.equal((await loading).entries.length, 1);
+  assert.equal(s.heldCount(), 0);
+});

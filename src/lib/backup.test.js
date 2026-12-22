@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { backupFilename, createBackup, parseBackup, planImport, sameEntry } from './backup.js';
+import {
+  BACKUP_MIME,
+  backupFileText,
+  backupFilename,
+  createBackup,
+  parseBackup,
+  planImport,
+  sameEntry,
+} from './backup.js';
 import { DEFAULT_SETTINGS } from './settings.js';
 
 const entry = (date, fields = {}) => ({
@@ -88,7 +96,9 @@ test('parseBackup aceita o que o próprio app exporta', () => {
     ['2026-01-01', '2026-01-02'],
   );
   assert.equal(result.backup.entries[0].notes, 'campo de versão mais nova'); // campos desconhecidos são mantidos
-  assert.deepEqual(result.backup.settings, { ...DEFAULT_SETTINGS, exerciseDaysPerWeek: 4 });
+  // Sem meta de peso definida, o arquivo não traz "sem meta" de volta (não apagaria a atual).
+  const withoutGoal = Object.fromEntries(Object.entries(DEFAULT_SETTINGS).filter(([key]) => key !== 'weightGoal'));
+  assert.deepEqual(result.backup.settings, { ...withoutGoal, exerciseDaysPerWeek: 4 });
   assert.match(result.backup.exportedAt, /^\d{4}-\d{2}-\d{2}T/);
 });
 
@@ -103,10 +113,10 @@ test('parseBackup aceita registros no formato do Firebase e backup sem ajustes',
 
 test('parseBackup rejeita arquivos que não são backups do app', () => {
   assert.equal(errorOf('{não é json'), 'O arquivo não é um JSON válido.');
-  assert.equal(errorOf('[]'), 'Este arquivo não é um backup do Diet Tracker.');
+  assert.equal(errorOf('[]'), 'Este arquivo não é um backup do Áureo.');
   assert.equal(
     errorOf(JSON.stringify({ app: 'outro', version: 1, entries: [] })),
-    'Este arquivo não é um backup do Diet Tracker.',
+    'Este arquivo não é um backup do Áureo.',
   );
   assert.equal(errorOf(file({ version: '1' })), 'Versão de backup desconhecida.');
   assert.match(errorOf(file({ version: 2 })), /versão mais nova do app \(v2\)/);
@@ -324,5 +334,28 @@ test('planImport: dois registros do arquivo no mesmo dia viram uma gravação s�
 
 test('planImport de um backup vazio não grava nada', () => {
   const plan = planImport([], [entry('2026-01-01')]);
-  assert.deepEqual(plan, { total: 0, added: [], replaced: [], same: [], writes: [] });
+  assert.deepEqual(plan, { total: 0, added: [], replaced: [], same: [], kept: [], writes: [] });
+});
+
+test('backupFileText: o texto do arquivo é um JSON legível que o próprio app importa', () => {
+  const entry = { id: 'a', date: '2026-12-22', diet: true, note: 'maçã e pão de queijo' };
+  const backup = createBackup([entry], null, new Date('2026-12-22T12:00:00Z'), { '2026-12-22': { count: 8000 } }, null);
+  const text = backupFileText(backup);
+  assert.ok(text.includes('\n  "app": "diet-tracker"'), 'com recuo, para abrir em um editor');
+  assert.deepEqual(JSON.parse(text), backup);
+  const parsed = parseBackup(text);
+  assert.equal(parsed.ok, true);
+  assert.equal(parsed.backup.entries[0].note, entry.note);
+  assert.equal(BACKUP_MIME, 'application/json');
+  assert.equal(backupFilename('2026-12-22'), 'diet-tracker-backup-2026-12-22.json');
+});
+
+test('planImport: um registro alterado aqui depois do backup não volta atrás', () => {
+  const old = { ...entry('2026-11-30'), id: 'a', note: 'meio-dia', updatedAt: '2026-11-30T12:00:00.000Z' };
+  const mine = { ...old, note: 'à noite', updatedAt: '2026-11-30T22:00:00.000Z' };
+  const kept = planImport([old], [mine]);
+  assert.deepEqual([kept.kept.length, kept.replaced.length, kept.writes.length], [1, 0, 0]);
+  // O contrário (o arquivo é o mais novo), ou sem a data da gravação: o arquivo entra, como antes.
+  assert.equal(planImport([mine], [old]).replaced.length, 1);
+  assert.equal(planImport([{ ...old, updatedAt: undefined }], [mine]).replaced.length, 1);
 });
