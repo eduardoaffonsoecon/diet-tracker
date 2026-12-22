@@ -321,8 +321,14 @@ test('pesagem atrasada: vale por 2 dias, some com a pesagem feita e segue o dia 
   await expect(hint(page)).toHaveText('Você não se pesou no domingo. Registrar hoje?');
 
   // Com o peso de segunda (a pesagem da semana já foi feita), não há o que lembrar.
+  // O peso entra no registro que a segunda já tiver (quando hoje é mesmo terça, a semente do mock
+  // cobre esse dia, e dois registros na mesma data esconderiam o peso), senão num registro novo.
   const monday = addDays(today, -1);
-  await putEntries({ ...entries, [`${monday}-1`]: entry(monday, { weight: 82.4 }) });
+  const withMonday = structuredClone(entries);
+  const mondayEntry = Object.values(withMonday).find((e) => e.date === monday);
+  if (mondayEntry) mondayEntry.weight = 82.4;
+  else withMonday[`${monday}-1`] = entry(monday, { weight: 82.4 });
+  await putEntries(withMonday);
   await openApp(page);
   await expect(noteField(page)).toBeVisible();
   await expect(hint(page)).toHaveCount(0);
