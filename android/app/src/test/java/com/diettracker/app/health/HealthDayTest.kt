@@ -33,7 +33,10 @@ class HealthDayTest {
         assertTrue(HealthDay.endsInSleepWindow(day.atTime(7, 12), day))
         assertTrue(HealthDay.endsInSleepWindow(day.atTime(18, 0), day))
         assertFalse(HealthDay.endsInSleepWindow(day.atTime(18, 1), day))
-        assertFalse(HealthDay.endsInSleepWindow(day.minusDays(1).atTime(23, 0), day))
+        // Acordou antes da meia-noite e voltou a dormir: os dois trechos são da mesma noite.
+        assertTrue(HealthDay.endsInSleepWindow(day.minusDays(1).atTime(23, 30), day))
+        assertFalse(HealthDay.endsInSleepWindow(day.minusDays(1).atTime(23, 30), day.minusDays(1)))
+        assertFalse(HealthDay.endsInSleepWindow(day.minusDays(1).atTime(18, 0), day))
     }
 
     @Test

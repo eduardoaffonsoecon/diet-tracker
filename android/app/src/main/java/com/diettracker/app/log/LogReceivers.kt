@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import com.diettracker.app.auth.CloudAuth
+import com.diettracker.app.walk.WalkSchedule
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -31,7 +32,8 @@ class LogReminderReceiver : BroadcastReceiver() {
 
         // Um minuto à frente, para nunca reagendar o horário que acabou de disparar.
         val now = ZonedDateTime.now()
-        val today = now.toLocalDate()
+        // O dia do lembrete, mesmo que ele chegue atrasado, já depois da meia-noite.
+        val today = WalkSchedule.dueDay(intent.getStringExtra(LogReminders.EXTRA_DATE), now.toLocalDate())
         LogReminderStore.markFired(context, today)
         LogReminders.schedule(context, plan, now.plusMinutes(1))
 

@@ -8,6 +8,7 @@ import java.text.NumberFormat
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.ZonedDateTime
+import java.time.format.DateTimeParseException
 import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 
@@ -106,6 +107,16 @@ object WalkPlanStore {
 object WalkSchedule {
     /** Dia da semana do JavaScript (0 = domingo) para o do java.time. */
     fun dayOfWeek(jsDay: Int): DayOfWeek = if (jsDay == 0) DayOfWeek.SUNDAY else DayOfWeek.of(jsDay)
+
+    /** O dia de um alarme marcado para [scheduled] (AAAA-MM-DD): ele mesmo se for hoje ou ontem; senão, hoje. */
+    fun dueDay(scheduled: String?, today: LocalDate): LocalDate {
+        val day = try {
+            scheduled?.let(LocalDate::parse)
+        } catch (_: DateTimeParseException) {
+            null
+        }
+        return day?.takeIf { it == today || it == today.minusDays(1) } ?: today
+    }
 
     /** Próximo disparo estritamente depois de [after], no dia da semana e horário dados (no fuso de [after]). */
     fun nextTrigger(after: ZonedDateTime, jsDay: Int, hour: Int, minute: Int): ZonedDateTime {

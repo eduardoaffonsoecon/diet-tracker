@@ -156,4 +156,13 @@ class WalkScheduleTest {
         assertFalse(base.sameAlarms(base.copy(days = setOf(1))))
         assertFalse(base.sameAlarms(base.copy(enabled = false)))
     }
+
+    @Test
+    fun aLateAlarmStillBelongsToItsOwnDay() {
+        val today = java.time.LocalDate.of(2026, 12, 23)
+        assertEquals(today.minusDays(1), WalkSchedule.dueDay("2026-12-22", today))
+        assertEquals(today, WalkSchedule.dueDay("2026-12-23", today))
+        // Alarme antigo demais, sem o dia (agendado por uma versão anterior) ou ilegível: vale o dia de hoje.
+        for (value in listOf("2026-12-01", "2026-12-24", null, "ontem")) assertEquals(today, WalkSchedule.dueDay(value, today))
+    }
 }

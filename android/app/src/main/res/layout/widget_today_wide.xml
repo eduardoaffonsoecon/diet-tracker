@@ -8,12 +8,13 @@
     android:baselineAligned="false"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:padding="16dp">
+    android:paddingHorizontal="16dp"
+    android:paddingVertical="10dp">
 
     <FrameLayout
-        android:layout_width="96dp"
-        android:layout_height="96dp"
-        android:layout_marginEnd="16dp"
+        android:layout_width="92dp"
+        android:layout_height="92dp"
+        android:layout_marginEnd="14dp"
         android:importantForAccessibility="noHideDescendants">
 
         <include layout="@layout/widget_ring" />
@@ -65,7 +66,7 @@
             android:fontFamily="sans-serif-medium"
             android:gravity="center"
             android:maxLines="1"
-            android:paddingHorizontal="16dp"
+            android:paddingHorizontal="12dp"
             android:textColor="@color/app_background"
             android:textSize="13sp" />
     </LinearLayout>

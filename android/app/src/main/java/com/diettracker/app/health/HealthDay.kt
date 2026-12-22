@@ -25,8 +25,9 @@ import kotlin.reflect.KClass
  * lá). O app usa esses dados só para preencher o Registrar; nada é gravado no Health Connect.
  *
  * Regras do dia D (no fuso de cada registro):
- * - Sono: a noite que termina em D, ou seja, sessões que terminam entre 00:00 e 18:00 de D (o
- *   cochilo da tarde conta; o sono que começa à noite fica para o dia seguinte). Conta o tempo da
+ * - Sono: a noite que termina em D, ou seja, sessões que terminam depois das 18:00 da véspera e até as
+ *   18:00 de D (o cochilo da tarde conta; o sono da noite fica para o dia seguinte, mesmo quando a
+ *   pessoa acorda antes da meia-noite e volta a dormir). Conta o tempo da
  *   sessão menos as fases acordado (acordado, fora da cama, acordado na cama). Sessões sobrepostas
  *   (celular e relógio) contam uma vez só.
  * - Exercício: sessões que começam em D, somadas por tipo (sobrepostas do mesmo tipo contam uma vez).
@@ -88,9 +89,9 @@ object HealthDay {
         SleepSessionRecord.STAGE_TYPE_AWAKE_IN_BED,
     )
 
-    /** A sessão termina na janela da noite de [date] (00:00 a 18:00, inclusive)? */
+    /** A sessão termina na janela da noite de [date] (depois das 18:00 da véspera, até as 18:00, inclusive)? */
     fun endsInSleepWindow(endLocal: LocalDateTime, date: LocalDate): Boolean =
-        endLocal.toLocalDate() == date && !endLocal.toLocalTime().isAfter(SLEEP_WINDOW_END)
+        endLocal.isAfter(date.minusDays(1).atTime(SLEEP_WINDOW_END)) && !endLocal.isAfter(date.atTime(SLEEP_WINDOW_END))
 
     /** Trechos dormidos de uma sessão: ela inteira menos as fases acordado. */
     fun asleepIntervals(session: SleepSession): List<Interval> {
@@ -273,7 +274,7 @@ object HealthDay {
             records += response.records
             token = response.pageToken
             pages++
-        } while (token != null && pages < MAX_PAGES)
+        } while (!token.isNullOrEmpty() && pages < MAX_PAGES)
         return records
     }
 }

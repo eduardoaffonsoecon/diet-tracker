@@ -148,9 +148,9 @@ object TodayWidgetText {
     const val PENDING = "Abra o app para atualizar os passos"
     const val LOGGED = "Dia registrado"
     const val NOT_LOGGED = "Hoje ainda sem registro"
+    const val NOT_LOGGED_SHORT = "Falta registrar" // cabe na largura mínima do widget largo
     const val REGISTER = "Registrar hoje"
     const val EDIT = "Editar registro"
-    const val NO_STREAK = "Seus hábitos, dia a dia"
 
     /** Milhar com ponto, como no app ("8.240"), sem depender do idioma do aparelho. */
     fun number(value: Long): String = "%,d".format(Locale.ROOT, value).replace(',', '.')
@@ -186,7 +186,7 @@ object TodayWidgetText {
     fun status(logged: Boolean): String = if (logged) LOGGED else REGISTER
 
     /** Linha do registro no widget largo, que tem o botão ao lado para registrar. */
-    fun statusWide(logged: Boolean): String = if (logged) LOGGED else NOT_LOGGED
+    fun statusWide(logged: Boolean): String = if (logged) LOGGED else NOT_LOGGED_SHORT
 
     fun button(logged: Boolean): String = if (logged) EDIT else REGISTER
 

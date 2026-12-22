@@ -25,8 +25,12 @@ import java.time.ZonedDateTime
 object LogReminders {
     const val ACTION_REMIND = "com.diettracker.app.action.LOG_REMINDER"
 
-    /** Extra do toque na notificação: o dia (AAAA-MM-DD) a abrir no Registrar. */
+    /** Extra do toque na notificação: o dia (AAAA-MM-DD) a abrir no Registrar, ou [OPEN_TODAY] (widget). */
     const val EXTRA_OPEN_REGISTER = "com.diettracker.app.extra.OPEN_REGISTER"
+    const val OPEN_TODAY = "today"
+
+    /** Extra do alarme: o dia para o qual ele foi marcado (um alarme aproximado pode chegar depois da meia-noite). */
+    const val EXTRA_DATE = "date"
 
     private const val REQUEST_CODE = 4300
 
@@ -52,7 +56,7 @@ object LogReminders {
     private fun scheduleAt(context: Context, trigger: ZonedDateTime) {
         val alarmManager = context.getSystemService(AlarmManager::class.java) ?: return
         val triggerAt = trigger.toInstant().toEpochMilli()
-        val intent = pendingIntent(context, create = true) ?: return
+        val intent = pendingIntent(context, create = true, date = trigger.toLocalDate()) ?: return
         if (WalkReminders.canScheduleExact(alarmManager)) {
             try {
                 alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, intent)
@@ -72,8 +76,9 @@ object LogReminders {
         }
     }
 
-    private fun pendingIntent(context: Context, create: Boolean): PendingIntent? {
+    private fun pendingIntent(context: Context, create: Boolean, date: LocalDate? = null): PendingIntent? {
         val intent = Intent(context, LogReminderReceiver::class.java).setAction(ACTION_REMIND)
+        date?.let { intent.putExtra(EXTRA_DATE, it.toString()) }
         val flags = PendingIntent.FLAG_IMMUTABLE or if (create) PendingIntent.FLAG_UPDATE_CURRENT else PendingIntent.FLAG_NO_CREATE
         return PendingIntent.getBroadcast(context, REQUEST_CODE, intent, flags)
     }

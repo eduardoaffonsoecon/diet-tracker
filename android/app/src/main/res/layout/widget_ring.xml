@@ -20,7 +20,7 @@
 
     <LinearLayout
         android:id="@+id/widget_count"
-        android:layout_width="60dp"
+        android:layout_width="48dp"
         android:layout_height="wrap_content"
         android:layout_gravity="center"
         android:gravity="center_horizontal"

@@ -117,7 +117,7 @@ object TodayWidget {
                     val ids = ids(context)
                     if (ids.isNotEmpty()) {
                         val now = ZonedDateTime.now()
-                        render(context, ids, readState(context, now.toLocalDate()), now.toLocalDate())
+                        render(context, ids, readState(context, now.toLocalDate()))
                         scheduleNewDay(context, now)
                     }
                 }
@@ -153,11 +153,11 @@ object TodayWidget {
         true // não deu para perguntar agora: não é motivo para dizer que está desconectado
     }
 
-    private fun render(context: Context, ids: IntArray, state: TodayState, today: LocalDate) {
+    private fun render(context: Context, ids: IntArray, state: TodayState) {
         val manager = AppWidgetManager.getInstance(context) ?: return
         val ring = ring(context, state.steps)
-        val small = views(context, state, today, ring, wide = false)
-        val wide = views(context, state, today, ring, wide = true)
+        val small = views(context, state, ring, wide = false)
+        val wide = views(context, state, ring, wide = true)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             // O sistema escolhe o maior desenho que cabe e troca sozinho ao redimensionar.
             val wideSize = SizeF(TodayWidgetLogic.WIDE_MIN_WIDTH_DP.toFloat(), TodayWidgetLogic.WIDE_MIN_HEIGHT_DP.toFloat())
@@ -174,7 +174,7 @@ object TodayWidget {
         }
     }
 
-    private fun views(context: Context, state: TodayState, today: LocalDate, ring: Bitmap, wide: Boolean): RemoteViews {
+    private fun views(context: Context, state: TodayState, ring: Bitmap, wide: Boolean): RemoteViews {
         val counted = state.steps is StepsState.Count
         return RemoteViews(context.packageName, if (wide) R.layout.widget_today_wide else R.layout.widget_today).apply {
             setImageViewBitmap(R.id.widget_ring, ring)
@@ -182,7 +182,7 @@ object TodayWidget {
             setViewVisibility(R.id.widget_count, if (counted) View.VISIBLE else View.GONE)
             setViewVisibility(R.id.widget_mark, if (counted) View.GONE else View.VISIBLE)
             setContentDescription(android.R.id.background, TodayWidgetText.description(state, wide))
-            openRegister(context, today)?.let { setOnClickPendingIntent(android.R.id.background, it) }
+            openRegister(context)?.let { setOnClickPendingIntent(android.R.id.background, it) }
             val pending = context.getColor(R.color.gold_light)
             val done = context.getColor(R.color.text_primary)
             setTextColor(R.id.widget_status, if (state.logged) done else pending)
@@ -190,7 +190,8 @@ object TodayWidget {
                 val streak = TodayWidgetText.streak(state.streak)
                 setTextViewText(R.id.widget_status, TodayWidgetText.statusWide(state.logged))
                 setTextViewText(R.id.widget_detail, TodayWidgetText.detail(state.steps))
-                setTextViewText(R.id.widget_streak, streak?.let { "$it na dieta" } ?: TodayWidgetText.NO_STREAK)
+                setTextViewText(R.id.widget_streak, streak?.let { "$it na dieta" })
+                setViewVisibility(R.id.widget_streak, if (streak == null) View.GONE else View.VISIBLE)
                 setTextViewText(R.id.widget_button, TodayWidgetText.button(state.logged))
             } else {
                 setTextViewText(R.id.widget_status, TodayWidgetText.status(state.logged))
@@ -214,6 +215,7 @@ object TodayWidget {
         canvas.drawArc(box, 0f, 360f, false, paint)
         val sweep = TodayWidgetLogic.ringSweep(if (steps is StepsState.Count) steps.fraction else 0f)
         if (sweep > 0f) {
+            paint.alpha = 255 // a trilha é translúcida, e o degradê herdaria a transparência dela
             paint.shader = LinearGradient(
                 0f, 0f, size.toFloat(), size.toFloat(),
                 context.getColor(R.color.gold_light), context.getColor(R.color.gold), Shader.TileMode.CLAMP,
@@ -223,11 +225,14 @@ object TodayWidget {
         return bitmap
     }
 
-    /** O mesmo caminho do lembrete de registro: abre o app no Registrar do dia (DietNativePlugin). */
-    private fun openRegister(context: Context, today: LocalDate): PendingIntent? {
+    /**
+     * O mesmo caminho do lembrete de registro: abre o app no Registrar (DietNativePlugin). O dia é o do toque, e
+     * não o do desenho: logo depois da meia-noite o widget ainda pode mostrar a véspera.
+     */
+    private fun openRegister(context: Context): PendingIntent? {
         val launch = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return null
         launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        launch.putExtra(LogReminders.EXTRA_OPEN_REGISTER, today.toString())
+        launch.putExtra(LogReminders.EXTRA_OPEN_REGISTER, LogReminders.OPEN_TODAY)
         val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         return PendingIntent.getActivity(context, OPEN_REQUEST_CODE, launch, flags)
     }

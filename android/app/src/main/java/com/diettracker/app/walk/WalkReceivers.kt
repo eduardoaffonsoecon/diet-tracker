@@ -27,8 +27,11 @@ class WalkReminderReceiver : BroadcastReceiver() {
 
         // Um minuto à frente, para nunca reagendar o mesmo horário que acabou de disparar.
         val now = ZonedDateTime.now()
-        WalkPlanStore.markFired(context, day, now.toLocalDate())
+        val due = WalkSchedule.dueDay(intent.getStringExtra(WalkReminders.EXTRA_DATE), now.toLocalDate())
+        WalkPlanStore.markFired(context, day, due)
         WalkReminders.schedule(context, plan, day, now.plusMinutes(1))
+        // Chegou depois da meia-noite: o dia de caminhar já passou, e os passos lidos seriam os do dia novo.
+        if (due != now.toLocalDate()) return
 
         val pending = goAsync()
         scope.launch {
