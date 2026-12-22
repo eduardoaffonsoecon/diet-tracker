@@ -334,3 +334,22 @@ test('updatedLabel mostra a hora local, com "ontem" e a data nos dias anteriores
   assert.equal(updatedLabel('quando?', '2026-12-20'), null);
   assert.equal(updatedLabel(undefined, '2026-12-20'), null);
 });
+
+test('celular novo: a leitura parcial não diminui os passos que o antigo já gravou', async () => {
+  firebase.steps = { '2026-12-19': { count: 8000, source: 'health-connect', updatedAt: '2026-12-19T20:00:00.000Z' } };
+  const store = open();
+  await store.load();
+  assert.deepEqual((await store.saveReadings({ '2026-12-19': 640 })).changed, []);
+  assert.deepEqual((await store.saveReadings({ '2026-12-19': 700 })).changed, []);
+  assert.equal(store.get()['2026-12-19'].count, 8000);
+  // Passou do total antigo: vale a leitura daqui, e uma correção dela também.
+  assert.deepEqual((await store.saveReadings({ '2026-12-19': 8100 })).changed, ['2026-12-19']);
+  assert.deepEqual((await store.saveReadings({ '2026-12-19': 8050 })).changed, ['2026-12-19']);
+});
+
+test('planStepsImport: um total lido depois do backup não volta atrás', () => {
+  const file = { '2026-11-30': { count: 3100, source: 'health-connect', updatedAt: '2026-11-30T12:00:00.000Z' } };
+  const here = { '2026-11-30': { count: 9800, source: 'health-connect', updatedAt: '2026-11-30T23:00:00.000Z' } };
+  assert.deepEqual(planStepsImport(file, here).replaced, []);
+  assert.deepEqual(planStepsImport(here, file).replaced, ['2026-11-30']);
+});

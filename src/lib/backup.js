@@ -10,7 +10,7 @@
 // Firebase ({ 'AAAA-MM-DD': { count, source, updatedAt } }), e também se casam pela data.
 // Os ajustes do arquivo valem só os que ele traz: um backup de antes da meta de passos não a
 // devolve ao padrão.
-import { isISODate } from './dates.js';
+import { isISODate, isNewer } from './dates.js';
 import { dedupeByDate, isValidWeight } from './entries.js';
 import { measuresProblem } from './measures.js';
 import { PRIVATE_BACKUP_SECTION, exportPrivateSection, parsePrivateSection } from './private-backup.js';
@@ -210,6 +210,8 @@ export const sameEntry = (a, b) => comparable(a) === comparable(b);
 // mantém o seu id), e um id do arquivo que aqui já pertence a outro dia nunca move aquele
 // registro. Nesse caso o registro novo ganha o id determinístico da própria data. Resultado: no
 // máximo uma gravação por registro existente e nunca dois registros no mesmo dia.
+//
+// Um registro daqui alterado depois do backup não volta atrás: fica como está e entra em `kept`.
 export function planImport(incoming, current) {
   const byDate = new Map(dedupeByDate(current).map((e) => [e.date, e]));
   const taken = new Set(current.map((e) => e.id));
@@ -222,11 +224,13 @@ export function planImport(incoming, current) {
   const added = [];
   const replaced = [];
   const same = [];
+  const kept = [];
   for (const entry of dedupeByDate(incoming)) {
     const existing = byDate.get(entry.date);
     if (existing) {
       const next = existing.id === entry.id ? entry : { ...entry, id: existing.id };
       if (sameEntry(next, existing)) same.push(next);
+      else if (isNewer(existing.updatedAt, entry.updatedAt)) kept.push(existing);
       else replaced.push(next);
       continue;
     }
@@ -234,7 +238,7 @@ export function planImport(incoming, current) {
     taken.add(id);
     added.push(id === entry.id ? entry : { ...entry, id });
   }
-  return { total: incoming.length, added, replaced, same, writes: [...added, ...replaced] };
+  return { total: incoming.length, added, replaced, same, kept, writes: [...added, ...replaced] };
 }
 
 // O texto e o tipo do arquivo de backup. Quem entrega o arquivo (download no navegador, folha de

@@ -334,7 +334,7 @@ test('planImport: dois registros do arquivo no mesmo dia viram uma gravação s�
 
 test('planImport de um backup vazio não grava nada', () => {
   const plan = planImport([], [entry('2026-01-01')]);
-  assert.deepEqual(plan, { total: 0, added: [], replaced: [], same: [], writes: [] });
+  assert.deepEqual(plan, { total: 0, added: [], replaced: [], same: [], kept: [], writes: [] });
 });
 
 test('backupFileText: o texto do arquivo é um JSON legível que o próprio app importa', () => {
@@ -348,4 +348,14 @@ test('backupFileText: o texto do arquivo é um JSON legível que o próprio app 
   assert.equal(parsed.backup.entries[0].note, entry.note);
   assert.equal(BACKUP_MIME, 'application/json');
   assert.equal(backupFilename('2026-12-22'), 'diet-tracker-backup-2026-12-22.json');
+});
+
+test('planImport: um registro alterado aqui depois do backup não volta atrás', () => {
+  const old = { ...entry('2026-11-30'), id: 'a', note: 'meio-dia', updatedAt: '2026-11-30T12:00:00.000Z' };
+  const mine = { ...old, note: 'à noite', updatedAt: '2026-11-30T22:00:00.000Z' };
+  const kept = planImport([old], [mine]);
+  assert.deepEqual([kept.kept.length, kept.replaced.length, kept.writes.length], [1, 0, 0]);
+  // O contrário (o arquivo é o mais novo), ou sem a data da gravação: o arquivo entra, como antes.
+  assert.equal(planImport([mine], [old]).replaced.length, 1);
+  assert.equal(planImport([{ ...old, updatedAt: undefined }], [mine]).replaced.length, 1);
 });

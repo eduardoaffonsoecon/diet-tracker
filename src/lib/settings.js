@@ -295,6 +295,15 @@ export function createSettingsStore({
       const before = { ...versions };
       try {
         const data = await db.request(['settings'], { json: true });
+        // Os ajustes sumiram da nuvem (o banco foi apagado), e este aparelho tem os que já foram salvos:
+        // eles voltam para lá, em vez de tudo virar o padrão. Mesmo cuidado dos registros e dos passos.
+        if (!isPlainObject(data) && updatedAt) {
+          walkPlanInCloud = false;
+          for (const key of FIELD_KEYS) dirty.add(key);
+          persistDirty();
+          const pushed = await push();
+          return { settings, status: status(), ...(pushed.denied && { denied: true }) };
+        }
         applyRemote(data, (key) => dirty.has(key) || versions[key] !== before[key]);
         return { settings, status: status() };
       } catch (error) {
@@ -307,6 +316,12 @@ export function createSettingsStore({
       const next = normalizeSettings({ ...settings, ...patch });
       const changed = FIELD_KEYS.filter((key) => !sameValue(fieldValue(next, key), fieldValue(settings, key)));
       if (!changed.length) return Promise.resolve({ settings, synced: !dirty.size });
+      // Meta de peso criada ou removida: vão todas as partes, para a nuvem não guardar o prazo da meta antiga.
+      if (hasWeightGoal(next.weightGoal) !== hasWeightGoal(settings.weightGoal)) {
+        for (const part of Object.keys(EMPTY_WEIGHT_GOAL)) {
+          if (!changed.includes(`weightGoal/${part}`)) changed.push(`weightGoal/${part}`);
+        }
+      }
       settings = next;
       updatedAt = now().toISOString();
       for (const key of changed) {

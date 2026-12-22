@@ -677,11 +677,13 @@ test('meta de peso: PATCH parte por parte; remover a meta apaga os caminhos na n
   assert.deepEqual(firebase.bodies.at(-1), { 'weightGoal/date': null, updatedAt: NOW.toISOString() });
   assert.deepEqual(firebase.value.weightGoal, { target: 77.5, startWeight: 86.2, startDate: '2026-03-01' });
 
-  // Remover a meta: os caminhos que restavam vão como null.
+  // Remover a meta: todos os caminhos vão como null, até o prazo que aqui já era nulo (outro aparelho pode
+  // ter posto um, e a próxima meta herdaria a data).
   await store.save({ weightGoal: null });
   assert.deepEqual(store.get().weightGoal, NO_GOAL);
   assert.deepEqual(firebase.bodies.at(-1), {
     'weightGoal/target': null,
+    'weightGoal/date': null,
     'weightGoal/startWeight': null,
     'weightGoal/startDate': null,
     updatedAt: NOW.toISOString(),
@@ -744,4 +746,32 @@ test('meta de peso: cada aparelho junta a parte alterada no outro; ajustes antig
   const old = open();
   assert.deepEqual((await old.load()).settings.weightGoal, NO_GOAL);
   assert.deepEqual(firebase.calls, [`GET ${PATH}`]);
+});
+
+test('ajustes apagados na nuvem voltam deste aparelho, em vez de tudo virar o padrão', async () => {
+  const store = open();
+  await store.load();
+  await store.save({
+    stepGoal: 10000,
+    cheatLimitPerWeek: 1,
+    weightGoal: GOAL,
+    walkPlan: { enabled: true, days: [1, 3], time: '18:00' },
+  });
+  firebase.value = null;
+  const again = open();
+  const { settings, status } = await again.load();
+  assert.equal(status, 'synced');
+  assert.equal(settings.stepGoal, 10000);
+  assert.equal(settings.cheatLimitPerWeek, 1);
+  assert.deepEqual(settings.weightGoal, GOAL);
+  assert.equal(firebase.value.stepGoal, 10000);
+  assert.deepEqual(firebase.value.weightGoal, GOAL);
+  assert.deepEqual(firebase.value.walkPlan, settings.walkPlan);
+  assert.equal(settings.walkPlan.enabled, true);
+  // Um aparelho sem nada salvo segue com o padrão, e não escreve na nuvem.
+  firebase.value = null;
+  storage = memoryStorage();
+  firebase.bodies = [];
+  assert.equal((await open().load()).settings.stepGoal, 8000);
+  assert.deepEqual(firebase.bodies, []);
 });

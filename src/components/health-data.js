@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { addHealthEdited, loadHealthEdited, saveHealthEdited } from '../lib/health-edited.js';
 
 // Sono, exercício e peso do Samsung Health (gravados no Health Connect e lidos pelo app Android),
 // para o preenchimento automático do Registrar e a linha de permissões dos Ajustes. Faz parte do valor de
@@ -12,8 +13,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 // - loadDaySummary(date): lê o dia, uma vez por data até o app voltar para a tela ou as
 //   permissões mudarem (aí os dias são lidos de novo, sem apagar o que já está na tela).
 // - healthEdited: { 'AAAA-MM-DD': ['sleep' | 'exercise' | 'weight'] } que a pessoa mexeu no
-//   Registrar nesta sessão; markHealthEdited(date, keys) anota. Esses campos nunca mais são
-//   preenchidos sozinhos, nem depois de salvar (o formulário é montado de novo) ou de trocar de dia.
+//   Registrar; markHealthEdited(date, keys) anota. Esses campos nunca mais são preenchidos sozinhos,
+//   nem depois de salvar, de trocar de dia ou de reabrir o app (lib/health-edited.js).
 export const EXTRA_HEALTH_TYPES = ['sleep', 'exercise', 'weight'];
 // Os que importam para quem só tem o relógio (Galaxy Watch): sono e exercício. O peso é opcional:
 // é lido quando existe (uma medição de composição corporal ou um registro manual no Samsung
@@ -25,7 +26,7 @@ export const canReadHealthDay = (permissions) => EXTRA_HEALTH_TYPES.some((type) 
 export function useHealthData({ native, isNative, health }) {
   const [healthPermissions, setHealthPermissions] = useState(null);
   const [daySummaries, setDaySummaries] = useState({});
-  const [healthEdited, setHealthEdited] = useState({});
+  const [healthEdited, setHealthEdited] = useState(() => loadHealthEdited());
   // Sobe quando os dados podem ter mudado (volta ao app, novas permissões): os dias são relidos.
   const [generation, setGeneration] = useState(0);
   const requested = useRef(new Map()); // data → geração do último pedido
@@ -81,12 +82,9 @@ export function useHealthData({ native, isNative, health }) {
   }, [applyPermissions, native]);
 
   const markHealthEdited = useCallback((date, keys) => {
-    setHealthEdited((all) => {
-      const known = all[date] ?? [];
-      const added = keys.filter((key) => !known.includes(key));
-      return added.length ? { ...all, [date]: [...known, ...added] } : all;
-    });
+    setHealthEdited((all) => addHealthEdited(all, date, keys));
   }, []);
+  useEffect(() => saveHealthEdited(healthEdited), [healthEdited]);
 
   return useMemo(
     () => ({ healthPermissions, daySummaries, loadDaySummary, connectHealthData, healthEdited, markHealthEdited }),

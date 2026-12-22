@@ -357,11 +357,12 @@ export const yearComparisonStart = (months) => (months.length ? shiftMonth(month
 // "dezembro", "1 a 22 de dezembro", "outubro a dezembro", "1º de janeiro a 22 de dezembro".
 export function yearPeriodLabel({ kind, month, cut }) {
   const end = MONTH_NAMES[month - 1];
-  const until = cut ? `${cut} de ${end}` : end;
-  if (kind === 'ytd') return `1º de janeiro a ${until}`;
+  const until = cut ? `${cut === 1 ? '1º' : cut} de ${end}` : end;
+  if (kind === 'ytd') return month === 1 && cut === 1 ? until : `1º de janeiro a ${until}`;
   if (kind === 'quarter') {
     const start = MONTH_NAMES[(month - 3 + 12) % 12];
     return cut ? `${start} a ${until}` : `${start} a ${end}`;
   }
+  if (cut === 1) return until;
   return cut ? `1 a ${until}` : end;
 }

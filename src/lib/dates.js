@@ -8,6 +8,9 @@ export const toISODate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${p
 
 export const todayISO = () => toISODate(new Date());
 
+// O carimbo `a` (ISO) é posterior a `b`? Falso se faltar algum dos dois.
+export const isNewer = (a, b) => Date.parse(a) > Date.parse(b);
+
 // "AAAA-MM-DD" de um dia que existe no calendário (rejeita 2026-02-30).
 export const isISODate = (s) => {
   if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;

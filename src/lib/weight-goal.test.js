@@ -131,7 +131,9 @@ test('sem meta e sem pesagens', () => {
     { status: dated.deadline.status, required: dated.deadline.requiredPerWeek },
     { status: 'unknown', required: null },
   );
-  assert.deepEqual(goalMessages(dated, TODAY).notes, [{ kind: 'deadline', tone: 'neutral', text: 'Prazo: 01/03.' }]);
+  assert.deepEqual(goalMessages(dated, TODAY).notes, [
+    { kind: 'deadline', tone: 'neutral', text: 'Prazo: 01/03/2027.' },
+  ]);
 });
 
 test('poucas pesagens: diz o que falta, sem previsão', () => {
@@ -160,7 +162,7 @@ test('poucas pesagens: diz o que falta, sem previsão', () => {
   const dated = project(weekly([84, 83.6]), { target: 80, date: addDays(TODAY, 70) });
   assert.equal(dated.deadline.status, 'unknown');
   assert.ok(Math.abs(dated.deadline.requiredPerWeek - -0.36) < 1e-9);
-  assert.equal(goalMessages(dated, TODAY).notes[0].text, 'Para chegar até 28/02: −0,4 kg por semana.');
+  assert.equal(goalMessages(dated, TODAY).notes[0].text, 'Para chegar até 28/02/2027: −0,4 kg por semana.');
 });
 
 test('pesagens antigas: a previsão some até haver pesagens recentes', () => {
@@ -210,7 +212,10 @@ test('a caminho: data provável com faixa tirada da dispersão das pesagens', ()
     text.headline,
     /^No ritmo atual, por volta (do início de|de meados de|do fim de) (fevereiro|março) de 2027$/,
   );
-  assert.match(text.detail, /^Faixa provável: entre \d\d\/\d\d e \d\d\/\d\d · −0,5 kg por semana\.$/);
+  assert.match(
+    text.detail,
+    /^Faixa provável: entre \d\d\/\d\d(?:\/\d{4})? e \d\d\/\d\d(?:\/\d{4})? · −0,5 kg por semana\.$/,
+  );
   assert.deepEqual(text.notes, []);
 });
 
@@ -334,7 +339,7 @@ test('prazo: com folga, no ritmo, apertado e fora de alcance', () => {
   assert.equal(ahead.deadline.status, 'ahead');
   assert.match(
     goalMessages(ahead, TODAY).notes[0].text,
-    /^Dentro do prazo de \d\d\/\d\d, mesmo no cenário mais lento\.$/,
+    /^Dentro do prazo de \d\d\/\d\d(?:\/\d{4})?, mesmo no cenário mais lento\.$/,
   );
   assert.equal(goalMessages(ahead, TODAY).notes[0].tone, 'good');
 
@@ -342,14 +347,14 @@ test('prazo: com folga, no ritmo, apertado e fora de alcance', () => {
   assert.equal(onTrack.deadline.status, 'on-track');
   assert.match(
     goalMessages(onTrack, TODAY).notes[0].text,
-    /^No ritmo para chegar antes de \d\d\/\d\d, mas o cenário mais lento passa do prazo\.$/,
+    /^No ritmo para chegar antes de \d\d\/\d\d(?:\/\d{4})?, mas o cenário mais lento passa do prazo\.$/,
   );
 
   const tight = goalBy(addDays(free.eta.date, -3));
   assert.equal(tight.deadline.status, 'tight');
   assert.match(
     goalMessages(tight, TODAY).notes[0].text,
-    /^Prazo de \d\d\/\d\d apertado: só no cenário mais rápido\. Seria preciso −0,\d kg por semana \(hoje: −0,5 kg por semana\)\.$/,
+    /^Prazo de \d\d\/\d\d(?:\/\d{4})? apertado: só no cenário mais rápido\. Seria preciso −0,\d kg por semana \(hoje: −0,5 kg por semana\)\.$/,
   );
 
   const behind = goalBy(addDays(TODAY, 21));
@@ -357,7 +362,10 @@ test('prazo: com folga, no ritmo, apertado e fora de alcance', () => {
   // 4 kg (ou quase) em 3 semanas: o ritmo necessário é a distância dividida pelo tempo.
   assert.ok(Math.abs(behind.deadline.requiredPerWeek - (78 - points.at(-1).weight) / 3) < 1e-9);
   const notes = goalMessages(behind, TODAY).notes;
-  assert.match(notes[0].text, /^No ritmo atual, não chega até \d\d\/\d\d\. Seria preciso −1,\d kg por semana/);
+  assert.match(
+    notes[0].text,
+    /^No ritmo atual, não chega até \d\d\/\d\d(?:\/\d{4})?\. Seria preciso −1,\d kg por semana/,
+  );
   assert.equal(notes[0].tone, 'warn');
   // Mais de 1% do peso por semana: aviso sem sermão, com o número.
   assert.equal(behind.deadline.fast, true);
@@ -373,15 +381,17 @@ test('prazo vencido e prazo com peso estável', () => {
   assert.equal(past.deadline.status, 'passed');
   assert.equal(past.deadline.requiredPerWeek, null);
   assert.equal(goalMessages(past, TODAY).notes[0].text, 'O prazo de 19/12 já passou. Vale escolher outra data.');
-  // O prazo é hoje e a meta não foi atingida: também passou.
-  assert.equal(project(falling(), { target: 78, date: TODAY }).deadline.status, 'passed');
+  // O prazo é hoje e a meta não foi atingida: também passou, mas a frase diz que é hoje.
+  const last = project(falling(), { target: 78, date: TODAY });
+  assert.equal(last.deadline.status, 'passed');
+  assert.equal(goalMessages(last, TODAY).notes[0].text, 'O prazo é hoje, 20/12.');
 
   const flat = project(weekly([83, 83.1, 82.9, 83, 83.1, 82.9, 83]), { target: 81, date: addDays(TODAY, 70) });
   assert.equal(flat.deadline.status, 'behind');
   assert.equal(flat.deadline.fast, false);
   assert.equal(
     goalMessages(flat, TODAY).notes[0].text,
-    'No ritmo atual, não chega até 28/02. Seria preciso −0,2 kg por semana.',
+    'No ritmo atual, não chega até 28/02/2027. Seria preciso −0,2 kg por semana.',
   );
 });
 

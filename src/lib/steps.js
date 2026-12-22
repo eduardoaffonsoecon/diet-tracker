@@ -15,12 +15,13 @@
 // errado é descartado em vez de derrubar a interface.
 import { sanitizeDailySteps } from '../native/plan.js';
 import { createDatabase, isAccessDenied } from './database.js';
-import { addDays, formatDayMonth, isISODate, toISODate, todayISO } from './dates.js';
+import { addDays, formatDayMonth, isISODate, isNewer, toISODate, todayISO } from './dates.js';
 import { isRetryable } from './http.js';
 
 export const STEPS_KEY = 'diet-steps';
 export const STEPS_UNSENT_KEY = 'diet-steps-unsent';
 export const STEPS_CHECKED_KEY = 'diet-steps-checked'; // última leitura do Health Connect (ISO)
+export const STEPS_SINCE_KEY = 'diet-steps-since'; // primeira leitura neste aparelho (ISO)
 export const STEPS_SOURCE = 'health-connect';
 // Dias lidos do Health Connect a cada sincronização (hoje e os 29 anteriores).
 export const STEPS_SYNC_DAYS = 30;
@@ -115,6 +116,14 @@ export function createStepsStore({
   let checkedAt = (() => {
     try {
       return storage.getItem(STEPS_CHECKED_KEY);
+    } catch {
+      return null;
+    }
+  })();
+
+  let since = (() => {
+    try {
+      return storage.getItem(STEPS_SINCE_KEY);
     } catch {
       return null;
     }
@@ -220,11 +229,18 @@ export function createStepsStore({
     saveReadings: (readings) =>
       exclusive(async () => {
         const at = now().toISOString();
+        // Celular novo: ele só conhece parte dos passos dos dias que o antigo já gravou. Um total menor que o
+        // gravado antes da primeira leitura daqui é ignorado; sobre um total daqui, a correção para menos vale.
+        if (!checkedAt) {
+          since = at;
+          write(STEPS_SINCE_KEY, since);
+        }
         checkedAt = at;
         write(STEPS_CHECKED_KEY, at);
         const incoming = Object.fromEntries(
           Object.entries(sanitizeDailySteps(readings))
             .filter(([, count]) => count <= MAX_DAILY_STEPS)
+            .filter(([date, count]) => !(count < days[date]?.count && isNewer(since, days[date].updatedAt)))
             .map(([date, count]) => [date, { count, source: STEPS_SOURCE, updatedAt: at }]),
         );
         return apply(incoming);
@@ -251,7 +267,8 @@ export async function syncHealthSteps({ store, native, today = todayISO(), days 
   return { health, ...(await store.saveReadings(readings)) };
 }
 
-// Plano de importação dos passos de um backup, pela data: novo, diferente do atual ou igual.
+// Plano de importação dos passos de um backup, pela data: novo, diferente do atual ou igual. Um total
+// lido aqui depois do backup não volta atrás (conta como igual: nada a fazer).
 export function planStepsImport(incoming, current) {
   const added = [];
   const replaced = [];
@@ -259,7 +276,7 @@ export function planStepsImport(incoming, current) {
   for (const [date, day] of Object.entries(normalizeSteps(incoming)).sort(([a], [b]) => a.localeCompare(b))) {
     const existing = current[date];
     if (!existing) added.push(date);
-    else if (existing.count !== day.count) replaced.push(date);
+    else if (existing.count !== day.count && !isNewer(existing.updatedAt, day.updatedAt)) replaced.push(date);
     else same.push(date);
   }
   const writes = Object.fromEntries([...added, ...replaced].map((date) => [date, normalizeStepDay(incoming[date])]));

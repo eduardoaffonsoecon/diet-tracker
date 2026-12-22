@@ -105,6 +105,15 @@ function EntriesPreview({ plan, stepsPlan, backup, applySettings, onApplySetting
         Nada é excluído: os registros que não estão no arquivo continuam como estão.
       </p>
 
+      {plan.kept.length > 0 && (
+        <p className="flex gap-2 rounded-2xl bg-white/5 px-3 py-2.5 text-xs leading-snug text-zinc-300">
+          <Info size={16} className="mt-px shrink-0 text-zinc-400" aria-hidden />
+          {plan.kept.length === 1
+            ? '1 registro foi alterado aqui depois do backup e fica como está.'
+            : `${plan.kept.length} registros foram alterados aqui depois do backup e ficam como estão.`}
+        </p>
+      )}
+
       {stepsPlan.total > 0 && (
         <p className="flex gap-2 rounded-2xl bg-sky-400/8 px-3 py-2.5 text-xs leading-snug text-sky-100/90">
           <Footprints size={16} className="mt-px shrink-0 text-sky-300" aria-hidden />

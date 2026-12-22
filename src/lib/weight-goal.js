@@ -396,11 +396,16 @@ export function goalMessages(projection, today) {
   }
 
   if (deadline && deadline.status !== 'reached') {
-    const date = formatDayMonth(deadline.date);
+    // O ano só aparece quando não é este: "30/12" em 31/12 pareceria ontem.
+    const year = deadline.date.slice(0, 4);
+    const date = `${formatDayMonth(deadline.date)}${year === today.slice(0, 4) ? '' : `/${year}`}`;
     const needed = deadline.requiredPerWeek === null ? null : formatPace(deadline.requiredPerWeek);
     const versus = fit && status !== 'flat' ? ` (hoje: ${formatPace(fit.perWeek)})` : '';
     const text = {
-      passed: `O prazo de ${date} já passou. Vale escolher outra data.`,
+      passed:
+        deadline.daysLeft === 0
+          ? `O prazo é hoje, ${date}.`
+          : `O prazo de ${date} já passou. Vale escolher outra data.`,
       ahead: `Dentro do prazo de ${date}, mesmo no cenário mais lento.`,
       'on-track': `No ritmo para chegar antes de ${date}, mas o cenário mais lento passa do prazo.`,
       tight: `Prazo de ${date} apertado: só no cenário mais rápido. Seria preciso ${needed}${versus}.`,
