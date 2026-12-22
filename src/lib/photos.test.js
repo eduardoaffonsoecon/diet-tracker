@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  PhotoRollbackError,
   buildDays,
   compareDefaults,
   coverCrop,
@@ -355,6 +356,150 @@ test('importAll: se a gravação falhar no meio, o que já entrou aparece no ín
   assert.deepEqual(
     store.getSnapshot().days.map((d) => d.date),
     ['2026-12-01'],
+  );
+});
+
+// Estado completo do backend: o que há em cada store, com os tamanhos das imagens.
+const dump = (backend) => ({
+  index: [...backend.stores.index.entries()].map(([key, value]) => [key, structuredClone(value)]),
+  full: [...backend.stores.full.entries()].map(([key, value]) => [key, value.byteLength]),
+  thumb: [...backend.stores.thumb.entries()].map(([key, value]) => [key, value.byteLength]),
+});
+
+test('importAll atômico: se a gravação falhar no meio, nada fica (nem foto, nem lápide a menos, nem aviso)', async () => {
+  const { store, backend } = setup();
+  await store.put('2026-12-10', 'front', photo(100, 1));
+  await store.put('2026-12-11', 'front', photo(100, 1));
+  await store.remove('2026-12-11', 'front'); // uma lápide que a importação vai cobrir e devolver
+  const before = dump(backend);
+  const snapshot = store.getSnapshot();
+  const changes = [];
+  store.subscribeChanges((change) => changes.push(change));
+  let published = 0;
+  store.subscribe(() => (published += 1));
+
+  const write = backend.write.bind(backend);
+  let writes = 0;
+  backend.write = async (ops) => {
+    if (++writes === 3) throw new DOMException('sem espaço', 'QuotaExceededError');
+    return write(ops);
+  };
+  await assert.rejects(
+    store.importAll(
+      [
+        { date: '2026-12-01', pose: 'front', ...photo(110, 2) },
+        { date: '2026-12-11', pose: 'front', ...photo(120, 3) }, // por cima da lápide
+        { date: '2026-12-10', pose: 'front', ...photo(999, 9) }, // já existe: pulada
+        { date: '2026-12-03', pose: 'front', ...photo(130, 4) }, // a gravação falha aqui
+        { date: '2026-12-04', pose: 'front', ...photo(140, 5) },
+      ],
+      undefined,
+      { atomic: true },
+    ),
+    (error) => error.name === 'QuotaExceededError',
+  );
+  backend.write = write;
+  assert.deepEqual(dump(backend), before);
+  assert.deepEqual(changes, []);
+  assert.deepEqual(store.getSnapshot().days, snapshot.days);
+  assert.equal(store.getSnapshot().count, 1);
+  // A lápide continua valendo o que valia.
+  assert.deepEqual(
+    (await store.list()).filter((item) => item.deleted).map((item) => `${item.date}|${item.pose}`),
+    ['2026-12-11|front'],
+  );
+  // E o acervo segue funcionando: a mesma importação, agora sem a falha, entra inteira.
+  const result = await store.importAll(
+    [
+      { date: '2026-12-01', pose: 'front', ...photo(110, 2) },
+      { date: '2026-12-11', pose: 'front', ...photo(120, 3) },
+    ],
+    undefined,
+    { atomic: true },
+  );
+  assert.deepEqual(result, { added: 2, skipped: 0, invalid: 0 });
+  assert.deepEqual(
+    changes.map((change) => [change.type, change.date]),
+    [
+      ['put', '2026-12-01'],
+      ['put', '2026-12-11'],
+    ],
+  );
+  assert.ok(published > 0);
+});
+
+test('importAll atômico: um item inválido recusa a importação inteira', async () => {
+  const { store, backend } = setup();
+  await store.load();
+  const before = dump(backend);
+  for (const bad of [
+    null,
+    { date: '2026-12-25', pose: 'front', ...photo() }, // futuro
+    { date: '2026-12-02', pose: 'costas', ...photo() },
+    { date: '2026-12-02', pose: 'front', full: new Uint8Array(0), thumb: new Uint8Array(0) }, // vazia
+  ]) {
+    await assert.rejects(
+      store.importAll([{ date: '2026-12-01', pose: 'front', ...photo() }, bad], undefined, { atomic: true }),
+      TypeError,
+    );
+    assert.deepEqual(dump(backend), before);
+    assert.equal(store.getSnapshot().count, 0);
+  }
+  // Um erro vindo de quem fornece as fotos (a leitura do arquivo) também desfaz tudo.
+  async function* broken() {
+    yield { date: '2026-12-01', pose: 'front', ...photo() };
+    throw new Error('arquivo corrompido');
+  }
+  await assert.rejects(store.importAll(broken(), undefined, { atomic: true }), /arquivo corrompido/);
+  assert.deepEqual(dump(backend), before);
+});
+
+test('importAll atômico: uma foto refeita pela pessoa durante a importação não é desfeita', async () => {
+  const { store } = setup();
+  await store.load();
+  async function* photos() {
+    yield { date: '2026-12-01', pose: 'front', ...photo(110, 2) };
+    yield { date: '2026-12-02', pose: 'front', ...photo(120, 3) };
+    // No meio da importação, a pessoa refaz a foto do dia 1.
+    await store.put('2026-12-01', 'front', photo(500, 8));
+    throw new Error('parou');
+  }
+  await assert.rejects(store.importAll(photos(), undefined, { atomic: true }), /parou/);
+  assert.deepEqual(
+    store.getSnapshot().days.map((d) => [d.date, d.front.bytes]),
+    [['2026-12-01', 500]],
+  );
+});
+
+test('importAll atômico: se nem desfazer for possível, o erro diz isso e o que entrou aparece', async () => {
+  const { store, backend } = setup();
+  await store.load();
+  const changes = [];
+  store.subscribeChanges((change) => changes.push(change));
+  const write = backend.write.bind(backend);
+  let writes = 0;
+  backend.write = async (ops) => {
+    if (++writes >= 2) throw new DOMException('sem espaço', 'QuotaExceededError');
+    return write(ops);
+  };
+  await assert.rejects(
+    store.importAll(
+      [
+        { date: '2026-12-01', pose: 'front', ...photo() },
+        { date: '2026-12-02', pose: 'front', ...photo() },
+      ],
+      undefined,
+      { atomic: true },
+    ),
+    (error) => error instanceof PhotoRollbackError && error.cause.name === 'QuotaExceededError',
+  );
+  assert.deepEqual(
+    store.getSnapshot().days.map((d) => d.date),
+    ['2026-12-01'],
+  );
+  assert.deepEqual(
+    changes.map((change) => [change.type, change.date]),
+    [['put', '2026-12-01']],
   );
 });
 
