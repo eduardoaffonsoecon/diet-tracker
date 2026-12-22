@@ -28,6 +28,9 @@ export const SETTINGS_FIELDS = {
   exerciseDaysPerWeek: { default: 0, min: 0, max: 7 },
   // Meta diária de passos (lidos do Samsung Health pelo app Android).
   stepGoal: { default: 8000, min: 1000, max: 30000, step: 500 },
+  // Dia da semana da pesagem (0 = domingo … 6 = sábado; lib/weighin.js). `choice`: é uma escolha,
+  // não uma quantidade, então um valor fora da faixa volta ao padrão em vez de ir para o limite.
+  weighInDay: { default: 0, min: 0, max: 6, choice: true },
 };
 
 // Plano de caminhada: dias da semana (0 = domingo … 6 = sábado), horário do lembrete e se ele só
@@ -81,9 +84,10 @@ export function normalizeSettings(raw) {
   const settings = {};
   for (const [key, field] of Object.entries(SETTINGS_FIELDS)) {
     const value = toNumber(source[key]);
-    settings[key] = Number.isFinite(value)
-      ? Math.min(field.max, Math.max(field.min, Math.round(value)))
-      : field.default;
+    const valid = field.choice
+      ? Number.isInteger(value) && value >= field.min && value <= field.max
+      : Number.isFinite(value);
+    settings[key] = valid ? Math.min(field.max, Math.max(field.min, Math.round(value))) : field.default;
   }
   settings.walkPlan = normalizeWalkPlan(source.walkPlan);
   return settings;

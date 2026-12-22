@@ -91,6 +91,7 @@ test('normalizeSettings completa com os padrões e limita os valores', () => {
     cheatLimitPerWeek: 2,
     exerciseDaysPerWeek: 0,
     stepGoal: 8000,
+    weighInDay: 0,
     walkPlan: { enabled: false, days: [1, 3, 5], time: '18:00', onlyIfBelowGoal: true },
   });
   assert.deepEqual(normalizeSettings('lixo'), DEFAULT_SETTINGS);
@@ -118,6 +119,23 @@ test('meta de passos: inteiro de 1.000 a 30.000, padrão 8.000', () => {
   assert.equal(normalizeSettings({ stepGoal: 1e9 }).stepGoal, 30_000);
   assert.equal(normalizeSettings({ stepGoal: 'muito' }).stepGoal, 8000);
   assert.equal(SETTINGS_FIELDS.stepGoal.step, 500);
+});
+
+test('dia da pesagem: um dia da semana de 0 (domingo) a 6, padrão domingo', () => {
+  assert.equal(DEFAULT_SETTINGS.weighInDay, 0);
+  for (let day = 0; day <= 6; day++) assert.equal(normalizeSettings({ weighInDay: day }).weighInDay, day);
+  assert.equal(normalizeSettings({ weighInDay: '3' }).weighInDay, 3);
+  // É uma escolha, não uma quantidade: fora da faixa ou quebrado volta a domingo, em vez de ir
+  // para o dia mais próximo (7 não é "quase sábado").
+  for (const invalid of [7, -1, 2.5, 99, 'sábado', '', null, undefined, true, NaN, Infinity, [1], {}]) {
+    assert.equal(normalizeSettings({ weighInDay: invalid }).weighInDay, 0, String(invalid));
+  }
+  // Não tem seletor numérico: sem passo.
+  assert.equal(SETTINGS_FIELDS.weighInDay.step, undefined);
+  // No backup, entra só quando o arquivo traz o campo.
+  assert.deepEqual(pickSettings({ weighInDay: 6 }), { weighInDay: 6 });
+  assert.deepEqual(pickSettings({ weighInDay: 8, stepGoal: 9000 }), { weighInDay: 0, stepGoal: 9000 });
+  assert.equal(sameSettings(normalizeSettings({ weighInDay: 1 }), normalizeSettings({ weighInDay: 2 })), false);
 });
 
 test('normalizeWalkPlan valida dias, horário e opções', () => {
@@ -219,6 +237,38 @@ test('save muda na hora e grava só o campo alterado (PATCH), já validado', asy
   assert.deepEqual(firebase.value, { cheatLimitPerWeek: 7, updatedAt: NOW.toISOString() });
   assert.equal(store.pendingCount(), 0);
   assert.equal(storage.getItem(SETTINGS_PENDING_KEY), null);
+});
+
+test('o dia da pesagem sincroniza como os outros ajustes: só o campo alterado, também offline', async () => {
+  firebase.value = { cheatLimitPerWeek: 3 };
+  const store = open();
+  await store.load();
+  assert.equal(store.get().weighInDay, 0);
+
+  const saved = await store.save({ weighInDay: 6 });
+  assert.equal(saved.synced, true);
+  assert.deepEqual(firebase.bodies.at(-1), { weighInDay: 6, updatedAt: NOW.toISOString() });
+  assert.deepEqual(firebase.value, { cheatLimitPerWeek: 3, weighInDay: 6, updatedAt: NOW.toISOString() });
+  assert.equal(JSON.parse(storage.getItem(SETTINGS_KEY)).weighInDay, 6);
+
+  // Escolher o mesmo dia de novo não grava nada.
+  const calls = firebase.calls.length;
+  await store.save({ weighInDay: 6 });
+  assert.equal(firebase.calls.length, calls);
+
+  // Sem conexão a escolha fica pendente e prevalece sobre a da nuvem ao reabrir.
+  firebase.online = false;
+  await store.save({ weighInDay: 1 });
+  assert.deepEqual(JSON.parse(storage.getItem(SETTINGS_PENDING_KEY)), ['weighInDay']);
+  firebase.value = { cheatLimitPerWeek: 5, weighInDay: 4 };
+  firebase.online = true;
+  const { settings } = await open().load();
+  assert.deepEqual(settings, withDefaults({ cheatLimitPerWeek: 5, weighInDay: 1 }));
+  assert.equal(firebase.value.weighInDay, 1);
+
+  // Outro aparelho troca o dia: o próximo download traz a escolha dele.
+  firebase.value = { ...firebase.value, weighInDay: 2 };
+  assert.equal((await open().load()).settings.weighInDay, 2);
 });
 
 test('alteração aqui não desfaz o campo alterado em outro aparelho', async () => {
