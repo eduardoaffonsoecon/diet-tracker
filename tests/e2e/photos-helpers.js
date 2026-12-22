@@ -21,8 +21,9 @@ function assertNoPhotoData(requests, appOrigin) {
       expect(body, `corpo em ${method} ${url}`).toBeNull();
       continue;
     }
-    // Firebase (falso): nem o caminho nem o corpo falam de fotos.
-    expect(url, `caminho com foto: ${method} ${url}`).not.toMatch(/photo|foto|thumb|image/i);
+    // Firebase (falso): nem o caminho nem o corpo falam de fotos. E, neste build (sem o backup no
+    // Drive), nada vai para o Drive nem para o Google Identity Services falsos.
+    expect(url, `caminho com foto: ${method} ${url}`).not.toMatch(/photo|foto|thumb|image|google-drive|google-gsi/i);
     if (!body) continue;
     const text = body.toString('latin1');
     expect(body.includes(JPEG_MAGIC), `JPEG no corpo de ${method} ${url}`).toBe(false);

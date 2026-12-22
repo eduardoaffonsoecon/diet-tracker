@@ -39,8 +39,23 @@
 //   POST /__signups?v=1|0     aceita ou recusa novos cadastros (ADMIN_ONLY_OPERATION)
 //   GET  /__auth              contas, e-mails de nova senha pedidos, chamadas aos serviços de
 //                             login e as requisições ao banco com o estado do token de cada uma
+//
+// Backup no Google Drive (Drive e Google Identity Services falsos, de mock-drive.js, para os
+// testes de drive*.spec.js), sob os caminhos de drive-constants.js:
+//   /google-drive/…        a API do Drive (só a pasta appDataFolder), com Authorization: Bearer
+//   GET  /google-gsi/client  o script que o app carrega no lugar do Google Identity Services
+//   POST /google-gsi/token   o pedido de token desse script (e do app Android simulado)
+// Rotas de controle do Drive:
+//   GET  /__drive           arquivos (com o conteúdo em base64), requisições recebidas (sem os
+//                           tokens) e pedidos de token
+//   POST /__drive/seed      põe arquivos na pasta: { files: [{ name, base64 | text, appProperties }] }
+//   POST /__drive/set       muda o comportamento (veja set() em mock-drive.js): { quotaFull,
+//                           apiDisabled, consent, pageSize, fail }
+//   POST /__drive/expire    invalida os tokens já emitidos
 import http from 'node:http';
 import { ACCOUNT, API_KEY, AUTH_PATH, TOKEN_PATH } from './auth-constants.js';
+import { CLIENT_ID, DRIVE_PATH, GSI_PATH, GSI_TOKEN_PATH } from './drive-constants.js';
+import { createDriveMock, gisAnswer, gisScript } from './mock-drive.js';
 
 const port = Number(process.argv[2] || 9400);
 export const USER_ID = 'teste';
@@ -282,11 +297,70 @@ const json = (res, data) => {
   res.end(JSON.stringify(data));
 };
 
+// ---- Google Drive falso ----
+
+const drive = createDriveMock();
+let tokenRequests = []; // pedidos de token ao Google Identity Services falso: { clientId, scope }
+
+// O corpo inteiro da requisição, em bytes (os envios ao Drive levam o JPEG).
+const readBody = (req, done) => {
+  const chunks = [];
+  req.on('data', (chunk) => chunks.push(chunk));
+  req.on('end', () => done(Buffer.concat(chunks)));
+};
+
+function handleDriveControl(req, res, url) {
+  if (url.pathname === '/__drive') {
+    return json(res, {
+      files: drive.files().map(({ content, ...file }) => ({ ...file, base64: content.toString('base64') })),
+      log: drive.log,
+      tokenRequests,
+    });
+  }
+  if (url.pathname === '/__drive/expire') {
+    drive.expireTokens();
+    return json(res, { ok: true });
+  }
+  return readBody(req, (body) => {
+    const data = JSON.parse(body.toString() || '{}');
+    if (url.pathname === '/__drive/seed') {
+      const ids = drive.seed(
+        data.files.map(({ base64, text, ...file }) => ({
+          ...file,
+          content: base64 !== undefined ? Buffer.from(base64, 'base64') : (text ?? ''),
+        })),
+      );
+      return json(res, { ids });
+    }
+    if (url.pathname === '/__drive/set') return json(res, drive.set(data));
+    res.statusCode = 404;
+    return res.end();
+  });
+}
+
+function handleDrive(req, res, url) {
+  readBody(req, (body) => {
+    const result = drive.handle({
+      method: req.method,
+      path: url.pathname.slice(DRIVE_PATH.length),
+      query: url.searchParams,
+      headers: req.headers,
+      body,
+      baseUrl: `http://localhost:${port}${DRIVE_PATH}`,
+    });
+    res.writeHead(result.status, result.headers);
+    res.end(result.body ?? undefined);
+  });
+}
+
 http
   .createServer((req, res) => {
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Methods', 'GET,PUT,PATCH,DELETE,POST,OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    // Authorization e X-Upload-Content-Type: as requisições ao Drive falso. Location: o endereço
+    // de continuação de um envio em duas partes, que o app precisa ler.
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Upload-Content-Type');
+    res.setHeader('Access-Control-Expose-Headers', 'Location');
     if (req.method === 'OPTIONS') return res.end();
 
     const url = new URL(req.url, 'http://localhost');
@@ -298,8 +372,11 @@ http
       for (const { res } of held.splice(0)) res.socket?.destroy();
       log = [];
       authState = seedAuth();
+      drive.reset();
+      tokenRequests = [];
       return json(res, { ok: true });
     }
+    if (url.pathname === '/__drive' || url.pathname.startsWith('/__drive/')) return handleDriveControl(req, res, url);
     if (url.pathname === '/__lock') {
       authState.lock = url.searchParams.get('v') === '0' ? null : { uid: url.searchParams.get('uid') || ACCOUNT.uid };
       return json(res, { lock: authState.lock });
@@ -347,6 +424,16 @@ http
     if (offline) {
       req.socket.destroy();
       return;
+    }
+    if (url.pathname.startsWith(`${DRIVE_PATH}/`)) return handleDrive(req, res, url);
+    if (url.pathname === GSI_PATH) {
+      res.setHeader('Content-Type', 'text/javascript; charset=utf-8');
+      return res.end(gisScript(`http://localhost:${port}${GSI_TOKEN_PATH}`));
+    }
+    if (url.pathname === GSI_TOKEN_PATH) {
+      const request = { clientId: url.searchParams.get('client_id'), scope: url.searchParams.get('scope') };
+      tokenRequests.push(request);
+      return json(res, gisAnswer(drive, { ...request, expectedClientId: CLIENT_ID }));
     }
     if (url.pathname.startsWith(`${AUTH_PATH}/`) || url.pathname === TOKEN_PATH) {
       let body = '';
