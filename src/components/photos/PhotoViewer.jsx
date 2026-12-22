@@ -13,6 +13,7 @@ import {
   photoAlt,
 } from '../../lib/photos.js';
 import ConfirmDialog from '../ConfirmDialog.jsx';
+import DrivePlace from '../DrivePlace.jsx';
 import { BUTTON } from '../theme.js';
 import { Segmented, Spinner } from '../ui.jsx';
 import FullScreen from './FullScreen.jsx';
@@ -293,7 +294,12 @@ export default function PhotoViewer({ request, onClose }) {
       <ConfirmDialog
         open={confirming}
         title="Excluir esta foto?"
-        description={`A foto ${POSE_PHRASES[pose]} de ${dateText} será apagada deste aparelho. Não dá para desfazer.`}
+        description={
+          <DrivePlace
+            off={`A foto ${POSE_PHRASES[pose]} de ${dateText} será apagada deste aparelho. Não dá para desfazer.`}
+            on={`A foto ${POSE_PHRASES[pose]} de ${dateText} será apagada deste aparelho e da cópia no seu Google Drive. Não dá para desfazer.`}
+          />
+        }
         Icon={Trash2}
         iconClass="bg-rose-400/15 text-rose-300"
         confirmLabel="Excluir"

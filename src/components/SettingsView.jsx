@@ -38,6 +38,7 @@ import AppUpdateCard from './AppUpdateCard.jsx';
 import AppVersionRows from './AppVersionRows.jsx';
 import { WEIGH_IN_WEEKDAYS } from '../lib/weighin.js';
 import ConfirmDialog from './ConfirmDialog.jsx';
+import DriveBackupSection, { DrivePhotosHint } from './DriveBackupSection.jsx';
 import LogReminderSettings from './LogReminderSettings.jsx';
 import PhotosSettings from './photos/PhotosSettings.jsx';
 import PrivateSettings, { PrivateImportNote } from './PrivateSettings.jsx';
@@ -418,7 +419,9 @@ export default function SettingsView({
         )}
       </Section>
 
-      <PhotosSettings notify={notify} />
+      <PhotosSettings notify={notify} backupStatus={<DrivePhotosHint />} />
+
+      <DriveBackupSection notify={notify} />
 
       <Section title="Sobre">
         <Card className="divide-y divide-white/6 overflow-hidden p-0!">

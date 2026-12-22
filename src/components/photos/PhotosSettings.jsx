@@ -15,6 +15,7 @@ import { formatBytes } from '../../lib/photos.js';
 import { blobSource } from '../../lib/zip.js';
 import { isNativeApp } from '../../native/index.js';
 import ConfirmDialog from '../ConfirmDialog.jsx';
+import DrivePlace from '../DrivePlace.jsx';
 import { GOLD_ICON, RowIcon, RowText, Section, pressableRow, rowClass } from '../settings-ui.jsx';
 import { Card, Spinner } from '../ui.jsx';
 import { photoStore, usePhotos } from './photo-store.js';
@@ -41,7 +42,7 @@ function PlanLine({ label, value, tone = 'text-zinc-100' }) {
 
 // Bloco "Fotos de progresso" dos Ajustes: quantas fotos há e quanto ocupam, exportar e importar
 // o .zip. As fotos ficam neste aparelho; o zip é como a pessoa as guarda em outro lugar.
-export default function PhotosSettings({ notify }) {
+export default function PhotosSettings({ notify, backupStatus = null }) {
   const photos = usePhotos();
   const [exporting, setExporting] = useState(null); // { done, total }
   const [preview, setPreview] = useState(null); // { fileName, archive, plan }
@@ -146,6 +147,8 @@ export default function PhotosSettings({ notify }) {
           <RowIcon Icon={Images} className={GOLD_ICON} />
           <RowText title="Fotos guardadas" hint={summary} hintId="photos-usage" />
         </div>
+        {/* Situação do backup no Google Drive (vem de Ajustes; nada, com o backup desligado). */}
+        {backupStatus}
 
         <button
           type="button"
@@ -212,11 +215,24 @@ export default function PhotosSettings({ notify }) {
 
       <p className="mt-2 flex items-start gap-2 px-1 text-xs leading-snug text-zinc-400">
         <Smartphone size={14} strokeWidth={2.2} className="mt-px shrink-0 text-gold-300" aria-hidden />
-        <span>
-          <strong className="font-semibold text-zinc-200">As fotos ficam neste aparelho.</strong> Exporte o backup para
-          guardá-las em outro lugar, como o seu Google Drive. Elas não entram no backup em JSON e se perdem se o app for
-          desinstalado ou os dados dele forem limpos.
-        </span>
+        <DrivePlace
+          off={
+            <span>
+              <strong className="font-semibold text-zinc-200">As fotos ficam neste aparelho.</strong> Exporte o backup
+              para guardá-las em outro lugar, como o seu Google Drive. Elas não entram no backup em JSON e se perdem se
+              o app for desinstalado ou os dados dele forem limpos.
+            </span>
+          }
+          on={
+            <span>
+              <strong className="font-semibold text-zinc-200">
+                As fotos ficam neste aparelho e no seu Google Drive.
+              </strong>{' '}
+              O backup no Drive guarda uma cópia sozinho, com o app aberto. Elas não entram no backup em JSON; o .zip
+              continua valendo como cópia a mais.
+            </span>
+          }
+        />
       </p>
 
       <ConfirmDialog

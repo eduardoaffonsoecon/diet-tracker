@@ -4,6 +4,7 @@ import { cx } from '../../lib/cx.js';
 import { todayISO } from '../../lib/dates.js';
 import { POSES, POSE_LABELS, POSE_PHRASES, photoAlt } from '../../lib/photos.js';
 import { Card } from '../ui.jsx';
+import DrivePlace from '../DrivePlace.jsx';
 import { photoOverlays } from './overlays.js';
 import { usePhotoURL, usePhotos } from './photo-store.js';
 import PoseFigure from './PoseFigure.jsx';
@@ -155,11 +156,16 @@ export default function PhotosCard({ date, today = todayISO() }) {
 
       <p className="mt-3 flex items-start gap-1.5 text-xs leading-snug text-zinc-400">
         <Lock size={13} strokeWidth={2.4} className="mt-px shrink-0 text-gold-300" aria-hidden />
-        {!photos.available
-          ? 'Este navegador não deixa o app guardar fotos (janela anônima?).'
-          : future
-            ? 'Fotos só de hoje ou de dias que já passaram.'
-            : 'Ficam neste aparelho. Para guardá-las em outro lugar, exporte o backup em Ajustes.'}
+        {!photos.available ? (
+          'Este navegador não deixa o app guardar fotos (janela anônima?).'
+        ) : future ? (
+          'Fotos só de hoje ou de dias que já passaram.'
+        ) : (
+          <DrivePlace
+            off="Ficam neste aparelho. Para guardá-las em outro lugar, exporte o backup em Ajustes."
+            on="Ficam neste aparelho e no seu Google Drive."
+          />
+        )}
       </p>
     </Card>
   );

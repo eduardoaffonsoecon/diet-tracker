@@ -1,6 +1,7 @@
 import { ChevronRight, Eye, EyeOff } from 'lucide-react';
 import { lazy, Suspense, useId, useMemo, useState } from 'react';
 import { cx } from '../lib/cx.js';
+import DrivePlace from './DrivePlace.jsx';
 import {
   MONTH_SHORT,
   formatAverage,
@@ -144,7 +145,11 @@ export default function PrivateYearCard({ today }) {
       )}
 
       <LockNote className="mt-3">
-        Fica só neste aparelho. O backup leva junto. Não entra no resumo compartilhado nem no CSV.
+        <DrivePlace
+          off="Fica só neste aparelho. O backup leva junto."
+          on="Fica neste aparelho e no seu Google Drive."
+        />{' '}
+        Não entra no resumo compartilhado nem no CSV.
       </LockNote>
 
       {historyOpen && visible && (

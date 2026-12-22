@@ -4,6 +4,7 @@ import { cx } from '../../lib/cx.js';
 import { formatDayMonthLong, parseISODate, relativeDayLabel } from '../../lib/dates.js';
 import { POSES, POSE_LABELS, POSE_PHRASES, formatBytes, groupByMonth, photoAlt } from '../../lib/photos.js';
 import { BUTTON } from '../theme.js';
+import DrivePlace from '../DrivePlace.jsx';
 import { Card, EmptyState, Spinner } from '../ui.jsx';
 import { photoOverlays } from './overlays.js';
 import { usePhotoURL, usePhotos } from './photo-store.js';
@@ -156,7 +157,7 @@ export default function PhotosTimeline({ today }) {
         </button>
         <p className="mt-3 flex items-center justify-center gap-1.5 text-xs text-zinc-400">
           <Lock size={13} strokeWidth={2.4} className="text-gold-300" aria-hidden />
-          As fotos ficam neste aparelho.
+          <DrivePlace off="As fotos ficam neste aparelho." on="As fotos ficam neste aparelho e no seu Google Drive." />
         </p>
       </Card>
     );

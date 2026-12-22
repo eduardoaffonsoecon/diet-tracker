@@ -125,16 +125,32 @@
  *     com o banco com o app fechado (CloudAuth.kt). null apaga o que estava guardado. Chamada ao abrir o app e a
  *     cada mudança do login, só quando o login está ligado. Nunca lança erro.
  *
+ *   Backup no Google Drive (lib/drive-auth.js): a autorização do Google no app Android, pelo Google Play
+ *   services (AuthorizationClient), só com o escopo da pasta oculta do app (drive.appdata).
+ *   authorizeDrive({ interactive }?): Promise<{ status, accessToken }>
+ *     status: 'granted' (accessToken é o token de acesso do Drive), 'needs_consent' (o Google precisa mostrar a
+ *     tela dele, e interactive era false), 'cancelled' (a pessoa fechou a tela), 'denied', 'unavailable' (sem
+ *     Google Play services, fora do app ou num app Android antigo), 'offline', 'misconfigured' (o Google não
+ *     reconhece este app: falta o cliente OAuth do Android no Google Cloud) ou 'error'. Nos outros status,
+ *     accessToken é null. A tela do Google só aparece com interactive true. Nunca rejeita. O token não passa
+ *     pelo resultado do plugin (que o Capacitor escreve no console em builds de depuração): o app Android o
+ *     entrega por um canal de uso único (./drive.js).
+ *   clearDriveToken(): Promise<void>
+ *     Tira do Google Play services o último token entregue (depois de um 401, e ao desconectar). Não revoga a
+ *     permissão na conta do Google. Nunca rejeita.
+ *
  * Fora do app Android (navegador): isNativeApp() é false, os status são 'unavailable', readDailySteps devolve {},
  * as permissões de saúde são todas false, readDaySummary devolve { sleepMinutes: null, exercises: [],
  * weightKg: null }, scheduleWalkReminders devolve { scheduled: 0, conditional: false }, scheduleLogReminder
  * devolve { scheduled: false }, openHealthSettings, setLoggedDays, setSyncTarget e setCloudAuth não fazem nada,
  * onOpenRegister nunca chama o callback e getNativeInfo devolve null. O bloqueio do app não existe:
  * getDeviceLockStatus devolve { available: false, reason: 'unsupported' }, authenticateWithDevice devolve
- * { result: 'failed', reason: 'unsupported' } e setSecureScreen devolve false. Nada disso lança erro.
+ * { result: 'failed', reason: 'unsupported' } e setSecureScreen devolve false. authorizeDrive devolve
+ * { status: 'unavailable', accessToken: null } e clearDriveToken não faz nada. Nada disso lança erro.
  */
 import { App } from '@capacitor/app';
 import { Capacitor, registerPlugin } from '@capacitor/core';
+import { normalizeDriveAuth, openTokenChannel } from './drive.js';
 import { normalizeAuthResult, normalizeLockStatus, normalizePrompt } from './lock.js';
 import {
   normalizeDaySummary,
@@ -382,5 +398,28 @@ export async function setCloudAuth(session) {
     await DietNative.setCloudAuth({ session: complete ? { apiKey, tokenUrl, refreshToken } : null });
   } catch {
     // Uma versão antiga do app Android não tem este método: o login continua valendo na interface.
+  }
+}
+
+export async function authorizeDrive({ interactive = false } = {}) {
+  if (!isNativeApp()) return normalizeDriveAuth('unavailable');
+  const channel = openTokenChannel(window);
+  try {
+    const { status } = await DietNative.authorizeDrive({ interactive: interactive === true, channel: channel.name });
+    return normalizeDriveAuth(status, channel.take());
+  } catch {
+    // Uma versão antiga do app Android não tem este método.
+    return normalizeDriveAuth('unavailable');
+  } finally {
+    channel.close();
+  }
+}
+
+export async function clearDriveToken() {
+  if (!isNativeApp()) return;
+  try {
+    await DietNative.clearDriveToken();
+  } catch {
+    // Sem o método (app antigo) não há token guardado para tirar.
   }
 }

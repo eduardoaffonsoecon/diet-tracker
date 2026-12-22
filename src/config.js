@@ -29,3 +29,18 @@ export const UPDATE_REPO = import.meta.env.VITE_UPDATE_REPO || 'eduardoaffonsoec
 
 // Só para os testes: outro endereço no lugar de api.github.com/repos/{UPDATE_REPO}/releases/latest.
 export const UPDATE_API_URL = import.meta.env.VITE_UPDATE_API_URL || '';
+
+// Backup no Google Drive (fotos de progresso e registro privado; veja "Backup no Google Drive" no
+// README). O ID de cliente OAuth da Web identifica o app para o Google e não é um segredo: fica
+// visível no código publicado. Vazio, o backup fica desligado no site e no app Android, e nada
+// fala com o Google: o app funciona como antes, e os Ajustes dizem o que falta configurar.
+//
+// O valor padrão é o depois de `??`: para ligar o backup em todos os builds, ponha o ID ali
+// (algo como "1234567890-abc123.apps.googleusercontent.com"). Nunca ponha aqui a "chave secreta
+// do cliente": o app não usa nenhuma.
+export const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID ?? '';
+
+// Endereços do Google. Só mudam nos testes, que apontam para um servidor falso. O token de acesso
+// do Drive só é enviado para dentro de DRIVE_API_URL (lib/drive-api.js confere antes de cada pedido).
+export const DRIVE_API_URL = import.meta.env.VITE_DRIVE_API_URL || 'https://www.googleapis.com';
+export const GOOGLE_GSI_URL = import.meta.env.VITE_GOOGLE_GSI_URL || 'https://accounts.google.com/gsi/client';

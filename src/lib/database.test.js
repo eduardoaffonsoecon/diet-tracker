@@ -728,7 +728,11 @@ test('só lib/database.js monta endereços do banco e só ele e lib/auth.js faze
     // lib/app-update.js, que só faz um GET público ao GitHub (o último release do app), sem token,
     // sem o id do usuário e sem nada do banco: app-update.test.js confere o endereço e os
     // cabeçalhos exatos, e as regras acima (endereços do banco) continuam valendo para ele.
-    if (!['lib/http.js', 'lib/database.js', 'lib/auth.js', 'lib/app-update.js'].includes(file)) {
+    // E lib/drive-api.js, o cliente do Google Drive do backup das fotos e do registro privado: só
+    // fala com a API do Drive configurada (recusa qualquer outra origem antes de enviar o token),
+    // nunca com o banco, e as regras acima continuam valendo para ele. drive-api.test.js e
+    // drive-privacy.test.js conferem os endereços e quem pode usá-lo.
+    if (!['lib/http.js', 'lib/database.js', 'lib/auth.js', 'lib/app-update.js', 'lib/drive-api.js'].includes(file)) {
       if (/\bfetch\s*\(/.test(code)) flag('chama fetch direto');
       if (/import\s*\{[^}]*\brequest\b[^}]*\}\s*from\s*['"][^'"]*http\.js['"]/.test(code)) {
         flag('importa request de lib/http.js');

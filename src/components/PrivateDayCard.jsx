@@ -2,6 +2,7 @@ import { Lock } from 'lucide-react';
 import { useId, useState } from 'react';
 import { cx } from '../lib/cx.js';
 import { privateLog } from '../lib/private-log.js';
+import DrivePlace from './DrivePlace.jsx';
 import { DEFAULT_PRIVATE_LABEL, privatePrefs } from '../lib/private-prefs.js';
 import { IconPicker, LabelInput, MarkBadge } from './private-ui.jsx';
 import { PRIVATE_TONE } from './private-theme.js';
@@ -31,7 +32,11 @@ function NamePrompt({ prefs }) {
         Que nome você quer dar a este registro?
       </label>
       <p id={hintId} className="mt-0.5 text-xs leading-snug text-zinc-400">
-        O nome também fica só neste aparelho. Dá para mudar depois em Ajustes.
+        <DrivePlace
+          off="O nome também fica só neste aparelho."
+          on="O nome fica neste aparelho e na cópia do seu Google Drive."
+        />{' '}
+        Dá para mudar depois em Ajustes.
       </p>
       <LabelInput
         id={fieldId}
@@ -96,7 +101,12 @@ export default function PrivateDayCard({ date, today }) {
           <Lock size={15} strokeWidth={2.4} className="text-zinc-400" aria-hidden />
           Registro privado
         </h3>
-        <p className="text-xs text-zinc-400">Fica só neste aparelho. O backup leva junto.</p>
+        <p className="text-xs text-zinc-400">
+          <DrivePlace
+            off="Fica só neste aparelho. O backup leva junto."
+            on="Fica neste aparelho e no seu Google Drive."
+          />
+        </p>
       </div>
 
       <div className="mt-3 flex items-center gap-3">

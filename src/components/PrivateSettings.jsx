@@ -1,6 +1,7 @@
 import { EyeOff, Lock } from 'lucide-react';
 import { useId, useState } from 'react';
 import { cx } from '../lib/cx.js';
+import DrivePlace from './DrivePlace.jsx';
 import { PRIVATE_LABEL_MAX, normalizeLabel, privatePrefs } from '../lib/private-prefs.js';
 import { IconPicker, LabelInput, LockNote } from './private-ui.jsx';
 import { GOLD_ICON, RowIcon, RowText, Section, rowClass } from './settings-ui.jsx';
@@ -88,8 +89,11 @@ export default function PrivateSettings() {
         </label>
       </Card>
       <LockNote className="mt-2 px-1">
-        Os dias marcados, o nome e o ícone ficam só neste aparelho. O backup leva junto. Não entram no resumo
-        compartilhado nem no CSV.
+        <DrivePlace
+          off="Os dias marcados, o nome e o ícone ficam só neste aparelho. O backup leva junto."
+          on="Os dias marcados, o nome e o ícone ficam neste aparelho e na cópia do seu Google Drive."
+        />{' '}
+        Não entram no resumo compartilhado nem no CSV.
       </LockNote>
     </Section>
   );

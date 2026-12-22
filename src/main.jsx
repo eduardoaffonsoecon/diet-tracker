@@ -7,9 +7,12 @@ import AppLock from './components/AppLock.jsx';
 import AuthGate from './components/AuthGate.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import PhotoOverlays from './components/photos/PhotoOverlays.jsx';
+import { startDriveBackup } from './drive.js';
 import './index.css';
 
 startAppLock();
+// Backup no Google Drive: sem ID de cliente configurado (config.js), não faz nada.
+startDriveBackup();
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
