@@ -248,6 +248,14 @@ test.describe('Lembrete de registro', () => {
     const patches = (await mock.log()).filter((line) => line.startsWith('PATCH') && line.includes('settings'));
     expect(patches.length).toBeGreaterThan(0);
 
+    // Trocar o dia da pesagem nos Ajustes chega ao lembrete (o texto do aviso muda nesse dia).
+    const weighInDays = page.getByRole('radiogroup', { name: 'Dia da pesagem' });
+    await weighInDays.locator('label').filter({ hasText: 'quarta-feira' }).click();
+    await expect(weighInDays.getByRole('radio', { name: 'quarta-feira' })).toBeChecked();
+    await expect
+      .poll(async () => (await nativeState(page)).logPlans.at(-1))
+      .toEqual({ enabled: true, time: '22:15', weighInDay: 3 });
+
     // Recarregar mantém (vem da nuvem).
     await page.reload();
     await expect(page.getByRole('button', { name: /Sincronizar agora/ })).toBeVisible();

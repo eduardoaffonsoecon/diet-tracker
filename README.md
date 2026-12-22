@@ -432,6 +432,10 @@ Regras para o dia D (no fuso de cada registro), em `health/HealthDay.kt`:
 - A notificação "**Como foi seu dia? 📝**" diz "Registre seu dia e tire as fotos de hoje."; no dia da pesagem (`weighInDay`, domingo por padrão), "Hoje é dia de pesagem ⚖️ Registre seu dia, o peso e as fotos.". Tocar nela abre o Registrar no dia do lembrete.
 - **Não toca se o dia já tem registro.** A interface manda ao app os dias registrados das últimas duas semanas depois de cada carga e de cada gravação; na hora do lembrete, o app também consulta a nuvem (`GET` dos registros do dia no Firebase, com limite de 5 s). Se qualquer um disser que o dia tem registro, o aviso não aparece; sem internet, vale só a lista do aparelho.
 
+### Backup automático do Android
+
+O app não entra no backup em nuvem do Google (`data_extraction_rules.xml` e `backup_rules.xml`): o cache dos registros, a sessão e tudo o que fica só no aparelho não são copiados para a conta Google. No Android 12 ou superior, a transferência direta de um aparelho para outro, na troca de celular, continua funcionando. Os registros, os passos e os ajustes voltam do Firebase; o que é só do aparelho depende do backup exportado pelos Ajustes.
+
 ### Limitações
 
 - **Os passos sincronizam ao abrir o app** (ou quando ele volta para a tela). Não há envio ao banco em segundo plano.
