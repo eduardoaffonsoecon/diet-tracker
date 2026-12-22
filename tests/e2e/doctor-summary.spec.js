@@ -16,11 +16,12 @@ test('abre, troca o período e copia só os números', async ({ page, context })
   await expect(card(page).getByText('Atividade física')).toHaveCount(0);
   await card(page).getByRole('button', { name: 'Ver o resumo para o médico' }).click();
   await expect(card(page).getByText('Atividade física')).toBeVisible();
-  await card(page).getByText('12 meses').click();
-  await expect(card(page).getByRole('radio', { name: '12 meses' })).toBeChecked();
+  const year = card(page).getByRole('button', { name: '12 meses' });
+  await year.click();
+  await expect(year).toHaveAttribute('aria-pressed', 'true');
 
   await card(page).getByRole('button', { name: 'Copiar texto' }).click();
-  await expect(page.getByText('Resumo copiado')).toBeVisible();
+  await expect(page.getByRole('status').getByText('Resumo copiado')).toBeAttached();
   const text = await page.evaluate(() => navigator.clipboard.readText());
   expect(text).toMatch(/^Resumo para consulta\nPeríodo: /);
   expect(text).toContain('ALIMENTAÇÃO');

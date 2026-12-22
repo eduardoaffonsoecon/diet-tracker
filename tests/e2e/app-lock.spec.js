@@ -369,6 +369,9 @@ test.describe('ao voltar para o app', () => {
     await expect(unlockButton(page)).toBeFocused();
     await expect.poll(() => prompts(page)).toHaveLength(2);
     await expectOnlyTheLockScreen(page);
+    // Como na vida real, coberto por mais tempo que as transições dos botões (150 ms): elas não
+    // podem segurar a opção escondida quando o foco voltar para ela.
+    await page.waitForTimeout(400);
 
     // O próprio aviso tira o app da tela e o devolve: isso não bloqueia de novo nem abre outro aviso.
     await pauseApp(page);

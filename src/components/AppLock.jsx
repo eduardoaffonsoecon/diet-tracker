@@ -54,6 +54,16 @@ export default function AppLock({ lock = appLock, children }) {
 
 const lostFocus = () => !document.activeElement || document.activeElement === document.body;
 
+// Mostra o app de novo, sem as transições dos controles: ler o layout aplica a visibilidade antes de
+// o foco voltar (index.css, data-app-uncovering).
+function uncover() {
+  const root = document.documentElement;
+  root.setAttribute('data-app-uncovering', '');
+  root.removeAttribute('data-app-locked');
+  void document.body.offsetHeight;
+  root.removeAttribute('data-app-uncovering');
+}
+
 // Quanto tempo esperar o título da página aparecer depois da primeira confirmação.
 const TITLE_WAIT_MS = 3000;
 
@@ -121,7 +131,7 @@ function Cover({ mode, state, lock, focusBeforeRef }) {
     return () => {
       window.removeEventListener('keydown', onKeyDown, true);
       dialog.removeEventListener('close', reopen);
-      document.documentElement.removeAttribute('data-app-locked');
+      uncover();
       dialog.close();
     };
   }, [focusBeforeRef]);

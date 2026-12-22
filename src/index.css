@@ -186,6 +186,11 @@
   html[data-app-locked] body > :not([data-app-lock-screen]) {
     visibility: hidden !important;
   }
+  /* Ao descobrir (AppLock.jsx): sem transições, tudo volta a ser visível de uma vez. Um controle com
+     `transition-all` continuaria escondido no primeiro instante e recusaria o foco devolvido a ele. */
+  html[data-app-uncovering] * {
+    transition: none !important;
+  }
 
   /* O Tailwind 4 deixou de usar o cursor de "mãozinha" nos botões; mantém o comportamento anterior. */
   button:not(:disabled),
