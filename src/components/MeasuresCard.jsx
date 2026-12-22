@@ -141,22 +141,18 @@ function MeasureChart({ measure }) {
 }
 
 // Uma célula de variação da lista: "−1,5" ou um travessão quando não há com o que comparar.
-function Delta({ value, spoken }) {
-  if (value === null) {
-    return (
-      <span className="text-right text-zinc-400">
-        <span aria-hidden>—</span>
-        <span className="sr-only">, {spoken}: sem registro para comparar</span>
-      </span>
-    );
-  }
+function Delta({ value }) {
   return (
-    <span className="text-right tabular-nums text-zinc-300">
-      <span className="sr-only">, {spoken}: </span>
-      {formatMeasureChange(value)}
+    <span className={cx('text-right tabular-nums', value === null ? 'text-zinc-400' : 'text-zinc-300')}>
+      {value === null ? '—' : formatMeasureChange(value)}
     </span>
   );
 }
+
+// O que a linha de uma medida diz a um leitor de tela (a lista em colunas é só visual).
+const spokenChange = (value) => (value === null ? 'sem registro para comparar' : `${formatMeasureChange(value)} cm`);
+const spokenRow = (item) =>
+  `${item.label}: ${cm(item.latest.value)}, desde o anterior: ${spokenChange(item.sincePrevious)}, desde o primeiro: ${spokenChange(item.sinceFirst)}`;
 
 const GRID = 'grid grid-cols-[minmax(0,1fr)_4.25rem_3.75rem_3.75rem] items-center gap-x-1';
 
@@ -248,6 +244,7 @@ export default function MeasuresCard({ entries }) {
                 <button
                   type="button"
                   aria-pressed={selected}
+                  aria-label={spokenRow(item)}
                   onClick={() => setSelectedKey(item.key)}
                   className={cx(
                     GRID,
@@ -259,12 +256,10 @@ export default function MeasuresCard({ entries }) {
                     {item.label}
                   </span>
                   <span className="text-right font-bold tabular-nums text-zinc-100">
-                    <span className="sr-only">: </span>
                     {formatMeasure(item.latest.value)}
-                    <span className="sr-only"> cm</span>
                   </span>
-                  <Delta value={item.sincePrevious} spoken="desde o anterior" />
-                  <Delta value={item.sinceFirst} spoken="desde o primeiro" />
+                  <Delta value={item.sincePrevious} />
+                  <Delta value={item.sinceFirst} />
                 </button>
               </li>
             );
