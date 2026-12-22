@@ -64,6 +64,7 @@ function Slot({ pose, meta, date, today, disabled, loading }) {
           <span className="sr-only">{time ? `, tirada às ${time}` : ''}. Toque para ampliar</span>
           <span
             aria-hidden
+            data-dark
             className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-linear-to-t from-black/80 via-black/30 to-transparent px-3 pb-2.5 pt-8"
           >
             <span className="text-sm font-bold text-zinc-50">{POSE_LABELS[pose]}</span>

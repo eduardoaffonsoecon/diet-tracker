@@ -168,7 +168,7 @@ function RulesBlock({ rules, notify }) {
 
   return (
     <>
-      <div className="mt-4 overflow-hidden rounded-2xl border border-white/8 bg-black/50">
+      <div data-dark className="mt-4 overflow-hidden rounded-2xl border border-white/8 bg-zinc-950">
         <p className="flex items-center justify-between gap-2 border-b border-white/6 px-3.5 py-2 text-[11px] font-bold uppercase tracking-widest text-zinc-400">
           Regras do banco
           <span className="font-mono font-medium normal-case tracking-normal">JSON</span>

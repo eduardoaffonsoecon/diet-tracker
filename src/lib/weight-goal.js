@@ -20,7 +20,7 @@
 //   'toward'        a caminho: `eta` traz a data provável e a faixa
 //
 // Tudo aqui é puro (datas locais "AAAA-MM-DD", sem relógio): quem chama informa `today`.
-import { formatDayMonth, formatFull, isISODate, parseISODate } from './dates.js';
+import { formatDayMonth, formatDayMonthYear, formatFull, isISODate, parseISODate } from './dates.js';
 import {
   WEIGHT_MAX,
   WEIGHT_MIN,
@@ -396,9 +396,7 @@ export function goalMessages(projection, today) {
   }
 
   if (deadline && deadline.status !== 'reached') {
-    // O ano só aparece quando não é este: "30/12" em 31/12 pareceria ontem.
-    const year = deadline.date.slice(0, 4);
-    const date = `${formatDayMonth(deadline.date)}${year === today.slice(0, 4) ? '' : `/${year}`}`;
+    const date = formatDayMonthYear(deadline.date, today);
     const needed = deadline.requiredPerWeek === null ? null : formatPace(deadline.requiredPerWeek);
     const versus = fit && status !== 'flat' ? ` (hoje: ${formatPace(fit.perWeek)})` : '';
     const text = {

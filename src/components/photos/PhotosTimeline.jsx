@@ -86,6 +86,7 @@ function Thumb({ meta, pose, date, today, visible }) {
       )}
       <span
         aria-hidden
+        data-dark
         className="pointer-events-none absolute inset-x-0 bottom-0 bg-linear-to-t from-black/85 to-transparent px-2 pb-1.5 pt-6 text-left text-[11px] font-bold text-zinc-50"
       >
         {POSE_LABELS[pose]}

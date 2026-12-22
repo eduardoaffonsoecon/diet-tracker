@@ -45,6 +45,10 @@ const capitalize = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 export const formatWeekdayName = (s) => capitalize(parseISODate(s).toLocaleDateString('pt-BR', { weekday: 'long' }));
 
 // "12 de outubro" (com o ano quando não é o ano corrente)
+// O ano só aparece quando não é o de hoje: um prazo em "30/12", visto em janeiro, seria ambíguo.
+export const formatDayMonthYear = (s, today = todayISO()) =>
+  s.slice(0, 4) === today.slice(0, 4) ? formatDayMonth(s) : `${formatDayMonth(s)}/${s.slice(0, 4)}`;
+
 export const formatDayMonthLong = (s, today = todayISO()) =>
   parseISODate(s).toLocaleDateString('pt-BR', {
     day: 'numeric',

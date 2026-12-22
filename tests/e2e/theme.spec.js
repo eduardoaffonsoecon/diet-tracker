@@ -1,5 +1,6 @@
 // Aparência (Ajustes → Preferências): escuro por padrão, claro ou automático, guardada no aparelho.
-import { expect, openApp, test } from './fixtures.js';
+import { expect, openApp } from './fixtures.js';
+import { seedPhotos, test, todayIn } from './photos-helpers.js';
 
 const openSettings = (page) => page.getByRole('button', { name: 'Ajustes' }).click();
 const choose = (page, name) => page.getByRole('group', { name: 'Aparência' }).getByRole('button', { name }).click();
@@ -45,4 +46,20 @@ test('automático acompanha o aparelho com o app aberto', async ({ page }) => {
   expect(await background(page)).toBe(DARK);
   await page.emulateMedia({ colorScheme: 'light' });
   await expect.poll(() => background(page)).toBe(LIGHT);
+});
+
+test('no tema claro, a legenda sobre a foto continua clara', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('diet-theme', 'light'));
+  await openApp(page);
+  await seedPhotos(page, [{ date: await todayIn(page), pose: 'front' }]);
+  const caption = page.locator('[data-dark]').filter({ hasText: 'Frente' }).getByText('Frente', { exact: true });
+  await expect(caption).toBeVisible();
+  // Desenha a cor num canvas para ler o RGB, seja qual for o formato (oklch, rgb…).
+  const light = await caption.evaluate((el) => {
+    const context = document.createElement('canvas').getContext('2d');
+    context.fillStyle = getComputedStyle(el).color;
+    context.fillRect(0, 0, 1, 1);
+    return Math.min(...context.getImageData(0, 0, 1, 1).data.slice(0, 3));
+  });
+  expect(light).toBeGreaterThan(200);
 });

@@ -1,7 +1,7 @@
 import { CalendarDays, CircleAlert, Target, Trash2 } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import { cx } from '../lib/cx.js';
-import { addDays, formatDayMonth, formatDayMonthLong, formatFull } from '../lib/dates.js';
+import { addDays, formatDayMonthLong, formatDayMonthYear, formatFull } from '../lib/dates.js';
 import {
   WEIGHT_MAX,
   WEIGHT_MIN,
@@ -188,7 +188,7 @@ export default function GoalSheet({ goal, points, today, onSave, onClose }) {
               </span>
             ) : needed !== null ? (
               <>
-                Para chegar até {formatDayMonth(next.date)}:{' '}
+                Para chegar até {formatDayMonthYear(next.date, today)}:{' '}
                 <strong className="font-semibold text-zinc-200">{formatPace(needed)}</strong>.
                 {deadline.fast && (
                   <span className="mt-1 block text-orange-200">
