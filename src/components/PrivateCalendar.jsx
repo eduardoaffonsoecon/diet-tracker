@@ -25,6 +25,19 @@ export function PrivateDayMark({ icon, dark = false }) {
   );
 }
 
+// Item da legenda, só nos meses com dia marcado. Diz "Registro privado", e não o nome escolhido: a
+// legenda fica à vista de quem olha a tela, e o nome só aparece ao abrir o dia.
+export function PrivateLegendItem({ icon }) {
+  return (
+    <li data-private-legend className="flex items-center gap-1.5 print:hidden">
+      <span className="grid h-4 w-4 shrink-0 place-items-center" aria-hidden>
+        <PrivateIcon icon={icon} filled size={10} strokeWidth={2.6} className={PRIVATE_TONE.light} />
+      </span>
+      Registro privado
+    </li>
+  );
+}
+
 // Linha do detalhe do dia: o nome do registro e "Marcado". Só aparece nos dias marcados.
 // `standalone`: fora da lista de hábitos (dia sem registro), a linha traz a própria lista.
 export function PrivateDetailRow({ day, standalone = false }) {

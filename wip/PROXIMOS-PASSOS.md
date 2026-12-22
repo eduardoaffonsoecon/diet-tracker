@@ -43,7 +43,7 @@ Checks no conjunto: lint, formato e build limpos; 833 testes unitários; e2e com
 3. Revisão de código do diff completo.
 4. Remover `wip/`, abrir o pull request, mostrar as telas ao dono e **pedir o ok antes de juntar na `main`**.
 
-Melhorias pequenas: guardar `sleepMinutes` no registro quando o sono vem do Samsung Health; botão que abre os ajustes de bloqueio de tela do Android; legenda da marca do registro privado no calendário; "Entrar com Google" único para o banco e o Drive; o canal de notificação bloqueado sozinho não é percebido pelo app.
+Melhorias pequenas: guardar `sleepMinutes` no registro quando o sono vem do Samsung Health; botão que abre os ajustes de bloqueio de tela do Android; "Entrar com Google" único para o banco e o Drive; o canal de notificação bloqueado sozinho não é percebido pelo app.
 
 ## O que é do dono (junto com ele, na entrega)
 

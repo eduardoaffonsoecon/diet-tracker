@@ -375,6 +375,9 @@ test('calendário: marca nos dias marcados, nome no dia e linha no detalhe', asy
   await expect(plain).not.toHaveAccessibleName(/Privado/);
   await expect(plain.locator('[data-private-mark]')).toHaveCount(0);
   await expect(page.locator('[data-private-mark]')).toHaveCount(3);
+  // A legenda explica a marca sem mostrar o nome escolhido.
+  const legend = page.getByRole('list', { name: 'Legenda' });
+  await expect(legend.getByRole('listitem').filter({ hasText: 'Registro privado' })).toBeVisible();
 
   // Detalhe de um dia com registro: a linha entra na lista dos hábitos.
   await marked.click();
@@ -410,6 +413,7 @@ test('Ajustes: desligar o registro esconde tudo e mantém os dias', async ({ pag
   await expect(reportCard(page)).toHaveCount(0);
   await openCalendar(page);
   await expect(page.locator('[data-private-mark]')).toHaveCount(0);
+  await expect(page.locator('[data-private-legend]')).toHaveCount(0);
   await expect(page.locator(`[data-day="${QUIET_DAY}"]`)).not.toHaveAccessibleName(/Privado/);
   await page.locator(`[data-day="${QUIET_DAY}"]`).click();
   await expect(page.locator('[data-private-detail]')).toHaveCount(0);

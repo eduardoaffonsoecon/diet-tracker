@@ -19,7 +19,7 @@ import { formatDayMonthLong, formatMonth, formatWeekdayName, relativeDayLabel, t
 import { exerciseName, hasExercise } from '../lib/entries.js';
 import { formatSteps, stepsOf } from '../lib/steps.js';
 import { formatWeight, hasWeight } from '../lib/weight.js';
-import { PrivateDayMark, PrivateDetailRow } from './PrivateCalendar.jsx';
+import { PrivateDayMark, PrivateDetailRow, PrivateLegendItem } from './PrivateCalendar.jsx';
 import { useSettings } from './settings-context.js';
 import { useSteps } from './steps-context.js';
 import { BODY, BUTTON, EXERCISE_ICONS, HABITS, MISSED, SLEEP_TONES } from './theme.js';
@@ -442,6 +442,7 @@ export default function CalendarHeatmap({ entries, today = todayISO(), onEdit })
               {item.label}
             </li>
           ))}
+          {weeks.flat().some((day) => day && privateDays.has(day)) && <PrivateLegendItem icon={privateDays.icon} />}
         </ul>
 
         <div className="mt-3 rounded-2xl bg-white/4 p-3">
