@@ -122,10 +122,10 @@ object WalkNotifier {
         manager.createNotificationChannel(channel)
     }
 
-    /** O canal foi silenciado nos ajustes do Android? */
-    fun isChannelBlocked(context: Context): Boolean {
+    /** O canal (o de caminhada ou o do lembrete de registro) foi bloqueado nos ajustes do Android? */
+    fun isChannelBlocked(context: Context, channel: String): Boolean {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return false
-        return manager.getNotificationChannel(CHANNEL_ID)?.importance == NotificationManager.IMPORTANCE_NONE
+        return manager.getNotificationChannel(channel)?.importance == NotificationManager.IMPORTANCE_NONE
     }
 
     fun canPost(context: Context): Boolean {

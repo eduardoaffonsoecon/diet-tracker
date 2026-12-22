@@ -308,6 +308,23 @@ test.describe('Lembrete de registro', () => {
     expect((await mock.settings())?.logReminder).toBeUndefined();
   });
 
+  test('só o canal deste lembrete bloqueado no Android: não liga, e o de caminhada continua permitido', async ({
+    page,
+  }) => {
+    await fakeAndroid(page, { health: 'granted', notifications: 'granted', logChannelBlocked: true });
+    await openApp(page);
+    await openSettings(page);
+    const toggle = page
+      .getByRole('region', { name: 'Lembrete de registro' })
+      .getByRole('switch', { name: 'Lembrar de registrar o dia' });
+    await toggle.click();
+    await expect(page.getByRole('status').filter({ hasText: 'Permita as notificações' })).toBeVisible();
+    await expect(toggle).toHaveAttribute('aria-checked', 'false');
+    const walk = page.getByRole('switch', { name: /Lembrete de caminhada/ });
+    await walk.click();
+    await expect(walk).toHaveAttribute('aria-checked', 'true');
+  });
+
   test('tocar no lembrete abre o Registrar no dia dele', async ({ page }) => {
     const yesterday = shift(todaySP(), -1);
     await fakeAndroid(page, { health: 'granted', notifications: 'granted' });

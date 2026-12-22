@@ -10,12 +10,14 @@ const EMPTY = {
   checkedAt: null,
   isNative: false,
   health: 'unavailable', // 'checking' enquanto o app Android ainda não respondeu
-  notifications: 'unavailable',
+  notifications: 'unavailable', // do lembrete de caminhada
+  logNotifications: 'unavailable', // do lembrete de registro: cada um tem o seu canal no Android
   schedule: null, // { scheduled, conditional }: resultado do último agendamento dos lembretes
   hasSteps: false,
   connectHealth: async () => 'unavailable',
   openHealthSettings: async () => false,
   requestNotifications: async () => 'unavailable',
+  requestLogNotifications: async () => 'unavailable',
   refresh: async () => {},
   // Sono, exercício e peso do Samsung Health (health-data.js).
   healthPermissions: null,
@@ -45,6 +47,7 @@ export function useStepsSync({ store, native, settings, today }) {
   const [checkedAt, setCheckedAt] = useState(() => store.checkedAt());
   const [health, setHealth] = useState(isNative ? 'checking' : 'unavailable');
   const [notifications, setNotifications] = useState('unavailable');
+  const [logNotifications, setLogNotifications] = useState('unavailable');
   const [schedule, setSchedule] = useState(null);
   const healthData = useHealthData({ native, isNative, health });
   const todayRef = useRef(today);
@@ -73,12 +76,14 @@ export function useStepsSync({ store, native, settings, today }) {
           await store.load();
           showStore();
           if (isNative) {
-            const [result, notificationStatus] = await Promise.all([
+            const [result, walkStatus, logStatus] = await Promise.all([
               syncHealthSteps({ store, native, today: todayRef.current }),
-              native.getNotificationStatus(),
+              native.getNotificationStatus('walk'),
+              native.getNotificationStatus('log'),
             ]);
             setHealth(result.health);
-            setNotifications(notificationStatus);
+            setNotifications(walkStatus);
+            setLogNotifications(logStatus);
             showStore();
           }
         } while (again.current);
@@ -136,8 +141,15 @@ export function useStepsSync({ store, native, settings, today }) {
   }, [native]);
 
   const requestNotifications = useCallback(async () => {
-    const status = await native.requestNotificationPermission();
+    const status = await native.requestNotificationPermission('walk');
     setNotifications(status);
+    setLogNotifications(await native.getNotificationStatus('log')); // a permissão geral vale para os dois
+    return status;
+  }, [native]);
+  const requestLogNotifications = useCallback(async () => {
+    const status = await native.requestNotificationPermission('log');
+    setLogNotifications(status);
+    setNotifications(await native.getNotificationStatus('walk'));
     return status;
   }, [native]);
 
@@ -148,11 +160,13 @@ export function useStepsSync({ store, native, settings, today }) {
       isNative,
       health,
       notifications,
+      logNotifications,
       schedule,
       hasSteps: Object.keys(steps).length > 0,
       connectHealth,
       openHealthSettings,
       requestNotifications,
+      requestLogNotifications,
       refresh,
       ...healthData,
     }),
@@ -162,10 +176,12 @@ export function useStepsSync({ store, native, settings, today }) {
       isNative,
       health,
       notifications,
+      logNotifications,
       schedule,
       connectHealth,
       openHealthSettings,
       requestNotifications,
+      requestLogNotifications,
       refresh,
       healthData,
     ],

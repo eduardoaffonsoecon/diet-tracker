@@ -17,6 +17,9 @@ const addDays = (iso, n) => {
 };
 const dayMonth = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 const fullDate = (iso) => `${dayMonth(iso)}/${iso.slice(0, 4)}`;
+// O prazo mostra o ano quando não é o de hoje (no fuso dos testes).
+const thisYear = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }).slice(0, 4);
+const deadlineDate = (iso) => (iso.slice(0, 4) === thisYear ? dayMonth(iso) : fullDate(iso));
 const editName = (iso) => {
   const month = new Date(`${iso}T12:00:00`).toLocaleDateString('pt-BR', { month: 'long' });
   return new RegExp(`^Editar registro de \\S+ ${Number(iso.slice(8))} de ${month}:`);
@@ -183,7 +186,7 @@ test('meta de peso: cada situação é dita como é (prazo fora de alcance, pouc
   await expect(card).toContainText('faltam 6,5 kg');
   const notes = card.locator('[data-goal-notes]').getByRole('listitem');
   await expect(notes).toHaveText([
-    `No ritmo atual, não chega até ${dayMonth(deadline)}. Seria preciso −1,6 kg por semana (hoje: −0,5 kg por semana).`,
+    `No ritmo atual, não chega até ${deadlineDate(deadline)}. Seria preciso −1,6 kg por semana (hoje: −0,5 kg por semana).`,
     'Esse ritmo passa de 1% do peso por semana (0,8 kg), o que costuma ser difícil de manter. Uma data mais distante deixa o caminho mais leve.',
   ]);
   await expect(card.locator('[data-goal-chart] svg').getByText('data desejada')).toBeVisible();
@@ -193,7 +196,7 @@ test('meta de peso: cada situação é dita como é (prazo fora de alcance, pouc
   await putSettings({ weightGoal: { target: 80, date: easy, ...start } });
   await openApp(page);
   await openReport(page);
-  await expect(notes).toHaveText([`Dentro do prazo de ${dayMonth(easy)}, mesmo no cenário mais lento.`]);
+  await expect(notes).toHaveText([`Dentro do prazo de ${deadlineDate(easy)}, mesmo no cenário mais lento.`]);
 
   // Poucas pesagens: sem previsão, e o que falta para ela aparecer.
   await putSettings({ weightGoal: { target: 80, ...start } });
@@ -281,7 +284,7 @@ test('meta de peso nos Ajustes: editar a data, recomeçar e remover', async ({ p
       ...(deadline.slice(0, 4) !== today.slice(0, 4) && { year: 'numeric' }),
     }),
   );
-  await expect(sheet).toContainText(`Para chegar até ${dayMonth(deadline)}: −0,5 kg por semana.`);
+  await expect(sheet).toContainText(`Para chegar até ${deadlineDate(deadline)}: −0,5 kg por semana.`);
   await expect(sheet).not.toContainText('passa de 1%');
   // Um prazo curto mostra o ritmo que ele pede e o aviso, antes de salvar.
   await dateInput.fill(addDays(today, 21));

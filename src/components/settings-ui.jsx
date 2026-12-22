@@ -79,7 +79,7 @@ export function TimeRow({ value, onChange, iconClass, hint = 'Do lembrete' }) {
           if (time && time !== value) onChange(time);
         }}
         onBlur={() => setDraft(value)}
-        className="h-11 shrink-0 rounded-xl bg-white/5 px-3 text-lg font-extrabold tabular-nums text-zinc-50 ring-1 ring-inset ring-white/8 [color-scheme:dark] hover:bg-white/8"
+        className="h-11 shrink-0 rounded-xl bg-white/5 px-3 text-lg font-extrabold tabular-nums text-zinc-50 ring-1 ring-inset ring-white/8 hover:bg-white/8"
       />
     </div>
   );

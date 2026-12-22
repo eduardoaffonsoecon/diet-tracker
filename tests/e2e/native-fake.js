@@ -94,10 +94,13 @@ function install(options) {
           ? Object.fromEntries(Object.entries(state.days).filter(([date]) => date >= start && date <= end))
           : {},
     }),
-    getNotificationStatus: () => ({ status: state.notifications }),
-    requestNotificationPermission: () => {
+    // logChannelBlocked: só o canal do lembrete de registro bloqueado nos ajustes do Android.
+    getNotificationStatus: ({ channel } = {}) => ({
+      status: channel === 'log' && state.logChannelBlocked ? 'denied' : state.notifications,
+    }),
+    requestNotificationPermission: ({ channel } = {}) => {
       if (state.notifications === 'prompt') state.notifications = state.grantNotifications;
-      return { status: state.notifications };
+      return { status: channel === 'log' && state.logChannelBlocked ? 'denied' : state.notifications };
     },
     scheduleWalkReminders: (plan) => {
       state.plans.push(plan);

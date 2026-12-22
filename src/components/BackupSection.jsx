@@ -531,7 +531,7 @@ export default function BackupSection({ settings, entries, onImport, notify, use
             onChange={(event) => backupReminder.setInterval(event.target.value)}
             aria-labelledby={reminderTitleId}
             aria-describedby={reminderHintId}
-            className="h-11 w-full rounded-2xl bg-white/5 px-3 text-sm font-bold text-zinc-50 ring-1 ring-inset ring-white/8 [color-scheme:dark] hover:bg-white/8"
+            className="h-11 w-full rounded-2xl bg-white/5 px-3 text-sm font-bold text-zinc-50 ring-1 ring-inset ring-white/8 hover:bg-white/8"
           >
             {BACKUP_INTERVALS.map((option) => (
               <option key={option.value} value={option.value}>

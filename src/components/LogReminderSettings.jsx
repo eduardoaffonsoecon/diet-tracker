@@ -67,7 +67,7 @@ function NextLogReminder({ reminder, weighInDay, now, loggedToday, isNative, not
 // (settings.weighInDay, domingo por padrão) o aviso fala do peso. Fica em
 // settings.logReminder, sincronizado parte por parte como o plano de caminhada.
 export default function LogReminderSettings({ settings, onSettingsChange, entries, notify }) {
-  const { isNative, notifications, requestNotifications } = useSteps();
+  const { isNative, logNotifications: notifications, requestLogNotifications: requestNotifications } = useSteps();
   const now = useNow();
   const [asking, setAsking] = useState(false);
   const reminder = settings.logReminder;

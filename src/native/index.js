@@ -45,8 +45,9 @@
  *     - weightKg: a última pesagem do dia, em kg (sem arredondar).
  *     Rejeita com TypeError se a data for inválida e em erros do Health Connect.
  *
- *   getNotificationStatus(): Promise<'unavailable' | 'prompt' | 'denied' | 'granted'>
- *   requestNotificationPermission(): Promise<mesmo status>
+ *   getNotificationStatus(canal = 'walk' | 'log'): Promise<'unavailable' | 'prompt' | 'denied' | 'granted'>
+ *     ('denied' também quando só o canal daquele lembrete foi bloqueado nos ajustes do Android)
+ *   requestNotificationPermission(canal): Promise<mesmo status>
  *     Mostra o pedido do Android 13+. Se as notificações já estiverem negadas de vez (ou desligadas), abre os
  *     ajustes de notificação do app e devolve o status atual.
  *
@@ -249,23 +250,23 @@ export async function readDaySummary(dateISO) {
   return normalizeDaySummary(await DietNative.readDaySummary({ date }));
 }
 
-export async function getNotificationStatus() {
+export async function getNotificationStatus(channel = 'walk') {
   if (!isNativeApp()) return 'unavailable';
   try {
-    const { status } = await DietNative.getNotificationStatus();
+    const { status } = await DietNative.getNotificationStatus({ channel });
     return pick(status, NOTIFICATION_STATUSES);
   } catch {
     return 'unavailable';
   }
 }
 
-export async function requestNotificationPermission() {
+export async function requestNotificationPermission(channel = 'walk') {
   if (!isNativeApp()) return 'unavailable';
   try {
-    const { status } = await DietNative.requestNotificationPermission();
+    const { status } = await DietNative.requestNotificationPermission({ channel });
     return pick(status, NOTIFICATION_STATUSES);
   } catch {
-    return getNotificationStatus();
+    return getNotificationStatus(channel);
   }
 }
 

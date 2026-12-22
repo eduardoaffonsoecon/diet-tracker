@@ -276,7 +276,7 @@ class DietNativePlugin : Plugin() {
 
     @PluginMethod
     fun getNotificationStatus(call: PluginCall) {
-        call.resolve(statusResult(notificationStatus()))
+        call.resolve(statusResult(notificationStatus(channelOf(call))))
     }
 
     @PluginMethod
@@ -292,16 +292,21 @@ class DietNativePlugin : Plugin() {
             }
         }
         // Já negada de vez, ou desligada nos ajustes: o Android não mostra mais o pedido, então abre os ajustes.
-        if (notificationStatus() == "denied") startFirst(listOf(notificationSettingsIntent(), appDetailsIntent()))
-        call.resolve(statusResult(notificationStatus()))
+        val channel = channelOf(call)
+        if (notificationStatus(channel) == "denied") startFirst(listOf(notificationSettingsIntent(channel), appDetailsIntent()))
+        call.resolve(statusResult(notificationStatus(channelOf(call))))
     }
 
     @PermissionCallback
     fun onNotificationPermissionResult(call: PluginCall) {
-        call.resolve(statusResult(notificationStatus()))
+        call.resolve(statusResult(notificationStatus(channelOf(call))))
     }
 
-    private fun notificationStatus(): String {
+    /** O canal da pergunta: o do lembrete de registro ("log") ou, sem nada, o da caminhada. */
+    private fun channelOf(call: PluginCall) =
+        if (call.getString("channel") == "log") LogNotifier.CHANNEL_ID else WalkNotifier.CHANNEL_ID
+
+    private fun notificationStatus(channel: String): String {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             when (getPermissionState(NOTIFICATIONS)) {
                 PermissionState.GRANTED -> Unit
@@ -309,7 +314,7 @@ class DietNativePlugin : Plugin() {
                 else -> return "prompt"
             }
         }
-        return if (WalkNotifier.canPost(context) && !WalkNotifier.isChannelBlocked(context)) "granted" else "denied"
+        return if (WalkNotifier.canPost(context) && !WalkNotifier.isChannelBlocked(context, channel)) "granted" else "denied"
     }
 
     // ---- Aviso de atualização --------------------------------------------------------------------
@@ -604,11 +609,11 @@ class DietNativePlugin : Plugin() {
     private fun appDetailsIntent() =
         Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
 
-    private fun notificationSettingsIntent() =
-        if (WalkNotifier.isChannelBlocked(context)) {
+    private fun notificationSettingsIntent(channel: String) =
+        if (WalkNotifier.isChannelBlocked(context, channel)) {
             Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
                 .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                .putExtra(Settings.EXTRA_CHANNEL_ID, WalkNotifier.CHANNEL_ID)
+                .putExtra(Settings.EXTRA_CHANNEL_ID, channel)
         } else {
             Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
         }
