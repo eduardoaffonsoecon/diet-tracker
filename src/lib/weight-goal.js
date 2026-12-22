@@ -20,7 +20,7 @@
 //   'toward'        a caminho: `eta` traz a data provável e a faixa
 //
 // Tudo aqui é puro (datas locais "AAAA-MM-DD", sem relógio): quem chama informa `today`.
-import { formatDayMonth, isISODate, parseISODate } from './dates.js';
+import { formatDayMonth, formatFull, isISODate, parseISODate } from './dates.js';
 import {
   WEIGHT_MAX,
   WEIGHT_MIN,
@@ -342,6 +342,10 @@ function describeNeeds(needs) {
   if (needs.points > 0) return `faltam ${plural(needs.points, 'pesagem', 'pesagens')}`;
   return `faltam ${plural(needs.days, 'dia', 'dias')} entre a primeira e a última`;
 }
+
+// "meta de peso de 78,0 kg até 30/06/2027": a meta em uma frase (prévia da importação de backup).
+export const describeWeightGoal = (goal) =>
+  `meta de peso de ${kg(goal.target)}${goal.date ? ` até ${formatFull(goal.date)}` : ''}`;
 
 // "faltam 4,4 kg", "meta atingida" ou null (sem pesagem ainda).
 export function remainingLabel(projection) {

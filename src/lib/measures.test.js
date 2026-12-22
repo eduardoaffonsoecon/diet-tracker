@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseBackup, planImport, sameEntry, createBackup } from './backup.js';
 import { normalizeEntry } from './entries.js';
+import { openBackupFile, writeFullBackup } from './full-backup.js';
 import {
   MEASURES,
   MEASURE_KEYS,
@@ -22,7 +23,10 @@ import {
   normalizeMeasures,
   sanitizeMeasureInput,
 } from './measures.js';
+import { createMemoryBackend, createPhotoStore } from './photos.js';
+import { describeWeightGoal } from './weight-goal.js';
 import { dayNumber } from './weight.js';
+import { bytesSource, concatBytes } from './zip.js';
 
 const entry = (date, fields = {}) => ({ id: date, date, diet: true, updatedAt: `${date}T22:00:00.000Z`, ...fields });
 
@@ -242,4 +246,32 @@ test('backup: a meta de peso vai nos ajustes e só volta quando o arquivo tem um
   // Meta quebrada no arquivo: fica de fora, sem recusar o resto.
   const broken = parseBackup(file([], { settings: { stepGoal: 9000, weightGoal: { target: 'muito' } } }));
   assert.deepEqual(broken.backup.settings, { stepGoal: 9000 });
+});
+
+test('backup completo (.zip): as medidas e a meta de peso vão dentro do backup.json e voltam iguais', async () => {
+  const goal = { target: 78, date: '2027-03-01', startWeight: 86.2, startDate: '2026-11-01' };
+  const entries = [
+    entry('2026-11-01', { weight: 86.2, measures: { waist: 88, hip: 104, chest: 99.5, arm: 34, thigh: 58 } }),
+    entry('2026-11-08', { weight: 85.6 }),
+  ];
+  const now = new Date('2026-12-01T10:00:00.000Z');
+  const photoStore = createPhotoStore({ backend: createMemoryBackend(), now: () => now, storage: null });
+  const parts = [];
+  await writeFullBackup({
+    backup: createBackup(entries, { weightGoal: goal }, now, {}, null),
+    photoStore,
+    sink: { write: async (bytes) => void parts.push(bytes.slice()) },
+    now,
+  });
+
+  const opened = await openBackupFile(bytesSource(concatBytes(parts)));
+  assert.equal(opened.kind, 'full');
+  assert.deepEqual(opened.backup.entries[0].measures, { waist: 88, hip: 104, chest: 99.5, arm: 34, thigh: 58 });
+  assert.equal('measures' in opened.backup.entries[1], false);
+  assert.deepEqual(opened.backup.settings.weightGoal, goal);
+  // A prévia da importação descreve a meta do arquivo junto das outras.
+  assert.equal(describeWeightGoal(opened.backup.settings.weightGoal), 'meta de peso de 78,0 kg até 01/03/2027');
+  assert.equal(describeWeightGoal({ ...goal, date: null }), 'meta de peso de 78,0 kg');
+  // Restaurar no mesmo aparelho não muda nenhum registro.
+  assert.equal(planImport(opened.backup.entries, entries).writes.length, 0);
 });
