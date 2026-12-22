@@ -338,9 +338,9 @@ Como funciona:
 - **Esqueci a senha** envia o e-mail de redefinição do próprio Firebase.
 - **A conferência do banco** ("está aberto ou protegido?") é um único `GET` sem token ao nó do usuário, com `shallow=true`, feito ao abrir a seção Conta e quando o app volta para a tela. Ela nunca envia dados.
 - **No app Android**, a sessão também é entregue ao código nativo (`setCloudAuth`), que a guarda nas preferências privadas do app e renova o token por conta própria (`CloudAuth.kt`) quando precisa falar com o banco com o app fechado.
-- Não restrinja a chave de API por "referenciador HTTP" no Google Cloud: o app Android não envia esse cabeçalho e deixaria de entrar.
+- Não restrinja a chave de API por "referenciador HTTP" no Google Cloud: o app Android não envia esse cabeçalho e deixaria de entrar. O que vale a pena é a **restrição por API**: em Google Cloud → APIs e serviços → Credenciais, abra a chave e deixe marcadas só **Identity Toolkit API** e **Token Service API**, as duas que o login usa. Assim a chave, que é pública, não serve para mais nada.
 
-**Sem a chave** (`VITE_FIREBASE_API_KEY` vazia, o padrão), o login fica desligado e o app funciona exatamente como antes: sem tela de login, com requisições sem autenticação. Em Ajustes, o cartão "Proteção com login" lembra o que falta.
+**Neste repositório a chave já está em `src/config.js`**, então o login vem ligado: os passos 1 a 3 estão feitos e faltam os passos 4 a 6. **Sem a chave** (valor padrão trocado por `''`, ou a variável `VITE_FIREBASE_API_KEY` definida e vazia), o login fica desligado e o app funciona sem tela de login, com requisições sem autenticação. Em Ajustes, o cartão "Proteção com login" lembra o que falta.
 
 ## Sincronização e uso offline
 
