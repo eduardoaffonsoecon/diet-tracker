@@ -1,4 +1,4 @@
-import { ArrowDownToLine, RotateCw, Sparkles, TriangleAlert } from 'lucide-react';
+import { ArrowDownToLine, Cloud, Images, RotateCw, ShieldCheck, Sparkles, TriangleAlert } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { APK_ASSET_NAME, formatSize, versionLabel } from '../lib/app-update.js';
 import { cx } from '../lib/cx.js';
@@ -14,23 +14,52 @@ export function AppUpdateWatch() {
   return null;
 }
 
-const DOWNLOAD_STEP = 'O download abre no navegador.';
-const INSTALL_STEPS = [`Toque no arquivo baixado (${APK_ASSET_NAME}).`, 'Confirme a instalação.'];
-const UNINSTALL_STEP = 'Desinstale o Diet Tracker atual.';
+// Passos da instalação: [chave, texto]. O nome do arquivo não quebra no meio da linha.
+const DOWNLOAD_STEP = ['download', 'O download abre no navegador.'];
+const UNINSTALL_STEP = ['uninstall', 'Desinstale o Diet Tracker atual.'];
+const INSTALL_STEPS = [
+  [
+    'open',
+    <>
+      Toque no arquivo baixado (<span className="whitespace-nowrap">{APK_ASSET_NAME}</span>).
+    </>,
+  ],
+  ['confirm', 'Confirme a instalação quando o Android perguntar.'],
+];
 
 // O APK novo foi assinado com outro certificado: o Android recusa a instalação por cima com uma
 // mensagem que não explica nada ("App não instalado"), então o aviso vem antes.
 function SigningWarning({ mode }) {
+  const point = 'flex items-start gap-2';
+  const pointIcon = 'mt-0.5 shrink-0 text-orange-400';
   return (
-    <div className="relative mt-3 flex gap-2.5 rounded-2xl border border-orange-400/25 bg-orange-400/8 px-3 py-2.5 text-sm leading-snug text-orange-100">
-      <TriangleAlert size={17} strokeWidth={2.2} className="mt-0.5 shrink-0 text-orange-400" aria-hidden />
-      <p className="min-w-0">
-        <strong className="font-semibold">Desinstale o app atual antes de instalar.</strong> Esta versão foi assinada
-        com outra chave, e o Android não instala por cima. Os registros sincronizados ficam na nuvem e voltam ao abrir o
-        app. As fotos ficam só no aparelho: exporte antes em Ajustes → backup.
-        {mode === 'release' && ' Depois desta, as próximas atualizações instalam por cima.'}
-        {mode === 'temporary' && ' Chave temporária: sem a chave fixa no GitHub, toda atualização pede isso.'}
+    <div className="relative mt-3 rounded-2xl border border-orange-400/25 bg-orange-400/8 px-3 py-3 text-sm leading-snug text-orange-100">
+      <p className="flex items-start gap-2">
+        <TriangleAlert size={17} strokeWidth={2.2} className={pointIcon} aria-hidden />
+        <span className="min-w-0">
+          <strong className="font-bold text-orange-50">Desinstale o app atual antes de instalar.</strong> Esta versão
+          foi assinada com outra chave, e o Android não instala por cima.
+        </span>
       </p>
+      <ul role="list" className="mt-2.5 space-y-2 border-t border-orange-400/15 pt-2.5 text-[13px]">
+        <li className={point}>
+          <Cloud size={15} strokeWidth={2.2} className={pointIcon} aria-hidden />
+          <span className="min-w-0">Os registros sincronizados ficam na nuvem e voltam quando você abrir o app.</span>
+        </li>
+        <li className={point}>
+          <Images size={15} strokeWidth={2.2} className={pointIcon} aria-hidden />
+          <span className="min-w-0">
+            As fotos, e tudo o que fica só neste aparelho, se perdem ao desinstalar: exporte antes o backup em{' '}
+            <span className="font-semibold text-orange-50">Ajustes → Fotos de progresso</span>.
+          </span>
+        </li>
+      </ul>
+      {mode === 'release' && (
+        <p className="mt-2.5 text-xs">Depois desta, as próximas atualizações instalam por cima.</p>
+      )}
+      {mode === 'temporary' && (
+        <p className="mt-2.5 text-xs">Chave temporária: sem a chave fixa no GitHub, toda atualização pede isso.</p>
+      )}
     </div>
   );
 }
@@ -45,8 +74,8 @@ function InstallSteps({ mismatch }) {
       </p>
       {/* role="list": alguns leitores de tela deixam de anunciar a lista quando ela não tem marcadores. */}
       <ol role="list" aria-labelledby={titleId} className="mt-2 space-y-2">
-        {steps.map((step, index) => (
-          <li key={step} className="flex items-start gap-2.5 text-sm leading-snug text-zinc-200">
+        {steps.map(([key, step], index) => (
+          <li key={key} className="flex items-start gap-2.5 text-sm leading-snug text-zinc-200">
             <span
               aria-hidden
               className="mt-px grid h-5 w-5 shrink-0 place-items-center rounded-full bg-gold-400/15 text-[11px] font-bold tabular-nums text-gold-200"
@@ -67,8 +96,11 @@ function InstallSteps({ mismatch }) {
 // - placement="settings": nos Ajustes, abaixo de "Procurar atualização"; aparece mesmo depois do
 //   "Depois" (a pessoa foi procurar) e não tem esse botão.
 // "Atualizar" abre o download do APK no navegador do sistema e o cartão passa a mostrar os passos
-// da instalação. A região aria-live fica sempre montada, para o leitor de tela anunciar o aviso
-// quando ele chega depois da consulta.
+// da instalação. O download é sempre um arquivo dos releases do repositório do próprio app
+// (lib/app-update.js confere o endereço), e a linha no rodapé lembra o que protege a instalação:
+// o Android pede a confirmação e recusa um APK assinado com outra chave.
+// A região aria-live fica sempre montada, para o leitor de tela anunciar o aviso quando ele chega
+// depois da consulta.
 export default function AppUpdateCard({ placement = 'register' }) {
   const { supported, update, dismissed, opened, openFailed } = useAppUpdate();
   const titleId = useId();
@@ -182,6 +214,12 @@ export default function AppUpdateCard({ placement = 'register' }) {
               </button>
             )}
           </div>
+          <p className="relative mt-3 flex items-start gap-2 text-xs leading-snug text-zinc-400">
+            <ShieldCheck size={14} strokeWidth={2.2} className="mt-px shrink-0 text-gold-300" aria-hidden />
+            <span className="min-w-0">
+              O Android pede a sua confirmação antes de instalar e recusa um APK assinado com outra chave.
+            </span>
+          </p>
         </Card>
       )}
     </div>
