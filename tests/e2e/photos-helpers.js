@@ -1,0 +1,176 @@
+// Apoio aos testes das fotos de progresso (photos*.spec.js).
+import { zipSync } from '../../src/lib/zip.js';
+import { MOCK, test as base, expect, mock } from './fixtures.js';
+
+export { expect, mock };
+
+const JPEG_MAGIC = Buffer.from([0xff, 0xd8, 0xff]);
+
+// Trava de privacidade de todos os testes de fotos: guarda cada requisição que a página faz e, no
+// fim do teste, confere que nenhuma levou dados de foto. As fotos ficam só no aparelho.
+function assertNoPhotoData(requests, appOrigin) {
+  const mockOrigin = new URL(MOCK).origin;
+  expect(requests.length, 'a página fez requisições (o vigia está ligado)').toBeGreaterThan(0);
+  for (const { url, method, body } of requests) {
+    const { protocol, origin } = new URL(url);
+    if (protocol === 'blob:' || protocol === 'data:') continue; // imagens lidas do próprio aparelho
+    expect([appOrigin, mockOrigin], `requisição para fora: ${method} ${url}`).toContain(origin);
+    if (origin === appOrigin) {
+      // Só os arquivos do app.
+      expect(method, `${method} ${url}`).toBe('GET');
+      expect(body, `corpo em ${method} ${url}`).toBeNull();
+      continue;
+    }
+    // Firebase (falso): nem o caminho nem o corpo falam de fotos.
+    expect(url, `caminho com foto: ${method} ${url}`).not.toMatch(/photo|foto|thumb|image/i);
+    if (!body) continue;
+    const text = body.toString('latin1');
+    expect(body.includes(JPEG_MAGIC), `JPEG no corpo de ${method} ${url}`).toBe(false);
+    expect(text, `imagem no corpo de ${method} ${url}`).not.toMatch(/data:image|\/9j\/|base64/i);
+    expect(text, `campo de foto no corpo de ${method} ${url}`).not.toMatch(/photo|foto|thumb|image|blob/i);
+    expect(body.length, `corpo grande demais em ${method} ${url}`).toBeLessThan(16 * 1024);
+  }
+}
+
+export const test = base.extend({
+  network: [
+    async ({ page, baseURL }, use) => {
+      const requests = [];
+      page.on('request', (request) => {
+        requests.push({ url: request.url(), method: request.method(), body: request.postDataBuffer() });
+      });
+      await use(requests);
+      assertNoPhotoData(requests, new URL(baseURL).origin);
+      // E o banco (falso) não guarda nada parecido com foto.
+      const db = await (await fetch(`${MOCK}/__db`)).text();
+      expect(db).not.toMatch(/photo|foto|thumb|data:image|\/9j\//i);
+      for (const line of await mock.log()) expect(line).not.toMatch(/photo|foto|thumb/i);
+    },
+    { auto: true },
+  ],
+});
+
+export async function todayIn(page) {
+  return page.evaluate(() => {
+    const d = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  });
+}
+
+export const addDays = (iso, n) => {
+  const d = new Date(`${iso}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+};
+
+// "22 de dezembro" (com o ano quando não é o de hoje), como o app escreve.
+export const longDate = (iso, today) =>
+  new Date(`${iso}T12:00:00`).toLocaleDateString('pt-BR', {
+    day: 'numeric',
+    month: 'long',
+    ...(iso.slice(0, 4) !== today.slice(0, 4) && { year: 'numeric' }),
+  });
+
+// Um JPEG de verdade, desenhado no navegador (sem arquivos binários no repositório).
+export async function makeJpeg(page, { width = 600, height = 800, color = '#4b5d6e', label = '' } = {}) {
+  const base64 = await page.evaluate(
+    async ({ width, height, color, label }) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext('2d');
+      context.fillStyle = color;
+      context.fillRect(0, 0, width, height);
+      context.fillStyle = '#ffffff';
+      context.font = `${Math.round(width / 10)}px sans-serif`;
+      context.fillText(label, width / 12, height / 6);
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9));
+      let binary = '';
+      for (const byte of new Uint8Array(await blob.arrayBuffer())) binary += String.fromCharCode(byte);
+      return btoa(binary);
+    },
+    { width, height, color, label },
+  );
+  return Buffer.from(base64, 'base64');
+}
+
+export const jpegFile = (buffer, name = 'foto.jpg') => ({ name, mimeType: 'image/jpeg', buffer });
+
+// O que está guardado no aparelho: { 'AAAA-MM-DD|pose': { ...meta, sha } } (sha da imagem inteira).
+export async function storedPhotos(page) {
+  return page.evaluate(async () => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('diet-photos');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const all = (name) =>
+      new Promise((resolve, reject) => {
+        const store = db.transaction(name).objectStore(name);
+        const keys = store.getAllKeys();
+        const values = store.getAll();
+        values.onsuccess = () => resolve(keys.result.map((key, i) => [key, values.result[i]]));
+        values.onerror = () => reject(values.error);
+      });
+    const sha = async (buffer) =>
+      [...new Uint8Array(await crypto.subtle.digest('SHA-256', buffer))]
+        .map((byte) => byte.toString(16).padStart(2, '0'))
+        .join('');
+    const out = {};
+    for (const [key, meta] of await all('index')) out[key] = { ...meta };
+    for (const [key, bytes] of await all('full')) out[key].sha = await sha(bytes);
+    for (const [key, bytes] of await all('thumb')) out[key].thumbStored = bytes.byteLength;
+    db.close();
+    return out;
+  });
+}
+
+// Põe fotos no aparelho pelo caminho de verdade: um .zip importado em Ajustes.
+// photos: [{ date, pose, color?, label? }]. Termina na aba Registrar.
+export async function seedPhotos(page, photos) {
+  const files = [];
+  for (const { date, pose, color, label } of photos) {
+    files.push({
+      name: `${date}_${pose === 'front' ? 'frente' : 'lado'}.jpg`,
+      data: new Uint8Array(await makeJpeg(page, { color, label: label ?? `${date.slice(5)} ${pose}` })),
+    });
+  }
+  await page.getByRole('button', { name: 'Ajustes' }).click();
+  await page
+    .locator('input[data-photos-import]')
+    .setInputFiles({ name: 'fotos.zip', mimeType: 'application/zip', buffer: Buffer.from(zipSync(files)) });
+  const dialog = page.getByRole('dialog', { name: 'Importar fotos' });
+  await dialog.getByRole('button', { name: /^Importar \d+ fotos?$/ }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText(/^\d+ fotos? importadas?$/).first()).toBeVisible();
+  await page.getByRole('button', { name: 'Registrar', exact: true }).click();
+  await expect(page.locator('[data-photos-card]')).toBeVisible();
+}
+
+// Câmera do app indisponível, como quando a permissão é negada.
+export const denyCamera = (page) =>
+  page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('Permissão negada', 'NotAllowedError'));
+  });
+
+// Guarda os streams abertos pela página, para conferir que a câmera foi desligada.
+export const trackCameraStreams = (page) =>
+  page.addInitScript(() => {
+    window.__streams = [];
+    const devices = navigator.mediaDevices;
+    const original = devices.getUserMedia.bind(devices);
+    devices.getUserMedia = async (constraints) => {
+      const stream = await original(constraints);
+      window.__streams.push(stream);
+      return stream;
+    };
+  });
+
+export const liveCameraTracks = (page) =>
+  page.evaluate(
+    () =>
+      window.__streams.flatMap((stream) => stream.getTracks()).filter((track) => track.readyState === 'live').length,
+  );
+
+export const openedCameraStreams = (page) => page.evaluate(() => window.__streams.length);

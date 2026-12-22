@@ -7,6 +7,7 @@ import { hasExercise } from '../lib/entries.js';
 import { NOTE_MAX_LENGTH, lastWeightBefore, parseWeightInput, weightError, weightToInput } from '../lib/weight.js';
 import BodyNotesCard from './BodyNotesCard.jsx';
 import DayRing from './DayRing.jsx';
+import PhotosCard from './photos/PhotosCard.jsx';
 import StepsCard from './StepsCard.jsx';
 import { BUTTON, EXERCISE_ICONS, HABITS, MISSED, SLEEP_TONES } from './theme.js';
 import { Card, ChoiceGroup, HabitCard, IconBadge, Spinner, Switch } from './ui.jsx';
@@ -313,6 +314,9 @@ export default function EntryForm({
 
       {/* Peso e anotação (opcionais) */}
       <BodyNotesCard weight={fields.weight} note={fields.note} lastWeight={lastWeight} onChange={set} />
+
+      {/* Fotos de progresso: gravadas na hora e só neste aparelho, fora do registro do dia. */}
+      <PhotosCard date={date} today={today} />
 
       {/* Botão fixo logo acima da navegação, com fundo para não sobrepor o conteúdo.
           Em telas baixas fica mais compacto; muito baixas (zoom), deixa de ser fixo. */}

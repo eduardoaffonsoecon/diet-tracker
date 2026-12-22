@@ -33,6 +33,7 @@ import { SETTINGS_FIELDS, sameSettings } from '../lib/settings.js';
 import { formatSteps, planStepsImport } from '../lib/steps.js';
 import { describeDays } from '../lib/walk.js';
 import ConfirmDialog from './ConfirmDialog.jsx';
+import PhotosSettings from './photos/PhotosSettings.jsx';
 import { GOLD_ICON, RowIcon, RowText, Section, pressableRow, rowClass } from './settings-ui.jsx';
 import Stepper from './Stepper.jsx';
 import { useSteps } from './steps-context.js';
@@ -381,6 +382,8 @@ export default function SettingsView({
           </p>
         )}
       </Section>
+
+      <PhotosSettings notify={notify} />
 
       <Section title="Sobre">
         <Card className="divide-y divide-white/6 overflow-hidden p-0!">
