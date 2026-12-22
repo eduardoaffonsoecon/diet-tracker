@@ -2,21 +2,35 @@
 
 Pasta temporária, com o estado do trabalho entre uma sessão e outra. **Sai do repositório antes do pull request.** O histórico das sessões anteriores está no git (`git log -p -- wip/PROXIMOS-PASSOS.md`).
 
-## Estado em 22/12/2026, fim da sessão de 50 minutos (começou às 20:07 UTC)
+## Estado em 22/12/2026, fim da sessão de 30 minutos (20:46 a 21:16 UTC)
 
-**Projeto pausado a pedido do dono, sem retomada agendada. Só retomar quando ele mandar.** Nada foi para a `main`: a versão que ele usa continua a mesma (`android-v3`).
+**Projeto parado de novo ao fim do tempo que o dono deu, sem retomada agendada. Só retomar quando ele mandar.** Nada foi para a `main`: a versão que ele usa continua a mesma (`android-v3`).
 
 A primeira entrega está completa no ramo `claude/optimistic-maxwell-awul4t`. Entrou nesta sessão:
 
-- **Nome Áureo e ícone** (monograma Á em fundo preto, escolhido pelo dono), no site, no app Android, no relatório impresso e na imagem de compartilhar. Identificadores não mudaram (`appId`, `BACKUP_APP`, nomes de arquivo, `diet-tracker.apk`).
-- **Longo prazo no Relatório:** mês a mês, ano contra ano e retrospectiva.
-- **Widget da tela inicial** (`widget/TodayWidget.kt`, `widget/TodayWidgetState.kt`).
-- **Registro privado em tom pérola** no lugar do rosa, que lembrava o alerta de dieta não cumprida.
-- **Capturas do README** refeitas com o nome e o ícone novos.
-- **Revisão de segurança** do diff completo, com as correções abaixo.
-- **Assinatura confirmada:** a build do ramo no GitHub saiu com a chave fixa (`SIGNING: release`, certificado `cae619c1…88889c`). Os secrets estão certos.
+- **Tema claro (branco e dourado), opcional**, em Ajustes → Preferências → Aparência: Escuro (padrão), Claro ou Automático. As cores ficam em `src/light.css`; um trecho dentro de `<div data-dark>` continua escuro (telas de foto, legendas sobre foto, impressão). Leitura medida nas telas principais, nos dois temas: nenhum texto comum abaixo de 4,5:1. O fundo com degradê ou foto escapa dessa medição; é preciso olhar.
+- **Widget visto desenhado pela primeira vez** (Robolectric, com o Maven do Google): o anel saía marrom e textos eram cortados. Corrigido. Falta ver num celular.
+- **Câmera liberada no site** (`vercel.json` bloqueava; no app Android já funcionava).
+- **Revisão de código do diff completo**, por dois revisores, com as correções abaixo.
 
-Checks no conjunto: lint, formato e build limpos; 834 testes unitários; e2e completo 235 de 235. Android: 77 testes JVM, lint sem erros e APK de depuração; no GitHub, o APK de release também sai.
+Checks no conjunto: lint, formato e build limpos; 848 testes unitários; e2e completo 239 de 239 em `6a36d7e`, e de novo os de fotos, tema e bloqueio depois do último ajuste (`152b938`). Android: 78 testes JVM, lint sem erros e APK de depuração.
+
+### Revisão de código: o que mudou
+
+- Ajustes apagados na nuvem voltam do aparelho, em vez de tudo virar o padrão.
+- Importar um backup antigo não desfaz registros nem passos alterados depois dele.
+- Celular novo: a leitura parcial de passos não diminui o total gravado pelo antigo.
+- Um campo que a pessoa apagou não volta a ser preenchido pelo Samsung Health depois de reabrir o app (`lib/health-edited.js`).
+- Prazo da meta de peso: mostra o ano, e não "já passou" no próprio dia.
+- Sono partido antes da meia-noite conta inteiro na mesma noite.
+- Lembrete que chega depois da meia-noite vale para o dia dele.
+- Toque antigo no widget ou no lembrete não reabre outro dia.
+- Canal de notificação do lembrete de registro bloqueado aparece como bloqueado.
+
+### Revisão de código: o que ficou em aberto
+
+- O widget pode mostrar passos de horas atrás quando o app não tem a leitura em segundo plano. Ideia: mostrar "às HH:MM".
+- No Android 14 ou mais novo, o Health Connect pode contar também os passos do próprio celular. Se o total não bater com o do Samsung Health, pôr o Samsung Health em primeiro na lista de prioridades. Só dá para ver no aparelho.
 
 ### Revisão de segurança: o que mudou
 
@@ -32,18 +46,14 @@ Checks no conjunto: lint, formato e build limpos; 834 testes unitários; e2e com
 - **O banco pode ainda estar aberto.** Só fecha quando o dono publicar as regras (Ajustes → Conta mostra o texto pronto). É o passo mais importante da entrega.
 - **Decisão do dono:** o registro privado e a sessão do login entram no backup automático do Android, na conta Google dele (o texto do app já diz isso). Mantido porque ele prefere ter tudo na nuvem. Tirar: excluir `app_webview/Default/Local Storage` nas duas regras de backup.
 - Separar a publicação do release em outro job, para que só ele tenha `contents: write`.
-- Content-Security-Policy no `vercel.json`.
+- Content-Security-Policy no `vercel.json`. O `index.html` agora tem um script embutido (o tema, antes da primeira pintura): a política vai precisar do hash dele.
 - Builds de depuração do Capacitor podem escrever os argumentos das chamadas no logcat (o APK publicado é o de release).
-- Não revisados: leitura do Health Connect, junção dos ajustes (`settings.js`), auditoria das dependências.
 
 ## O que falta para publicar
 
-1. Acabamento visual: avaliar um tema claro branco e dourado.
-2. Ver o widget desenhado: ele compila e passa nos testes de regras e textos, mas ninguém viu ainda como fica na tela (a tentativa de desenhá-lo com o Robolectric parou no limite de downloads do Maven Central, erro 429).
-3. Revisão de código do diff completo.
-4. Remover `wip/`, abrir o pull request, mostrar as telas ao dono e **pedir o ok antes de juntar na `main`**.
+1. Remover `wip/`, abrir o pull request, mostrar as telas ao dono e **pedir o ok antes de juntar na `main`**.
 
-Melhorias pequenas: guardar `sleepMinutes` no registro quando o sono vem do Samsung Health; botão que abre os ajustes de bloqueio de tela do Android; "Entrar com Google" único para o banco e o Drive; o canal de notificação bloqueado sozinho não é percebido pelo app.
+Melhorias pequenas: guardar `sleepMinutes` no registro quando o sono vem do Samsung Health; botão que abre os ajustes de bloqueio de tela do Android; "Entrar com Google" único para o banco e o Drive.
 
 ## O que é do dono (junto com ele, na entrega)
 
@@ -57,7 +67,9 @@ Melhorias pequenas: guardar `sleepMinutes` no registro quando o sono vem do Sams
 
 ## Segunda entrega
 
-Hábitos personalizados (a água vira um deles), diário de refeições por foto, frequência cardíaca de repouso no resumo médico, exames e consultas integrados ao site que o dono usa.
+Hábitos personalizados (a água vira um deles), diário de refeições por foto, **média diária dos batimentos** (pedida pelo dono em 22/12/2026, lida do relógio como os passos) junto com a frequência cardíaca de repouso no resumo médico, exames e consultas integrados ao site que o dono usa.
+
+Batimentos: a Samsung documenta que o Samsung Health envia a frequência cardíaca ao Health Connect (`HeartRateRecord`; https://developer.samsung.com/health/blog/accessing-samsung-health-data-through-health-connect), mas a medição contínua do relógio não chega ao celular na hora. A de repouso não aparece nessa lista, e há relato no fórum de que não é enviada: conferir no celular do dono e, se faltar, estimar pelas medições durante o sono ou deixar de fora. Leitura: agregado `BPM_AVG` por dia local; permissão `READ_HEART_RATE`, opcional como as de sono e exercício.
 
 ## Ideias recusadas (não propor de novo)
 
@@ -73,4 +85,5 @@ Composição corporal pelo relógio, conquistas, lembrete inteligente de passos,
 
 - A suíte e2e divide em quatro partes (`--shard=i/4`), cada uma em um worktree próprio (o Vite recusa dois builds na mesma pasta) e com as quatro portas próprias (`E2E_MOCK_PORT`, `E2E_APP_PORT`, `E2E_AUTH_PORT`, `E2E_DRIVE_PORT`): uns 3 minutos e meio.
 - Android: `npm run build`, `npx cap sync android` e, em `android/`, `./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug` com o Node 24 no `PATH`.
+- Maven Central responde 429 aqui; o espelho oficial do Google (`https://maven-central.storage-download.googleapis.com/maven2`) funciona.
 - `clock.fastForward` do Playwright falha em saltos acima de uns 24 dias.
