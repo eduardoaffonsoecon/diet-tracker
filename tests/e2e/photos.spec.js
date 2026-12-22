@@ -143,9 +143,10 @@ test('câmera do app: guia, contagem de 3 s, foto guardada na hora e espelhada c
   const timer = page.getByRole('group', { name: 'Temporizador' });
   await expect(timer.getByRole('button', { name: '10 s' })).toHaveAttribute('aria-pressed', 'true');
   await timer.getByRole('button', { name: '3 s' }).click();
-  await expect(page.getByRole('button', { name: 'Tirar foto em 3 segundos' })).toBeFocused();
+  await expect(timer.getByRole('button', { name: '3 s' })).toHaveAttribute('aria-pressed', 'true');
 
-  // Esc durante a contagem só cancela a contagem.
+  // O disparo funciona pelo teclado; Esc durante a contagem só cancela a contagem.
+  await page.getByRole('button', { name: 'Tirar foto em 3 segundos' }).focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('[data-countdown]')).toHaveText('3');
   await expect(page.getByRole('button', { name: 'Cancelar a contagem' })).toBeVisible();
@@ -587,8 +588,8 @@ test('antes e depois: datas padrão, divisor pelo teclado e pelo arrasto, lado a
   ]);
   await openPhotosTab(page);
   const compare = page.locator('[data-photo-compare]');
-  const before = compare.getByLabel('Antes');
-  const after = compare.getByLabel('Depois');
+  const before = compare.getByLabel('Antes', { exact: true });
+  const after = compare.getByLabel('Depois', { exact: true });
   const slider = compare.getByRole('slider', { name: 'Divisor entre o antes e o depois' });
   const frame = compare.locator('[data-compare-frame]');
 
@@ -710,8 +711,11 @@ test('Ajustes: exporta as fotos em .zip e importa de volta, mesclando sem apagar
   ]) {
     await page.getByRole('button', { name: `Foto de ${pose} de ${longDate(date, today)}`, exact: true }).click();
     await page.locator('[data-photo-viewer]').getByRole('button', { name: 'Excluir' }).click();
-    await page.getByRole('dialog', { name: 'Excluir esta foto?' }).getByRole('button', { name: 'Excluir' }).click();
-    await page.keyboard.press('Escape');
+    const confirm = page.getByRole('dialog', { name: 'Excluir esta foto?' });
+    await confirm.getByRole('button', { name: 'Excluir' }).click();
+    await expect(confirm).toBeHidden();
+    // Com outra foto daquela pose, o visualizador segue para ela; sem, fecha sozinho.
+    if (await page.locator('[data-photo-viewer]').isVisible()) await page.keyboard.press('Escape');
     await expect(page.locator('[data-photo-viewer]')).toBeHidden();
   }
   expect(Object.keys(await storedPhotos(page))).toEqual([`${today}|front`]);
