@@ -17,7 +17,30 @@
 // Dados: /users/teste/entries (registros), /users/teste/steps (passos por dia, como o app
 // Android grava) e /users/teste/settings (ajustes, que começam vazios). Qualquer caminho .json
 // aceita GET, PUT, PATCH e DELETE, como no Firebase.
+//
+// Login (Firebase Authentication falso, para os testes de auth*.spec.js). Serviços:
+//   POST /identitytoolkit/v1/accounts:signInWithPassword?key=…  entrar
+//   POST /identitytoolkit/v1/accounts:signUp?key=…              criar conta
+//   POST /identitytoolkit/v1/accounts:sendOobCode?key=…         e-mail de nova senha
+//   POST /securetoken/v1/token?key=…                            renovar o ID token
+// Já existe uma conta (ACCOUNT, em auth-constants.js). O banco começa aberto, como hoje: sem
+// `auth` na requisição, nada muda. Com `auth`, o token precisa ser um dos emitidos e estar no
+// prazo (senão 401, como no Firebase).
+//
+// Rotas de controle do login:
+//   POST /__lock?v=1|0&uid=…  tranca o banco com as regras do app: só /users/teste, e só com o
+//                             token da conta desse UID (padrão: a conta ACCOUNT); o resto recebe
+//                             401 {"error":"Permission denied"}
+//   POST /__expire            vence os ID tokens já emitidos (o app precisa renovar)
+//   POST /__expire?refresh=CÓDIGO
+//                             além disso, a renovação passa a ser recusada com esse código
+//                             (TOKEN_EXPIRED, USER_DISABLED…)
+//   POST /__ttl?seconds=N     validade dos próximos ID tokens (padrão: 3600)
+//   POST /__signups?v=1|0     aceita ou recusa novos cadastros (ADMIN_ONLY_OPERATION)
+//   GET  /__auth              contas, e-mails de nova senha pedidos, chamadas aos serviços de
+//                             login e as requisições ao banco com o estado do token de cada uma
 import http from 'node:http';
+import { ACCOUNT, API_KEY, AUTH_PATH, TOKEN_PATH } from './auth-constants.js';
 
 const port = Number(process.argv[2] || 9400);
 export const USER_ID = 'teste';
@@ -121,6 +144,135 @@ let held = [];
 let reject = null; // { status, match }
 let log = [];
 
+// --- Login falso ---
+const DEFAULT_TTL = 3600;
+let authState = seedAuth();
+
+function seedAuth() {
+  return {
+    accounts: new Map([[ACCOUNT.email, { uid: ACCOUNT.uid, password: ACCOUNT.password }]]),
+    idTokens: new Map(), // token → { uid, expiresAt }
+    refreshTokens: new Map(), // token → uid
+    serial: 0,
+    ttl: DEFAULT_TTL,
+    lock: null, // { uid }: o banco só aceita o token dessa conta, e só em /users/teste
+    refuseRefresh: null, // código com que a renovação é recusada
+    signups: true,
+    resets: [], // e-mails que pediram nova senha
+    calls: [], // 'signIn', 'signUp', 'reset', 'refresh' (e 'refresh:CÓDIGO' quando recusada)
+    requests: [], // { method, path, token: 'none' | 'valid' | 'expired' | 'unknown', status }
+  };
+}
+
+function issueSession(uid) {
+  const n = ++authState.serial;
+  const idToken = `id-${n}.${uid}`;
+  const refreshToken = `refresh-${n}.${uid}`;
+  authState.idTokens.set(idToken, { uid, expiresAt: Date.now() + authState.ttl * 1000 });
+  // Como no Firebase, o refresh token anterior da conta continua valendo.
+  authState.refreshTokens.set(refreshToken, uid);
+  return { idToken, refreshToken, expiresIn: String(authState.ttl) };
+}
+
+// Estado do token que veio em ?auth=: 'none', 'valid', 'expired' ou 'unknown'.
+function tokenState(token) {
+  if (!token) return { state: 'none', uid: null };
+  const known = authState.idTokens.get(token);
+  if (!known) return { state: 'unknown', uid: null };
+  return { state: known.expiresAt > Date.now() ? 'valid' : 'expired', uid: known.uid };
+}
+
+// O banco aceita esta requisição? Devolve null (aceita) ou a mensagem do 401.
+function denial(parts, token) {
+  // Um token que o Firebase não consegue validar é recusado mesmo com o banco aberto.
+  if (token.state === 'expired') return 'Auth token is expired';
+  if (token.state === 'unknown') return 'Could not parse auth token.';
+  if (!authState.lock) return null;
+  const inUserNode = parts[0] === 'users' && parts[1] === USER_ID;
+  return inUserNode && token.state === 'valid' && token.uid === authState.lock.uid ? null : 'Permission denied';
+}
+
+const authError = (res, message, status = 400) => {
+  res.statusCode = status;
+  json(res, { error: { code: status, message, errors: [{ message, domain: 'global', reason: 'invalid' }] } });
+};
+
+// Serviços de login. Os corpos têm o formato do Firebase; senhas e tokens não vão para o log.
+function handleAuth(req, res, url, body) {
+  if (url.searchParams.get('key') !== API_KEY) {
+    return authError(res, 'API key not valid. Please pass a valid API key.');
+  }
+  if (req.method !== 'POST') return authError(res, 'Method not allowed', 405);
+
+  if (url.pathname === TOKEN_PATH) {
+    const form = new URLSearchParams(body);
+    const uid = authState.refreshTokens.get(form.get('refresh_token'));
+    const refused =
+      authState.refuseRefresh ??
+      (form.get('grant_type') !== 'refresh_token' ? 'INVALID_GRANT_TYPE' : !uid ? 'INVALID_REFRESH_TOKEN' : null);
+    authState.calls.push(refused ? `refresh:${refused}` : 'refresh');
+    if (refused) return authError(res, refused);
+    const session = issueSession(uid);
+    return json(res, {
+      access_token: session.idToken,
+      expires_in: session.expiresIn,
+      token_type: 'Bearer',
+      refresh_token: session.refreshToken,
+      id_token: session.idToken,
+      user_id: uid,
+      project_id: '000000000000',
+    });
+  }
+
+  let data;
+  try {
+    data = JSON.parse(body);
+  } catch {
+    return authError(res, 'INVALID_JSON');
+  }
+  const email = String(data.email ?? '')
+    .trim()
+    .toLowerCase();
+  const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  const action = url.pathname.slice(AUTH_PATH.length);
+
+  if (action === '/accounts:signInWithPassword') {
+    authState.calls.push('signIn');
+    if (!validEmail) return authError(res, 'INVALID_EMAIL');
+    const account = authState.accounts.get(email);
+    // Projetos atuais não dizem se o que está errado é o e-mail ou a senha.
+    if (!account || account.password !== data.password) return authError(res, 'INVALID_LOGIN_CREDENTIALS');
+    return json(res, {
+      kind: 'identitytoolkit#VerifyPasswordResponse',
+      localId: account.uid,
+      email,
+      registered: true,
+      ...issueSession(account.uid),
+    });
+  }
+  if (action === '/accounts:signUp') {
+    authState.calls.push('signUp');
+    if (!authState.signups) return authError(res, 'ADMIN_ONLY_OPERATION');
+    if (!validEmail) return authError(res, 'INVALID_EMAIL');
+    if (authState.accounts.has(email)) return authError(res, 'EMAIL_EXISTS');
+    if (String(data.password ?? '').length < 6) {
+      return authError(res, 'WEAK_PASSWORD : Password should be at least 6 characters');
+    }
+    const uid = `uidNovo${String(authState.accounts.size).padStart(4, '0')}`;
+    authState.accounts.set(email, { uid, password: data.password });
+    return json(res, { kind: 'identitytoolkit#SignupNewUserResponse', localId: uid, email, ...issueSession(uid) });
+  }
+  if (action === '/accounts:sendOobCode') {
+    authState.calls.push('reset');
+    if (data.requestType !== 'PASSWORD_RESET') return authError(res, 'INVALID_REQ_TYPE');
+    if (!validEmail) return authError(res, 'INVALID_EMAIL');
+    // Com a proteção contra enumeração de e-mails, o Firebase responde igual para contas que não existem.
+    authState.resets.push(email);
+    return json(res, { kind: 'identitytoolkit#GetOobConfirmationCodeResponse', email });
+  }
+  return authError(res, 'NOT_FOUND', 404);
+}
+
 const releaseHeld = () => {
   for (const { res, run } of held.splice(0)) if (!res.destroyed && !res.socket?.destroyed) run();
 };
@@ -145,7 +297,34 @@ http
       reject = null;
       for (const { res } of held.splice(0)) res.socket?.destroy();
       log = [];
+      authState = seedAuth();
       return json(res, { ok: true });
+    }
+    if (url.pathname === '/__lock') {
+      authState.lock = url.searchParams.get('v') === '0' ? null : { uid: url.searchParams.get('uid') || ACCOUNT.uid };
+      return json(res, { lock: authState.lock });
+    }
+    if (url.pathname === '/__expire') {
+      for (const token of authState.idTokens.values()) token.expiresAt = 0;
+      if (url.searchParams.has('refresh')) authState.refuseRefresh = url.searchParams.get('refresh') || 'TOKEN_EXPIRED';
+      return json(res, { expired: authState.idTokens.size, refuseRefresh: authState.refuseRefresh });
+    }
+    if (url.pathname === '/__ttl') {
+      authState.ttl = Number(url.searchParams.get('seconds')) || DEFAULT_TTL;
+      return json(res, { ttl: authState.ttl });
+    }
+    if (url.pathname === '/__signups') {
+      authState.signups = url.searchParams.get('v') !== '0';
+      return json(res, { signups: authState.signups });
+    }
+    if (url.pathname === '/__auth') {
+      return json(res, {
+        lock: authState.lock,
+        accounts: [...authState.accounts].map(([email, { uid }]) => ({ email, uid })),
+        resets: authState.resets,
+        calls: authState.calls,
+        requests: authState.requests,
+      });
     }
     if (url.pathname === '/__hold') {
       hold = url.searchParams.get('v') === '1';
@@ -169,6 +348,12 @@ http
       req.socket.destroy();
       return;
     }
+    if (url.pathname.startsWith(`${AUTH_PATH}/`) || url.pathname === TOKEN_PATH) {
+      let body = '';
+      req.on('data', (chunk) => (body += chunk));
+      req.on('end', () => handleAuth(req, res, url, body));
+      return;
+    }
     if (!url.pathname.endsWith('.json')) {
       res.statusCode = 404;
       return res.end();
@@ -176,27 +361,52 @@ http
 
     log.push(`${req.method} ${url.pathname}`);
     const parts = decodeURIComponent(url.pathname.slice(0, -'.json'.length)).split('/').filter(Boolean);
+    const token = tokenState(url.searchParams.get('auth'));
+    const shallow = url.searchParams.get('shallow') === 'true';
     let body = '';
     req.on('data', (chunk) => (body += chunk));
     req.on('end', () => {
+      const denied = denial(parts, token);
+      // Só as requisições com token, ou com o banco trancado, entram na lista do login.
+      if (token.state !== 'none' || authState.lock) {
+        authState.requests.push({
+          method: req.method,
+          path: url.pathname,
+          token: token.state,
+          status: denied ? 401 : 200,
+        });
+      }
+      if (denied) {
+        res.statusCode = 401;
+        return json(res, { error: denied });
+      }
       if (reject && req.method !== 'GET' && url.pathname.includes(reject.match)) {
         res.statusCode = reject.status;
         return json(res, { error: 'Permission denied' }); // como as regras do Firebase recusam
       }
       if (hold && req.method !== 'GET') {
-        held.push({ res, run: () => handle(req, res, parts, body) });
+        held.push({ res, run: () => handle(req, res, parts, body, shallow) });
         return;
       }
-      handle(req, res, parts, body);
+      handle(req, res, parts, body, shallow);
     });
   })
   .listen(port, () => console.log(`mock firebase em http://localhost:${port}`));
 
-function handle(req, res, parts, body) {
+// ?shallow=true: de um objeto, só os nomes das chaves (os valores viram true), como no Firebase.
+const shallowOf = (value) =>
+  value !== null && typeof value === 'object'
+    ? Object.fromEntries(Object.entries(value).map(([key, child]) => [key, typeof child === 'object' ? true : child]))
+    : value;
+
+function handle(req, res, parts, body, shallow = false) {
   let node = db;
   for (const part of parts.slice(0, -1)) node = node[part] ??= {};
   const key = parts[parts.length - 1];
-  if (req.method === 'GET') return json(res, key === undefined ? db : (node[key] ?? null));
+  if (req.method === 'GET') {
+    const value = key === undefined ? db : (node[key] ?? null);
+    return json(res, shallow ? shallowOf(value) : value);
+  }
   if (req.method === 'PUT') {
     node[key] = JSON.parse(body);
     return json(res, node[key]);

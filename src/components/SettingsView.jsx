@@ -2,6 +2,7 @@
 import {
   ChevronLeft,
   ChevronRight,
+  CloudAlert,
   CloudCheck,
   CloudOff,
   CloudUpload,
@@ -32,6 +33,7 @@ import { hapticsEnabled, setHapticsEnabled } from '../lib/haptics.js';
 import { SETTINGS_FIELDS, sameSettings } from '../lib/settings.js';
 import { formatSteps, planStepsImport } from '../lib/steps.js';
 import { describeDays } from '../lib/walk.js';
+import AccountSection from './AccountSection.jsx';
 import { WEIGH_IN_WEEKDAYS } from '../lib/weighin.js';
 import ConfirmDialog from './ConfirmDialog.jsx';
 import LogReminderSettings from './LogReminderSettings.jsx';
@@ -53,6 +55,8 @@ const SYNC_STATES = {
   synced: { label: 'Tudo sincronizado', className: 'text-gold-300', Icon: CloudCheck },
   pending: { label: 'Envio pendente', className: 'text-orange-400', Icon: CloudUpload },
   offline: { label: 'Offline', className: 'text-zinc-400', Icon: CloudOff },
+  // Login ligado e o banco recusando a conta (veja a seção Conta).
+  denied: { label: 'Acesso negado pelo banco', className: 'text-rose-300', Icon: CloudAlert },
 };
 
 // `label` nomeia o seletor para leitores de tela ("Aumentar refeições livres por semana");
@@ -299,6 +303,8 @@ export default function SettingsView({
           <p className="text-sm text-zinc-400">Metas, caminhada, preferências e backup</p>
         </div>
       </div>
+
+      <AccountSection pendingCount={pendingCount} notify={notify} />
 
       <Section title="Metas">
         <Card className="divide-y divide-white/6 overflow-hidden p-0!">

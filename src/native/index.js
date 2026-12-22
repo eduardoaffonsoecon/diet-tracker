@@ -85,10 +85,16 @@
  *   getNativeInfo(): Promise<{ version: string, build: string } | null>
  *     Versão do app Android (versionName e versionCode), ou null fora dele.
  *
+ *   setCloudAuth(session): Promise<void>
+ *     session = { apiKey, tokenUrl, refreshToken } (a sessão do login, de lib/auth.js) ou null (ninguém conectado).
+ *     Entrega a sessão ao app Android, que a guarda no aparelho e renova o token por conta própria para falar
+ *     com o banco com o app fechado (CloudAuth.kt). null apaga o que estava guardado. Chamada ao abrir o app e a
+ *     cada mudança do login, só quando o login está ligado. Nunca lança erro.
+ *
  * Fora do app Android (navegador): isNativeApp() é false, os status são 'unavailable', readDailySteps devolve {},
  * as permissões de saúde são todas false, readDaySummary devolve { sleepMinutes: null, exercises: [],
  * weightKg: null }, scheduleWalkReminders devolve { scheduled: 0, conditional: false }, scheduleLogReminder
- * devolve { scheduled: false }, openHealthSettings, setLoggedDays e setSyncTarget não fazem nada,
+ * devolve { scheduled: false }, openHealthSettings, setLoggedDays, setSyncTarget e setCloudAuth não fazem nada,
  * onOpenRegister nunca chama o callback e getNativeInfo devolve null. Nada disso lança erro.
  */
 import { App } from '@capacitor/app';
@@ -262,5 +268,16 @@ export async function getNativeInfo() {
     return { version: String(version), build: String(build) };
   } catch {
     return null;
+  }
+}
+
+export async function setCloudAuth(session) {
+  if (!isNativeApp()) return;
+  const { apiKey, tokenUrl, refreshToken } = session ?? {};
+  const complete = [apiKey, tokenUrl, refreshToken].every((value) => typeof value === 'string' && value !== '');
+  try {
+    await DietNative.setCloudAuth({ session: complete ? { apiKey, tokenUrl, refreshToken } : null });
+  } catch {
+    // Uma versão antiga do app Android não tem este método: o login continua valendo na interface.
   }
 }

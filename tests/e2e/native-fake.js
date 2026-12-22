@@ -12,6 +12,7 @@
 //   calls: chamadas recebidas ("método" + argumentos); plans: planos enviados aos lembretes;
 //   logPlans: lembretes de registro agendados; loggedDays: última lista de dias registrados;
 //   syncTarget: onde conferir os registros na nuvem.
+//   cloudAuth: o que setCloudAuth recebeu a cada chamada (a sessão do login, ou null).
 // window.__native.resume() simula o app voltando para a tela e window.__native.openRegister(data)
 // simula o toque no lembrete de registro (como no Capacitor, o evento espera o primeiro ouvinte).
 
@@ -32,6 +33,7 @@ function install(options) {
     logPlans: [],
     loggedDays: null,
     syncTarget: null,
+    cloudAuth: [],
     listeners: [],
     openListeners: [],
     openQueue: [],
@@ -100,6 +102,10 @@ function install(options) {
       state.syncTarget = target;
       return {};
     },
+    setCloudAuth: ({ session }) => {
+      state.cloudAuth.push(session ?? null);
+      return {};
+    },
     getInfo: () => ({ version: '1.0.0', build: '1' }),
     removeListener: () => ({}),
   };
@@ -123,6 +129,7 @@ function install(options) {
           'scheduleLogReminder',
           'setLoggedDays',
           'setSyncTarget',
+          'setCloudAuth',
           'removeListener',
         ]
           .map(promise)
@@ -161,6 +168,7 @@ export const fakeAndroid = (page, options = {}) => page.addInitScript(install, o
 // Estado do app simulado (sem as funções).
 export const nativeState = (page) =>
   page.evaluate(() => {
-    const { calls, plans, health, notifications, permissions, logPlans, loggedDays, syncTarget } = window.__native;
-    return { calls, plans, health, notifications, permissions, logPlans, loggedDays, syncTarget };
+    const { calls, plans, health, notifications, permissions, logPlans, loggedDays, syncTarget, cloudAuth } =
+      window.__native;
+    return { calls, plans, health, notifications, permissions, logPlans, loggedDays, syncTarget, cloudAuth };
   });

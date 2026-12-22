@@ -1,10 +1,28 @@
 import { defineConfig, devices } from '@playwright/test';
+import { API_KEY, AUTH_PATH, TOKEN_PATH } from './tests/e2e/auth-constants.js';
 
 // Testes de ponta a ponta contra um Firebase falso (tests/e2e/mock-firebase.js).
 // O app é compilado em dist-e2e apontando para o mock; o banco real nunca é usado.
 // As portas podem ser trocadas por variáveis de ambiente para rodar várias suítes em paralelo.
+//
+// São dois builds: o de sempre, sem chave de API (login desligado), usado por quase todos os
+// testes; e um com chave e os serviços de login apontando para o mock, em outra porta e outra
+// pasta, usado só pelos testes de login (auth*.spec.js).
 const MOCK_PORT = Number(process.env.E2E_MOCK_PORT || 9400);
 const APP_PORT = Number(process.env.E2E_APP_PORT || 4173);
+const AUTH_PORT = Number(process.env.E2E_AUTH_PORT || 4174);
+
+const MOCK = `http://localhost:${MOCK_PORT}`;
+const AUTH_SPECS = /auth[^/]*\.spec\.js$/;
+
+// Compila o app na pasta e o serve na porta. `previewFlags`: opções a mais do `vite preview`.
+const appServer = (port, outDir, env, previewFlags = '') => ({
+  command: `vite build --outDir ${outDir} --emptyOutDir && vite preview --outDir ${outDir} --port ${port} --strictPort ${previewFlags}`,
+  url: `http://localhost:${port}`,
+  reuseExistingServer: false,
+  timeout: 120_000,
+  env: { VITE_FIREBASE_DATABASE_URL: MOCK, VITE_USER_ID: 'teste', ...env },
+});
 
 export default defineConfig({
   testDir: 'tests/e2e',
@@ -23,21 +41,28 @@ export default defineConfig({
     serviceWorkers: 'block',
     trace: 'retain-on-failure',
   },
+  projects: [
+    { name: 'app', testIgnore: AUTH_SPECS },
+    { name: 'login', testMatch: AUTH_SPECS, use: { baseURL: `http://localhost:${AUTH_PORT}` } },
+  ],
   webServer: [
     {
       command: `node tests/e2e/mock-firebase.js ${MOCK_PORT}`,
-      url: `http://localhost:${MOCK_PORT}/__health`,
+      url: `${MOCK}/__health`,
       reuseExistingServer: !process.env.CI,
     },
-    {
-      command: `vite build --outDir dist-e2e-${APP_PORT} --emptyOutDir && vite preview --outDir dist-e2e-${APP_PORT} --port ${APP_PORT} --strictPort`,
-      url: `http://localhost:${APP_PORT}`,
-      reuseExistingServer: false,
-      timeout: 120_000,
-      env: {
-        VITE_FIREBASE_DATABASE_URL: `http://localhost:${MOCK_PORT}`,
-        VITE_USER_ID: 'teste',
+    // Chave vazia: o login fica desligado mesmo que um .env local tenha uma chave.
+    appServer(APP_PORT, `dist-e2e-${APP_PORT}`, { VITE_FIREBASE_API_KEY: '' }),
+    // O Vite recusa um segundo `vite preview` do mesmo projeto; --bypass-lock libera este, de propósito.
+    appServer(
+      AUTH_PORT,
+      `dist-e2e-auth-${AUTH_PORT}`,
+      {
+        VITE_FIREBASE_API_KEY: API_KEY,
+        VITE_FIREBASE_AUTH_URL: `${MOCK}${AUTH_PATH}`,
+        VITE_FIREBASE_TOKEN_URL: `${MOCK}${TOKEN_PATH}`,
       },
-    },
+      '--bypass-lock',
+    ),
   ],
 });

@@ -4,9 +4,11 @@ import android.app.AlarmManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.diettracker.app.auth.CloudAuth
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -43,7 +45,10 @@ class LogReminderReceiver : BroadcastReceiver() {
                     null
                 } else {
                     LogReminderStore.syncTarget(app)?.let { target ->
-                        withTimeoutOrNull(CLOUD_TIMEOUT_MS) { fetchCloud(target, today) }
+                        // A consulta roda à parte: se a rede demorar, o lembrete não espera por ela
+                        // (uma leitura bloqueante não é interrompida pelo limite de tempo).
+                        val request = scope.async { fetchCloud(app, target, today) }
+                        withTimeoutOrNull(CLOUD_TIMEOUT_MS) { request.await() }
                     }
                 }
                 if (LogSchedule.shouldNotify(today, logged, cloud)) LogNotifier.show(app, plan, today)
@@ -53,17 +58,36 @@ class LogReminderReceiver : BroadcastReceiver() {
         }
     }
 
-    private suspend fun fetchCloud(target: SyncTarget, today: LocalDate): Boolean? = withContext(Dispatchers.IO) {
+    /**
+     * O dia tem registro na nuvem? `null` quando não dá para saber (sem rede, banco fechado).
+     * Com o login ligado, o banco só responde a quem manda o token da conta: [CloudAuth] põe o
+     * `auth` no endereço (sem sessão, o endereço volta igual). Token recusado: pede outro, uma vez.
+     */
+    private suspend fun fetchCloud(context: Context, target: SyncTarget, today: LocalDate): Boolean? =
+        withContext(Dispatchers.IO) {
+            val url = target.entriesUrl(today)
+            var response = get(CloudAuth.authorizedUrl(context, url))
+            if (response?.status == HttpURLConnection.HTTP_UNAUTHORIZED && CloudAuth.hasSession(context)) {
+                CloudAuth.invalidateToken()
+                response = get(CloudAuth.authorizedUrl(context, url))
+            }
+            response?.body?.let { LogSchedule.cloudLogged(it, today) }
+        }
+
+    private class Response(val status: Int, val body: String?)
+
+    /** GET ao banco; `null` quando a rede falha. O corpo só vem com resposta 2xx. */
+    private fun get(url: String): Response? {
         var connection: HttpURLConnection? = null
-        try {
-            connection = (URL(target.entriesUrl(today)).openConnection() as HttpURLConnection).apply {
+        return try {
+            connection = (URL(url).openConnection() as HttpURLConnection).apply {
                 connectTimeout = HTTP_TIMEOUT_MS
                 readTimeout = HTTP_TIMEOUT_MS
                 setRequestProperty("Accept", "application/json")
             }
-            if (connection.responseCode !in 200..299) return@withContext null
-            val body = connection.inputStream.bufferedReader().use { it.readText() }
-            LogSchedule.cloudLogged(body, today)
+            val status = connection.responseCode
+            val body = if (status in 200..299) connection.inputStream.bufferedReader().use { it.readText() } else null
+            Response(status, body)
         } catch (_: IOException) {
             null
         } catch (_: SecurityException) {
