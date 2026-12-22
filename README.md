@@ -60,6 +60,8 @@ A navegação fica na parte de baixo da tela, com três abas. A engrenagem no to
 - **Pesagem semanal:** o peso é pedido uma vez por semana, no **dia da pesagem** (domingo por padrão; muda em Ajustes). Nesse dia, o cartão **Peso** aparece em destaque no topo do formulário, com o selo **Dia de pesagem**, o campo grande e o último peso como referência. Nos outros dias não há campo de peso: o cartão "Corpo e notas" mostra só "Próxima pesagem: domingo" e o link **Registrar peso hoje**, que abre o campo para uma pesagem extra. Um dia que já tem peso mostra sempre o campo, editável.
 - **Pesagem atrasada:** se o dia da pesagem passou sem peso, nos 2 dias seguintes o formulário de hoje mostra o lembrete "Você não se pesou no domingo. **Registrar hoje?**", que abre o campo em destaque (selo **Pesagem da semana**); o peso salvo continua nesse cartão, porque vale pela pesagem que faltou. O ✕ dispensa o lembrete naquela semana, só naquele aparelho (o link **Registrar peso hoje** continua lá). Ele some sozinho quando o peso é registrado e não aparece para quem ainda não tem nenhuma pesagem.
 - **Peso e anotação** são opcionais. O peso aceita vírgula ou ponto, com uma casa decimal, de 30 a 300 kg, e o campo mostra o último peso registrado antes daquele dia e a diferença para ele. A anotação funciona todos os dias e tem até 280 caracteres, com contador.
+- **Meta de peso:** junto do campo de peso fica um resumo da meta ("Meta 80,0 kg · faltam 3,2 kg", a barra de progresso e a previsão em uma frase, como "No ritmo atual, por volta de meados de fevereiro de 2027"). Ele acompanha a pesagem que está sendo digitada, e um toque abre a folha para **definir, editar ou remover** a meta: o peso desejado e, se quiser, uma data. Sem meta, aparece só o link **Definir meta de peso** (depois da primeira pesagem). A previsão completa fica no Relatório.
+- **Medidas corporais** (opcionais): cintura, quadril, peito, braço e coxa, em centímetros, com uma casa decimal (de 10 a 300). No dia da pesagem, o cartão **Peso** convida com **Adicionar medidas**; nos outros dias, o link **Registrar medidas** aparece junto do campo de peso; um dia que já tem medidas mostra sempre os campos, para corrigir. Cada campo lembra o último registro daquela medida ("última: 91,5 · 13/12") e mostra a variação ao digitar. **Onde medir** abre o guia de onde passar a fita em cada medida (medir sempre do mesmo jeito importa mais que o milímetro). Nenhuma medida é obrigatória, e elas são salvas com o registro do dia.
 - **Botão de salvar fixo** na parte de baixo. Quando não há alterações, ele mostra "Tudo salvo".
 - **Passos do dia:** um cartão no topo do formulário mostra os passos do dia escolhido, com anel de progresso até a meta (8.000 por padrão), quanto falta, **"Meta atingida"**, a fonte (Samsung Health · Health Connect) e a hora da última atualização. Os passos vêm do [app Android](#app-android); no app sem permissão de leitura, o cartão vira o convite **Conectar Samsung Health** (ou leva à instalação/atualização do Health Connect). No site, sem nenhum passo sincronizado, nada aparece.
 - **Sono, exercício e peso do Samsung Health** (só no app Android, com as permissões conectadas em Ajustes): assim que os dados do dia chegam, o app **preenche sozinho os campos vazios**: a faixa de sono, o tipo e os minutos de exercício e, quando há pesagem no dia, o peso. Cada campo preenchido assim ganha a etiqueta **Samsung Health**, e uma linha abaixo dos passos diz o que foi preenchido e mostra os números do relógio (ex.: "sono 7 h 12 · caminhada 35 min"). O que você escolheu ou digitou e o que já está gravado no dia **nunca mudam**; mexer num campo tira a etiqueta e ele não é mais preenchido. Nada é salvo sozinho: os valores entram no registro quando você toca em Salvar. Um formulário só com valores preenchidos assim não conta como alteração sua (na virada do dia, ele passa para o novo dia). Se os dados mudam com o app aberto (volta de um treino), os campos ainda preenchidos pelo Samsung Health acompanham.
@@ -83,6 +85,8 @@ O seletor **Lista | Calendário** troca a lista por um **calendário do mês**: 
 - **Refeições livres por semana:** últimas 6 semanas, com destaque quando o limite (2 por padrão, ajustável) é ultrapassado.
 - **Passos por dia:** barras em azul claro nos dias com a meta batida e em azul escuro nos outros, com a meta numa linha tracejada dourada, a média por dia e os dias na meta (ex.: "8 de 14"). Só aparece quando há passos no período.
 - **Peso:** peso atual, variação desde a pesagem anterior, variação no período, **ritmo** (ex.: "−0,3 kg por semana"), mínimo, máximo e a **próxima pesagem** (ex.: "domingo"). O gráfico de linha se adapta à frequência das pesagens do período: com pesagens semanais ou espaçadas, mostra os pontos ligados e uma reta de **tendência**; com pesagens quase diárias, mantém a **média móvel de 7 dias**. Só aparece quando há alguma pesagem no período; com uma só, mostra os números sem o gráfico.
+- **Meta de peso:** o peso desejado, quanto falta, o progresso desde o ponto de partida e a **previsão** de quando a meta seria alcançada no ritmo recente, sempre como um período ("por volta do fim de março de 2027", "Faixa provável: entre 12/03 e 03/04"), nunca um dia exato. O gráfico mostra as pesagens, a tendência, o caminho previsto com a **faixa provável** abrindo em leque, a linha da meta e as marcas de hoje e da data desejada. O app diz cada situação como ela é: poucas pesagens ("Ainda sem previsão", com o que falta), peso parado, peso se afastando da meta, meta atingida, pesagens antigas demais. Com data desejada, diz se o ritmo chega a tempo e, se não, o **ritmo que seria preciso**; um ritmo acima de 1% do peso por semana ganha um aviso curto, sem sermão. Usa todas as pesagens, não só as do período escolhido. Sem meta, o cartão convida a definir uma. Veja [as regras da previsão](#regras-de-cálculo-dos-relatórios).
+- **Medidas:** o valor atual de cada medida corporal, a variação **desde o registro anterior** e **desde o primeiro**, e o gráfico da medida escolhida (um toque na lista troca a medida). Também usa todos os registros. Só aparece quando há alguma medida.
 - **Exportação CSV**, com prévia dos 5 últimos registros.
 - **Compartilhar com o(a) nutricionista:** o botão **Compartilhar**, ao lado do título, abre uma folha com a prévia de uma **imagem do resumo** do período escolhido (PNG preto e dourado, 1080 × 1350, pronta para o WhatsApp) e as opções **Copiar texto** (um resumo curto, com emojis e quebras de linha) e **PDF / imprimir** (versão em fundo branco com a tabela dos dias e as anotações). Detalhes em [Compartilhar o resumo](#compartilhar-o-resumo).
 
@@ -92,12 +96,12 @@ Tela própria, aberta pela engrenagem do cabeçalho (com botão de voltar).
 
 - **Conta:** com o login ligado, mostra o e-mail conectado, o botão **Sair** (com confirmação; os dados continuam no aparelho) e a proteção do banco: "Seus dados estão protegidos" ou, se o banco ainda aceitar acesso sem login, o aviso "Seu banco ainda está aberto", com o passo a passo e as regras prontas para copiar. Sem a chave de API, um cartão curto explica o que falta. Veja [Login e proteção dos dados](#login-e-proteção-dos-dados).
 - **Metas:** refeições livres por semana (0 a 7, padrão 2), usada no relatório, e dias de exercício por semana (0 a 7, padrão sem meta). Com uma meta de exercício, a faixa da semana mostra o progresso da semana. As metas ficam no Firebase, valem em todos os aparelhos e também funcionam offline.
-- **Peso:** o **dia da pesagem**, escolhido nos botões D S T Q Q S S (um só; padrão domingo). É o dia em que o peso aparece em destaque em Registrar e o que o relatório mostra como próxima pesagem. Fica no Firebase, como as metas.
+- **Peso:** o **dia da pesagem**, escolhido nos botões D S T Q Q S S (um só; padrão domingo). É o dia em que o peso aparece em destaque em Registrar e o que o relatório mostra como próxima pesagem. Fica no Firebase, como as metas. A linha **Meta de peso** mostra a meta atual e abre a mesma folha de Registrar e do Relatório para definir, editar ou remover.
 - **Passos e caminhada:** meta diária de passos (1.000 a 30.000, de 500 em 500, padrão 8.000) e o plano de caminhada: dias da semana (botões D S T Q Q S S; padrão segunda, quarta e sexta), horário (padrão 18:00), **Lembrete de caminhada** (desligado por padrão) e **Só se eu ainda não bati a meta** (ligado por padrão), com a linha "Próximo lembrete: quarta, 18:00". Meta e plano ficam no Firebase, como as outras metas, e o app Android reagenda os lembretes sempre que eles mudam. No app, ligar o lembrete pede antes a permissão de notificações, e a seção mostra a situação do Health Connect e das notificações, com os botões para conceder ou abrir os ajustes. No site, um cartão convida a instalar o app Android (os passos e os lembretes só funcionam nele). No app, a linha **Sono e exercício** mostra quais dados do Samsung Health estão conectados (sono, exercício e, opcional, peso) e o botão **Conectar**, que pede só o que falta; a linha do Samsung Health lista os tipos conectados ("Conectado · passos, sono e exercício").
 - **Lembrete de registro:** **Lembrar de registrar o dia** (desligado por padrão) e o horário (padrão 21:00), com a linha "Próximo lembrete: hoje, 21:00" (ou "amanhã… · hoje já está registrado"; no dia da pesagem, "· dia de pesagem"). Fica no Firebase, sincronizado campo a campo como o plano de caminhada. No app, ligar pede antes a permissão de notificações.
 - **Preferências:** vibração ao tocar (ligada por padrão), ao salvar, excluir e alternar opções. Vale só para o aparelho e só funciona em navegadores com suporte (Android).
 - **Segurança** (só no app Android): **Bloquear o app** com a digital, o rosto ou o bloqueio de tela do celular, o tempo para **bloquear de novo** (imediatamente, 1 minuto ou 5 minutos) e **Ocultar nos apps recentes**, que também bloqueia capturas de tela. Vale só para o aparelho. Veja [Bloqueio do app](#bloqueio-do-app).
-- **Dados:** o **backup completo** em um arquivo .zip (registros, passos, metas, fotos e registro privado), **Importar backup**, o **lembrete de backup** e, em **Outras exportações**, o backup só em JSON, o zip só das fotos e o CSV de todo o histórico. Veja [Backup completo](#-backup-completo). A importação valida o arquivo (tipos, faixas, peso de 30 a 300 kg, anotação de até 280 caracteres e nomes de campo aceitos pelo Firebase), mostra uma prévia (novos, que vão substituir e iguais), pede confirmação e grava registro a registro, **sem nunca excluir** o que não está no arquivo. Como há um registro por dia, a correspondência é pela data: um registro do backup substitui o do mesmo dia (que mantém o seu `id`) e nunca move um registro para outro dia. Se o arquivo tiver dois registros no mesmo dia, entra só o mais recente, e a prévia avisa. Os passos do backup também voltam pela data: entram só os dias novos ou com outro total.
+- **Dados:** o **backup completo** em um arquivo .zip (registros, passos, metas, fotos e registro privado), **Importar backup**, o **lembrete de backup** e, em **Outras exportações**, o backup só em JSON, o zip só das fotos e o CSV de todo o histórico. Veja [Backup completo](#-backup-completo). A importação valida o arquivo (tipos, faixas, peso de 30 a 300 kg, medidas de 10 a 300 cm, anotação de até 280 caracteres e nomes de campo aceitos pelo Firebase), mostra uma prévia (novos, que vão substituir e iguais), pede confirmação e grava registro a registro, **sem nunca excluir** o que não está no arquivo. Como há um registro por dia, a correspondência é pela data: um registro do backup substitui o do mesmo dia (que mantém o seu `id`) e nunca move um registro para outro dia. Se o arquivo tiver dois registros no mesmo dia, entra só o mais recente, e a prévia avisa. Os passos do backup também voltam pela data: entram só os dias novos ou com outro total.
 - **Sobre:** estado da sincronização, alterações pendentes, ID de usuário e versão do app. No app Android, a linha mostra a versão instalada e o build, e **Procurar atualização** confere na hora se saiu uma versão nova (veja [Atualizações do app](#atualizações-do-app)).
 
 ### 📷 Fotos de progresso
@@ -124,7 +128,7 @@ Um registro à parte, com o nome e o ícone que você escolhe (padrão: "Privado
 
 ### 💾 Backup completo
 
-Um arquivo só com tudo o que o app guarda, para trocar de celular ou reinstalar o app sem perder nada. Os registros, os passos e as metas também ficam na nuvem; **as fotos e o registro privado só existem no aparelho**, e é este arquivo que os leva.
+Um arquivo só com tudo o que o app guarda, para trocar de celular ou reinstalar o app sem perder nada. Os registros (com o peso, a anotação e as medidas corporais), os passos e as metas (inclusive a meta de peso) também ficam na nuvem; **as fotos e o registro privado só existem no aparelho**, e é este arquivo que os leva.
 
 - **Fazer o backup:** **Ajustes → Dados → Fazer backup completo (.zip)**. No navegador, o arquivo é baixado. No app Android, ele é gravado na pasta de cache do app e entregue à folha de compartilhamento do sistema: escolha **Salvar no Drive** (ou Arquivos, ou outro destino). O app não envia o arquivo a lugar nenhum por conta própria.
 - **O arquivo** se chama `diet-tracker-backup-AAAA-MM-DD.zip` e abre em qualquer descompactador:
@@ -209,6 +213,10 @@ diet-tracker/
     │   ├── WeightField.jsx    # Campo de peso, usado nos dois cartões
     │   ├── NextWeighIn.jsx    # "Próxima pesagem: domingo" (Registrar e Relatório)
     │   ├── use-weigh-in.js    # Onde o campo de peso aparece no dia aberto (useWeighIn)
+    │   ├── MeasuresSection.jsx # Medidas corporais no formulário: convite, campos e guia de onde medir
+    │   ├── GoalSummary.jsx    # Resumo da meta de peso junto do campo de peso
+    │   ├── GoalSheet.jsx      # Folha para definir, editar ou remover a meta de peso
+    │   ├── use-weight-goal.js # Meta, pesagens e previsão para os componentes (useWeightGoal)
     │   ├── field-styles.js    # Classes dos campos de texto do formulário
     │   ├── WeekStrip.jsx      # Faixa com os 7 dias até hoje, acima do formulário
     │   ├── HistoryTab.jsx     # Aba Histórico: alterna entre lista, calendário e fotos
@@ -219,6 +227,8 @@ diet-tracker/
     │   ├── InsightsCard.jsx   # Card "Destaques" do relatório
     │   ├── DailyBarChart.jsx  # Gráfico de barras por dia
     │   ├── WeightChart.jsx    # Seção de peso do relatório
+    │   ├── WeightGoalCard.jsx # Meta de peso no relatório: progresso, previsão e gráfico em leque
+    │   ├── MeasuresCard.jsx   # Medidas corporais no relatório: histórico e variação de cada medida
     │   ├── ShareReport.jsx    # Botão "Compartilhar" do relatório e a folha com a prévia da imagem
     │   ├── PrintReport.jsx    # Versão do resumo para imprimir ou salvar em PDF
     │   ├── UpdatePrompt.jsx   # Registro do service worker e aviso de nova versão (fora do app Android)
@@ -234,7 +244,7 @@ diet-tracker/
     │   ├── use-backup.js      # Estado das exportações para os componentes (progresso, erro)
     │   ├── use-backup-reminder.js # Situação do lembrete de backup para os componentes (useBackupReminder)
     │   ├── WalkSettings.jsx   # Seção "Passos e caminhada" dos Ajustes
-    │   ├── WeighInSettings.jsx # Seção "Peso" dos Ajustes (dia da pesagem)
+    │   ├── WeighInSettings.jsx # Seção "Peso" dos Ajustes (dia da pesagem e meta de peso)
     │   ├── SecuritySettings.jsx # Seção "Segurança" dos Ajustes (bloqueio do app; só no app Android)
     │   ├── settings-ui.jsx    # Seções e linhas da tela de Ajustes
     │   ├── ConfirmDialog.jsx  # Diálogo de confirmação acessível do app
@@ -273,6 +283,8 @@ diet-tracker/
         ├── stats.js           # Filtros por período, médias, semanas, sequência, dados dos gráficos
         ├── weight.js          # Peso e anotação: validação, formatação, média móvel, tendência, resumo
         ├── weighin.js         # Pesagem semanal: dia da pesagem, próxima pesagem e pesagem atrasada
+        ├── weight-goal.js     # Meta de peso: tendência, previsão com faixa provável, prazo, textos e dados do gráfico
+        ├── measures.js        # Medidas corporais: as cinco medidas, validação, campos do formulário e histórico
         ├── insights.js        # Recorde, dieta por dia da semana e padrões automáticos
         ├── calendar.js        # Grade do mês, navegação e rótulos acessíveis do calendário
         ├── dates.js           # Datas locais (AAAA-MM-DD)
@@ -425,6 +437,7 @@ Exemplo de registro:
 | `studyHours`      | string \| null | `<2h`, `2-4h` ou `>4h`                                                                |
 | `weight`          | number         | Opcional. Peso em kg, com uma casa decimal, de 30 a 300                               |
 | `note`            | string         | Opcional. Anotação do dia, com até 280 caracteres                                     |
+| `measures`        | object         | Opcional. Medidas em cm: `{ waist, hip, chest, arm, thigh }`, só as preenchidas       |
 | `updatedAt`       | string         | Data e hora (ISO 8601) da última gravação                                             |
 
 Passos de um dia, em `/users/{id}/steps/2026-01-10` (gravados pelo app Android):
@@ -435,15 +448,16 @@ Passos de um dia, em `/users/{id}/steps/2026-01-10` (gravados pelo app Android):
 
 Ajustes, em `/users/{id}/settings` (cada campo é opcional; o que falta usa o padrão):
 
-| Campo                 | Tipo   | Descrição                                                                                      |
-| --------------------- | ------ | ---------------------------------------------------------------------------------------------- |
-| `cheatLimitPerWeek`   | number | Refeições livres por semana, de 0 a 7 (padrão 2)                                               |
-| `exerciseDaysPerWeek` | number | Meta de dias de exercício por semana, de 0 a 7 (padrão 0, sem meta)                            |
-| `stepGoal`            | number | Meta diária de passos, de 1.000 a 30.000 (padrão 8.000)                                        |
-| `walkPlan`            | object | `{ enabled, days, time, onlyIfBelowGoal }`: dias de 0 (domingo) a 6 (sábado) e horário `HH:MM` |
-| `logReminder`         | object | `{ enabled, time }`: lembrete de registro e horário `HH:MM` (padrão desligado, 21:00)          |
-| `weighInDay`          | number | Dia da pesagem semanal, de 0 (domingo) a 6 (sábado) (padrão 0); outro valor vale como domingo  |
-| `updatedAt`           | string | Data e hora (ISO 8601) da última alteração                                                     |
+| Campo                 | Tipo   | Descrição                                                                                        |
+| --------------------- | ------ | ------------------------------------------------------------------------------------------------ |
+| `cheatLimitPerWeek`   | number | Refeições livres por semana, de 0 a 7 (padrão 2)                                                 |
+| `exerciseDaysPerWeek` | number | Meta de dias de exercício por semana, de 0 a 7 (padrão 0, sem meta)                              |
+| `stepGoal`            | number | Meta diária de passos, de 1.000 a 30.000 (padrão 8.000)                                          |
+| `walkPlan`            | object | `{ enabled, days, time, onlyIfBelowGoal }`: dias de 0 (domingo) a 6 (sábado) e horário `HH:MM`   |
+| `logReminder`         | object | `{ enabled, time }`: lembrete de registro e horário `HH:MM` (padrão desligado, 21:00)            |
+| `weighInDay`          | number | Dia da pesagem semanal, de 0 (domingo) a 6 (sábado) (padrão 0); outro valor vale como domingo    |
+| `weightGoal`          | object | `{ target, date, startWeight, startDate }`: meta de peso em kg, data desejada e ponto de partida |
+| `updatedAt`           | string | Data e hora (ISO 8601) da última alteração                                                       |
 
 ## Regras de cálculo dos relatórios
 
@@ -452,6 +466,8 @@ Ajustes, em `/users/{id}/settings` (cada campo é opcional; o que falta usa o pa
 - **Sono adequado:** faixa `6-8h` ou `>8h`.
 - **Média de estudo:** faixas convertidas em horas aproximadas (`<2h` → 1, `2-4h` → 3, `>4h` → 5), considerando só os dias com estudo.
 - **Peso:** a variação no período é a última pesagem do período menos a primeira; a variação desde a pesagem anterior compara a última pesagem com a que veio antes dela (mesmo que seja de antes do período). A **frequência** das pesagens vem da mediana dos intervalos entre pesagens seguidas do período: até 2 dias, o gráfico é o diário, com a média móvel; acima disso (ou com menos de 2 pesagens), é o de pesagens espaçadas, com a tendência. A média móvel de cada dia considera as pesagens dos 7 dias corridos que terminam nele (inclusive as de antes do período); dias sem pesagem não entram na conta. A **tendência** é a reta de mínimos quadrados das pesagens do período, e o **ritmo** é a inclinação dela em kg por semana, com uma casa decimal; os dois só aparecem com pelo menos 3 pesagens que cubram 14 dias ou mais. A **próxima pesagem** é o próximo dia da pesagem a partir de hoje (hoje mesmo, enquanto o peso do dia não foi registrado).
+- **Meta de peso (previsão):** uma reta de mínimos quadrados ajustada às pesagens das últimas 8 semanas (12, se nas 8 houver poucas), com pelo menos 4 pesagens que cubram 3 semanas; se a última pesagem tem mais de 21 dias, não há previsão. A **data provável** é onde a reta cruza a meta. A **faixa provável** vem da dispersão das pesagens em torno da reta: é onde as bordas da faixa de 80% da reta cruzam a meta, com no mínimo uma semana para cada lado e um piso de 0,2 kg para o ruído da balança; a faixa de 50% aparece só no gráfico. A previsão vale "se o ritmo recente continuar": não é uma promessa. Ritmo abaixo de 0,05 kg por semana conta como peso estável; ritmo no sentido contrário, como peso se afastando; mais de um ano até a meta, o app diz só isso. O **progresso** vai do ponto de partida (a pesagem mais recente quando a meta foi criada) até a meta. Com data desejada, o **ritmo necessário** é o que falta dividido pelas semanas até a data; o aviso de ritmo forte aparece acima de 1% do peso atual por semana.
+- **Medidas:** a variação desde o anterior compara os dois últimos registros daquela medida, e a variação desde o primeiro, o último com o mais antigo; cada medida tem o seu histórico (um dia pode ter só algumas).
 - **Semanas:** começam no domingo. Uma semana fica dentro do limite quando tem **no máximo o limite definido em Ajustes** (2 por padrão) de refeições livres. Entram as semanas com algum registro no período, mas cada uma é contada **inteira** (domingo a sábado), inclusive os dias de antes do início do período.
 - **Sequência na dieta:** dias seguidos com dieta cumprida até hoje. Se hoje ainda não foi registrado, conta a partir de ontem; um dia sem registro interrompe a sequência.
 - **Recorde:** a maior sequência de dias seguidos com dieta cumprida em todo o histórico (um dia sem registro também interrompe). Em caso de empate, vale a mais recente.
@@ -475,8 +491,8 @@ O arquivo é gerado em UTF-8 com BOM, para que os acentos apareçam corretamente
 O botão **Compartilhar** do Relatório resume o período selecionado (7, 14, 30, 60 dias ou tudo), com as mesmas contas da tela:
 
 - **Imagem do resumo** (a opção principal): título com o período ("Resumo · 7 a 20 de dezembro"), anéis e barras da aderência à dieta, ao sono, ao exercício e ao estudo, sequência atual e recorde, refeições livres por semana contra o limite, dias e minutos de exercício, média de passos e dias na meta (com passos no período), variação do peso entre a primeira e a última pesagem do período, com o número de pesagens (com pesagens no período), e até 2 destaques. É desenhada direto no Canvas 2D, com a fonte do app, e a folha mostra a prévia antes de enviar, com uma descrição dos números para leitores de tela.
-- **Texto:** resumo curto para colar no WhatsApp, com emojis, quebras de linha e números no formato brasileiro (sem tabelas).
-- **PDF / imprimir** (só no navegador): abre uma versão em fundo branco, texto preto e detalhes dourados, com o resumo do período, os destaques, a tabela dos dias (data, dieta ✓/✕, exercício, sono, estudo, refeição livre, peso e passos, inclusive os dias sem registro) e as anotações. **Imprimir ou salvar PDF** abre o diálogo de impressão do navegador. No app Android ela não aparece, porque o WebView não imprime.
+- **Texto:** resumo curto para colar no WhatsApp, com emojis, quebras de linha e números no formato brasileiro (sem tabelas). Com medidas corporais no período, traz a última de cada uma e a variação desde a primeira do período ("📏 Medidas: cintura 91,5 cm (−1,5) · …").
+- **PDF / imprimir** (só no navegador): abre uma versão em fundo branco, texto preto e detalhes dourados, com o resumo do período, as medidas corporais (a última de cada uma no período e a variação), os destaques, a tabela dos dias (data, dieta ✓/✕, exercício, sono, estudo, refeição livre, peso e passos, inclusive os dias sem registro) e as anotações. **Imprimir ou salvar PDF** abre o diálogo de impressão do navegador. No app Android ela não aparece, porque o WebView não imprime.
 
 Como cada opção envia:
 
@@ -694,6 +710,7 @@ Sem os dois primeiros _secrets_, cada build é assinado com uma chave temporári
 - [x] Login com e-mail e senha (Firebase Authentication) e regras do banco restritas à conta, com o passo a passo dentro do app.
 - [x] Fotos de progresso (frente e lado) com guia de poses, câmera com temporizador, antes e depois e backup em zip, guardadas no aparelho.
 - [x] Backup completo em um arquivo .zip (registros, passos, metas, fotos e registro privado), restauração com prévia e lembrete de backup dentro do app.
+- [x] Meta de peso com previsão (faixa provável, prazo e ritmo necessário) e medidas corporais com histórico.
 - [x] Bloqueio do app Android com a digital, o rosto ou o bloqueio de tela do celular, com o conteúdo oculto nos apps recentes.
 - [x] Aviso de atualização dentro do app Android, com download pelo navegador e alerta quando a assinatura do APK novo é diferente da instalada.
 

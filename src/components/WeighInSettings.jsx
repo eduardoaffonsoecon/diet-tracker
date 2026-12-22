@@ -1,17 +1,63 @@
-import { useId } from 'react';
+import { ChevronRight, Target } from 'lucide-react';
+import { useId, useState } from 'react';
 import { cx } from '../lib/cx.js';
+import { formatFull, todayISO } from '../lib/dates.js';
+import { formatWeight } from '../lib/weight.js';
+import { remainingLabel } from '../lib/weight-goal.js';
 import { WEIGH_IN_WEEKDAYS, normalizeWeighInDay } from '../lib/weighin.js';
-import { RowIcon, Section } from './settings-ui.jsx';
+import GoalSheet from './GoalSheet.jsx';
+import { GOLD_ICON, RowIcon, RowText, Section, pressableRow } from './settings-ui.jsx';
 import { BODY } from './theme.js';
 import { Card } from './ui.jsx';
+import { useWeightGoal } from './use-weight-goal.js';
 
 const capitalize = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 
-// Seção "Peso" dos Ajustes: o dia da semana da pesagem (ajuste weighInDay, 0 = domingo).
-// Os dias são botões de rádio nativos (um só marcado, setas do teclado trocam o dia) com a cara
-// dos botões de dia do plano de caminhada; a letra é só visual, e o leitor de tela ouve o nome
-// do dia por extenso.
-export default function WeighInSettings({ settings, onSettingsChange }) {
+// Linha "Meta de peso": a meta atual (ou o convite para definir uma) e a folha para editar.
+// `entries`: os registros, para o ponto de partida e o ritmo que uma data pede.
+function GoalRow({ entries, onSettingsChange }) {
+  const today = todayISO();
+  const [editing, setEditing] = useState(false);
+  const { goal, hasGoal, points, projection } = useWeightGoal({ entries, today });
+  const hint = hasGoal
+    ? [`${formatWeight(goal.target)} kg${goal.date ? ` até ${formatFull(goal.date)}` : ''}`, remainingLabel(projection)]
+        .filter(Boolean)
+        .join(' · ')
+    : 'Peso desejado e, se quiser, até quando';
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setEditing(true)}
+        className={cx(pressableRow, 'border-t border-white/6')}
+        data-goal-row
+      >
+        <RowIcon Icon={Target} className={GOLD_ICON} />
+        <RowText title="Meta de peso" hint={hint} />
+        <span className="shrink-0 text-sm font-bold text-gold-300">{hasGoal ? 'Editar' : 'Definir'}</span>
+        <ChevronRight size={18} className="shrink-0 text-zinc-600" aria-hidden />
+      </button>
+      {editing && (
+        <GoalSheet
+          goal={goal}
+          points={points}
+          today={today}
+          onSave={(next) => {
+            setEditing(false);
+            onSettingsChange({ weightGoal: next });
+          }}
+          onClose={() => setEditing(false)}
+        />
+      )}
+    </>
+  );
+}
+
+// Seção "Peso" dos Ajustes: o dia da semana da pesagem (ajuste weighInDay, 0 = domingo) e a meta
+// de peso (ajuste weightGoal). Os dias são botões de rádio nativos (um só marcado, setas do teclado
+// trocam o dia) com a cara dos botões de dia do plano de caminhada; a letra é só visual, e o leitor
+// de tela ouve o nome do dia por extenso.
+export default function WeighInSettings({ settings, entries = [], onSettingsChange }) {
   const labelId = useId();
   const hintId = useId();
   const name = useId();
@@ -85,6 +131,7 @@ export default function WeighInSettings({ settings, onSettingsChange }) {
             “Registrar peso hoje”.
           </p>
         </div>
+        <GoalRow entries={entries} onSettingsChange={onSettingsChange} />
       </Card>
     </Section>
   );

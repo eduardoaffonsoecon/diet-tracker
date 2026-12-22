@@ -24,6 +24,7 @@ import { isBackupFileError, openBackupFile, restoreBackup } from '../lib/full-ba
 import { planPhotoImport } from '../lib/photo-archive.js';
 import { photoFromBytes } from '../lib/photo-image.js';
 import { sameSettings } from '../lib/settings.js';
+import { describeWeightGoal } from '../lib/weight-goal.js';
 import { formatSteps, planStepsImport } from '../lib/steps.js';
 import { describeDays } from '../lib/walk.js';
 import { WEIGH_IN_WEEKDAYS } from '../lib/weighin.js';
@@ -61,6 +62,7 @@ function describeBackupSettings(settings) {
   }
   if (settings.stepGoal !== undefined) parts.push(`meta de ${formatSteps(settings.stepGoal)} passos`);
   if (settings.weighInDay !== undefined) parts.push(`pesagem ${WEIGH_IN_WEEKDAYS[settings.weighInDay].every}`);
+  if (settings.weightGoal) parts.push(describeWeightGoal(settings.weightGoal));
   if (settings.walkPlan) {
     const { enabled, days, time } = settings.walkPlan;
     parts.push(

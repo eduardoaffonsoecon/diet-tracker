@@ -15,7 +15,7 @@ const weighInCard = (page) => page.locator('[data-weigh-in-card]');
 const hint = (page) => page.locator('[data-weigh-in-hint]');
 const revealLink = (page) => page.getByRole('button', { name: 'Registrar peso hoje' });
 const formStatus = (page) => page.locator('form').getByText(/^(Novo registro|Alterações não salvas|Registro salvo)$/);
-const weightSection = (page) => page.getByRole('region', { name: 'Peso' });
+const weightSection = (page) => page.getByRole('region', { name: 'Peso', exact: true });
 
 const kg = (n) => n.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const dayMonth = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;

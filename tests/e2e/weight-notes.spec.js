@@ -9,7 +9,7 @@ const WEDNESDAY = 3;
 const formStatus = (page) => page.locator('form').getByText(/^(Novo registro|Alterações não salvas|Registro salvo)$/);
 const weightField = (page) => page.getByLabel('Peso (kg)');
 const noteField = (page) => page.getByLabel('Anotação do dia');
-const weightSection = (page) => page.getByRole('region', { name: 'Peso' });
+const weightSection = (page) => page.getByRole('region', { name: 'Peso', exact: true });
 
 // Mesmos formatos do app (pt-BR).
 const kg = (n) => n.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });

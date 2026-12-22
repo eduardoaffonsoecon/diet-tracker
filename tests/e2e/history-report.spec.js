@@ -106,7 +106,7 @@ test('gráficos por dia: figure com legenda, tabela para leitores de tela e dias
   await expect(page.locator('main svg[role="application"], main .recharts-wrapper [tabindex="0"]')).toHaveCount(0);
 
   // Peso: imagem nomeada pela legenda da figure, com os valores numa tabela.
-  const weight = page.getByRole('region', { name: 'Peso' });
+  const weight = page.getByRole('region', { name: 'Peso', exact: true });
   const image = weight.getByRole('img', { name: /^Gráfico do peso de / });
   await expect(image).toBeVisible();
   const captionId = await image.getAttribute('aria-labelledby');

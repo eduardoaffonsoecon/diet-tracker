@@ -132,7 +132,7 @@ export default function SettingsView({
         </Card>
       </Section>
 
-      <WeighInSettings settings={settings} onSettingsChange={onSettingsChange} />
+      <WeighInSettings settings={settings} entries={entries} onSettingsChange={onSettingsChange} />
 
       <WalkSettings settings={settings} onSettingsChange={onSettingsChange} notify={notify} />
 

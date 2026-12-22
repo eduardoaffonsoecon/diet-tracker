@@ -7,6 +7,7 @@ import { exerciseName, hasExercise } from './entries.js';
 import { bestStreak, buildInsights, formatDayRange } from './insights.js';
 import { dietStreak, filterByRange, summarize, weeklyCheats } from './stats.js';
 import { formatSteps, stepsOf, summarizeSteps } from './steps.js';
+import { formatMeasure, formatMeasureChange, measureHistory } from './measures.js';
 import { formatWeight, formatWeightChange, hasWeight, weightReport } from './weight.js';
 
 // Destaques que entram na imagem (o texto e a versão para imprimir levam todos).
@@ -52,6 +53,16 @@ export function buildReportSummary({ entries, steps = {}, settings = {}, range, 
   const stepSummary = summarizeSteps(steps, period.from, today, stepGoal);
   const weight = weightReport(entries, filtered).summary;
   const exerciseMinutes = filtered.filter(hasExercise).reduce((sum, e) => sum + e.exerciseMinutes, 0);
+  // Medidas corporais do período: a última de cada medida e a variação desde a primeira do período.
+  const measures = measureHistory(filtered).map(({ key, label, latest, first, points, sinceFirst }) => ({
+    key,
+    label,
+    value: latest.value,
+    date: latest.date,
+    change: sinceFirst,
+    since: sinceFirst === null ? null : first.date,
+    count: points.length,
+  }));
 
   const habit = (key, label, count) => ({ key, label, days: count, percent: percent(count, stats.total) });
   const insights = buildInsights(filtered, today, { steps, stepGoal }).map((insight) => insight.text);
@@ -96,6 +107,7 @@ export function buildReportSummary({ entries, steps = {}, settings = {}, range, 
     weight: weight
       ? { count: weight.count, first: weight.first.weight, current: weight.current.weight, change: weight.change }
       : null,
+    measures: measures.length ? measures : null,
     insights,
     facts,
     highlights: [...insights, ...facts].slice(0, CARD_INSIGHTS),
@@ -106,7 +118,7 @@ const habitOf = (summary, key) => summary.adherence.find((h) => h.key === key);
 
 // Frases curtas reaproveitadas no texto, na descrição da imagem e na versão para imprimir.
 export function summaryParts(summary) {
-  const { cheats, exercise, study, steps, weight, streak } = summary;
+  const { cheats, exercise, study, steps, weight, measures, streak } = summary;
   return {
     recorded: `${summary.recorded} de ${days(summary.period.days)} registrados`,
     exercise: exercise.days
@@ -131,6 +143,15 @@ export function summaryParts(summary) {
         ? `${formatWeight(weight.first)} → ${formatWeight(weight.current)} kg (${formatWeightChange(weight.change)} kg em ${weight.count} pesagens)`
         : `${formatWeight(weight.current)} kg (1 pesagem)`
       : null,
+    // Medidas em cm: a última do período e, entre parênteses, a variação desde a primeira dele.
+    measures: measures
+      ? measures
+          .map(
+            (m) =>
+              `${m.label.toLowerCase()} ${formatMeasure(m.value)} cm${m.change === null ? '' : ` (${formatMeasureChange(m.change)})`}`,
+          )
+          .join(' · ')
+      : null,
   };
 }
 
@@ -154,6 +175,7 @@ export function formatSummaryText(summary) {
   ];
   if (parts.steps) lines.push(`👟 Passos: ${parts.steps}`);
   if (parts.weight) lines.push(`⚖️ Peso: ${parts.weight}`);
+  if (parts.measures) lines.push(`📏 Medidas: ${parts.measures}`);
   if (summary.highlights.length) {
     lines.push('', '💡 *Destaques*', ...summary.highlights.map((text) => `• ${text}`));
   }

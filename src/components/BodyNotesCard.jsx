@@ -41,7 +41,20 @@ function WeighInRow({ next, today, onReveal }) {
 // destaque do topo (WeighInCard) e este cartão cuida só da anotação; nos outros dias o campo só
 // aparece aqui se o dia já tem peso ou depois do toque em "Registrar peso hoje".
 // weightTag: etiqueta ao lado do rótulo do peso (o peso veio do Samsung Health).
-export default function BodyNotesCard({ weight, note, lastWeight, date, today, weighIn, onChange, weightTag }) {
+// goal: o resumo da meta de peso, logo abaixo do campo de peso; measures: as medidas corporais
+// (os campos, ou o link para abri-los), quando não estão no cartão de destaque.
+export default function BodyNotesCard({
+  weight,
+  note,
+  lastWeight,
+  date,
+  today,
+  weighIn,
+  onChange,
+  weightTag,
+  goal,
+  measures,
+}) {
   const id = useId();
   const { placement } = weighIn;
   const inline = placement === 'inline';
@@ -67,7 +80,9 @@ export default function BodyNotesCard({ weight, note, lastWeight, date, today, w
           tag={weightTag}
         />
       )}
+      {inline && goal}
       {placement === 'hidden' && <WeighInRow next={weighIn.next} today={date === today} onReveal={weighIn.reveal} />}
+      {measures}
 
       <div>
         <label htmlFor={`${id}-note`} className={notesOnly ? 'sr-only' : labelClass}>
