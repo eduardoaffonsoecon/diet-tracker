@@ -499,7 +499,7 @@ O release precisa de três coisas para o aviso funcionar, todas geradas pelo wor
 - `mode` diz de onde veio a chave: `release` é a chave fixa dos _secrets_; `temporary` é a chave criada só para aquele build.
 - A linha é um comentário HTML: não aparece na página do release, só no texto que o app lê. Rascunhos, pré-releases e releases com outra tag ou sem o APK são ignorados.
 
-O app compara essa impressão digital com a do certificado do app instalado. Se as duas são conhecidas e diferentes, o cartão avisa **antes** do download que é preciso **desinstalar o app atual** (o Android não instala por cima e só diria "App não instalado"), lembra que os registros sincronizados ficam na nuvem e voltam ao abrir o app, e que as fotos, que ficam só no aparelho, precisam ser exportadas antes em **Ajustes → Fotos de progresso**. Se uma das duas não é conhecida (um release antigo, sem a linha), vale o fluxo normal.
+O app compara essa impressão digital com a do certificado do app instalado. Se as duas são conhecidas e diferentes, o cartão avisa **antes** do download que é preciso **desinstalar o app atual** (o Android não instala por cima e só diria "App não instalado"), lembra que os registros sincronizados ficam na nuvem e voltam ao abrir o app, e que o que fica só no aparelho (as fotos e o registro privado) precisa ser exportado antes: o backup em JSON de **Ajustes → Dados** e o zip de **Ajustes → Fotos de progresso**. Se uma das duas não é conhecida (um release antigo, sem a linha), vale o fluxo normal.
 
 A seção `## O que mudou` das notas também é escrita pelo workflow, com o assunto do commit publicado (num merge, o título do pull request); o app mostra esse texto sem formatação e com até 160 caracteres.
 

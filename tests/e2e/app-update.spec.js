@@ -200,7 +200,9 @@ test.describe('aviso de atualização no app Android', () => {
 
     await expect(card(page)).toContainText('Desinstale o app atual antes de instalar.');
     await expect(card(page)).toContainText('Os registros sincronizados ficam na nuvem');
-    await expect(card(page)).toContainText('exporte antes o backup em Ajustes → Fotos de progresso.');
+    await expect(card(page)).toContainText(
+      'exporte antes os backups em Ajustes → Dados e Ajustes → Fotos de progresso.',
+    );
     await expect(card(page)).toContainText('Chave temporária');
 
     await card(page).getByRole('button', { name: 'Atualizar' }).click();

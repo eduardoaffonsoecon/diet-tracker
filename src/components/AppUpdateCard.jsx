@@ -28,7 +28,9 @@ const INSTALL_STEPS = [
 ];
 
 // O APK novo foi assinado com outro certificado: o Android recusa a instalação por cima com uma
-// mensagem que não explica nada ("App não instalado"), então o aviso vem antes.
+// mensagem que não explica nada ("App não instalado"), então o aviso vem antes. Desinstalar apaga
+// o que só existe no aparelho; os dois backups dos Ajustes cobrem isso: o JSON (Dados), que leva
+// também o que não sincroniza, e o zip das fotos.
 function SigningWarning({ mode }) {
   const point = 'flex items-start gap-2';
   const pointIcon = 'mt-0.5 shrink-0 text-orange-400';
@@ -49,7 +51,8 @@ function SigningWarning({ mode }) {
         <li className={point}>
           <Images size={15} strokeWidth={2.2} className={pointIcon} aria-hidden />
           <span className="min-w-0">
-            As fotos, e tudo o que fica só neste aparelho, se perdem ao desinstalar: exporte antes o backup em{' '}
+            As fotos, e tudo o que fica só neste aparelho, se perdem ao desinstalar: exporte antes os backups em{' '}
+            <span className="font-semibold text-orange-50">Ajustes → Dados</span> e{' '}
             <span className="font-semibold text-orange-50">Ajustes → Fotos de progresso</span>.
           </span>
         </li>
