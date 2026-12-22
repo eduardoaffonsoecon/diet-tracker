@@ -12,6 +12,7 @@
 // devolve ao padrão.
 import { isISODate } from './dates.js';
 import { dedupeByDate, isValidWeight } from './entries.js';
+import { PRIVATE_BACKUP_SECTION, exportPrivateSection, parsePrivateSection } from './private-backup.js';
 import { normalizeSettings, pickSettings } from './settings.js';
 import { normalizeStepDay } from './steps.js';
 import { NOTE_MAX_LENGTH, WEIGHT_MAX, WEIGHT_MIN } from './weight.js';
@@ -23,7 +24,15 @@ export const MAX_BACKUP_BYTES = 5 * 1024 * 1024;
 export const backupFilename = (date) => `diet-tracker-backup-${date}.json`;
 
 // `steps` só entra no arquivo quando há algum dia com passos.
-export function createBackup(entries, settings, exportedAt = new Date(), steps = {}) {
+// `privateSection` é o registro privado deste aparelho (lib/private-backup.js), que vai junto no
+// arquivo. Ele não faz parte dos registros nem dos ajustes: fica na sua própria seção.
+export function createBackup(
+  entries,
+  settings,
+  exportedAt = new Date(),
+  steps = {},
+  privateSection = exportPrivateSection(),
+) {
   return {
     app: BACKUP_APP,
     version: BACKUP_VERSION,
@@ -31,6 +40,7 @@ export function createBackup(entries, settings, exportedAt = new Date(), steps =
     entries,
     settings: normalizeSettings(settings),
     ...(steps && Object.keys(steps).length > 0 && { steps }),
+    ...(privateSection && { [PRIVATE_BACKUP_SECTION]: privateSection }),
   };
 }
 
@@ -159,6 +169,10 @@ export function parseBackup(text) {
   const { steps, error } = parseSteps(data.steps);
   if (error) return fail(error);
 
+  // Registro privado (só nos backups feitos depois que ele existe): dias a mesclar neste aparelho.
+  const privateSection = parsePrivateSection(data[PRIVATE_BACKUP_SECTION]);
+  if (privateSection.error) return fail(privateSection.error);
+
   // Um registro por dia, como no app: se o arquivo tiver mais de um na mesma data (backup feito
   // quando a nuvem tinha duplicatas), fica o mais recente e a prévia avisa quantos ficaram de fora.
   const unique = dedupeByDate(entries);
@@ -169,6 +183,7 @@ export function parseBackup(text) {
       entries: unique,
       settings: pickSettings(data.settings),
       steps,
+      privateLog: privateSection,
       duplicates: entries.length - unique.length,
     },
   };
