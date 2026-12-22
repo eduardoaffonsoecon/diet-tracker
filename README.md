@@ -434,7 +434,7 @@ Regras para o dia D (no fuso de cada registro), em `health/HealthDay.kt`:
 
 ### Backup automático do Android
 
-O app não entra no backup em nuvem do Google (`data_extraction_rules.xml` e `backup_rules.xml`): o cache dos registros, a sessão e tudo o que fica só no aparelho não são copiados para a conta Google. No Android 12 ou superior, a transferência direta de um aparelho para outro, na troca de celular, continua funcionando. Os registros, os passos e os ajustes voltam do Firebase; o que é só do aparelho depende do backup exportado pelos Ajustes.
+Os dados do app entram no backup automático do Google, na conta de quem usa o aparelho: o cache dos registros, os ajustes, o que é só do aparelho e a sessão. As **fotos de progresso ficam fora desse backup em nuvem** (`data_extraction_rules.xml` e `backup_rules.xml`), porque o Android limita cada app a 25 MB e, acima disso, não copia nada; para elas vale o backup em .zip dos Ajustes, que pode ser salvo direto no Google Drive pela folha de compartilhamento. No Android 12 ou superior, a transferência direta de um aparelho para outro, na troca de celular, leva tudo, fotos inclusive.
 
 ### Limitações
 
