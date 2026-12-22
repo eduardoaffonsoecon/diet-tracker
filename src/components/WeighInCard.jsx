@@ -47,8 +47,9 @@ function CatchUpHint({ weekday, onAccept, onDismiss }) {
 
 // Topo do formulário: o cartão de pesagem (no dia da pesagem, ou até 2 dias depois quando o peso
 // do dia vale pela pesagem que faltou), o lembrete de pesagem atrasada, ou nada. O estado vem de
-// useWeighIn (EntryForm).
-export default function WeighInCard({ weighIn, weight, lastWeight, date, onChange, weightTag }) {
+// useWeighIn (EntryForm). `children`: o que acompanha a pesagem, abaixo do campo (o resumo da meta
+// de peso e as medidas corporais).
+export default function WeighInCard({ weighIn, weight, lastWeight, date, onChange, weightTag, children }) {
   const titleId = useId();
   if (weighIn.catchUp) {
     return <CatchUpHint weekday={weighIn.catchUp.weekday} onAccept={weighIn.reveal} onDismiss={weighIn.dismiss} />;
@@ -92,6 +93,7 @@ export default function WeighInCard({ weighIn, weight, lastWeight, date, onChang
           tag={weightTag}
         />
       </div>
+      {children && <div className="mt-4 space-y-3">{children}</div>}
     </Card>
   );
 }

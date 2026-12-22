@@ -905,6 +905,7 @@ export default function App() {
                     entriesByDate={entriesByDate}
                     onSave={submitEntry}
                     onUnsavedChange={trackUnsavedForm}
+                    onSettingsChange={changeSettings}
                     saving={saving}
                     justSaved={celebration?.date === date}
                   />
@@ -926,6 +927,7 @@ export default function App() {
                     today={today}
                     userId={USER_ID}
                     onRegister={() => editDate(today)}
+                    onSettingsChange={changeSettings}
                     notify={showToast}
                   />
                 </Suspense>

@@ -29,7 +29,8 @@ export function GoalProgress({ value, className }) {
 export default function GoalSummary({ entries, today, draft, onSettingsChange, className }) {
   const [editing, setEditing] = useState(false);
   const { goal, hasGoal, points, projection, messages } = useWeightGoal({ entries, today, draft });
-  if (!onSettingsChange) return null;
+  // Sem meta e sem nenhuma pesagem (nem a que está sendo digitada), ainda não há o que convidar.
+  if (!onSettingsChange || (!hasGoal && !points.length)) return null;
 
   const save = (next) => {
     setEditing(false);

@@ -16,6 +16,7 @@ import { useSteps } from './steps-context.js';
 import { BRAND, BUTTON, CHART, EXERCISE_TONES, HABITS, MISSED, SLEEP_TONES, STEP_TONES, STUDY_TONES } from './theme.js';
 import { ActivityRings, Card, EmptyState, PageTitle, Segmented, StackedBar } from './ui.jsx';
 import WeightChart from './WeightChart.jsx';
+import WeightGoalCard from './WeightGoalCard.jsx';
 
 const percent = (part, total) => (total ? Math.round((part / total) * 100) : 0);
 const decimal = (n) => n.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
@@ -302,7 +303,7 @@ function CheatWeeks({ weeks, limit }) {
   );
 }
 
-export default function ReportView({ entries, today = todayISO(), userId, onRegister, notify }) {
+export default function ReportView({ entries, today = todayISO(), userId, onRegister, onSettingsChange, notify }) {
   const [range, setRange] = useState(14);
   const [showPreview, setShowPreview] = useState(false);
   const { cheatLimitPerWeek: cheatLimit } = useSettings();
@@ -513,6 +514,9 @@ export default function ReportView({ entries, today = todayISO(), userId, onRegi
 
           {/* Peso (só aparece com alguma pesagem no período) */}
           <WeightChart entries={entries} periodEntries={filtered} today={today} />
+
+          {/* Meta de peso: progresso e previsão pelo ritmo recente (todas as pesagens, não só as do período). */}
+          <WeightGoalCard entries={entries} today={today} onSettingsChange={onSettingsChange} />
 
           {/* Refeições livres por semana */}
           {cheats.weeks.length > 0 && (

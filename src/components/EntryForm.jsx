@@ -1,5 +1,5 @@
 import { Check, CircleAlert, X } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { cx } from '../lib/cx.js';
 import {
   EXERCISE_DURATIONS,
@@ -11,11 +11,20 @@ import {
 } from '../lib/constants.js';
 import { formatDayMonthLong, formatWeekdayName, relativeDayLabel, todayISO } from '../lib/dates.js';
 import { hasExercise } from '../lib/entries.js';
+import {
+  hasMeasureInput,
+  inputsToMeasures,
+  lastMeasuresBefore,
+  measuresError,
+  measuresToInputs,
+} from '../lib/measures.js';
 import { NOTE_MAX_LENGTH, lastWeightBefore, parseWeightInput, weightError, weightToInput } from '../lib/weight.js';
 import BodyNotesCard from './BodyNotesCard.jsx';
 import DayRing from './DayRing.jsx';
+import GoalSummary from './GoalSummary.jsx';
 import { HealthNote, HealthTag } from './HealthAutofill.jsx';
 import { useHealthAutofill } from './health-autofill.js';
+import MeasuresSection from './MeasuresSection.jsx';
 import PhotosCard from './photos/PhotosCard.jsx';
 import PrivateDayCard from './PrivateDayCard.jsx';
 import StepsCard from './StepsCard.jsx';
@@ -43,6 +52,7 @@ const fieldsFrom = (entry) => ({
   cheatMealDesc: text(entry?.cheatMealDesc),
   weight: weightToInput(entry?.weight),
   note: text(entry?.note),
+  measures: measuresToInputs(entry?.measures),
 });
 
 // Converte o estado do formulário no formato gravado no Firebase.
@@ -59,6 +69,7 @@ const toEntryFields = (f) => ({
   // Opcionais: undefined apaga o valor anterior ao mesclar com o registro e some do JSON gravado.
   weight: parseWeightInput(f.weight) ?? undefined,
   note: f.note.trim() || undefined,
+  measures: inputsToMeasures(f.measures),
 });
 
 const sameFields = (a, b) => JSON.stringify(toEntryFields(a)) === JSON.stringify(toEntryFields(b));
@@ -89,13 +100,18 @@ function validate(f) {
   if (f.exercise && !f.exerciseMinutes) return 'Escolha a duração do exercício.';
   if (f.studied && !f.studyHours) return 'Escolha quanto tempo você estudou.';
   if (weightError(f.weight)) return weightError(f.weight);
+  if (measuresError(f.measures)) return measuresError(f.measures);
   if (f.note.length > NOTE_MAX_LENGTH) return `A anotação pode ter até ${NOTE_MAX_LENGTH} caracteres.`;
   return null;
 }
 
-// Mensagem do rodapé. O detalhe do peso já aparece ao lado do campo; aqui basta dizer o que fazer.
-const footerMessage = (error, fields) =>
-  error && error === weightError(fields.weight) ? 'Corrija o peso para salvar.' : error;
+// Mensagem do rodapé. O detalhe do peso (e de cada medida) já aparece ao lado do campo; aqui basta
+// dizer o que fazer.
+const footerMessage = (error, fields) => {
+  if (error && error === weightError(fields.weight)) return 'Corrija o peso para salvar.';
+  if (error && error === measuresError(fields.measures)) return 'Corrija as medidas para salvar.';
+  return error;
+};
 
 const eyebrow = 'text-[11px] font-bold uppercase tracking-widest';
 const invalidGroup = '-m-2 rounded-2xl p-2 ring-1 ring-rose-400/50 ring-inset';
@@ -114,6 +130,7 @@ export default function EntryForm({
   entriesByDate,
   onSave,
   onUnsavedChange,
+  onSettingsChange,
   saving,
   justSaved = false,
 }) {
@@ -147,6 +164,35 @@ export default function EntryForm({
   const lastWeight = lastWeightBefore(entriesByDate.values(), date);
   // Pesagem semanal: onde o campo de peso aparece neste dia (destaque, "Corpo e notas" ou só o link).
   const weighIn = useWeighIn({ date, today, weight: fields.weight, savedWeight: saved.weight, entriesByDate });
+  // Medidas corporais: abertas quando o dia já tem alguma, ou depois do toque no convite.
+  const [measuresOpen, setMeasuresOpen] = useState(() => hasMeasureInput(saved.measures));
+  const [measuresRevealed, setMeasuresRevealed] = useState(false);
+  const lastMeasures = useMemo(() => lastMeasuresBefore(entriesByDate.values(), date), [entriesByDate, date]);
+  const featured = weighIn.placement === 'featured';
+  // Acompanham a pesagem: o resumo da meta de peso e as medidas (convite no dia de pesagem; link
+  // junto do campo de peso nos outros dias; sempre os campos quando o dia tem medidas).
+  const goalSummary = (
+    <GoalSummary
+      entries={entriesByDate}
+      today={today}
+      draft={{ date, weight: fields.weight }}
+      onSettingsChange={onSettingsChange}
+    />
+  );
+  const measuresSection = (featured || measuresOpen || weighIn.placement === 'inline') && (
+    <MeasuresSection
+      inputs={fields.measures}
+      last={lastMeasures}
+      open={measuresOpen}
+      focus={measuresRevealed}
+      invite={featured ? 'card' : 'link'}
+      onOpen={() => {
+        setMeasuresOpen(true);
+        setMeasuresRevealed(true);
+      }}
+      onChange={(measures) => set({ measures })}
+    />
+  );
 
   const durationMissing = Boolean(fields.exercise) && !fields.exerciseMinutes;
   const studyMissing = Boolean(fields.studied) && !fields.studyHours;
@@ -201,7 +247,10 @@ export default function EntryForm({
         date={date}
         onChange={set}
         weightTag={healthTag('weight')}
-      />
+      >
+        {goalSummary}
+        {measuresSection}
+      </WeighInCard>
 
       {/* Passos do dia (Samsung Health): só leitura, fora dos campos do registro. */}
       <StepsCard date={date} today={today} />
@@ -362,6 +411,8 @@ export default function EntryForm({
         weighIn={weighIn}
         onChange={set}
         weightTag={healthTag('weight')}
+        goal={goalSummary}
+        measures={!featured && measuresSection}
       />
 
       {/* Fotos de progresso: gravadas na hora e só neste aparelho, fora do registro do dia. */}

@@ -6,7 +6,7 @@ import { useSettings } from './settings-context.js';
 // Meta de peso na tela: a meta dos ajustes, as pesagens e a previsão (lib/weight-goal.js), com as
 // frases prontas. Usado pelo cartão do relatório, pelo resumo do dia de pesagem e pelos Ajustes.
 //
-// `entries`: os registros (lista ou outro iterável). `draft`: { date, weight } com o texto do
+// `entries`: os registros (lista, ou o mapa data → registro do formulário). `draft`: { date, weight } com o texto do
 // campo de peso do formulário aberto; um peso válido ali já conta como a pesagem daquele dia (e
 // um campo vazio tira a pesagem gravada), para o resumo acompanhar o que está sendo digitado.
 export function useWeightGoal({ entries, today, draft = null }) {
@@ -14,7 +14,7 @@ export function useWeightGoal({ entries, today, draft = null }) {
   const draftDate = draft?.date ?? null;
   const draftText = draft?.weight ?? '';
   const points = useMemo(() => {
-    const list = [...entries];
+    const list = entries instanceof Map ? [...entries.values()] : [...entries];
     if (draftDate === null) return weighIns(list);
     const kg = weightError(draftText) ? null : parseWeightInput(draftText);
     const others = list.filter((entry) => entry.date !== draftDate);
