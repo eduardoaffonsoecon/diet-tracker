@@ -33,6 +33,7 @@ import { SETTINGS_FIELDS, sameSettings } from '../lib/settings.js';
 import { formatSteps, planStepsImport } from '../lib/steps.js';
 import { describeDays } from '../lib/walk.js';
 import ConfirmDialog from './ConfirmDialog.jsx';
+import LogReminderSettings from './LogReminderSettings.jsx';
 import { GOLD_ICON, RowIcon, RowText, Section, pressableRow, rowClass } from './settings-ui.jsx';
 import Stepper from './Stepper.jsx';
 import { useSteps } from './steps-context.js';
@@ -92,6 +93,10 @@ function describeBackupSettings(settings) {
     parts.push(
       enabled && days.length ? `caminhada: ${describeDays(days)}, às ${time}` : 'lembrete de caminhada desligado',
     );
+  }
+  if (settings.logReminder) {
+    const { enabled, time } = settings.logReminder;
+    parts.push(enabled ? `lembrete de registro às ${time}` : 'lembrete de registro desligado');
   }
   return parts.join(' · ');
 }
@@ -316,6 +321,8 @@ export default function SettingsView({
       </Section>
 
       <WalkSettings settings={settings} onSettingsChange={onSettingsChange} notify={notify} />
+
+      <LogReminderSettings settings={settings} onSettingsChange={onSettingsChange} entries={entries} notify={notify} />
 
       <Section title="Preferências">
         <Card className="overflow-hidden p-0!">

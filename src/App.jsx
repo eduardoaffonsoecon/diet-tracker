@@ -22,6 +22,7 @@ import HistoryTab from './components/HistoryTab.jsx';
 import Skeleton from './components/Skeleton.jsx';
 import UpdatePrompt from './components/UpdatePrompt.jsx';
 import WeekStrip from './components/WeekStrip.jsx';
+import { useLogReminderSync } from './components/log-reminder-sync.js';
 import { SettingsContext } from './components/settings-context.js';
 import { StepsContext, useStepsSync } from './components/steps-context.js';
 import { useToday } from './components/use-today.js';
@@ -718,6 +719,20 @@ export default function App() {
     changeDate(day);
     goTo('input');
   };
+
+  // Lembrete de registro no app Android; tocar nele abre o Registrar no dia do lembrete. No dia da
+  // pesagem (settings.weighInDay, domingo por padrão) o texto fala do peso.
+  useLogReminderSync({
+    native,
+    reminder: settings.logReminder,
+    weighInDay: settings.weighInDay ?? 0,
+    entries,
+    today,
+    loaded,
+    databaseUrl: FIREBASE_DATABASE_URL,
+    userId: USER_ID,
+    onOpen: (day) => editDate(day && day <= today ? day : today),
+  });
 
   // Ajustes é uma tela própria, aberta pela engrenagem; "Voltar" leva à aba de onde veio
   // e devolve o foco à engrenagem.
