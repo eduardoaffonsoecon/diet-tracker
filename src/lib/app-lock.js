@@ -48,7 +48,7 @@ export const AUTH_SETTLE_MS = 2000;
 // Textos do aviso do sistema.
 export const LOCK_PROMPTS = {
   unlock: {
-    title: 'Desbloquear o Diet Tracker',
+    title: 'Desbloquear o Áureo',
     subtitle: 'Use sua digital, seu rosto ou o bloqueio de tela do celular',
   },
   enable: { title: 'Ativar o bloqueio do app', subtitle: 'Confirme que é você para ativar' },

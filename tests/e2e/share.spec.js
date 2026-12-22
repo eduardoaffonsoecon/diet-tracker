@@ -93,7 +93,7 @@ test.describe('com permissão para a área de transferência', () => {
     await expect(page.getByRole('status')).toContainText('Resumo copiado');
     const copied = await page.evaluate(() => navigator.clipboard.readText());
     expect(copied).toBe(formatSummaryText(summary));
-    expect(copied).toMatch(/^\*Resumo · .+\*\nDiet Tracker · \d+ de 14 dias registrados\n\n✅ Dieta: \d+%/);
+    expect(copied).toMatch(/^\*Resumo · .+\*\nÁureo · \d+ de 14 dias registrados\n\n✅ Dieta: \d+%/);
   });
 });
 
@@ -137,7 +137,7 @@ test('com Web Share de arquivos, "Compartilhar imagem" envia o PNG', async ({ pa
   await expect(page.getByRole('status')).toContainText('Resumo compartilhado');
   expect(await page.evaluate(() => window.__shared)).toEqual([
     {
-      title: 'Resumo do Diet Tracker',
+      title: 'Resumo do Áureo',
       files: [[`resumo-diet-tracker-${summary.period.from}-a-${summary.period.to}.png`, 'image/png', true]],
     },
   ]);
@@ -224,7 +224,7 @@ test('no app Android: imagem pelo Filesystem + Share, texto pelo Share e sem PDF
     { call: 'Filesystem.writeFile', path: filename, directory: 'CACHE', data: 'iVBORw0K' }, // PNG em base64
     {
       call: 'Share.share',
-      title: 'Resumo do Diet Tracker',
+      title: 'Resumo do Áureo',
       files: [`file:///data/user/0/com.diettracker.app/cache/${filename}`],
       dialogTitle: 'Compartilhar resumo',
     },
@@ -237,7 +237,7 @@ test('no app Android: imagem pelo Filesystem + Share, texto pelo Share e sem PDF
   expect(await page.evaluate(() => window.__plugins)).toEqual([
     {
       call: 'Share.share',
-      title: 'Resumo do Diet Tracker',
+      title: 'Resumo do Áureo',
       text: formatSummaryText(summary),
       dialogTitle: 'Compartilhar resumo',
     },

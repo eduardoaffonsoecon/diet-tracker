@@ -24,16 +24,16 @@ const longDate = (page, iso) =>
 
 test('trocar de aba foca o título da tela e atualiza o título do documento', async ({ page }) => {
   await openApp(page);
-  await expect(page).toHaveTitle('Registrar · Diet Tracker');
+  await expect(page).toHaveTitle('Registrar · Áureo');
 
   await page.getByRole('button', { name: 'Histórico', exact: true }).click();
   await expect(page.getByRole('heading', { level: 2, name: 'Histórico' })).toBeFocused();
-  await expect(page).toHaveTitle('Histórico · Diet Tracker');
+  await expect(page).toHaveTitle('Histórico · Áureo');
 
   // O relatório é carregado sob demanda: o foco espera o título aparecer.
   await page.getByRole('button', { name: 'Relatório', exact: true }).click();
   await expect(page.getByRole('heading', { level: 2, name: 'Relatório' })).toBeFocused();
-  await expect(page).toHaveTitle('Relatório · Diet Tracker');
+  await expect(page).toHaveTitle('Relatório · Áureo');
 
   await page.getByRole('button', { name: 'Registrar', exact: true }).click();
   await expect(page.getByRole('heading', { level: 2, name: 'Hoje' })).toBeFocused();
@@ -42,10 +42,10 @@ test('trocar de aba foca o título da tela e atualiza o título do documento', a
   const gear = page.getByRole('button', { name: 'Ajustes' });
   await gear.click();
   await expect(page.getByRole('heading', { level: 2, name: 'Ajustes' })).toBeFocused();
-  await expect(page).toHaveTitle('Ajustes · Diet Tracker');
+  await expect(page).toHaveTitle('Ajustes · Áureo');
   await page.getByRole('button', { name: 'Voltar' }).click();
   await expect(gear).toBeFocused();
-  await expect(page).toHaveTitle('Registrar · Diet Tracker');
+  await expect(page).toHaveTitle('Registrar · Áureo');
 });
 
 test('validação: aviso role=alert, botão focável e foco no grupo que falta', async ({ page }) => {

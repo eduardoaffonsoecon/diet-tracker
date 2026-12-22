@@ -46,7 +46,7 @@ export function parsePhotoFileName(name) {
 }
 
 const README = [
-  'Fotos de progresso do Diet Tracker',
+  'Fotos de progresso do Áureo',
   '',
   'Cada arquivo é uma foto: AAAA-MM-DD_frente.jpg ou AAAA-MM-DD_lado.jpg.',
   '',
@@ -120,7 +120,7 @@ export function parsePhotoManifest(bytes) {
     Number.isInteger(data.version) &&
     data.version >= 1 &&
     (data.photos === undefined || Array.isArray(data.photos));
-  if (!valid) throw new ZipError('O índice das fotos (manifest.json) não é o do Diet Tracker ou está corrompido.');
+  if (!valid) throw new ZipError('O índice das fotos (manifest.json) não é o do Áureo ou está corrompido.');
   if (data.version > ARCHIVE_VERSION) {
     throw new ZipError('O arquivo é de uma versão mais nova do app. Atualize o app e tente de novo.');
   }

@@ -46,8 +46,8 @@ async function saveToday(page) {
 test('sem sessão, a tela de login aparece no lugar do app e nada é pedido ao banco', async ({ page }) => {
   await page.goto('/');
   await loginIsOpen(page);
-  await expect(page).toHaveTitle('Entrar · Diet Tracker');
-  await expect(page.getByRole('heading', { name: 'Diet Tracker', level: 1 })).toBeVisible();
+  await expect(page).toHaveTitle('Entrar · Áureo');
+  await expect(page.getByRole('heading', { name: 'Áureo', level: 1 })).toBeVisible();
   await expect(syncButton(page)).toHaveCount(0);
   await expect(page.getByRole('navigation')).toHaveCount(0);
 
@@ -176,7 +176,7 @@ test('criar conta: valida a senha, cria e já entra no app', async ({ page }) =>
 
   const form = loginForm(page);
   await expect(page.getByRole('heading', { name: 'Criar conta', level: 2 })).toBeFocused();
-  await expect(page).toHaveTitle('Criar conta · Diet Tracker');
+  await expect(page).toHaveTitle('Criar conta · Áureo');
   await expect(form.password).toHaveAttribute('autocomplete', 'new-password');
   await expect(form.confirm).toHaveAttribute('autocomplete', 'new-password');
   await expect(form.submit).toHaveText('Criar conta');
@@ -252,7 +252,7 @@ test('esqueci a senha: pede o e-mail, envia o link e confirma com clareza', asyn
   const confirmation = page.getByRole('status').filter({ hasText: 'Confira o seu e-mail' });
   await expect(confirmation).toContainText(`Se existir uma conta com ${ACCOUNT.email}, enviamos um link`);
   await expect(page.getByRole('heading', { name: 'Confira o seu e-mail' })).toBeFocused();
-  await expect(page).toHaveTitle('Confira o seu e-mail · Diet Tracker');
+  await expect(page).toHaveTitle('Confira o seu e-mail · Áureo');
   expect((await authMock.state()).resets).toEqual([ACCOUNT.email]);
 
   await page.getByRole('button', { name: 'Voltar para entrar' }).click();

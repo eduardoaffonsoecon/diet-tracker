@@ -120,7 +120,7 @@ jobs:
           CERT_SHA256: ${{ steps.build.outputs.cert_sha256 }}
         run: |
           {
-            echo "## Diet Tracker ${VERSION_NAME} (build ${VERSION_CODE})"
+            echo "## Áureo ${VERSION_NAME} (build ${VERSION_CODE})"
             echo
             echo "APK: artefato \`diet-tracker.apk\` deste job."
             echo
@@ -162,7 +162,7 @@ jobs:
           change="$(printf '%s' "$change" | tr -d '\r' \
             | sed -E 's/<!--|-->//g; s/[[:space:]]*\(#[0-9]+\)[[:space:]]*$//; s/^[[:space:]]+//; s/[[:space:]]+$//')"
           {
-            echo "App Android do Diet Tracker, versão ${VERSION_NAME} (build ${VERSION_CODE}, commit ${GITHUB_SHA::7})."
+            echo "App Android do Áureo, versão ${VERSION_NAME} (build ${VERSION_CODE}, commit ${GITHUB_SHA::7})."
             echo
             if [ -n "$change" ]; then
               echo "## O que mudou"
@@ -176,14 +176,15 @@ jobs:
             echo "2. Abra o \`diet-tracker.apk\` baixado (pela notificação do download ou pelo app Meus Arquivos)."
             echo "3. Se o Android avisar que o app é de fonte desconhecida, toque em **Configurações** e ligue"
             echo "   **Permitir desta fonte** para o navegador ou o Meus Arquivos. Depois volte e toque em **Instalar**."
-            echo "4. Abra o Diet Tracker. Para os passos, ligue antes no Samsung Health: **Ajustes → Health Connect**"
-            echo "   (sincronizar os passos); depois, no Diet Tracker, permita a leitura de passos quando ele pedir."
+            echo "4. Abra o Áureo. Para os passos, ligue antes no Samsung Health: **Ajustes → Health Connect**"
+            echo "   (sincronizar os passos); depois, no Áureo, permita a leitura de passos quando ele pedir."
             echo
             echo "## Atualizações"
             echo
             if [ "$SIGNING" = "temporary" ]; then
               echo "Este APK foi assinado com uma chave temporária: **desinstale a versão anterior antes de instalar**"
               echo "(os registros ficam no banco e voltam ao abrir o app)."
+              echo "A versão antiga pode aparecer no celular com o nome anterior, Diet Tracker."
             else
               echo "Instale por cima da versão anterior: os dados e as permissões continuam."
             fi
@@ -198,5 +199,5 @@ jobs:
             gh release edit "$tag" --latest --notes-file "$notes"
           else
             gh release create "$tag" "$RUNNER_TEMP/apk/diet-tracker.apk" \
-              --title "Diet Tracker Android ${VERSION_NAME}" --notes-file "$notes" --latest --target "$GITHUB_SHA"
+              --title "Áureo Android ${VERSION_NAME}" --notes-file "$notes" --latest --target "$GITHUB_SHA"
           fi

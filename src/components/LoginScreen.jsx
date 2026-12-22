@@ -12,12 +12,11 @@ import {
 } from 'lucide-react';
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { PASSWORD_MIN_LENGTH } from '../lib/auth.js';
+import { APP_NAME } from '../lib/brand.js';
 import { cx } from '../lib/cx.js';
 import AppMark from './AppMark.jsx';
 import { BUTTON } from './theme.js';
 import { Card, Spinner } from './ui.jsx';
-
-const APP_NAME = 'Diet Tracker';
 
 // Cada modo da tela: entrar, criar conta e pedir o e-mail de nova senha.
 const MODES = {

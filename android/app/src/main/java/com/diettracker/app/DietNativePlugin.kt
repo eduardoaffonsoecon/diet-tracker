@@ -54,7 +54,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeParseException
 
 /**
- * Ponte nativa do Diet Tracker, usada por src/native/index.js (registerPlugin('DietNative')):
+ * Ponte nativa do Áureo, usada por src/native/index.js (registerPlugin('DietNative')):
  * passos, sono, exercício e peso do Health Connect, permissão de notificações, lembretes de
  * caminhada, o lembrete de registro (com o evento "openRegister" ao tocar nele), o bloqueio do app
  * (digital, rosto ou bloqueio de tela do celular, em lock/AppLock.kt), o apoio ao aviso de
@@ -233,7 +233,7 @@ class DietNativePlugin : Plugin() {
             )
             else -> buildList {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                    // Android 14+: direto nas permissões do Diet Tracker dentro do Health Connect.
+                    // Android 14+: direto nas permissões do Áureo dentro do Health Connect.
                     add(
                         Intent("android.health.connect.action.MANAGE_HEALTH_PERMISSIONS")
                             .putExtra(Intent.EXTRA_PACKAGE_NAME, context.packageName),

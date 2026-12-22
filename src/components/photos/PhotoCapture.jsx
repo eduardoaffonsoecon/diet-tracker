@@ -44,11 +44,11 @@ const TIMERS = [
 const PROBLEMS = {
   unsupported: 'Este navegador não abre a câmera dentro do app. Use uma das opções abaixo.',
   denied:
-    'O app está sem permissão para usar a câmera. Libere a câmera para o Diet Tracker nos ajustes do aparelho, ou use uma das opções abaixo.',
+    'O app está sem permissão para usar a câmera. Libere a câmera para o Áureo nos ajustes do aparelho, ou use uma das opções abaixo.',
   missing: 'Nenhuma câmera foi encontrada neste aparelho. Escolha uma foto da galeria.',
   // No app Android, a câmera do sistema depende da mesma permissão: só a galeria funciona sem ela.
   deniedNative:
-    'O app está sem permissão para usar a câmera. Libere em Ajustes do Android > Apps > Diet Tracker > Permissões > Câmera, ou escolha uma foto da galeria.',
+    'O app está sem permissão para usar a câmera. Libere em Ajustes do Android > Apps > Áureo > Permissões > Câmera, ou escolha uma foto da galeria.',
   busy: 'A câmera está em uso por outro app. Feche-o e tente de novo, ou use uma das opções abaixo.',
   failed: 'Não foi possível abrir a câmera. Tente de novo ou use uma das opções abaixo.',
 };

@@ -1,16 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Ícone pequeno das notificações: a folha do app (assets/icon.svg) em uma cor só, com a nervura recortada. -->
+<!-- Ícone pequeno das notificações: o monograma do app (assets/icon.svg) em uma cor só. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="600"
-    android:viewportHeight="600">
+    android:viewportWidth="420"
+    android:viewportHeight="420">
     <group
-        android:translateX="-200"
-        android:translateY="-220">
+        android:translateX="-46"
+        android:translateY="-16">
         <path
-            android:fillColor="#FFFFFFFF"
-            android:fillType="nonZero"
-            android:pathData="M300,720 C184,510 448,304 770,250 C716,572 510,836 300,720 Z M291,711 L307,727 L246,788 L230,772 Z M319,679 L341,701 L723,303 L717,297 Z" />
+            android:pathData="M140,396 L256,136 L372,396"
+            android:strokeWidth="46"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M192,308 L320,308"
+            android:strokeWidth="40"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M292,92 L334,50"
+            android:strokeWidth="34"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeLineCap="round" />
     </group>
 </vector>

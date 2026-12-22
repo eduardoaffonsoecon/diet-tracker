@@ -16,12 +16,13 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { Suspense, lazy, useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { cloud } from './cloud.js';
 import { FIREBASE_DATABASE_URL, USER_ID } from './config.js';
 import AccessBanner from './components/AccessBanner.jsx';
 import AppUpdateCard from './components/AppUpdateCard.jsx';
 import BackupReminder from './components/BackupReminder.jsx';
+import BrandGlyph from './components/BrandGlyph.jsx';
 import { useDriveCovered } from './components/use-drive-backup.js';
 import EntryForm from './components/EntryForm.jsx';
 import HistoryTab from './components/HistoryTab.jsx';
@@ -34,6 +35,7 @@ import { SettingsContext } from './components/settings-context.js';
 import { StepsContext, useStepsSync } from './components/steps-context.js';
 import { useToday } from './components/use-today.js';
 import { Card, EmptyState, PageTitle, Spinner } from './components/ui.jsx';
+import { APP_NAME } from './lib/brand.js';
 import { cx } from './lib/cx.js';
 import { formatDayMonth, formatFull, todayISO } from './lib/dates.js';
 import { tap, tapOnToggle } from './lib/haptics.js';
@@ -86,7 +88,6 @@ const TABS = [
   { id: 'report', label: 'Relatório', Icon: BarChart3 },
 ];
 
-const APP_NAME = 'Diet Tracker';
 const PAGE_TITLES = { input: 'Registrar', history: 'Histórico', report: 'Relatório', settings: 'Ajustes' };
 
 // Marca, só deste aparelho, de que os dados já vieram da nuvem alguma vez. Sem ela (e sem cópia
@@ -314,25 +315,11 @@ function Toast({ toast, onAction, onClose, onPause, onResume }) {
   );
 }
 
-// Folha dourada sobre preto, a mesma do ícone do app (public/favicon.svg), com um brilho sutil.
+// O monograma do ícone do app sobre preto, com um brilho sutil.
 function Logo() {
-  const gradientId = `logo-gold-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   return (
     <span className="relative grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-[#0a0a0a] shadow-[0_0_22px_-6px] shadow-gold-400/45 ring-1 ring-inset ring-gold-400/25">
-      <svg viewBox="0 0 512 512" className="h-10 w-10" aria-hidden focusable="false">
-        <defs>
-          <linearGradient id={gradientId} gradientUnits="userSpaceOnUse" x1="112" y1="400" x2="380" y2="140">
-            <stop offset="0" stopColor="#a87b0f" />
-            <stop offset="0.5" stopColor="#d4a017" />
-            <stop offset="1" stopColor="#f7d774" />
-          </linearGradient>
-        </defs>
-        <g transform="translate(10 -14)">
-          <path d="M140 372C140 228 236 140 380 140C380 284 292 372 140 372Z" fill={`url(#${gradientId})`} />
-          <path d="M170 342L300 212" stroke="#0a0a0a" strokeWidth="20" strokeLinecap="round" />
-          <path d="M140 372L112 400" stroke={`url(#${gradientId})`} strokeWidth="26" strokeLinecap="round" />
-        </g>
-      </svg>
+      <BrandGlyph className="h-10 w-10" />
     </span>
   );
 }

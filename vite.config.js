@@ -17,8 +17,8 @@ export default defineConfig({
       injectRegister: false,
       manifest: {
         id: '/',
-        name: 'Diet Tracker',
-        short_name: 'Diet Tracker',
+        name: 'Áureo',
+        short_name: 'Áureo',
         description: 'Registro diário de dieta, exercício, sono e estudo.',
         lang: 'pt-BR',
         start_url: '/',

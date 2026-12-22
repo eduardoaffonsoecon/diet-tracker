@@ -169,7 +169,7 @@ export function findApkAsset(assets, repo) {
   return null;
 }
 
-// "Diet Tracker Android 1.0.0.57" → '1.0.0.57'.
+// "Áureo Android 1.0.0.57" → '1.0.0.57'.
 const versionFromName = (name) =>
   typeof name === 'string' ? (/(\d+(?:\.\d+){1,4})\s*$/.exec(name)?.[1] ?? null) : null;
 

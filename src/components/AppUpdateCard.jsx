@@ -16,7 +16,7 @@ export function AppUpdateWatch() {
 
 // Passos da instalação: [chave, texto]. O nome do arquivo não quebra no meio da linha.
 const DOWNLOAD_STEP = ['download', 'O download abre no navegador.'];
-const UNINSTALL_STEP = ['uninstall', 'Desinstale o Diet Tracker atual.'];
+const UNINSTALL_STEP = ['uninstall', 'Desinstale o Áureo atual.'];
 const INSTALL_STEPS = [
   [
     'open',
@@ -178,7 +178,7 @@ export default function AppUpdateCard({ placement = 'register' }) {
               <TriangleAlert size={16} strokeWidth={2.2} className="mt-0.5 shrink-0 text-orange-400" aria-hidden />
               <span className="min-w-0">
                 Não foi possível abrir o navegador. Baixe o arquivo {APK_ASSET_NAME} em github.com, na página de
-                releases do Diet Tracker.
+                releases do Áureo.
               </span>
             </p>
           )}

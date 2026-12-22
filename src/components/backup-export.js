@@ -37,7 +37,7 @@ export async function exportFullBackup({ entries, settings, steps, onProgress })
   const now = new Date();
   const result = await exportFile({
     filename: fullBackupFilename,
-    title: 'Backup do Diet Tracker',
+    title: 'Backup do Áureo',
     write: (sink) =>
       writeFullBackup({ backup: createBackup(entries, settings, now, steps), photoStore, sink, now, onProgress }),
   });

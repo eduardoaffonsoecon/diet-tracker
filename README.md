@@ -1,6 +1,8 @@
-# 🥗 Diet Tracker
+# Áureo
 
 Aplicação web _mobile-first_ para registrar hábitos diários — dieta, atividade física, sono, estudo e refeições livres — e acompanhar a evolução em relatórios e gráficos. Os dados são sincronizados com o **Firebase Realtime Database**, o que permite compartilhá-los com um(a) nutricionista, e podem ser exportados em CSV. Também existe como **app Android**, que lê os passos do Samsung Health (pelo Health Connect) e lembra você de caminhar nos dias escolhidos.
+
+O app se chamava Diet Tracker. O repositório, o `appId` do Android e os nomes dos arquivos de backup e do APK continuam com o nome antigo de propósito: trocá-los faria o Android tratar o app como outro e quebraria os backups já feitos.
 
 <p align="center">
   <img src="docs/screenshots/registrar.png" alt="Tela de registro, com a faixa da semana, o anel do dia e os passos de hoje" width="250" />
@@ -190,7 +192,7 @@ diet-tracker/
 ├── capacitor.config.json      # App Android (Capacitor): id, nome, fundo e barras do sistema
 ├── android/                   # Projeto Android nativo, com o plugin DietNative em Kotlin
 ├── assets/icon.svg            # Fonte do ícone e da splash do app Android
-├── scripts/                   # generate-android-assets.js (ícones e splash do Android)
+├── scripts/                   # generate-icons.js (ícones do site, ícones e splash do Android)
 ├── public/                    # Favicon, ícones do app e política de privacidade
 ├── tests/e2e/                 # Testes de ponta a ponta (Playwright), o Firebase falso e o Google Drive falso
 ├── docs/screenshots/          # Capturas usadas neste README
@@ -452,7 +454,7 @@ O projeto do Google Cloud é o mesmo do Firebase: **`diet-tracker-eduardo`**. Ho
 
 1. **Ative a API do Google Drive.** Menu **APIs e serviços → Biblioteca**, procure **Google Drive API**, abra e clique em **Ativar**. Atalho: <https://console.cloud.google.com/apis/library/drive.googleapis.com?project=diet-tracker-eduardo>.
 2. **Crie a tela de consentimento.** Menu **APIs e serviços → Tela de permissão OAuth** (o console também chama essa área de **Google Auth Platform**; atalho: <https://console.cloud.google.com/auth/overview?project=diet-tracker-eduardo>). Clique em **Vamos começar** e preencha:
-   - **Informações do app:** o nome que vai aparecer na tela do Google (por exemplo, "Diet Tracker") e o seu e-mail de suporte;
+   - **Informações do app:** o nome que vai aparecer na tela do Google (por exemplo, "Áureo") e o seu e-mail de suporte;
    - **Público-alvo:** **Externo** (a opção "Interno" só existe para contas de empresa, do Google Workspace);
    - **Dados de contato:** o seu e-mail.
 
@@ -467,7 +469,7 @@ O projeto do Google Cloud é o mesmo do Firebase: **`diet-tracker-eduardo`**. Ho
 
 5. **Crie o cliente OAuth do app Android.** Em **Clientes** (Clients; no menu antigo, **Credenciais → Criar credenciais → ID do cliente OAuth**), clique em **Criar cliente** e preencha:
    - **Tipo de aplicativo:** **Android**;
-   - **Nome:** qualquer um (por exemplo, "Diet Tracker Android");
+   - **Nome:** qualquer um (por exemplo, "Áureo Android");
    - **Nome do pacote:** `com.diettracker.app`;
    - **Impressão digital do certificado SHA-1:** **cole aqui o SHA-1 da chave de assinatura do release** (20 pares de letras e números separados por dois-pontos, como `AB:CD:…`). É o da chave fixa dos _secrets_ `ANDROID_KEYSTORE_*` (veja [Assinatura do APK](#assinatura-do-apk)); com o arquivo da chave em mãos, `keytool -list -v -keystore diet-tracker-release.jks -alias diet-tracker` mostra o mesmo valor. Atenção: é o **SHA-1**, não o SHA-256 que aparece nas notas do release.
 
@@ -475,7 +477,7 @@ O projeto do Google Cloud é o mesmo do Firebase: **`diet-tracker-eduardo`**. Ho
 
 6. **Crie o cliente OAuth da Web.** De novo em **Clientes → Criar cliente**:
    - **Tipo de aplicativo:** **Aplicativo da Web**;
-   - **Nome:** por exemplo, "Diet Tracker Web";
+   - **Nome:** por exemplo, "Áureo Web";
    - **Origens JavaScript autorizadas:** o endereço do site publicado, sem barra no fim (o domínio da Vercel, `https://…`) e, para desenvolver, `http://localhost:5173` e `http://localhost`;
    - **URIs de redirecionamento autorizados:** deixe vazio.
 
@@ -646,7 +648,7 @@ O `vercel.json` define cabeçalhos de segurança para todas as rotas, cache long
 
 ## App Android
 
-O Diet Tracker também é um app Android (APK), feito com [Capacitor 9](https://capacitorjs.com/): é o mesmo site, empacotado dentro do app (abre sem internet), mais uma camada nativa que:
+O Áureo também é um app Android (APK), feito com [Capacitor 9](https://capacitorjs.com/): é o mesmo site, empacotado dentro do app (abre sem internet), mais uma camada nativa que:
 
 - lê os **passos diários** do Samsung Health por meio do [Health Connect](https://developer.android.com/health-and-fitness/guides/health-connect);
 - lê **sono, exercício e peso** do dia, para preencher o Registrar (só se você conectar esses dados);
@@ -694,11 +696,11 @@ O aviso depende de o repositório ser público (a consulta não usa chave) e do 
 
 ### Passos do Samsung Health
 
-O Diet Tracker não lê o Samsung Health diretamente: o Samsung Health envia os passos para o Health Connect, e o app lê de lá.
+O Áureo não lê o Samsung Health diretamente: o Samsung Health envia os passos para o Health Connect, e o app lê de lá.
 
-1. No **Samsung Health**: **Ajustes → Health Connect**, e permita que ele envie os **passos**. No Android 14 ou mais novo, o Health Connect já faz parte do sistema; no Android 13 ou anterior, ele é um app da Play Store, e o Diet Tracker leva até a página de instalação.
-2. No **Diet Tracker**, permita a leitura de **passos** quando ele pedir e, se aparecer, a **leitura em segundo plano** (usada pelos lembretes).
-3. Para rever ou retirar as permissões: **Health Connect → Permissões de apps → Diet Tracker**.
+1. No **Samsung Health**: **Ajustes → Health Connect**, e permita que ele envie os **passos**. No Android 14 ou mais novo, o Health Connect já faz parte do sistema; no Android 13 ou anterior, ele é um app da Play Store, e o Áureo leva até a página de instalação.
+2. No **Áureo**, permita a leitura de **passos** quando ele pedir e, se aparecer, a **leitura em segundo plano** (usada pelos lembretes).
+3. Para rever ou retirar as permissões: **Health Connect → Permissões de apps → Áureo**.
 
 O total de cada dia é somado pelo próprio Health Connect, sem contar duas vezes os passos registrados ao mesmo tempo pelo celular e pelo relógio. A interface grava o total diário em `/users/{id}/steps/{AAAA-MM-DD}` (`{ count, source: 'health-connect', updatedAt }`).
 
@@ -746,7 +748,7 @@ Regras para o dia D (no fuso de cada registro), em `health/HealthDay.kt`:
 
 ### Bloqueio do app
 
-Em **Ajustes → Segurança**, **Bloquear o app** faz o Diet Tracker pedir a digital, o rosto ou o bloqueio de tela do celular (PIN, padrão ou senha) antes de mostrar qualquer coisa. Quem confere é o Android, no aviso do próprio sistema ([`BiometricPrompt`](https://developer.android.com/reference/androidx/biometric/BiometricPrompt)): o app só recebe "confirmado" ou "não confirmado" e nunca vê nem guarda a digital. Ligar e desligar pedem, cada um, uma confirmação.
+Em **Ajustes → Segurança**, **Bloquear o app** faz o Áureo pedir a digital, o rosto ou o bloqueio de tela do celular (PIN, padrão ou senha) antes de mostrar qualquer coisa. Quem confere é o Android, no aviso do próprio sistema ([`BiometricPrompt`](https://developer.android.com/reference/androidx/biometric/BiometricPrompt)): o app só recebe "confirmado" ou "não confirmado" e nunca vê nem guarda a digital. Ligar e desligar pedem, cada um, uma confirmação.
 
 - **Ao abrir**, o app começa bloqueado e o aviso do sistema aparece sozinho. Enquanto isso, nada do app existe na tela: nem os registros, nem as fotos, nem o registro privado, nem a tela de login. Se a pessoa cancelar, fica a tela de bloqueio com o botão **Desbloquear** e o motivo em uma linha.
 - **Ao voltar** para o app, ele bloqueia de novo se ficou fora da tela pelo tempo escolhido: **imediatamente**, **1 minuto** (padrão) ou **5 minutos**. Idas rápidas à câmera, ao seletor de arquivos, à folha de compartilhamento ou ao Health Connect cabem nesse tempo e não pedem nada; com "imediatamente", cada saída pede a confirmação uma vez. O que estava sendo preenchido continua lá depois de desbloquear, e o toque no lembrete de registro ainda abre o dia certo.
@@ -768,10 +770,10 @@ Os dados do app entram no backup automático do Google, na conta de quem usa o a
 - O Samsung Health envia os passos ao Health Connect de tempos em tempos, não a cada passo: o número pode ficar alguns minutos atrás do que aparece no Samsung Health.
 - Sem permissão extra, o Health Connect só entrega dados a partir de 30 dias antes da primeira permissão concedida.
 - **O lembrete condicional depende da leitura em segundo plano**, que só existe com um Health Connect recente (em geral, Android 15 ou mais novo); quando o aparelho não tem o recurso, o app nem pede essa permissão. Se a leitura falhar na hora, o lembrete aparece mesmo assim.
-- No Android 14 ou mais novo, a permissão de **Alarmes e lembretes** começa desligada para apps novos como este: o lembrete chega em horário aproximado (em geral, alguns minutos depois; com o celular parado e a tela apagada, pode demorar um pouco mais). Abrir o app logo depois do horário não cancela um lembrete que ainda não chegou. Para o minuto exato, ligue em **Ajustes → Apps → Diet Tracker → Alarmes e lembretes**.
+- No Android 14 ou mais novo, a permissão de **Alarmes e lembretes** começa desligada para apps novos como este: o lembrete chega em horário aproximado (em geral, alguns minutos depois; com o celular parado e a tela apagada, pode demorar um pouco mais). Abrir o app logo depois do horário não cancela um lembrete que ainda não chegou. Para o minuto exato, ligue em **Ajustes → Apps → Áureo → Alarmes e lembretes**.
 - **Sono, exercício e peso são lidos com o app aberto** (ao abrir um dia no Registrar e ao voltar para a tela). O relógio sincroniza com o Samsung Health, e o Samsung Health com o Health Connect, de tempos em tempos: um treino recém-terminado pode levar alguns minutos para aparecer.
 - Um registro salvo antes de o relógio sincronizar fica como está; ao abrir o dia de novo, os campos que ficaram vazios são preenchidos (e o botão vira **Atualizar registro**).
-- Em celulares Samsung, se o Diet Tracker estiver em **Apps em suspensão profunda** (Ajustes → Bateria → Limites de uso em segundo plano), os lembretes podem não tocar. Coloque o app em **Apps que nunca são suspensos** ou deixe a bateria dele como **Irrestrita** (Ajustes → Apps → Diet Tracker → Bateria). "Forçar parada" também cancela os alarmes até o app ser aberto de novo.
+- Em celulares Samsung, se o Áureo estiver em **Apps em suspensão profunda** (Ajustes → Bateria → Limites de uso em segundo plano), os lembretes podem não tocar. Coloque o app em **Apps que nunca são suspensos** ou deixe a bateria dele como **Irrestrita** (Ajustes → Apps → Áureo → Bateria). "Forçar parada" também cancela os alarmes até o app ser aberto de novo.
 
 ### Desenvolvimento
 
@@ -783,7 +785,7 @@ npm run android:build          # sync + APK de debug em android/app/build/output
 npm run android:build:release  # sync + APK de release (assinado só com as variáveis abaixo)
 npx cap open android           # abre o projeto no Android Studio
 (cd android && ./gradlew :app:testDebugUnitTest)  # testes JVM dos lembretes, das regras de sono/exercício, do bloqueio e da autorização do Drive
-node scripts/generate-android-assets.js           # refaz ícones e splash a partir de assets/icon.svg
+node scripts/generate-icons.js                    # refaz ícones e splash a partir de assets/icon.svg
 ```
 
 A interface fala com o Android só por [`src/native/index.js`](src/native/index.js), cujo comentário no topo descreve o contrato. No navegador, as mesmas funções respondem com valores seguros (`isNativeApp()` é `false`, status `'unavailable'`, nenhum passo e nenhum lembrete). O lado nativo fica em `android/app/src/main/java/com/diettracker/app/`:

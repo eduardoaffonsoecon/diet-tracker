@@ -2,6 +2,7 @@
 // Canvas 2D, sem bibliotecas. drawShareCard recebe o contexto e o resumo (lib/report-summary.js),
 // para poder ser testada com um contexto falso; renderShareCard cria o canvas no navegador.
 import { BODY, BRAND, HABITS, STEP_TONES, SURFACE } from '../components/theme.js';
+import { MARK_ACCENT, MARK_BACKGROUND, MARK_GRADIENT, MARK_OFFSET_Y, MARK_SIZE, MARK_STROKES } from './brand.js';
 import { formatDecimal, formatInteger, generatedLabel, plural } from './report-summary.js';
 import { formatSteps } from './steps.js';
 import { formatWeight, formatWeightChange } from './weight.js';
@@ -118,43 +119,30 @@ function valueWithUnit(ctx, { x, y, value, unit, size, unitSize, maxWidth, famil
   return valueSize;
 }
 
-// Folha dourada do ícone do app (public/favicon.svg), com `size` px de lado.
-function drawLeaf(ctx, x, y, size) {
-  const k = size / 512;
+// Monograma do ícone do app (lib/brand.js), com `size` px de lado.
+function drawMark(ctx, x, y, size) {
+  const k = size / MARK_SIZE;
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(k, k);
-  roundRect(ctx, 0, 0, 512, 512, 116);
-  ctx.fillStyle = '#0a0a0a';
+  roundRect(ctx, 0, 0, MARK_SIZE, MARK_SIZE, 116);
+  ctx.fillStyle = MARK_BACKGROUND;
   ctx.fill();
   ctx.lineWidth = 10;
   ctx.strokeStyle = rgba(CARD_COLORS.gold, 0.35);
   ctx.stroke();
-  ctx.translate(10, -14);
-  const gold = ctx.createLinearGradient(112, 400, 380, 140);
-  gold.addColorStop(0, '#a87b0f');
-  gold.addColorStop(0.5, '#d4a017');
-  gold.addColorStop(1, '#f7d774');
-  ctx.beginPath();
-  ctx.moveTo(140, 372);
-  ctx.bezierCurveTo(140, 228, 236, 140, 380, 140);
-  ctx.bezierCurveTo(380, 284, 292, 372, 140, 372);
-  ctx.closePath();
-  ctx.fillStyle = gold;
-  ctx.fill();
+  ctx.translate(0, MARK_OFFSET_Y);
+  const gold = ctx.createLinearGradient(...MARK_GRADIENT.from, ...MARK_GRADIENT.to);
+  for (const [offset, color] of MARK_GRADIENT.stops) gold.addColorStop(offset, color);
   ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(170, 342);
-  ctx.lineTo(300, 212);
-  ctx.lineWidth = 20;
-  ctx.strokeStyle = '#0a0a0a';
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(140, 372);
-  ctx.lineTo(112, 400);
-  ctx.lineWidth = 26;
-  ctx.strokeStyle = gold;
-  ctx.stroke();
+  ctx.lineJoin = 'round';
+  for (const { points, width, accent } of MARK_STROKES) {
+    ctx.beginPath();
+    points.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
+    ctx.lineWidth = width;
+    ctx.strokeStyle = accent ? MARK_ACCENT : gold;
+    ctx.stroke();
+  }
   ctx.restore();
 }
 
@@ -296,12 +284,12 @@ export function cardTiles(summary) {
 }
 
 function drawHeader(ctx, summary, family) {
-  drawLeaf(ctx, MARGIN, 70, 48);
+  drawMark(ctx, MARGIN, 70, 48);
   font(ctx, 800, 22, family);
   setSpacing(ctx, 5);
   ctx.fillStyle = CARD_COLORS.goldLight;
   ctx.textAlign = 'left';
-  ctx.fillText('DIET TRACKER', MARGIN + 66, 103);
+  ctx.fillText('ÁUREO', MARGIN + 66, 103);
   setSpacing(ctx, 0);
 
   // "Resumo · 7 a 20 de dezembro": "Resumo ·" em dourado, o período em branco.
@@ -505,11 +493,11 @@ function drawFooter(ctx, summary, family) {
   ctx.fillStyle = rule;
   ctx.fillRect(MARGIN, y - 42, INNER, 2);
 
-  drawLeaf(ctx, MARGIN, y - 22, 30);
+  drawMark(ctx, MARGIN, y - 22, 30);
   font(ctx, 700, 22, family);
   ctx.fillStyle = CARD_COLORS.soft;
   ctx.textAlign = 'left';
-  ctx.fillText('Diet Tracker', MARGIN + 42, y);
+  ctx.fillText('Áureo', MARGIN + 42, y);
   font(ctx, 500, 20, family);
   ctx.fillStyle = CARD_COLORS.muted;
   ctx.textAlign = 'right';

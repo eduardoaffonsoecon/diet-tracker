@@ -783,7 +783,7 @@ test('Ajustes: exporta só as fotos em .zip e importa de volta, mesclando sem ap
   await page
     .locator('input[data-backup-import]')
     .setInputFiles({ name: 'fotos.zip', mimeType: 'application/zip', buffer: Buffer.from('{"entries":[]}') });
-  await expect(page.locator('#import-error')).toContainText('Este arquivo não é um backup do Diet Tracker.');
+  await expect(page.locator('#import-error')).toContainText('Este arquivo não é um backup do Áureo.');
   await expect(dialog).toBeHidden();
   expect(Object.keys(await storedPhotos(page)).length).toBe(3);
 
@@ -898,7 +898,7 @@ test('app Android sem permissão de câmera: sobra a galeria, com o caminho para
   await page.getByRole('button', { name: 'Tirar foto de frente' }).click();
   await page.getByRole('button', { name: 'Abrir a câmera', exact: true }).click();
   await expect(
-    capture(page).getByText('Libere em Ajustes do Android > Apps > Diet Tracker > Permissões > Câmera'),
+    capture(page).getByText('Libere em Ajustes do Android > Apps > Áureo > Permissões > Câmera'),
   ).toBeVisible();
   // A câmera do sistema precisa da mesma permissão: o botão não é oferecido.
   await expect(systemCameraInput(page)).toHaveCount(0);

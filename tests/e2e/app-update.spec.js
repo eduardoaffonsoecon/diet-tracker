@@ -16,7 +16,7 @@ const signingLine = (mode, digest) => `<!-- diet-tracker-signing: mode=${mode} c
 // O JSON de /releases/latest, no formato que o workflow do APK publica.
 function release({ build = 57, size = 2_153_234, changes, signing, url = apkUrl(build) } = {}) {
   const notes = [
-    `App Android do Diet Tracker, versão 1.0.0.${build} (build ${build}, commit 4c046c4).`,
+    `App Android do Áureo, versão 1.0.0.${build} (build ${build}, commit 4c046c4).`,
     ...(changes ? ['## O que mudou', changes] : []),
     '## Como instalar',
     '1. No celular, baixe o arquivo.',
@@ -26,7 +26,7 @@ function release({ build = 57, size = 2_153_234, changes, signing, url = apkUrl(
   ];
   return {
     tag_name: `android-v${build}`,
-    name: `Diet Tracker Android 1.0.0.${build}`,
+    name: `Áureo Android 1.0.0.${build}`,
     draft: false,
     prerelease: false,
     body: notes.join('\n\n'),
@@ -208,7 +208,7 @@ test.describe('aviso de atualização no app Android', () => {
     await card(page).getByRole('button', { name: 'Atualizar' }).click();
     await expect(card(page).getByRole('list', { name: 'Como instalar' }).getByRole('listitem')).toHaveText([
       /O download abre no navegador\./,
-      /Desinstale o Diet Tracker atual\./,
+      /Desinstale o Áureo atual\./,
       /Toque no arquivo baixado \(diet-tracker\.apk\)\./,
       /Confirme a instalação quando o Android perguntar\./,
     ]);
@@ -286,7 +286,7 @@ test.describe('Ajustes → Procurar atualização', () => {
     await openSettings(page);
     const about = page.getByRole('region', { name: 'Sobre' });
     await expect(about).toContainText('Versão do app');
-    await expect(about).toContainText('Diet Tracker · build 56');
+    await expect(about).toContainText('Áureo · build 56');
     await expect(about).toContainText('1.0.0.56');
     const row = page.getByRole('button', { name: 'Procurar atualização' });
     await expect(row).toContainText(/Última consulta: hoje às \d{2}:\d{2}/);

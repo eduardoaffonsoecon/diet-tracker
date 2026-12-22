@@ -146,7 +146,7 @@ export function parseBackup(text) {
   } catch {
     return fail('O arquivo não é um JSON válido.');
   }
-  if (!isObject(data) || data.app !== BACKUP_APP) return fail('Este arquivo não é um backup do Diet Tracker.');
+  if (!isObject(data) || data.app !== BACKUP_APP) return fail('Este arquivo não é um backup do Áureo.');
   if (!Number.isInteger(data.version) || data.version < 1) return fail('Versão de backup desconhecida.');
   if (data.version > BACKUP_VERSION) {
     return fail(`O backup é de uma versão mais nova do app (v${data.version}). Atualize o app e tente de novo.`);

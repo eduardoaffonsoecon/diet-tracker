@@ -4,7 +4,7 @@ import { fakeAndroid, nativeState } from './native-fake.js';
 // Bloqueio do app junto com o login (build com chave de API): primeiro o bloqueio do aparelho,
 // depois a conta. Os demais testes do bloqueio estão em app-lock.spec.js.
 
-const lockScreen = (page) => page.getByRole('dialog', { name: 'Diet Tracker bloqueado' });
+const lockScreen = (page) => page.getByRole('dialog', { name: 'Áureo bloqueado' });
 
 test('com o bloqueio ligado, a tela de login só aparece depois da confirmação do aparelho', async ({ page }) => {
   await page.addInitScript(() =>

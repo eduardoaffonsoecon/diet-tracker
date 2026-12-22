@@ -21,12 +21,12 @@ export const exportBackupJSON = (backup) =>
     filename: backupFilename(todayISO()),
     type: BACKUP_MIME,
     text: backupFileText(backup),
-    title: 'Backup do Diet Tracker',
+    title: 'Backup do Áureo',
   });
 
 // `csv`: o texto de entriesToCSV (lib/csv.js).
 export const exportCSV = (filename, csv) =>
-  exportText({ filename, type: CSV_MIME, text: csvFileText(csv), title: 'Histórico do Diet Tracker' });
+  exportText({ filename, type: CSV_MIME, text: csvFileText(csv), title: 'Histórico do Áureo' });
 
 // O aviso para a pessoa quando a exportação falha.
 export const exportFailure = (error) =>

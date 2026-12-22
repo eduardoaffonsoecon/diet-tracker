@@ -164,7 +164,7 @@ export function formatSummaryText(summary) {
   };
   const lines = [
     `*Resumo · ${summary.period.label}*`,
-    `Diet Tracker · ${parts.recorded}`,
+    `Áureo · ${parts.recorded}`,
     '',
     line('diet', '✅', 'Dieta'),
     line('sleep', '😴', 'Sono ≥ 6 h'),

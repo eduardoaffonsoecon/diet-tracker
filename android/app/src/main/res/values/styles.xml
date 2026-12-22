@@ -18,7 +18,7 @@
         <item name="android:windowBackground">@color/app_background</item>
     </style>
 
-    <!-- Splash: no Android 12+ o sistema mostra a folha (splash_icon) sobre o fundo preto;
+    <!-- Splash: no Android 12+ o sistema mostra a marca (splash_icon) sobre o fundo preto;
          nas versões anteriores aparece a imagem splash.png. -->
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/app_background</item>

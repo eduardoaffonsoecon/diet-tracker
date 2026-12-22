@@ -47,7 +47,7 @@ const signingLine = (mode, digest) => `<!-- diet-tracker-signing: mode=${mode} c
 // o workflow android.yml escreve.
 function githubRelease({ build = 57, size = 2_153_234, changes = null, signing = null, ...overrides } = {}) {
   const body = [
-    `App Android do Diet Tracker, versão 1.0.0.${build} (build ${build}, commit 4c046c4).`,
+    `App Android do Áureo, versão 1.0.0.${build} (build ${build}, commit 4c046c4).`,
     '',
     ...(changes ? ['## O que mudou', '', changes, ''] : []),
     '## Como instalar',
@@ -62,7 +62,7 @@ function githubRelease({ build = 57, size = 2_153_234, changes = null, signing =
   ].join('\n');
   return {
     tag_name: `android-v${build}`,
-    name: `Diet Tracker Android 1.0.0.${build}`,
+    name: `Áureo Android 1.0.0.${build}`,
     draft: false,
     prerelease: false,
     assets: [

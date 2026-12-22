@@ -540,9 +540,9 @@ test('a conferência lê um item por vez, sem carregar o arquivo inteiro', async
 test('arquivos que não são um backup: vazio, texto qualquer, JSON de outro app, zip sem nada do app', async () => {
   await rejects(new Uint8Array(0), /vazio/);
   await rejects(text('isto não é um backup'), /JSON válido/);
-  await rejects(text(JSON.stringify({ app: 'outro-app', entries: [] })), /não é um backup do Diet Tracker/);
-  await rejects(text(' '.repeat(5 * 1024 * 1024 + 1)), /não é um backup do Diet Tracker/);
-  await rejects(zipSync([]), /não é um backup do Diet Tracker/);
+  await rejects(text(JSON.stringify({ app: 'outro-app', entries: [] })), /não é um backup do Áureo/);
+  await rejects(text(' '.repeat(5 * 1024 * 1024 + 1)), /não é um backup do Áureo/);
+  await rejects(zipSync([]), /não é um backup do Áureo/);
   await rejects(zipSync([{ name: 'LEIA-ME.txt', data: 'oi' }]), /Não há fotos/);
   await rejects(zipSync([{ name: 'manifest.json', data: '{}' }]), /Não há fotos/);
   // backup.json que não é um backup do app, mesmo com fotos certas ao lado.
@@ -551,7 +551,7 @@ test('arquivos que não são um backup: vazio, texto qualquer, JSON de outro app
       { name: 'backup.json', data: '{"app":"outro-app"}' },
       { name: 'fotos/2026-12-01_frente.jpg', data: PHOTO },
     ]),
-    /não é um backup do Diet Tracker/,
+    /não é um backup do Áureo/,
   );
   await rejects(zipSync([{ name: 'backup.json', data: '{ quebrado' }]), /JSON válido/);
   assert.equal(isBackupFileError(new BackupFileError('x')), true);

@@ -164,7 +164,7 @@ function Cover({ mode, state, lock, focusBeforeRef }) {
             <>
               <AppMark className="h-24 w-24" />
               <h1 id={titleId} className="sr-only">
-                Diet Tracker
+                Áureo
               </h1>
             </>
           )}
@@ -198,7 +198,7 @@ function Locked({ state, titleId, textId, onUnlock }) {
         </span>
       </span>
       <h1 id={titleId} className="mt-7 text-[1.6rem] font-extrabold leading-tight tracking-tight text-zinc-50">
-        Diet Tracker bloqueado
+        Áureo bloqueado
       </h1>
       <p id={textId} className="mt-2 text-sm leading-relaxed text-zinc-400">
         Confirme que é você para ver os seus registros.
@@ -247,8 +247,8 @@ function Notice({ titleId, textId, onDismiss }) {
       </h1>
       <div id={textId} className="mt-3 space-y-3 text-sm leading-relaxed text-zinc-300">
         <p>
-          O celular está sem bloqueio de tela (PIN, padrão ou senha). Sem ele, o Diet Tracker não tem como confirmar que
-          é você, e por isso o bloqueio do app foi desligado.
+          O celular está sem bloqueio de tela (PIN, padrão ou senha). Sem ele, o Áureo não tem como confirmar que é
+          você, e por isso o bloqueio do app foi desligado.
         </p>
         <p className="text-zinc-400">
           Para proteger o app de novo, crie um bloqueio de tela nas configurações do Android e ative “Bloquear o app” em

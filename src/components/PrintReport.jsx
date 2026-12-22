@@ -7,6 +7,7 @@ import { formatMeasure, formatMeasureChange } from '../lib/measures.js';
 import { formatDecimal, formatInteger, generatedLabel, plural } from '../lib/report-summary.js';
 import { formatSteps } from '../lib/steps.js';
 import { formatWeight, formatWeightChange } from '../lib/weight.js';
+import BrandGlyph from './BrandGlyph.jsx';
 import { BUTTON, HABITS } from './theme.js';
 
 const FOCUSABLE =
@@ -24,27 +25,6 @@ const PRINT_CSS = `
 `;
 
 const days = (n) => plural(n, 'dia', 'dias');
-
-// Folha dourada do ícone do app (public/favicon.svg).
-function Leaf({ id }) {
-  return (
-    <svg viewBox="0 0 512 512" className="h-9 w-9 shrink-0" aria-hidden focusable="false">
-      <defs>
-        <linearGradient id={id} gradientUnits="userSpaceOnUse" x1="112" y1="400" x2="380" y2="140">
-          <stop offset="0" stopColor="#a87b0f" />
-          <stop offset="0.5" stopColor="#d4a017" />
-          <stop offset="1" stopColor="#f7d774" />
-        </linearGradient>
-      </defs>
-      <rect width="512" height="512" rx="116" fill="#0a0a0a" />
-      <g transform="translate(10 -14)">
-        <path d="M140 372C140 228 236 140 380 140C380 284 292 372 140 372Z" fill={`url(#${id})`} />
-        <path d="M170 342L300 212" stroke="#0a0a0a" strokeWidth="20" strokeLinecap="round" />
-        <path d="M140 372L112 400" stroke={`url(#${id})`} strokeWidth="26" strokeLinecap="round" />
-      </g>
-    </svg>
-  );
-}
 
 // Número em preto com a unidade em ouro velho (gold-700: 6,9:1 sobre o branco).
 function Metric({ label, value, unit, hint, bar }) {
@@ -100,7 +80,6 @@ const Missing = () => (
 // Na tela, abre por cima do app como um diálogo, com "Voltar" e "Imprimir"; Esc também fecha.
 export default function PrintReport({ summary, rows, onClose }) {
   const titleId = useId();
-  const leafId = `print-leaf-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const panelRef = useRef(null);
 
   const onKeyDown = useEffectEvent((event) => {
@@ -195,8 +174,8 @@ export default function PrintReport({ summary, rows, onClose }) {
       <article className="mx-auto my-6 max-w-[52rem] rounded-2xl bg-white px-6 py-8 text-zinc-900 shadow-2xl shadow-black/60 sm:px-10 print:m-0 print:max-w-none print:rounded-none print:p-0 print:shadow-none">
         <header className="border-b-2 border-gold-400 pb-5 [print-color-adjust:exact]">
           <div className="flex items-center gap-3">
-            <Leaf id={leafId} />
-            <p className="text-xs font-extrabold uppercase tracking-[0.3em] text-gold-800">Diet Tracker</p>
+            <BrandGlyph tile className="h-9 w-9 shrink-0" />
+            <p className="text-xs font-extrabold uppercase tracking-[0.3em] text-gold-800">Áureo</p>
           </div>
           <h1 id={titleId} className="mt-4 text-3xl font-extrabold tracking-tight text-zinc-950">
             Resumo de {period.fullLabel}
@@ -372,7 +351,7 @@ export default function PrintReport({ summary, rows, onClose }) {
         )}
 
         <footer className="mt-8 flex items-center justify-between border-t border-zinc-200 pt-3 text-xs text-zinc-600">
-          <span className="font-bold text-zinc-800">Diet Tracker</span>
+          <span className="font-bold text-zinc-800">Áureo</span>
           <span>{generatedLabel(summary)}</span>
         </footer>
       </article>

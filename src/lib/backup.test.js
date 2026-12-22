@@ -113,10 +113,10 @@ test('parseBackup aceita registros no formato do Firebase e backup sem ajustes',
 
 test('parseBackup rejeita arquivos que não são backups do app', () => {
   assert.equal(errorOf('{não é json'), 'O arquivo não é um JSON válido.');
-  assert.equal(errorOf('[]'), 'Este arquivo não é um backup do Diet Tracker.');
+  assert.equal(errorOf('[]'), 'Este arquivo não é um backup do Áureo.');
   assert.equal(
     errorOf(JSON.stringify({ app: 'outro', version: 1, entries: [] })),
-    'Este arquivo não é um backup do Diet Tracker.',
+    'Este arquivo não é um backup do Áureo.',
   );
   assert.equal(errorOf(file({ version: '1' })), 'Versão de backup desconhecida.');
   assert.match(errorOf(file({ version: 2 })), /versão mais nova do app \(v2\)/);

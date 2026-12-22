@@ -293,7 +293,7 @@ test('app Android: o backup completo vai para o cache do app e para a folha de c
     `Filesystem.writeFile CACHE:${path}`,
   ]);
   const share = {
-    title: 'Backup do Diet Tracker',
+    title: 'Backup do Áureo',
     dialogTitle: 'Salvar ou compartilhar',
     files: [`file:///cache/${path}`],
   };
@@ -352,10 +352,7 @@ test('app Android: o backup em JSON e o CSV saem pela folha de compartilhamento,
   const jsonPath = `fotos-exportadas/diet-tracker-backup-${today}.json`;
   let native = await nativeFiles(page);
   expect(Object.keys(native.files)).toEqual([jsonPath]);
-  expect(native.shares).toEqual([
-    sharing(jsonPath, 'Backup do Diet Tracker'),
-    sharing(jsonPath, 'Backup do Diet Tracker'),
-  ]);
+  expect(native.shares).toEqual([sharing(jsonPath, 'Backup do Áureo'), sharing(jsonPath, 'Backup do Áureo')]);
   // O arquivo é o backup em JSON de sempre: o próprio app o abre como backup.
   const opened = await openExported(native.files[jsonPath]);
   expect(opened.kind).toBe('json');
@@ -369,7 +366,7 @@ test('app Android: o backup em JSON e o CSV saem pela folha de compartilhamento,
   native = await nativeFiles(page);
   // Um arquivo exportado por vez no cache: o JSON de antes saiu.
   expect(Object.keys(native.files)).toEqual([csvPath]);
-  expect(native.shares[2]).toEqual(sharing(csvPath, 'Histórico do Diet Tracker'));
+  expect(native.shares[2]).toEqual(sharing(csvPath, 'Histórico do Áureo'));
   const csv = native.files[csvPath];
   expect([...csv.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]); // BOM, para o Excel
   const lines = csv.subarray(3).toString('utf8').split('\n');
@@ -387,7 +384,7 @@ test('app Android: o backup em JSON e o CSV saem pela folha de compartilhamento,
   await expect.poll(async () => (await nativeFiles(page)).shares.length).toBe(4);
   native = await nativeFiles(page);
   expect(Object.keys(native.files)).toEqual([csvPath]);
-  expect(native.shares[3]).toEqual(sharing(csvPath, 'Histórico do Diet Tracker'));
+  expect(native.shares[3]).toEqual(sharing(csvPath, 'Histórico do Áureo'));
   expect(Buffer.compare(native.files[csvPath], csv)).toBe(0);
 
   await expect(page.getByText(/Não foi possível exportar/)).toHaveCount(0);
@@ -420,7 +417,7 @@ test('app Android: a tela de erro entrega os dados do aparelho pela folha de com
   const native = await nativeFiles(page);
   expect(Object.keys(native.files)).toEqual([path]);
   expect(native.shares).toEqual([
-    { title: 'Backup do Diet Tracker', dialogTitle: 'Salvar ou compartilhar', files: [`file:///cache/${path}`] },
+    { title: 'Backup do Áureo', dialogTitle: 'Salvar ou compartilhar', files: [`file:///cache/${path}`] },
   ]);
   const backup = JSON.parse(native.files[path].toString('utf8'));
   expect(backup).toMatchObject({ app: 'diet-tracker', version: 1, settings: { cheatLimitPerWeek: 2 } });
@@ -786,7 +783,7 @@ test('arquivo quebrado ou adulterado: o app mostra o erro e não muda nada', asy
     zipSync([{ name: 'documento.pdf', data: '%PDF' }]),
     'um item que o app não reconhece ("documento.pdf")',
   );
-  await refused(zipSync([{ name: 'LEIA-ME.txt', data: 'oi' }]), 'Não há fotos do Diet Tracker neste arquivo');
+  await refused(zipSync([{ name: 'LEIA-ME.txt', data: 'oi' }]), 'Não há fotos do Áureo neste arquivo');
 
   // Um arquivo que passa na conferência, mas tem uma foto que o aparelho não consegue abrir: a
   // prévia abre, a importação começa pelas fotos, falha na segunda e desfaz a primeira. Os

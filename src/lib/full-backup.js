@@ -68,10 +68,10 @@ export class BackupFileError extends Error {
 // Erro com mensagem pronta para mostrar (arquivo recusado), e não uma falha inesperada.
 export const isBackupFileError = (error) => error instanceof BackupFileError || error instanceof ZipError;
 
-const NOT_A_BACKUP = 'Este arquivo não é um backup do Diet Tracker.';
+const NOT_A_BACKUP = 'Este arquivo não é um backup do Áureo.';
 
 const README = [
-  'Backup completo do Diet Tracker',
+  'Backup completo do Áureo',
   '',
   'backup.json  registros, passos, metas e o que mais o app guarda só no aparelho',
   'fotos/       fotos de progresso (AAAA-MM-DD_frente.jpg e AAAA-MM-DD_lado.jpg) e o índice delas',
@@ -185,7 +185,7 @@ async function openArchive(source, onProgress) {
     throw new BackupFileError(
       items.length === 0
         ? NOT_A_BACKUP
-        : 'Não há fotos do Diet Tracker neste arquivo (esperado: AAAA-MM-DD_frente.jpg ou _lado.jpg).',
+        : 'Não há fotos do Áureo neste arquivo (esperado: AAAA-MM-DD_frente.jpg ou _lado.jpg).',
     );
   }
 

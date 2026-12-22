@@ -48,7 +48,7 @@ object AppLock {
     const val ERROR_SENSOR_PRIVACY_ENABLED = 18
     const val ERROR_NOT_ENABLED_FOR_APPS = 21
 
-    const val DEFAULT_TITLE = "Desbloquear o Diet Tracker"
+    const val DEFAULT_TITLE = "Desbloquear o Áureo"
     const val DEFAULT_SUBTITLE = "Use sua digital, seu rosto ou o bloqueio de tela do celular"
 
     /** O aparelho consegue confirmar a identidade? `reason` diz por que não (contrato em src/native/index.js). */

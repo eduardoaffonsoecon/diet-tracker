@@ -14,7 +14,7 @@
 // Cada função devolve o que aconteceu: 'shared', 'downloaded', 'copied' ou 'cancelled' (a pessoa
 // fechou o compartilhamento do sistema). Outros erros são lançados.
 
-export const SHARE_TITLE = 'Resumo do Diet Tracker';
+export const SHARE_TITLE = 'Resumo do Áureo';
 export const SHARE_DIALOG_TITLE = 'Compartilhar resumo';
 
 // Fechar o compartilhamento sem escolher um app: AbortError no navegador e "Share canceled" no

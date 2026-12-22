@@ -78,7 +78,7 @@ export default function AppVersionRows({ webVersion }) {
     <>
       <div className={rowClass}>
         <RowIcon Icon={Info} className="bg-white/6 text-zinc-300" />
-        <RowText title="Versão do app" hint={supported ? `Diet Tracker · build ${installed.build}` : 'Diet Tracker'} />
+        <RowText title="Versão do app" hint={supported ? `Áureo · build ${installed.build}` : 'Áureo'} />
         <span className="font-mono text-sm tabular-nums text-zinc-300">
           {supported ? installed.version : webVersion}
         </span>

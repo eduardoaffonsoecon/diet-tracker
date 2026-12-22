@@ -95,7 +95,7 @@
  *     agora, ou o app não respondeu).
  *   authenticateWithDevice({ title, subtitle }?): Promise<{ result: 'success' | 'cancelled' | 'failed', reason }>
  *     Mostra o aviso do sistema (digital ou rosto, com PIN, padrão ou senha como alternativa) com o título e o
- *     subtítulo dados (sem eles, "Desbloquear o Diet Tracker"). Nunca rejeita.
+ *     subtítulo dados (sem eles, "Desbloquear o Áureo"). Nunca rejeita.
  *     - 'success': identidade confirmada (reason null).
  *     - 'cancelled': a pessoa fechou o aviso ou o sistema o fechou (reason null), ou o app não estava na tela e
  *       nenhum aviso apareceu (reason 'background').

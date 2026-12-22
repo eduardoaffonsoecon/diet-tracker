@@ -351,7 +351,7 @@ test.describe('no app Android (simulado)', () => {
     await page.getByRole('button', { name: 'Conectar Samsung Health' }).click();
     const open = page.getByRole('button', { name: 'Abrir o Health Connect' });
     await expect(open).toBeVisible();
-    await expect(page.getByText(/Permissões de apps → Diet Tracker/)).toBeVisible();
+    await expect(page.getByText(/Permissões de apps → Áureo/)).toBeVisible();
     await open.click();
     await expect.poll(async () => (await nativeState(page)).calls).toContain('openHealthSettings');
   });

@@ -82,7 +82,7 @@ test('drawShareCard desenha os números principais com a fonte do app', () => {
   drawShareCard(ctx, summary);
   const all = ctx.texts.map((t) => t.text).join(' | ');
   for (const expected of [
-    'DIET TRACKER',
+    'ÁUREO',
     'Resumo · ',
     '14 a 20 de dezembro',
     '6 de 7 dias registrados',
@@ -90,7 +90,7 @@ test('drawShareCard desenha os números principais com a fonte do app', () => {
     '9.173', // média de passos
     '−0,8', // variação do peso
     '5', // sequência atual
-    'Diet Tracker',
+    'Áureo',
     'Gerado em 20/12/2026',
   ]) {
     assert.ok(
@@ -164,7 +164,7 @@ test('com dois destaques longos, nada invade o rodapé', () => {
   const long = 'Nos dias em que você bate a meta de passos, cumpre a dieta 94% das vezes, contra 40% nos outros dias.';
   const ctx = fakeContext();
   drawShareCard(ctx, { ...summary, highlights: [long, long] });
-  const footer = ctx.texts.filter((t) => t.text === 'Diet Tracker' || t.text.startsWith('Gerado em'));
+  const footer = ctx.texts.filter((t) => t.text === 'Áureo' || t.text.startsWith('Gerado em'));
   const ruleTop = Math.min(...footer.map((t) => t.y)) - 60;
   const body = ctx.texts.filter((t) => !footer.includes(t));
   assert.ok(Math.max(...body.map((t) => t.y)) < ruleTop, 'texto do conteúdo sobre o fio do rodapé');

@@ -231,7 +231,7 @@ test('saveTextFile no navegador: baixa o texto com o nome e o tipo pedidos', asy
 test('saveTextFile no app Android: grava o texto no cache e abre a folha de compartilhamento', async () => {
   const native = fakeNative();
   const json = JSON.stringify({ app: 'diet-tracker', entries: [{ date: '2026-12-22', note: 'maçã' }] }, null, 2);
-  const result = await saveTextFile(createShareSink({ ...native, title: 'Backup do Diet Tracker' }), {
+  const result = await saveTextFile(createShareSink({ ...native, title: 'Backup do Áureo' }), {
     filename: 'diet-tracker-backup-2026-12-22.json',
     type: 'application/json',
     text: json,
@@ -244,7 +244,7 @@ test('saveTextFile no app Android: grava o texto no cache e abre a folha de comp
     `writeFile CACHE ${path} true`,
     `getUri CACHE ${path}`,
     `share ${JSON.stringify({
-      title: 'Backup do Diet Tracker',
+      title: 'Backup do Áureo',
       dialogTitle: 'Salvar ou compartilhar',
       files: [`file:///cache/${path}`],
     })}`,

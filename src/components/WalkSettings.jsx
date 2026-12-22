@@ -158,7 +158,7 @@ function DeviceStatus() {
         <Info size={15} className="mt-px shrink-0 text-zinc-500" aria-hidden />
         <span>
           Lembrete atrasado ou sumindo? Nos ajustes do Android, permita{' '}
-          <strong className="font-semibold text-zinc-300">Alarmes e lembretes</strong> ao Diet Tracker e deixe-o fora de{' '}
+          <strong className="font-semibold text-zinc-300">Alarmes e lembretes</strong> ao Áureo e deixe-o fora de{' '}
           <strong className="font-semibold text-zinc-300">Apps em suspensão profunda</strong> (Samsung).
         </span>
       </p>

@@ -150,7 +150,7 @@ test('formatSummaryText: texto curto para o WhatsApp, com números em pt-BR', ()
   const text = formatSummaryText(summary);
   const lines = text.split('\n');
   assert.equal(lines[0], '*Resumo · 7 a 20 de dezembro*');
-  assert.equal(lines[1], 'Diet Tracker · 12 de 14 dias registrados');
+  assert.equal(lines[1], 'Áureo · 12 de 14 dias registrados');
   assert.ok(lines.includes('✅ Dieta: 75% (9 de 12 dias)'));
   assert.ok(lines.includes('🔥 Sequência: 3 dias seguidos na dieta (recorde: 3 dias)'));
   assert.ok(lines.includes('🍕 Refeições livres: 2 no período · média de 1 por semana (limite: 1 por semana)'));

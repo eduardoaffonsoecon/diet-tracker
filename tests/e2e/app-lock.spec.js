@@ -11,7 +11,7 @@ const PREFS_KEY = 'diet-app-lock';
 const NO_SCREEN_LOCK = { available: false, reason: 'no_screen_lock' };
 const MINUTE = 60_000;
 
-const lockScreen = (page) => page.getByRole('dialog', { name: 'Diet Tracker bloqueado' });
+const lockScreen = (page) => page.getByRole('dialog', { name: 'Áureo bloqueado' });
 const unlockButton = (page) => page.getByRole('button', { name: 'Desbloquear' });
 const lockStatus = (page) => lockScreen(page).getByRole('status');
 const cover = (page) => page.locator('dialog[data-app-lock-screen]');
@@ -55,7 +55,7 @@ async function away(page, ms) {
 
 // Com o app coberto, só a tela de bloqueio existe para a pessoa: nada mais é pintado, nada mais
 // está na árvore de acessibilidade e nenhum ponto da tela leva a outra coisa.
-async function expectOnlyTheLockScreen(page, name = 'Diet Tracker bloqueado') {
+async function expectOnlyTheLockScreen(page, name = 'Áureo bloqueado') {
   const tree = await page.locator('body').ariaSnapshot();
   const roots = tree.split('\n').filter((line) => line.startsWith('- '));
   expect(roots, tree).toEqual([expect.stringContaining(`dialog "${name}"`)]);
@@ -131,7 +131,7 @@ test.describe('ligar e desligar em Ajustes', () => {
     await page.reload();
     await expect(lockScreen(page)).toBeVisible();
     await expect(page.locator('#root')).toBeEmpty();
-    await expect.poll(() => prompts(page)).toEqual(['Desbloquear o Diet Tracker']);
+    await expect.poll(() => prompts(page)).toEqual(['Desbloquear o Áureo']);
     await answerAuth(page);
     await expect(syncButton(page)).toBeVisible();
   });
@@ -247,13 +247,13 @@ test.describe('ao abrir o app', () => {
     await page.goto('/');
 
     await expect(lockScreen(page)).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Diet Tracker bloqueado', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Áureo bloqueado', level: 1 })).toBeVisible();
     await expect(lockScreen(page).getByText('Confirme que é você para ver os seus registros.')).toBeVisible();
     // O foco começa no botão, que tem a altura de toque confortável.
     await expect(unlockButton(page)).toBeFocused();
     expect((await unlockButton(page).boundingBox()).height).toBeGreaterThanOrEqual(44);
     // Um aviso só, pedido sem toque nenhum.
-    await expect.poll(() => prompts(page)).toEqual(['Desbloquear o Diet Tracker']);
+    await expect.poll(() => prompts(page)).toEqual(['Desbloquear o Áureo']);
     await expect(lockStatus(page)).toHaveText('Aguardando a confirmação do celular…');
 
     // O app nem foi montado: a página só tem a tela de bloqueio.
@@ -355,7 +355,7 @@ test.describe('ao voltar para o app', () => {
     // Fora da tela, o conteúdo fica coberto (só a marca), e volta ao reaparecer dentro do tempo.
     await pauseApp(page);
     await expect(cover(page)).toHaveAttribute('data-app-lock-screen', 'shield');
-    await expectOnlyTheLockScreen(page, 'Diet Tracker');
+    await expectOnlyTheLockScreen(page, 'Áureo');
     await page.clock.fastForward(59_000);
     await resumeApp(page);
     await expect(cover(page)).toHaveCount(0);
