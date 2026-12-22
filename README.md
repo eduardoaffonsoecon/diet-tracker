@@ -58,6 +58,7 @@ A navegação fica na parte de baixo da tela, com três abas. A engrenagem no to
 - **Peso e anotação** são opcionais. O peso aceita vírgula ou ponto, com uma casa decimal, de 30 a 300 kg, e o campo mostra o último peso registrado antes daquele dia. A anotação tem até 280 caracteres, com contador.
 - **Botão de salvar fixo** na parte de baixo. Quando não há alterações, ele mostra "Tudo salvo".
 - **Passos do dia:** um cartão no topo do formulário mostra os passos do dia escolhido, com anel de progresso até a meta (8.000 por padrão), quanto falta, **"Meta atingida"**, a fonte (Samsung Health · Health Connect) e a hora da última atualização. Os passos vêm do [app Android](#app-android); no app sem permissão de leitura, o cartão vira o convite **Conectar Samsung Health** (ou leva à instalação/atualização do Health Connect). No site, sem nenhum passo sincronizado, nada aparece.
+- **Sono, exercício e peso do Samsung Health** (só no app Android, com as permissões conectadas em Ajustes): assim que os dados do dia chegam, o app **preenche sozinho os campos vazios**: a faixa de sono, o tipo e os minutos de exercício e, quando há pesagem no dia, o peso. Cada campo preenchido assim ganha a etiqueta **Samsung Health**, e uma linha abaixo dos passos diz o que foi preenchido e mostra os números do relógio (ex.: "sono 7 h 12 · caminhada 35 min"). O que você escolheu ou digitou e o que já está gravado no dia **nunca mudam**; mexer num campo tira a etiqueta e ele não é mais preenchido. Nada é salvo sozinho: os valores entram no registro quando você toca em Salvar. Um formulário só com valores preenchidos assim não conta como alteração sua (na virada do dia, ele passa para o novo dia). Se os dados mudam com o app aberto (volta de um treino), os campos ainda preenchidos pelo Samsung Health acompanham.
 
 ### 📋 Histórico
 
@@ -85,7 +86,8 @@ O seletor **Lista | Calendário** troca a lista por um **calendário do mês**: 
 Tela própria, aberta pela engrenagem do cabeçalho (com botão de voltar).
 
 - **Metas:** refeições livres por semana (0 a 7, padrão 2), usada no relatório, e dias de exercício por semana (0 a 7, padrão sem meta). Com uma meta de exercício, a faixa da semana mostra o progresso da semana. As metas ficam no Firebase, valem em todos os aparelhos e também funcionam offline.
-- **Passos e caminhada:** meta diária de passos (1.000 a 30.000, de 500 em 500, padrão 8.000) e o plano de caminhada: dias da semana (botões D S T Q Q S S; padrão segunda, quarta e sexta), horário (padrão 18:00), **Lembrete de caminhada** (desligado por padrão) e **Só se eu ainda não bati a meta** (ligado por padrão), com a linha "Próximo lembrete: quarta, 18:00". Meta e plano ficam no Firebase, como as outras metas, e o app Android reagenda os lembretes sempre que eles mudam. No app, ligar o lembrete pede antes a permissão de notificações, e a seção mostra a situação do Health Connect e das notificações, com os botões para conceder ou abrir os ajustes. No site, um cartão convida a instalar o app Android (os passos e os lembretes só funcionam nele).
+- **Passos e caminhada:** meta diária de passos (1.000 a 30.000, de 500 em 500, padrão 8.000) e o plano de caminhada: dias da semana (botões D S T Q Q S S; padrão segunda, quarta e sexta), horário (padrão 18:00), **Lembrete de caminhada** (desligado por padrão) e **Só se eu ainda não bati a meta** (ligado por padrão), com a linha "Próximo lembrete: quarta, 18:00". Meta e plano ficam no Firebase, como as outras metas, e o app Android reagenda os lembretes sempre que eles mudam. No app, ligar o lembrete pede antes a permissão de notificações, e a seção mostra a situação do Health Connect e das notificações, com os botões para conceder ou abrir os ajustes. No site, um cartão convida a instalar o app Android (os passos e os lembretes só funcionam nele). No app, a linha **Sono e exercício** mostra quais dados do Samsung Health estão conectados (sono, exercício e, opcional, peso) e o botão **Conectar**, que pede só o que falta; a linha do Samsung Health lista os tipos conectados ("Conectado · passos, sono e exercício").
+- **Lembrete de registro:** **Lembrar de registrar o dia** (desligado por padrão) e o horário (padrão 21:00), com a linha "Próximo lembrete: hoje, 21:00" (ou "amanhã… · hoje já está registrado"; no dia da pesagem, "· dia de pesagem"). Fica no Firebase, sincronizado campo a campo como o plano de caminhada. No app, ligar pede antes a permissão de notificações.
 - **Preferências:** vibração ao tocar (ligada por padrão), ao salvar, excluir e alternar opções. Vale só para o aparelho e só funciona em navegadores com suporte (Android).
 - **Dados:** exportar backup em JSON (registros, passos e metas), importar backup e exportar CSV de todo o histórico. A importação valida o arquivo (tipos, faixas, peso de 30 a 300 kg, anotação de até 280 caracteres e nomes de campo aceitos pelo Firebase), mostra uma prévia (novos, que vão substituir e iguais), pede confirmação e grava registro a registro, **sem nunca excluir** o que não está no arquivo. Como há um registro por dia, a correspondência é pela data: um registro do backup substitui o do mesmo dia (que mantém o seu `id`) e nunca move um registro para outro dia. Se o arquivo tiver dois registros no mesmo dia, entra só o mais recente, e a prévia avisa. Os passos do backup também voltam pela data: entram só os dias novos ou com outro total.
 - **Sobre:** estado da sincronização, alterações pendentes, ID de usuário e versão do app.
@@ -291,6 +293,7 @@ Ajustes, em `/users/{id}/settings` (cada campo é opcional; o que falta usa o pa
 | `exerciseDaysPerWeek` | number | Meta de dias de exercício por semana, de 0 a 7 (padrão 0, sem meta)                            |
 | `stepGoal`            | number | Meta diária de passos, de 1.000 a 30.000 (padrão 8.000)                                        |
 | `walkPlan`            | object | `{ enabled, days, time, onlyIfBelowGoal }`: dias de 0 (domingo) a 6 (sábado) e horário `HH:MM` |
+| `logReminder`         | object | `{ enabled, time }`: lembrete de registro e horário `HH:MM` (padrão desligado, 21:00)          |
 | `updatedAt`           | string | Data e hora (ISO 8601) da última alteração                                                     |
 
 ## Regras de cálculo dos relatórios
@@ -329,7 +332,9 @@ O `vercel.json` define cabeçalhos de segurança para todas as rotas, cache long
 O Diet Tracker também é um app Android (APK), feito com [Capacitor 9](https://capacitorjs.com/): é o mesmo site, empacotado dentro do app (abre sem internet), mais uma camada nativa que:
 
 - lê os **passos diários** do Samsung Health por meio do [Health Connect](https://developer.android.com/health-and-fitness/guides/health-connect);
-- agenda **lembretes de caminhada** nos dias da semana e no horário escolhidos, que podem tocar só quando a meta de passos do dia ainda não foi batida.
+- lê **sono, exercício e peso** do dia, para preencher o Registrar (só se você conectar esses dados);
+- agenda **lembretes de caminhada** nos dias da semana e no horário escolhidos, que podem tocar só quando a meta de passos do dia ainda não foi batida;
+- agenda o **lembrete de registro**, que só toca nos dias ainda sem registro.
 
 O site na Vercel continua igual. Dentro do app, o _service worker_ do PWA não é registrado (os arquivos já vêm no APK) e o aviso de "Pronto para usar offline" não aparece.
 
@@ -357,9 +362,14 @@ O total de cada dia é somado pelo próprio Health Connect, sem contar duas veze
 | -------------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | Passos (Health Connect)                            | Mostrar o total de passos de cada dia                                                        |
 | Leitura em segundo plano (Health Connect)          | Conferir os passos na hora do lembrete, com o app fechado (só aparece onde o recurso existe) |
-| Notificações (Android 13+)                         | Mostrar os lembretes de caminhada                                                            |
+| Sono (Health Connect, opcional)                    | Preencher a faixa de sono do Registrar com a noite registrada pelo relógio                   |
+| Exercício (Health Connect, opcional)               | Preencher o tipo e os minutos de exercício do Registrar                                      |
+| Peso (Health Connect, opcional)                    | Preencher o peso do Registrar nos dias com pesagem no Samsung Health                         |
+| Notificações (Android 13+)                         | Mostrar os lembretes de caminhada e de registro                                              |
 | Alarmes e lembretes (opcional, nos ajustes do app) | Tocar no minuto exato; sem ela, o horário é aproximado (alguns minutos depois)               |
 | Inicialização do aparelho                          | Reagendar os lembretes depois de reiniciar o celular                                         |
+
+Sono, exercício e peso são pedidos só quando você toca em **Conectar** (Ajustes → Passos e caminhada), e dá para permitir só alguns: os passos continuam funcionando sozinhos. O app só precisa de sono e exercício (o que o Galaxy Watch registra); o peso aparece quando o Samsung Health tem uma pesagem no dia (medição de composição corporal ou registro manual), e a falta dele nunca faz o app pedir de novo.
 
 O Health Connect exige uma política de privacidade: ela aparece numa tela do próprio app (aberta a partir das permissões do Health Connect) e no site, em [`/privacidade.html`](public/privacidade.html).
 
@@ -370,6 +380,20 @@ O Health Connect exige uma política de privacidade: ela aparece numa tela do pr
 - Com a opção de avisar **só abaixo da meta**, o app lê os passos na hora do lembrete e não avisa se a meta já foi batida. Isso depende da permissão de leitura em segundo plano; sem ela, o lembrete sempre aparece.
 - O plano fica salvo no aparelho (o app nativo guarda a última versão enviada pela interface).
 
+### Sono, exercício e peso
+
+Regras para o dia D (no fuso de cada registro), em `health/HealthDay.kt`:
+
+- **Sono:** a noite que termina em D, ou seja, as sessões que terminam entre 00:00 e 18:00 de D (um cochilo à tarde soma; o sono que começa à noite fica para o dia seguinte). Conta o tempo da sessão menos as fases acordado (acordado, fora da cama, acordado na cama), e sessões sobrepostas (celular e relógio) contam uma vez. A faixa do app vem dos minutos: menos de 6 h, de 6 h a 8 h (inclusive) ou mais de 8 h.
+- **Exercício:** as sessões que começam em D, somadas por tipo. Caminhada e trilha viram **Caminhada**; musculação, levantamento de peso e calistenia, **Musculação**; os outros (corrida, bicicleta, natação, ioga…) entram como **Outro**, com os minutos. Com vários tipos, vale o que tem mais minutos, com o total do dia.
+- **Peso:** a última pesagem de D, com uma casa decimal.
+
+### Lembrete de registro
+
+- Um alarme por dia, no horário escolhido (padrão 21:00), refeito do mesmo jeito que os de caminhada (reinício, atualização, fuso, hora e cada abertura do app). Canal de notificação próprio: **Lembrete de registro**.
+- A notificação "**Como foi seu dia? 📝**" diz "Registre seu dia e tire as fotos de hoje."; no dia da pesagem (`weighInDay`, domingo por padrão), "Hoje é dia de pesagem ⚖️ Registre seu dia, o peso e as fotos.". Tocar nela abre o Registrar no dia do lembrete.
+- **Não toca se o dia já tem registro.** A interface manda ao app os dias registrados das últimas duas semanas depois de cada carga e de cada gravação; na hora do lembrete, o app também consulta a nuvem (`GET` dos registros do dia no Firebase, com limite de 5 s). Se qualquer um disser que o dia tem registro, o aviso não aparece; sem internet, vale só a lista do aparelho.
+
 ### Limitações
 
 - **Os passos sincronizam ao abrir o app** (ou quando ele volta para a tela). Não há envio ao banco em segundo plano.
@@ -377,6 +401,8 @@ O Health Connect exige uma política de privacidade: ela aparece numa tela do pr
 - Sem permissão extra, o Health Connect só entrega dados a partir de 30 dias antes da primeira permissão concedida.
 - **O lembrete condicional depende da leitura em segundo plano**, que só existe com um Health Connect recente (em geral, Android 15 ou mais novo); quando o aparelho não tem o recurso, o app nem pede essa permissão. Se a leitura falhar na hora, o lembrete aparece mesmo assim.
 - No Android 14 ou mais novo, a permissão de **Alarmes e lembretes** começa desligada para apps novos como este: o lembrete chega em horário aproximado (em geral, alguns minutos depois; com o celular parado e a tela apagada, pode demorar um pouco mais). Abrir o app logo depois do horário não cancela um lembrete que ainda não chegou. Para o minuto exato, ligue em **Ajustes → Apps → Diet Tracker → Alarmes e lembretes**.
+- **Sono, exercício e peso são lidos com o app aberto** (ao abrir um dia no Registrar e ao voltar para a tela). O relógio sincroniza com o Samsung Health, e o Samsung Health com o Health Connect, de tempos em tempos: um treino recém-terminado pode levar alguns minutos para aparecer.
+- Um registro salvo antes de o relógio sincronizar fica como está; ao abrir o dia de novo, os campos que ficaram vazios são preenchidos (e o botão vira **Atualizar registro**).
 - Em celulares Samsung, se o Diet Tracker estiver em **Apps em suspensão profunda** (Ajustes → Bateria → Limites de uso em segundo plano), os lembretes podem não tocar. Coloque o app em **Apps que nunca são suspensos** ou deixe a bateria dele como **Irrestrita** (Ajustes → Apps → Diet Tracker → Bateria). "Forçar parada" também cancela os alarmes até o app ser aberto de novo.
 
 ### Desenvolvimento
@@ -388,7 +414,7 @@ npm run android:sync           # build do site e cópia para o projeto Android (
 npm run android:build          # sync + APK de debug em android/app/build/outputs/apk/debug/
 npm run android:build:release  # sync + APK de release (assinado só com as variáveis abaixo)
 npx cap open android           # abre o projeto no Android Studio
-(cd android && ./gradlew :app:testDebugUnitTest)  # testes JVM dos lembretes
+(cd android && ./gradlew :app:testDebugUnitTest)  # testes JVM dos lembretes e das regras de sono/exercício
 node scripts/generate-android-assets.js           # refaz ícones e splash a partir de assets/icon.svg
 ```
 
@@ -398,10 +424,14 @@ A interface fala com o Android só por [`src/native/index.js`](src/native/index.
 | --------------------------------- | ------------------------------------------------------------------------- |
 | `DietNativePlugin.kt`             | Plugin Capacitor `DietNative`: métodos chamados por `src/native/index.js` |
 | `health/HealthSteps.kt`           | Disponibilidade, permissões e passos agregados por dia no Health Connect  |
+| `health/HealthDay.kt`             | Sono, exercício e peso de um dia (regras do dia e leitura)                |
 | `health/PrivacyPolicyActivity.kt` | Política de privacidade exigida pelo Health Connect                       |
 | `walk/WalkPlan.kt`                | Plano salvo no aparelho, cálculo do próximo alarme e texto da notificação |
 | `walk/WalkReminders.kt`           | Alarmes (`AlarmManager`), canal e notificação                             |
 | `walk/WalkReceivers.kt`           | Disparo do lembrete e reagendamento (reinício, atualização, fuso, hora)   |
+| `log/LogReminder.kt`              | Lembrete de registro: plano, dias registrados, consulta à nuvem e textos  |
+| `log/LogReminders.kt`             | Alarme diário, canal e notificação do lembrete de registro                |
+| `log/LogReceivers.kt`             | Disparo (confere se o dia já tem registro) e reagendamento                |
 
 ### Assinatura do APK
 

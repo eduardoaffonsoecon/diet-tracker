@@ -6,8 +6,14 @@
 // src/native/index.js) e o plugin App (evento "resume"), com o estado em window.__native:
 //   health, notifications: status atuais; grantHealth/grantNotifications: o que o pedido devolve;
 //   days: passos por dia no Health Connect; conditional: leitura em segundo plano;
-//   calls: chamadas recebidas ("método" + argumentos); plans: planos enviados aos lembretes.
-// window.__native.resume() simula o app voltando para a tela.
+//   permissions: { sleep, exercise, weight } permitidos (os passos seguem `health`);
+//   grantTypes: os tipos que o pedido de permissões concede (os outros continuam negados);
+//   summaries: { 'AAAA-MM-DD': { sleepMinutes, exercises, weightKg } } no Health Connect;
+//   calls: chamadas recebidas ("método" + argumentos); plans: planos enviados aos lembretes;
+//   logPlans: lembretes de registro agendados; loggedDays: última lista de dias registrados;
+//   syncTarget: onde conferir os registros na nuvem.
+// window.__native.resume() simula o app voltando para a tela e window.__native.openRegister(data)
+// simula o toque no lembrete de registro (como no Capacitor, o evento espera o primeiro ouvinte).
 
 function install(options) {
   const state = {
@@ -17,12 +23,29 @@ function install(options) {
     grantNotifications: 'granted',
     days: {},
     conditional: true,
+    permissions: { sleep: false, exercise: false, weight: false },
+    grantTypes: ['sleep', 'exercise', 'weight'],
+    summaries: {},
     ...options,
     calls: [],
     plans: [],
+    logPlans: [],
+    loggedDays: null,
+    syncTarget: null,
     listeners: [],
+    openListeners: [],
+    openQueue: [],
   };
   state.resume = () => state.listeners.forEach((listener) => listener({}));
+  state.openRegister = (date) => {
+    if (state.openListeners.length) state.openListeners.forEach((listener) => listener({ date }));
+    else state.openQueue.push({ date });
+  };
+  const ready = () => !['unavailable', 'not_installed', 'needs_update'].includes(state.health);
+  const permissions = () => ({
+    steps: state.health === 'granted',
+    ...Object.fromEntries(Object.entries(state.permissions).map(([type, on]) => [type, ready() && on])),
+  });
   window.__native = state;
   window.androidBridge = { postMessage() {} };
 
@@ -48,6 +71,35 @@ function install(options) {
       state.plans.push(plan);
       return { scheduled: plan.enabled ? plan.days.length : 0, conditional: state.conditional };
     },
+    getHealthPermissions: () => permissions(),
+    requestHealthPermissions: ({ types }) => {
+      if (ready()) {
+        for (const type of types)
+          if (type in state.permissions && state.grantTypes.includes(type)) state.permissions[type] = true;
+      }
+      return permissions();
+    },
+    readDaySummary: ({ date }) => {
+      const day = state.summaries[date] ?? {};
+      const allowed = permissions();
+      return {
+        sleepMinutes: allowed.sleep ? (day.sleepMinutes ?? null) : null,
+        exercises: allowed.exercise ? (day.exercises ?? []) : [],
+        weightKg: allowed.weight ? (day.weightKg ?? null) : null,
+      };
+    },
+    scheduleLogReminder: (plan) => {
+      state.logPlans.push(plan);
+      return { scheduled: plan.enabled };
+    },
+    setLoggedDays: ({ dates }) => {
+      state.loggedDays = dates;
+      return {};
+    },
+    setSyncTarget: (target) => {
+      state.syncTarget = target;
+      return {};
+    },
     getInfo: () => ({ version: '1.0.0', build: '1' }),
     removeListener: () => ({}),
   };
@@ -65,7 +117,16 @@ function install(options) {
           'getNotificationStatus',
           'requestNotificationPermission',
           'scheduleWalkReminders',
-        ].map(promise),
+          'getHealthPermissions',
+          'requestHealthPermissions',
+          'readDaySummary',
+          'scheduleLogReminder',
+          'setLoggedDays',
+          'setSyncTarget',
+          'removeListener',
+        ]
+          .map(promise)
+          .concat({ name: 'addListener', rtype: 'callback' }),
       },
       {
         name: 'App',
@@ -73,14 +134,23 @@ function install(options) {
       },
     ],
     async nativePromise(plugin, method, args = {}) {
-      state.calls.push(method === 'readDailySteps' ? `${method} ${args.start} ${args.end}` : method);
+      const detail = {
+        readDailySteps: () => ` ${args.start} ${args.end}`,
+        readDaySummary: () => ` ${args.date}`,
+        requestHealthPermissions: () => ` ${args.types.join(',')}`,
+      }[method];
+      state.calls.push(method + (detail ? detail() : ''));
       const handler = handlers[method];
       if (!handler) throw new Error(`${plugin}.${method} não existe no app simulado`);
       return handler(args);
     },
     nativeCallback(plugin, method, args, callback) {
       if (plugin === 'App' && method === 'addListener' && args.eventName === 'resume') state.listeners.push(callback);
-      return `callback-${state.listeners.length}`;
+      if (plugin === 'DietNative' && method === 'addListener' && args.eventName === 'openRegister') {
+        state.openListeners.push(callback);
+        setTimeout(() => state.openQueue.splice(0).forEach((event) => callback(event)));
+      }
+      return `callback-${state.listeners.length + state.openListeners.length}`;
     },
   };
 }
@@ -91,6 +161,6 @@ export const fakeAndroid = (page, options = {}) => page.addInitScript(install, o
 // Estado do app simulado (sem as funções).
 export const nativeState = (page) =>
   page.evaluate(() => {
-    const { calls, plans, health, notifications } = window.__native;
-    return { calls, plans, health, notifications };
+    const { calls, plans, health, notifications, permissions, logPlans, loggedDays, syncTarget } = window.__native;
+    return { calls, plans, health, notifications, permissions, logPlans, loggedDays, syncTarget };
   });
