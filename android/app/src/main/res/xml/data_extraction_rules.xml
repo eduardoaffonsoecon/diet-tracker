@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 ou mais novo. As fotos de progresso (fotos do corpo) ficam no IndexedDB da WebView,
+     dentro de app_webview. Elas não podem sair do aparelho para um servidor: por isso essa pasta
+     fica fora do backup na nuvem (Google Drive). Na cópia direta de um aparelho para outro
+     (device-transfer) tudo continua incluído, e as fotos acompanham a pessoa no aparelho novo.
+     O que mais existe nessa pasta é uma cópia local dos registros, que voltam do Firebase. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="root" path="app_webview" />
+    </cloud-backup>
+</data-extraction-rules>

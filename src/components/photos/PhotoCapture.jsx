@@ -21,6 +21,7 @@ import { formatDayMonthLong, relativeDayLabel, todayISO } from '../../lib/dates.
 import { tap } from '../../lib/haptics.js';
 import { photoFromFile, photoFromVideo } from '../../lib/photo-image.js';
 import { POSE_LABELS, POSE_PHRASES, ghostDate } from '../../lib/photos.js';
+import { isNativeApp } from '../../native/index.js';
 import { BUTTON } from '../theme.js';
 import { Segmented, Spinner } from '../ui.jsx';
 import { createCameraSounds } from './camera-sounds.js';
@@ -44,6 +45,9 @@ const PROBLEMS = {
   denied:
     'O app está sem permissão para usar a câmera. Libere a câmera para o Diet Tracker nos ajustes do aparelho, ou use uma das opções abaixo.',
   missing: 'Nenhuma câmera foi encontrada neste aparelho. Escolha uma foto da galeria.',
+  // No app Android, a câmera do sistema depende da mesma permissão: só a galeria funciona sem ela.
+  deniedNative:
+    'O app está sem permissão para usar a câmera. Libere em Ajustes do Android > Apps > Diet Tracker > Permissões > Câmera, ou escolha uma foto da galeria.',
   busy: 'A câmera está em uso por outro app. Feche-o e tente de novo, ou use uma das opções abaixo.',
   failed: 'Não foi possível abrir a câmera. Tente de novo ou use uma das opções abaixo.',
 };
@@ -162,6 +166,9 @@ export default function PhotoCapture({ request, suspended = false, onClose }) {
   const ghostOn = prefs.ghost && Boolean(ghostMeta);
   const ghostUrl = usePhotoURL(ghostMeta, 'full', ghostOn && step === 'live');
 
+  // Permissão negada dentro do app Android: abrir a câmera do sistema pelo seletor de arquivo
+  // exige a mesma permissão (o toque não faria nada), então sobra a galeria.
+  const deniedInApp = problem === 'denied' && isNativeApp();
   const wantCamera = !problem && visible && (step === 'live' || (step === 'review' && shot?.source === 'camera'));
   const counting = count !== null;
   const dayText = relativeDayLabel(date, today) ?? formatDayMonthLong(date, today);
@@ -436,7 +443,7 @@ export default function PhotoCapture({ request, suspended = false, onClose }) {
                   className="flex items-start gap-2.5 rounded-2xl border border-orange-400/25 bg-orange-400/8 px-3 py-2.5 text-sm leading-snug text-orange-100"
                 >
                   <CameraOff size={17} strokeWidth={2.2} className="mt-0.5 shrink-0 text-orange-400" aria-hidden />
-                  {PROBLEMS[problem]}
+                  {PROBLEMS[deniedInApp ? 'deniedNative' : problem]}
                 </p>
               )}
               <PoseGuide active={pose} compact />
@@ -468,20 +475,22 @@ export default function PhotoCapture({ request, suspended = false, onClose }) {
                 </button>
               )}
               <div className={cx('grid gap-2', problem ? 'grid-cols-1' : 'grid-cols-2')}>
-                <FileButton
-                  Icon={Smartphone}
-                  label={problem ? 'Abrir a câmera do celular' : 'App de câmera'}
-                  capture="user"
-                  onPick={pickFile}
-                  disabled={Boolean(busy)}
-                  className={problem ? BUTTON.primary : BUTTON.secondary}
-                />
+                {!deniedInApp && (
+                  <FileButton
+                    Icon={Smartphone}
+                    label={problem ? 'Abrir a câmera do celular' : 'App de câmera'}
+                    capture="user"
+                    onPick={pickFile}
+                    disabled={Boolean(busy)}
+                    className={problem ? BUTTON.primary : BUTTON.secondary}
+                  />
+                )}
                 <FileButton
                   Icon={Images}
                   label={problem ? 'Escolher da galeria' : 'Galeria'}
                   onPick={pickFile}
                   disabled={Boolean(busy)}
-                  className={BUTTON.secondary}
+                  className={deniedInApp ? BUTTON.primary : BUTTON.secondary}
                 />
               </div>
             </div>

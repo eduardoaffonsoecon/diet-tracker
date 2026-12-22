@@ -4,6 +4,10 @@
     <!-- O Health Connect é um app separado até o Android 13: o app precisa poder vê-lo. -->
     <queries>
         <package android:name="com.google.android.apps.healthdata" />
+        <!-- Fotos de progresso: "Abrir a câmera do celular" abre o app de câmera do sistema. -->
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE" />
+        </intent>
     </queries>
 
     <!-- Permissions -->
@@ -21,8 +25,16 @@
     <!-- Alarmes no horário exato quando a pessoa permitir ("Alarmes e lembretes"); sem ela, janela de ~10 min. -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 
+    <!-- Fotos de progresso (frente e lado): a câmera dentro do app. As fotos ficam só no aparelho. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+
+    <!-- As regras de backup deixam os dados da WebView (onde ficam as fotos de progresso) fora do
+         backup na nuvem do Google; a cópia direta para um aparelho novo continua valendo. -->
     <application
         android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"

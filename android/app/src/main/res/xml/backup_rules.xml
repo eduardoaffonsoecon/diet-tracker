@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 ou mais antigo (no 12+ vale data_extraction_rules.xml). As fotos de progresso ficam
+     no IndexedDB da WebView, dentro de app_webview, e não podem ir para o backup na nuvem. -->
+<full-backup-content>
+    <exclude domain="root" path="app_webview" />
+</full-backup-content>

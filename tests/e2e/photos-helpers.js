@@ -174,3 +174,74 @@ export const liveCameraTracks = (page) =>
   );
 
 export const openedCameraStreams = (page) => page.evaluate(() => window.__streams.length);
+
+// Plugins Filesystem e Share do app Android simulado (depois de fakeAndroid, de native-fake.js).
+// Estado em window.__nativeFiles: files (caminho -> base64 já gravado), shares (chamadas ao
+// compartilhamento), calls (método e caminho) e cancelShare (a pessoa fecha a folha sem escolher).
+export const fakeNativeFiles = (page) =>
+  page.addInitScript(() => {
+    const state = { files: {}, shares: [], calls: [], cancelShare: false };
+    window.__nativeFiles = state;
+    const promise = (name) => ({ name, rtype: 'promise' });
+    window.Capacitor.PluginHeaders.push(
+      { name: 'Filesystem', methods: ['writeFile', 'appendFile', 'rmdir', 'getUri'].map(promise) },
+      { name: 'Share', methods: ['share'].map(promise) },
+    );
+    const bytes = (base64) => Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+    const join = (a, b) => {
+      const out = new Uint8Array(a.length + b.length);
+      out.set(a);
+      out.set(b, a.length);
+      return out;
+    };
+    const handlers = {
+      writeFile: ({ path, data }) => {
+        state.files[path] = bytes(data);
+        return { uri: `file:///cache/${path}` };
+      },
+      appendFile: ({ path, data }) => {
+        if (!state.files[path]) throw new Error('File does not exist');
+        state.files[path] = join(state.files[path], bytes(data));
+        return {};
+      },
+      rmdir: ({ path }) => {
+        const inside = Object.keys(state.files).filter((file) => file.startsWith(`${path}/`));
+        if (inside.length === 0) throw new Error('Directory does not exist');
+        for (const file of inside) delete state.files[file];
+        return {};
+      },
+      getUri: ({ path }) => ({ uri: `file:///cache/${path}` }),
+      share: (options) => {
+        state.shares.push(options);
+        if (state.cancelShare) throw new Error('Share canceled');
+        return { activityType: 'com.android.documentsui' };
+      },
+    };
+    const native = window.Capacitor.nativePromise;
+    window.Capacitor.nativePromise = async (plugin, method, args = {}) => {
+      if (plugin !== 'Filesystem' && plugin !== 'Share') return native(plugin, method, args);
+      state.calls.push(`${plugin}.${method}${args.path ? ` ${args.directory}:${args.path}` : ''}`);
+      return handlers[method](args);
+    };
+  });
+
+// Arquivos gravados pelo app simulado: { caminho: Buffer }, mais as chamadas feitas.
+export async function nativeFiles(page) {
+  const state = await page.evaluate(() => {
+    const { files, shares, calls } = window.__nativeFiles;
+    const base64 = (data) => {
+      let binary = '';
+      for (let i = 0; i < data.length; i += 0x8000) binary += String.fromCharCode(...data.subarray(i, i + 0x8000));
+      return btoa(binary);
+    };
+    return {
+      shares,
+      calls,
+      files: Object.fromEntries(Object.entries(files).map(([path, data]) => [path, base64(data)])),
+    };
+  });
+  return {
+    ...state,
+    files: Object.fromEntries(Object.entries(state.files).map(([path, data]) => [path, Buffer.from(data, 'base64')])),
+  };
+}

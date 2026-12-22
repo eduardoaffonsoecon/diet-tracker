@@ -4,15 +4,18 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { bytesSource, openZip } from '../../src/lib/zip.js';
 import { openApp } from './fixtures.js';
+import { fakeAndroid } from './native-fake.js';
 import {
   addDays,
   denyCamera,
   expect,
+  fakeNativeFiles,
   jpegFile,
   liveCameraTracks,
   longDate,
   makeJpeg,
   mock,
+  nativeFiles,
   openedCameraStreams,
   seedPhotos,
   storedPhotos,
@@ -809,4 +812,77 @@ test('em um dia passado as fotos são daquele dia; o Histórico ganha "Fotos" ao
   await modes.getByRole('button', { name: 'Lista' }).click();
   await expect(modes.getByRole('button', { name: 'Lista' })).toBeFocused();
   await expect(page.locator('[data-photos-timeline]')).toHaveCount(0);
+});
+
+// ---- App Android (simulado: tests/e2e/native-fake.js mais os plugins de arquivo e compartilhamento) ----
+
+test('app Android: o .zip é gravado no cache do app e entregue pela folha de compartilhamento', async ({ page }) => {
+  await fakeAndroid(page);
+  await fakeNativeFiles(page);
+  await openApp(page);
+  const today = await todayIn(page);
+  await seedPhotos(page, [
+    { date: addDays(today, -3), pose: 'side' },
+    { date: today, pose: 'front' },
+  ]);
+
+  await page.getByRole('button', { name: 'Ajustes' }).click();
+  const block = page.locator('[data-photos-settings]');
+  await expect(block.getByText(/^2 fotos em 2 dias · /)).toBeVisible();
+  let downloads = 0;
+  page.on('download', () => (downloads += 1));
+  await block.getByRole('button', { name: /Exportar fotos \(\.zip\)/ }).click();
+  await expect(page.getByText(/^2 fotos exportadas \(/).first()).toBeVisible();
+
+  // Um arquivo só, na pasta de cache, e a folha de compartilhamento aberta com ele.
+  const path = `fotos-exportadas/diet-tracker-fotos-${today}.zip`;
+  const native = await nativeFiles(page);
+  expect(Object.keys(native.files)).toEqual([path]);
+  expect(native.calls.filter((call) => call.startsWith('Filesystem.writeFile'))).toEqual([
+    `Filesystem.writeFile CACHE:${path}`,
+  ]);
+  expect(native.shares).toEqual([
+    { title: 'Fotos de progresso', dialogTitle: 'Salvar ou compartilhar', files: [`file:///cache/${path}`] },
+  ]);
+  expect(downloads).toBe(0);
+  const zip = await openZip(bytesSource(new Uint8Array(native.files[path])));
+  expect(zip.entries.map((entry) => entry.name)).toEqual([
+    `${addDays(today, -3)}_lado.jpg`,
+    `${today}_frente.jpg`,
+    'manifest.json',
+    'LEIA-ME.txt',
+  ]);
+  const stored = await storedPhotos(page);
+  expect((await zip.read(zip.entries[1])).length).toBe(stored[`${today}|front`].bytes);
+
+  // Fechar a folha sem escolher nada não é erro (e não diz que exportou).
+  await page.evaluate(() => {
+    window.__nativeFiles.cancelShare = true;
+  });
+  await expect(page.getByText(/^2 fotos exportadas \(/)).toHaveCount(0, { timeout: 10_000 });
+  await block.getByRole('button', { name: /Exportar fotos \(\.zip\)/ }).click();
+  await expect.poll(async () => (await nativeFiles(page)).shares.length).toBe(2);
+  await expect(block.getByText('Todas as fotos em um arquivo, para guardar fora do app')).toBeVisible();
+  await expect(page.locator('#photos-error')).toHaveCount(0);
+  await expect(page.getByText(/fotos exportadas/)).toHaveCount(0);
+  // A exportação anterior foi apagada antes de gravar a nova: continua um arquivo só.
+  expect(Object.keys((await nativeFiles(page)).files)).toEqual([path]);
+});
+
+test('app Android sem permissão de câmera: sobra a galeria, com o caminho para liberar', async ({ page }) => {
+  await fakeAndroid(page);
+  await denyCamera(page);
+  await openApp(page);
+  await page.getByRole('button', { name: 'Tirar foto de frente' }).click();
+  await page.getByRole('button', { name: 'Abrir a câmera', exact: true }).click();
+  await expect(
+    capture(page).getByText('Libere em Ajustes do Android > Apps > Diet Tracker > Permissões > Câmera'),
+  ).toBeVisible();
+  // A câmera do sistema precisa da mesma permissão: o botão não é oferecido.
+  await expect(systemCameraInput(page)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Tentar a câmera de novo' })).toBeVisible();
+  await galleryInput(page).setInputFiles(jpegFile(await makeJpeg(page, { label: 'galeria' })));
+  await page.getByRole('button', { name: 'Usar foto' }).click();
+  await page.getByRole('button', { name: 'Agora não' }).click();
+  await expect(slot(page, 'front').getByRole('img')).toBeVisible();
 });
