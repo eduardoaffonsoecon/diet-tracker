@@ -20,6 +20,7 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, useS
 import { cloud } from './cloud.js';
 import { FIREBASE_DATABASE_URL, USER_ID } from './config.js';
 import AccessBanner from './components/AccessBanner.jsx';
+import HeldBanner from './components/HeldBanner.jsx';
 import AppUpdateCard from './components/AppUpdateCard.jsx';
 import BackupReminder from './components/BackupReminder.jsx';
 import BrandGlyph from './components/BrandGlyph.jsx';
@@ -34,6 +35,7 @@ import { useLogReminderSync } from './components/log-reminder-sync.js';
 import { SettingsContext } from './components/settings-context.js';
 import { StepsContext, useStepsSync } from './components/steps-context.js';
 import { useToday } from './components/use-today.js';
+import { useWidgetSync } from './components/widget-sync.js';
 import { Card, EmptyState, PageTitle, Spinner } from './components/ui.jsx';
 import { APP_NAME } from './lib/brand.js';
 import { cx } from './lib/cx.js';
@@ -384,6 +386,7 @@ export default function App() {
   const [view, setView] = useState('input');
   const [entries, setEntries] = useState([]);
   const [status, setStatus] = useState('syncing');
+  const [held, setHeld] = useState(0); // registros que sumiram da nuvem e continuam aqui
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
   const [date, setDate] = useState(todayISO);
@@ -472,6 +475,7 @@ export default function App() {
     // gravação feita nesse meio-tempo já está no store.
     setEntries(store.entries());
     setStatus(result.status);
+    setHeld(store.heldCount());
     setLoaded(true);
   }, []);
 
@@ -664,6 +668,27 @@ export default function App() {
     [showToast, sync],
   );
 
+  // Registros que sumiram da nuvem (HeldBanner): enviar de novo ou aceitar a exclusão.
+  const restoreHeld = async () => {
+    setStatus('syncing');
+    const result = await store.restoreHeld();
+    setEntries(store.entries());
+    setStatus(result.status);
+    setHeld(store.heldCount());
+    if (reportRejected(result.rejected)) return;
+    if (result.synced) showToast('Registros de volta na nuvem');
+    else
+      showToast(
+        result.denied ? `Na fila do aparelho: ${DENIED}` : 'Na fila: envio quando a internet voltar',
+        'warning',
+      );
+  };
+  const discardHeld = () => {
+    setEntries(store.discardHeld());
+    setHeld(store.heldCount());
+    showToast('Excluídos deste aparelho', 'neutral');
+  };
+
   // Importação de backup (modo mesclar): grava registro a registro pelo store, nunca exclui.
   // Tudo entra na fila antes do primeiro envio, então uma recarga no meio não perde nada.
   // Os passos do arquivo (só os dias novos ou diferentes) vão pelo store dos passos.
@@ -756,6 +781,7 @@ export default function App() {
     userId: USER_ID,
     onOpen: (day) => editDate(day && day <= today ? day : today),
   });
+  useWidgetSync({ native, entries, today, loaded, stepGoal: settings.stepGoal });
 
   // Ajustes é uma tela própria, aberta pela engrenagem; "Voltar" leva à aba de onde veio
   // e devolve o foco à engrenagem.
@@ -886,6 +912,9 @@ export default function App() {
               className="mx-auto max-w-md px-4 pb-[calc(7rem+var(--prompt-space,0rem)+env(safe-area-inset-bottom))] pt-5"
             >
               {accessDenied && view !== 'settings' && <AccessBanner onOpenAccount={openAccount} />}
+              {held > 0 && view !== 'settings' && (
+                <HeldBanner count={held} onRestore={restoreHeld} onDiscard={discardHeld} />
+              )}
               {offlineFirstRun && (
                 <OfflineFirstRun title={PAGE_TITLES[view]} onRetry={sync} retrying={status === 'syncing'} />
               )}

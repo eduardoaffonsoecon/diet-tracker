@@ -27,6 +27,7 @@ import {
   scheduleWalkReminders,
   setCloudAuth,
   setLoggedDays,
+  setWidgetData,
   setSecureScreen,
   setSyncTarget,
 } from './index.js';
@@ -74,6 +75,8 @@ test('lembrete de registro: nada é agendado, guardado ou ouvido fora do app', a
   assert.deepEqual(await scheduleLogReminder({ enabled: true, time: '21:00' }), { scheduled: false });
   assert.deepEqual(await scheduleLogReminder({ enabled: true, time: 'x' }), { scheduled: false });
   assert.equal(await setLoggedDays(['2026-12-21']), undefined);
+  assert.equal(await setWidgetData({ date: '2026-12-21', streak: 3, stepGoal: 8000 }), undefined);
+  assert.equal(await setWidgetData(), undefined);
   assert.equal(await setSyncTarget({ databaseUrl: 'https://exemplo.firebaseio.com', userId: 'eu' }), undefined);
   assert.equal(await setSyncTarget(), undefined);
   const stop = onOpenRegister(() => assert.fail('não deve ser chamado'));

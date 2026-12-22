@@ -10,7 +10,7 @@
 //   grantTypes: os tipos que o pedido de permissões concede (os outros continuam negados);
 //   summaries: { 'AAAA-MM-DD': { sleepMinutes, exercises, weightKg } } no Health Connect;
 //   calls: chamadas recebidas ("método" + argumentos); plans: planos enviados aos lembretes;
-//   logPlans: lembretes de registro agendados; loggedDays: última lista de dias registrados;
+//   logPlans: lembretes de registro agendados; loggedDays: última lista de dias registrados; widget: últimos dados do widget;
 //   syncTarget: onde conferir os registros na nuvem.
 //   cloudAuth: o que setCloudAuth recebeu a cada chamada (a sessão do login, ou null).
 //   info: { version, build } do app instalado; signingDigest: SHA-256 do certificado dele (ou null);
@@ -57,6 +57,7 @@ function install(options) {
     plans: [],
     logPlans: [],
     loggedDays: null,
+    widget: null,
     syncTarget: null,
     cloudAuth: [],
     openedUrls: [],
@@ -127,6 +128,10 @@ function install(options) {
       state.loggedDays = dates;
       return {};
     },
+    setWidgetData: (data) => {
+      state.widget = data;
+      return {};
+    },
     setSyncTarget: (target) => {
       state.syncTarget = target;
       return {};
@@ -186,6 +191,7 @@ function install(options) {
           'readDaySummary',
           'scheduleLogReminder',
           'setLoggedDays',
+          'setWidgetData',
           'setSyncTarget',
           'setCloudAuth',
           'getDeviceLockStatus',
@@ -238,9 +244,9 @@ export const nativeState = (page) =>
   page.evaluate(() => {
     const { calls, plans, health, notifications, permissions, logPlans, loggedDays, syncTarget, cloudAuth } =
       window.__native;
-    const { authPrompts, secureScreen, driveCalls } = window.__native;
+    const { authPrompts, secureScreen, driveCalls, widget } = window.__native;
     return {
       ...{ calls, plans, health, notifications, permissions, logPlans, loggedDays, syncTarget, cloudAuth },
-      ...{ authPrompts, secureScreen, driveCalls },
+      ...{ authPrompts, secureScreen, driveCalls, widget },
     };
   });

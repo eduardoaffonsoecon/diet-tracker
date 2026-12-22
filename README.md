@@ -216,6 +216,7 @@ diet-tracker/
     │   ├── BrandGlyph.jsx     # Desenho do monograma, usado no cabeçalho, no login e na impressão
     │   ├── AccountSection.jsx # Seção "Conta" dos Ajustes: sair e proteção do banco
     │   ├── AccessBanner.jsx   # Aviso de que o banco recusou o acesso da conta
+    │   ├── HeldBanner.jsx     # Aviso de registros que sumiram da nuvem: enviar de novo ou excluir
     │   ├── EntryForm.jsx      # Aba Registrar
     │   ├── StepsCard.jsx      # Passos do dia no Registrar (ou o convite para conectar o Samsung Health)
     │   ├── DayRing.jsx        # Anel do dia ao lado do título do formulário
@@ -542,6 +543,10 @@ Os testes nunca falam com o Google: tudo roda contra um Drive e um Google Identi
 - As **fotos de progresso não vão para o Firebase**: ficam no IndexedDB do aparelho (banco `diet-photos`). O backup delas é o [backup completo](#-backup-completo) de **Ajustes → Dados** e, para quem ligar, o [backup no Google Drive](#backup-no-google-drive), que sincroniza as fotos e o registro privado com o Drive da própria pessoa. O acervo foi feito para isso: cada foto tem um nome de arquivo estável e um `updatedAt`, uma exclusão deixa uma lápide, `subscribeChanges` avisa cada mudança, `put` e `remove` aceitam mudanças vindas de outro aparelho (`{ origin: 'remote', updatedAt }`, a última gravação vence) e `list()` enumera tudo sem ler as imagens. Veja o comentário no topo de [`src/lib/photos.js`](src/lib/photos.js).
 - O próprio app (HTML, JS, CSS, fonte) fica no cache do _service worker_, então ele também abre sem internet. As requisições ao Firebase nunca passam por esse cache.
 
+### Quando os registros somem da nuvem
+
+O que some do banco não some do aparelho sem perguntar. Se a nuvem voltar **vazia**, ou sem **a maior parte** (5 ou mais) dos registros que este aparelho tinha, os que faltam continuam na tela e um aviso no topo pergunta o que fazer: **Enviar de novo** ou **Fui eu que excluí**, que os tira daqui também, depois de confirmar. Poucas exclusões feitas em outro aparelho continuam valendo na hora, sem aviso. Os passos, que o app nunca exclui, voltam sozinhos para a nuvem. A regra fica em [`src/lib/storage.js`](src/lib/storage.js) (`holdMissing`) e o aviso em [`HeldBanner.jsx`](src/components/HeldBanner.jsx).
+
 ## Modelo de dados
 
 Exemplo de registro:
@@ -764,9 +769,19 @@ Em **Ajustes → Segurança**, **Bloquear o app** faz o Áureo pedir a digital, 
 
 O bloqueio protege contra quem pega o celular já desbloqueado; ele não criptografa os dados guardados no aparelho. No site, a seção não aparece. As regras ficam em [`src/lib/app-lock.js`](src/lib/app-lock.js), a tela em [`src/components/AppLock.jsx`](src/components/AppLock.jsx) e a parte nativa em `lock/AppLock.kt`.
 
+### Widget da tela inicial
+
+Segure um ponto vazio da tela inicial, toque em **Widgets** e procure por **Áureo → Hoje**. No tamanho pequeno (2×2) ele mostra os **passos de hoje** em um anel dourado que se completa na meta e se o dia **já tem registro**; esticado para os lados, mostra também a porcentagem da meta e a **sequência na dieta**. Tocar em qualquer ponto abre o **Registrar** de hoje.
+
+- Os passos são lidos do Health Connect pelo próprio app nativo. Ele se atualiza quando o app é aberto ou salva um registro, na virada do dia e, sozinho, a cada 30 minutos (a leitura com o app fechado depende da [leitura em segundo plano](#limitações); sem ela, fica o último número lido hoje).
+- Passos de ontem nunca aparecem como de hoje, e uma sequência que já se quebrou some.
+- O widget fica à vista mesmo com o [bloqueio do app](#bloqueio-do-app) ligado. Por isso só recebe a sequência, a meta de passos e os dias com registro: peso, fotos, anotações e o registro privado nunca chegam a ele. Ele não consulta a internet.
+
+As regras e os textos ficam em `widget/TodayWidgetState.kt` (testados em `TodayWidgetStateTest`), o desenho em `widget/TodayWidget.kt` e o envio dos dados em [`src/components/widget-sync.js`](src/components/widget-sync.js).
+
 ### Backup automático do Android
 
-Os dados do app entram no backup automático do Google, na conta de quem usa o aparelho: o cache dos registros, os ajustes, o que é só do aparelho e a sessão. As **fotos de progresso ficam fora desse backup em nuvem** (`data_extraction_rules.xml` e `backup_rules.xml`), porque o Android limita cada app a 25 MB e, acima disso, não copia nada; para elas valem o [backup completo](#-backup-completo) dos Ajustes, que pode ser salvo direto no Google Drive pela folha de compartilhamento, e o [backup no Google Drive](#backup-no-google-drive), que as envia sozinho. No Android 12 ou superior, a transferência direta de um aparelho para outro, na troca de celular, leva tudo, fotos inclusive.
+Os dados do app entram no backup automático do Google, na conta de quem usa o aparelho: o cache dos registros, os ajustes, o que é só do aparelho (o registro privado inclusive) e a sessão do login. O código de sessão guardado pela parte nativa (`cloud_auth`) fica de fora. As **fotos de progresso ficam fora desse backup em nuvem** (`data_extraction_rules.xml` e `backup_rules.xml`), porque o Android limita cada app a 25 MB e, acima disso, não copia nada; para elas valem o [backup completo](#-backup-completo) dos Ajustes, que pode ser salvo direto no Google Drive pela folha de compartilhamento, e o [backup no Google Drive](#backup-no-google-drive), que as envia sozinho. No Android 12 ou superior, a transferência direta de um aparelho para outro, na troca de celular, leva tudo, fotos inclusive.
 
 ### Limitações
 

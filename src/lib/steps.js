@@ -195,9 +195,21 @@ export function createStepsStore({
         try {
           const remote = normalizeSteps(await db.request(['steps'], { json: true }));
           for (const date of unsent) remote[date] = days[date]; // o que ainda não subiu vale mais
+          // O app nunca exclui passos: um dia que falta na nuvem se perdeu lá (o banco foi apagado).
+          // Fica o daqui, que volta para a nuvem.
+          const lost = Object.keys(days).filter((date) => !remote[date]);
+          for (const date of lost) {
+            remote[date] = days[date];
+            unsent.add(date);
+          }
           days = remote;
           persist();
-          return { days, status: unsent.size ? 'pending' : 'synced', ...denied };
+          const resent = lost.length ? await flush() : null;
+          return {
+            days,
+            status: unsent.size ? 'pending' : 'synced',
+            ...(denied || (resent?.denied && { denied: true })),
+          };
         } catch (error) {
           return { days, status: 'offline', ...((denied || isAccessDenied(error)) && { denied: true }) };
         }

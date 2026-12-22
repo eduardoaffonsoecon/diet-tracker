@@ -30,6 +30,9 @@ import com.diettracker.app.log.LogReminders
 import com.diettracker.app.log.SyncTarget
 import com.diettracker.app.update.AppSignature
 import com.diettracker.app.update.ExternalLinks
+import com.diettracker.app.widget.TodayWidget
+import com.diettracker.app.widget.TodayWidgetStore
+import com.diettracker.app.widget.WidgetData
 import com.diettracker.app.walk.WalkNotifier
 import com.diettracker.app.walk.WalkPlan
 import com.diettracker.app.walk.WalkPlanStore
@@ -58,8 +61,8 @@ import java.time.format.DateTimeParseException
  * passos, sono, exercício e peso do Health Connect, permissão de notificações, lembretes de
  * caminhada, o lembrete de registro (com o evento "openRegister" ao tocar nele), o bloqueio do app
  * (digital, rosto ou bloqueio de tela do celular, em lock/AppLock.kt), o apoio ao aviso de
- * atualização (assinatura do app instalado e abertura do download no navegador) e a autorização do
- * Google Drive para o backup (drive/DriveAuth.kt).
+ * atualização (assinatura do app instalado e abertura do download no navegador), a autorização do
+ * Google Drive para o backup (drive/DriveAuth.kt) e os dados do widget (widget/TodayWidget.kt).
  */
 @CapacitorPlugin(
     name = "DietNative",
@@ -265,6 +268,7 @@ class DietNativePlugin : Plugin() {
             val days = JSObject()
             HealthSteps.readDailySteps(client, start, end).forEach { (date, steps) -> days.put(date, steps) }
             call.resolve(JSObject().put("days", days))
+            TodayWidget.update(context) // o app leu os passos agora: o widget acompanha
         }
     }
 
@@ -374,6 +378,21 @@ class DietNativePlugin : Plugin() {
         val array = call.getArray("dates")
         val dates = (0 until (array?.length() ?: 0)).mapNotNull { array?.optString(it) }
         LogReminderStore.saveLoggedDays(context, dates)
+        TodayWidget.update(context)
+        call.resolve()
+    }
+
+    // ---- Widget da tela inicial (widget/TodayWidget.kt) -------------------------------------------
+
+    @PluginMethod
+    fun setWidgetData(call: PluginCall) {
+        val data = WidgetData.of(call.getString("date"), call.getInt("streak"), call.getInt("stepGoal"))
+        if (data == null) {
+            call.reject("Dados do widget inválidos.", "INVALID_WIDGET_DATA")
+            return
+        }
+        TodayWidgetStore.saveData(context, data)
+        TodayWidget.update(context)
         call.resolve()
     }
 

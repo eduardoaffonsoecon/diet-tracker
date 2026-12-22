@@ -18,12 +18,21 @@
 // Um registro por dia: registros novos usam a própria data como id. Se a nuvem tiver mais de um
 // registro na mesma data (duas abas, dois aparelhos ou o app antigo), a interface mostra só o
 // mais recente; os outros são excluídos quando aquele dia é salvo ou excluído, nunca só por carregar.
+//
+// O que some da nuvem não some do aparelho sem perguntar: se um load traz o banco vazio (ou sem a maior
+// parte dos registros que havia aqui), os que faltam ficam retidos em 'diet-held', continuam na tela e
+// a pessoa decide entre enviá-los de novo (restoreHeld) ou aceitar a exclusão (discardHeld).
 import { createDatabase, isAccessDenied } from './database.js';
 import { dedupeByDate, normalizeEntries, normalizeEntry } from './entries.js';
 import { isRetryable } from './http.js';
 
 const CACHE_KEY = 'diet-entries'; // mesmo nome usado pelas versões anteriores
 const PENDING_KEY = 'diet-pending';
+const HELD_KEY = 'diet-held';
+
+// Quantos registros precisam sumir de uma vez para parecer um acidente, e não exclusões feitas em
+// outro aparelho. O banco vazio sempre conta.
+const MASS_LOSS_MIN = 5;
 
 const readCache = (storage) => {
   try {
@@ -74,6 +83,27 @@ export function createEntryStore({
     } catch {
       // Armazenamento cheio ou bloqueado (modo privado): segue só com a memória.
     }
+  };
+
+  const readHeld = () => normalizeEntries(readJSON(HELD_KEY, []));
+  const writeHeld = (entries) => writeJSON(HELD_KEY, entries);
+
+  // Os registros retidos depois deste load: os que já estavam retidos e continuam fora da nuvem e,
+  // se sumiu muita coisa de uma vez, os que havia neste aparelho e não vieram.
+  const holdMissing = (remote) => {
+    const present = new Set(remote.map((e) => e.id));
+    const pending = readPending();
+    const missing = (entries) => entries.filter((e) => !present.has(e.id) && !pending[e.id]);
+    const before = readHeld();
+    const held = missing(before);
+    const known = new Set(before.map((e) => e.id));
+    const cached = readCache(storage).filter((e) => !known.has(e.id));
+    const lost = missing(cached);
+    const suspicious =
+      lost.length > 0 && (!remote.length || (lost.length >= MASS_LOSS_MIN && lost.length > cached.length / 2));
+    const next = suspicious ? [...held, ...lost] : held;
+    if (next.length || before.length) writeHeld(next);
+    return next;
   };
 
   const readPending = () => readJSON(PENDING_KEY, {});
@@ -189,6 +219,10 @@ export function createEntryStore({
       const queuedAt = enqueue(id, op);
       recent.set(id, { generation: ++generation, op, queuedAt });
     }
+    // Um registro retido que a pessoa gravou ou excluiu agora já não está à espera de decisão.
+    const held = readHeld();
+    const waiting = held.filter((e) => !ops.some(([id]) => id === e.id));
+    if (waiting.length !== held.length) writeHeld(waiting);
     setCurrent(applyOps(current, ops));
   }
 
@@ -253,7 +287,7 @@ export function createEntryStore({
         const remote = Object.entries(data && typeof data === 'object' ? data : {})
           .map(([key, entry]) => normalizeEntry(entry, key))
           .filter(Boolean);
-        const merged = applyOps(applyPending(remote), changesSince(startedAt));
+        const merged = applyOps(applyPending([...remote, ...holdMissing(remote)]), changesSince(startedAt));
         return { entries: setCurrent(merged), status: status(), rejected, ...(denied && { denied }) };
       } catch (error) {
         denied ||= isAccessDenied(error);
@@ -263,6 +297,21 @@ export function createEntryStore({
         activeLoads.splice(activeLoads.indexOf(startedAt), 1);
         pruneRecent();
       }
+    },
+
+    // Registros que sumiram da nuvem e continuam só neste aparelho, à espera de uma decisão.
+    heldCount: () => readHeld().length,
+
+    // Envia de novo os registros retidos (pela fila, como qualquer gravação).
+    restoreHeld() {
+      return commitAndSend(readHeld().map((entry) => [entry.id, { type: 'upsert', entry }]));
+    },
+
+    // Aceita a exclusão: os retidos saem também deste aparelho.
+    discardHeld() {
+      const gone = new Set(readHeld().map((e) => e.id));
+      writeHeld([]);
+      return setCurrent(current.filter((e) => !gone.has(e.id)));
     },
 
     // A memória e a fila mudam na hora (antes do primeiro await); o envio acontece em seguida.

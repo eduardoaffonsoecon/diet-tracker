@@ -120,6 +120,19 @@ test('load baixa os passos da nuvem, valida e guarda a cópia local', async () =
   assert.equal((await offline.load()).status, 'offline');
 });
 
+test('banco apagado: os passos daqui ficam e voltam para a nuvem', async () => {
+  firebase.steps = { '2026-12-18': day(7000), '2026-12-19': day(9120) };
+  await open().load();
+  firebase.steps = {};
+  firebase.calls.length = 0;
+  const reopened = open();
+  const { days, status } = await reopened.load();
+  assert.equal(status, 'synced');
+  assert.deepEqual(days, { '2026-12-18': day(7000), '2026-12-19': day(9120) });
+  assert.deepEqual(writes(), [`PUT ${PATH}/2026-12-18.json`, `PUT ${PATH}/2026-12-19.json`]);
+  assert.equal(reopened.pendingCount(), 0);
+});
+
 test('cópia local corrompida começa vazia', () => {
   storage.setItem(STEPS_KEY, '{quebrado');
   storage.setItem(STEPS_UNSENT_KEY, '"lixo"');

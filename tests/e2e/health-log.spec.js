@@ -277,6 +277,23 @@ test.describe('Lembrete de registro', () => {
     await expect.poll(async () => (await nativeState(page)).loggedDays.at(-1)).toBe(today);
   });
 
+  test('widget da tela inicial: recebe a sequência e a meta de passos, e muda quando o dia é salvo', async ({
+    page,
+  }) => {
+    const today = todaySP();
+    await fakeAndroid(page, { health: 'granted', notifications: 'granted' });
+    await openApp(page);
+    const widget = async () => (await nativeState(page)).widget;
+    await expect.poll(widget).toMatchObject({ date: today, stepGoal: 8000 });
+    // Só a data, a sequência e a meta: nada mais sai do app para a tela inicial.
+    const before = await widget();
+    expect(Object.keys(before).sort()).toEqual(['date', 'stepGoal', 'streak']);
+    // "Segui" já vem escolhido: salvar hoje soma um dia à sequência.
+    await page.getByRole('button', { name: 'Salvar registro' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Registro salvo' })).toBeVisible();
+    await expect.poll(async () => (await widget()).streak).toBe(before.streak + 1);
+  });
+
   test('com as notificações negadas, não liga e avisa', async ({ page }) => {
     await fakeAndroid(page, { health: 'granted', notifications: 'prompt', grantNotifications: 'denied' });
     await openApp(page);

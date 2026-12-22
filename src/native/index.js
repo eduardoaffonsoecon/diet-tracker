@@ -70,6 +70,10 @@
  *   setLoggedDays(dates): Promise<void>
  *     Datas AAAA-MM-DD recentes com registro (a interface manda depois de cada carga e de cada gravação). O app
  *     guarda a última lista no aparelho; datas inválidas são ignoradas.
+ *   setWidgetData({ date, streak, stepGoal }): Promise<void>
+ *     O que o widget da tela inicial mostra além dos passos (lidos pelo próprio app) e dos dias de setLoggedDays:
+ *     a sequência na dieta calculada em `date` (AAAA-MM-DD) e a meta de passos. Nada mais vai para o widget.
+ *     Rejeita com TypeError se a data for inválida.
  *   setSyncTarget({ databaseUrl, userId }): Promise<void>
  *     Onde o app confere, na hora do lembrete, se o registro de hoje já está na nuvem (registros novos usam a
  *     data como id; os antigos, "data-horário"): GET {databaseUrl}/users/{userId}/entries.json com
@@ -142,7 +146,7 @@
  * Fora do app Android (navegador): isNativeApp() é false, os status são 'unavailable', readDailySteps devolve {},
  * as permissões de saúde são todas false, readDaySummary devolve { sleepMinutes: null, exercises: [],
  * weightKg: null }, scheduleWalkReminders devolve { scheduled: 0, conditional: false }, scheduleLogReminder
- * devolve { scheduled: false }, openHealthSettings, setLoggedDays, setSyncTarget e setCloudAuth não fazem nada,
+ * devolve { scheduled: false }, openHealthSettings, setLoggedDays, setWidgetData, setSyncTarget e setCloudAuth não fazem nada,
  * onOpenRegister nunca chama o callback e getNativeInfo devolve null. O bloqueio do app não existe:
  * getDeviceLockStatus devolve { available: false, reason: 'unsupported' }, authenticateWithDevice devolve
  * { result: 'failed', reason: 'unsupported' } e setSecureScreen devolve false. authorizeDrive devolve
@@ -150,6 +154,7 @@
  */
 import { App } from '@capacitor/app';
 import { Capacitor, registerPlugin } from '@capacitor/core';
+import { isISODate } from '../lib/dates.js';
 import { normalizeDriveAuth, openTokenChannel } from './drive.js';
 import { normalizeAuthResult, normalizeLockStatus, normalizePrompt } from './lock.js';
 import {
@@ -268,6 +273,13 @@ export async function scheduleLogReminder(plan) {
 export async function setLoggedDays(dates) {
   if (!isNativeApp()) return;
   await DietNative.setLoggedDays({ dates: sanitizeLoggedDays(dates) });
+}
+
+export async function setWidgetData({ date, streak, stepGoal } = {}) {
+  if (!isNativeApp()) return;
+  if (!isISODate(date)) throw new TypeError(`Data inválida para o widget: ${date}`);
+  const whole = (n) => (Number.isFinite(n) && n > 0 ? Math.round(n) : 0);
+  await DietNative.setWidgetData({ date, streak: whole(streak), stepGoal: whole(stepGoal) });
 }
 
 export async function setSyncTarget({ databaseUrl, userId } = {}) {
