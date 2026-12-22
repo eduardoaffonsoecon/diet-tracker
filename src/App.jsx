@@ -22,6 +22,7 @@ import { FIREBASE_DATABASE_URL, USER_ID } from './config.js';
 import AccessBanner from './components/AccessBanner.jsx';
 import AppUpdateCard from './components/AppUpdateCard.jsx';
 import BackupReminder from './components/BackupReminder.jsx';
+import { useDriveCovered } from './components/use-drive-backup.js';
 import EntryForm from './components/EntryForm.jsx';
 import HistoryTab from './components/HistoryTab.jsx';
 import Skeleton from './components/Skeleton.jsx';
@@ -398,6 +399,8 @@ export default function App() {
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
   const [date, setDate] = useState(todayISO);
+  // Backup no Google Drive ligado e em dia: o lembrete de backup não precisa aparecer.
+  const driveCovered = useDriveCovered();
   // O formulário tem alterações não salvas? (informado pelo próprio EntryForm)
   const unsavedForm = useRef(false);
   const trackUnsavedForm = useCallback((unsaved) => {
@@ -903,7 +906,12 @@ export default function App() {
                   {/* App Android: aviso de versão nova (no site, não aparece). */}
                   <AppUpdateCard />
                   {/* Há algo só neste aparelho mais novo do que o último backup completo. */}
-                  <BackupReminder entries={entries} settings={settings} notify={showToast} />
+                  <BackupReminder
+                    entries={entries}
+                    settings={settings}
+                    notify={showToast}
+                    cloudCovered={driveCovered}
+                  />
                   <Card highlight>
                     <WeekStrip date={date} today={today} onChange={changeDate} entriesByDate={entriesByDate} />
                   </Card>

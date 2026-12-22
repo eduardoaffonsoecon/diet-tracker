@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import {
   authenticateWithDevice,
+  authorizeDrive,
+  clearDriveToken,
   getDeviceLockStatus,
   getHealthPermissions,
   getHealthStatus,
@@ -174,4 +176,10 @@ test('o bloqueio do app não existe fora do app Android: nada confirma, nada pro
   assert.deepEqual(await authenticateWithDevice(), { result: 'failed', reason: 'unsupported' });
   assert.equal(await setSecureScreen(true), false);
   assert.equal(await setSecureScreen(false), false);
+});
+
+test('backup no Drive: fora do app não há autorização nativa, e nada lança erro', async () => {
+  assert.deepEqual(await authorizeDrive({ interactive: true }), { status: 'unavailable', accessToken: null });
+  assert.deepEqual(await authorizeDrive(), { status: 'unavailable', accessToken: null });
+  assert.equal(await clearDriveToken(), undefined);
 });

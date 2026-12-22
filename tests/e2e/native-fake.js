@@ -20,6 +20,11 @@
 //   auth: respostas das próximas confirmações, em ordem: 'success', 'cancelled', 'hold' (fica
 //   aberta até window.__native.answerAuth(resposta)) ou { result, reason }; sem fila, dá certo;
 //   authPrompts: os textos de cada aviso pedido; secureScreen: o último valor de setSecureScreen.
+// Backup no Google Drive (authorizeDrive e clearDriveToken):
+//   driveAuth: { silent, interactive }: o status que o Google Play services devolve sem tela e com
+//   a tela dele ('granted', 'needs_consent', 'cancelled', 'unavailable'…). Com 'granted', o token
+//   vem do servidor falso (driveTokenUrl, com o ID de cliente e o escopo) e é entregue pelo canal
+//   de uso único, como no app; driveCalls: os pedidos recebidos ('silent', 'interactive', 'clear').
 // window.__native.pause() e resume() simulam o app saindo da tela e voltando, e
 // window.__native.openRegister(data) simula o toque no lembrete de registro (como no Capacitor, o
 // evento espera o primeiro ouvinte).
@@ -40,7 +45,10 @@ function install(options) {
     info: { version: '1.0.0', build: '1' },
     signingDigest: null,
     openUrlFails: false,
+    driveAuth: { silent: 'granted', interactive: 'granted' },
+    driveTokenUrl: null,
     ...options,
+    driveCalls: [],
     authPrompts: [],
     heldAuth: [],
     secureScreen: null,
@@ -143,6 +151,19 @@ function install(options) {
       state.openedUrls.push(url);
       return {};
     },
+    authorizeDrive: async ({ interactive, channel }) => {
+      state.driveCalls.push(interactive ? 'interactive' : 'silent');
+      const status = interactive ? state.driveAuth.interactive : state.driveAuth.silent;
+      if (status !== 'granted') return { status };
+      const answer = await (await fetch(state.driveTokenUrl, { method: 'POST' })).json();
+      // O token não volta no resultado: vai pelo canal que a interface abriu.
+      window[channel]?.(answer.access_token);
+      return { status };
+    },
+    clearDriveToken: () => {
+      state.driveCalls.push('clear');
+      return {};
+    },
     getInfo: () => state.info,
     removeListener: () => ({}),
   };
@@ -172,6 +193,8 @@ function install(options) {
           'setSecureScreen',
           'getSigningDigest',
           'openUrl',
+          'authorizeDrive',
+          'clearDriveToken',
           'removeListener',
         ]
           .map(promise)
@@ -215,9 +238,9 @@ export const nativeState = (page) =>
   page.evaluate(() => {
     const { calls, plans, health, notifications, permissions, logPlans, loggedDays, syncTarget, cloudAuth } =
       window.__native;
-    const { authPrompts, secureScreen } = window.__native;
+    const { authPrompts, secureScreen, driveCalls } = window.__native;
     return {
       ...{ calls, plans, health, notifications, permissions, logPlans, loggedDays, syncTarget, cloudAuth },
-      ...{ authPrompts, secureScreen },
+      ...{ authPrompts, secureScreen, driveCalls },
     };
   });

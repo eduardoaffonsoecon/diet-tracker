@@ -3,7 +3,9 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { test } from 'node:test';
 
-// O registro privado fica só neste aparelho. Estes testes provam que:
+// O registro privado fica neste aparelho. Além dos arquivos de backup, a única saída é o backup no
+// Google Drive da própria pessoa, que ela liga em Ajustes: uma camada à parte (lib/drive-sync.js
+// e src/drive.js), conferida em drive-privacy.test.js. Estes testes provam que:
 // 1. o resumo compartilhado (imagem, texto, versão para imprimir) e o CSV não leem o registro
 //    nem deixam passar um campo privado que aparecesse num registro;
 // 2. nenhum módulo que fala com a rede ou monta o que é compartilhado importa o registro,
@@ -207,6 +209,11 @@ function closure(file, seen = new Set()) {
 const isPrivateModule = (file) =>
   /(^|\/)(private-[^/]+|use-private-log|device-store)\.jsx?$/.test(file) || /(^|\/)Private[^/]*\.jsx$/.test(file);
 
+// A camada do backup no Drive: o cliente, a autorização, a sincronização (com as regras de
+// mesclagem) e a instância do app. lib/drive-prefs.js e lib/drive-status.js ficam de fora: só
+// guardam se o backup está ligado e montam os textos da tela.
+const isDriveLayer = (file) => /^(lib\/drive-(api|auth|sync|merge)\.js|drive\.js)$/.test(file);
+
 // Falam com a rede (Firebase, app Android, compartilhamento do sistema) ou montam o que é compartilhado.
 const OUTBOUND = [
   'lib/http.js',
@@ -252,7 +259,10 @@ test('os módulos de rede e de compartilhamento não carregam o registro privado
   for (const file of OUTBOUND) {
     assert.ok(sourceFiles.includes(file), `${file} não existe mais: atualize a lista deste teste`);
     const loaded = [...closure(file)];
-    const leaks = loaded.filter((dependency) => isPrivateModule(dependency) || BACKUP_MODULES.includes(dependency));
+    // Nem a camada do backup no Drive, que lê o registro para enviá-lo ao Drive da pessoa.
+    const leaks = loaded.filter(
+      (dependency) => isPrivateModule(dependency) || BACKUP_MODULES.includes(dependency) || isDriveLayer(dependency),
+    );
     assert.deepEqual(leaks, [], `${file} carrega ${leaks.join(', ')}`);
   }
 });
@@ -295,6 +305,12 @@ test('o lembrete de backup guarda só horas: nada do registro privado vai para a
 });
 
 test('o grafo de importações enxerga os módulos do registro (controle do teste)', () => {
+  // A camada do Drive lê o registro (é o trabalho dela) e seria apanhada pelas travas acima se um
+  // módulo de rede ou uma tela do registro passasse a carregá-la.
+  assert.ok(closure('drive.js').has('lib/private-log.js'));
+  assert.ok(closure('components/DriveBackupSection.jsx').has('lib/drive-api.js'));
+  assert.ok([...closure('components/DriveBackupSection.jsx')].some(isDriveLayer));
+  assert.ok(isDriveLayer('lib/drive-sync.js') && isDriveLayer('drive.js') && !isDriveLayer('lib/drive-prefs.js'));
   assert.ok(closure('lib/backup.js').has('lib/private-log.js'));
   assert.ok(closure('lib/private-log.js').has('lib/device-store.js'));
   assert.ok(closure('components/ReportView.jsx').has('lib/private-log.js'));
@@ -309,8 +325,11 @@ test('os módulos do registro privado não fazem requisições', () => {
     assert.doesNotMatch(source, /\bfetch\s*\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource|firebase/i, file);
     // E não carregam nada que faça: nem a camada de rede, nem a ponte com o app Android.
     const loaded = [...closure(file)];
-    const network = loaded.filter((d) =>
-      ['lib/http.js', 'lib/storage.js', 'lib/settings.js', 'lib/steps.js', 'config.js'].includes(d),
+    // Nem o cliente do Drive: as telas do registro só sabem se o backup está ligado (DrivePlace).
+    const network = loaded.filter(
+      (d) =>
+        ['lib/http.js', 'lib/storage.js', 'lib/settings.js', 'lib/steps.js', 'config.js'].includes(d) ||
+        isDriveLayer(d),
     );
     assert.deepEqual(network, [], `${file} carrega ${network.join(', ')}`);
     // native/plan.js fica de fora: só valida dados (funções puras, sem Capacitor), e a tela de

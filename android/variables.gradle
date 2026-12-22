@@ -20,4 +20,6 @@ ext {
     orgJsonVersion = '20260814'
     // Bloqueio do app por digital, rosto ou bloqueio de tela (app/src/main/java/com/diettracker/app/lock).
     biometricVersion = '1.4.0'
+    // Backup no Google Drive: autorização pelo Google Play services (app/src/main/java/com/diettracker/app/drive).
+    playServicesAuthVersion = '22.0.0'
 }

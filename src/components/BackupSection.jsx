@@ -207,16 +207,25 @@ function ErrorNote({ id, title, children }) {
 
 // Situação do backup: quando foi o último e se há algo mais novo só neste aparelho.
 // A região aria-live anuncia a mudança depois de um backup.
-function BackupStatus({ reminder }) {
+// `cloudCovered`: o backup no Google Drive está ligado e em dia; o que é mais novo do que o
+// último arquivo não está só neste aparelho, e a linha deixa de ser um alerta.
+function BackupStatus({ reminder: state, cloudCovered }) {
+  const reminder = cloudCovered ? { ...state, unsaved: false } : state;
   const done = Boolean(reminder.lastBackupAt);
-  const Icon = reminder.unsaved ? Smartphone : done ? CircleCheck : Info;
-  const detail = reminder.unsaved
-    ? done
-      ? 'Há fotos ou registro privado mais novos do que ele, só neste aparelho.'
-      : 'As fotos e o registro privado só existem neste aparelho.'
-    : done
-      ? 'Tudo o que fica só neste aparelho está nele.'
-      : null;
+  const Icon = reminder.unsaved ? Smartphone : done || cloudCovered ? CircleCheck : Info;
+  const detail = cloudCovered
+    ? state.unsaved
+      ? 'As fotos e o registro privado mais novos já estão no seu Google Drive.'
+      : done
+        ? 'Tudo o que fica neste aparelho está nele e no seu Google Drive.'
+        : null
+    : reminder.unsaved
+      ? done
+        ? 'Há fotos ou registro privado mais novos do que ele, só neste aparelho.'
+        : 'As fotos e o registro privado só existem neste aparelho.'
+      : done
+        ? 'Tudo o que fica só neste aparelho está nele.'
+        : null;
   return (
     <p
       data-last-backup
@@ -258,13 +267,14 @@ function restoreFailure(failure, applied) {
 // pela folha de compartilhamento: "Salvar no Drive"). "Importar backup" abre esse arquivo, o
 // backup em JSON antigo e o zip só das fotos, mostra o que vai mudar e só então aplica.
 // As exportações separadas (JSON, fotos, CSV) continuam aqui, em segundo plano.
-export default function BackupSection({ settings, entries, onImport, notify, userId }) {
+// `cloudCovered`: true quando o backup no Google Drive está ligado e em dia (vem dos Ajustes).
+export default function BackupSection({ settings, entries, onImport, notify, userId, cloudCovered = false }) {
   const titleId = useId();
   const reminderTitleId = useId();
   const reminderHintId = useId();
   const { steps } = useSteps();
   const photos = usePhotos();
-  const reminder = useBackupReminder();
+  const reminder = useBackupReminder({ cloudCovered });
   const fullExport = useFullBackupExport({ entries, settings, notify });
   const photosExport = usePhotosExport({ notify });
   const [reading, setReading] = useState(null); // { done, total }: conferindo o arquivo escolhido
@@ -434,7 +444,7 @@ export default function BackupSection({ settings, entries, onImport, notify, use
           </div>
         </div>
 
-        <BackupStatus reminder={reminder} />
+        <BackupStatus reminder={reminder} cloudCovered={cloudCovered} />
 
         <div className="relative mt-4 flex flex-wrap gap-2">
           <button

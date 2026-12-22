@@ -23,6 +23,7 @@ import { photoFromFile, photoFromVideo } from '../../lib/photo-image.js';
 import { POSE_LABELS, POSE_PHRASES, ghostDate } from '../../lib/photos.js';
 import { isNativeApp } from '../../native/index.js';
 import { BUTTON } from '../theme.js';
+import DrivePlace from '../DrivePlace.jsx';
 import { Segmented, Spinner } from '../ui.jsx';
 import { createCameraSounds } from './camera-sounds.js';
 import { readCapturePrefs, saveCapturePrefs } from './capture-prefs.js';
@@ -720,7 +721,11 @@ export default function PhotoCapture({ request, suspended = false, onClose }) {
             ) : (
               <div className="px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3">
                 <p className="mb-3 text-center text-sm text-zinc-300">
-                  Corpo inteiro no quadro, da cabeça aos pés? A foto fica neste aparelho.
+                  Corpo inteiro no quadro, da cabeça aos pés?{' '}
+                  <DrivePlace
+                    off="A foto fica neste aparelho."
+                    on="A foto fica neste aparelho e no seu Google Drive."
+                  />
                 </p>
                 <div className="flex gap-2">
                   <button

@@ -17,6 +17,7 @@ import AccountSection from './AccountSection.jsx';
 import AppUpdateCard from './AppUpdateCard.jsx';
 import AppVersionRows from './AppVersionRows.jsx';
 import BackupSection from './BackupSection.jsx';
+import DriveBackupSection, { DrivePhotosHint } from './DriveBackupSection.jsx';
 import LogReminderSettings from './LogReminderSettings.jsx';
 import PhotosSettings from './photos/PhotosSettings.jsx';
 import PrivateSettings from './PrivateSettings.jsx';
@@ -25,6 +26,7 @@ import { GOLD_ICON, RowIcon, RowText, Section, pressableRow, rowClass } from './
 import Stepper from './Stepper.jsx';
 import { HABITS } from './theme.js';
 import { Card, Spinner, Switch } from './ui.jsx';
+import { useDriveCovered } from './use-drive-backup.js';
 import WalkSettings from './WalkSettings.jsx';
 import WeighInSettings from './WeighInSettings.jsx';
 
@@ -76,6 +78,8 @@ export default function SettingsView({
   notify,
 }) {
   const [haptics, setHaptics] = useState(() => hapticsEnabled());
+  // O backup no Drive está ligado e em dia: a seção Dados não alerta sobre o que só está aqui.
+  const driveCovered = useDriveCovered();
   const canVibrate = typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
   const sync = SYNC_STATES[status] ?? SYNC_STATES.synced;
 
@@ -160,9 +164,18 @@ export default function SettingsView({
 
       <PrivateSettings />
 
-      <BackupSection settings={settings} entries={entries} onImport={onImport} notify={notify} userId={userId} />
+      <BackupSection
+        settings={settings}
+        entries={entries}
+        onImport={onImport}
+        notify={notify}
+        userId={userId}
+        cloudCovered={driveCovered}
+      />
 
-      <PhotosSettings />
+      <DriveBackupSection notify={notify} />
+
+      <PhotosSettings backupStatus={<DrivePhotosHint />} />
 
       <Section title="Sobre">
         <Card className="divide-y divide-white/6 overflow-hidden p-0!">
