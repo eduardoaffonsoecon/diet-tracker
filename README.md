@@ -216,6 +216,7 @@ diet-tracker/
     │   ├── BrandGlyph.jsx     # Desenho do monograma, usado no cabeçalho, no login e na impressão
     │   ├── AccountSection.jsx # Seção "Conta" dos Ajustes: sair e proteção do banco
     │   ├── AccessBanner.jsx   # Aviso de que o banco recusou o acesso da conta
+    │   ├── OwnerGate.jsx      # Outra conta neste aparelho só entra se o banco a aceitar
     │   ├── HeldBanner.jsx     # Aviso de registros que sumiram da nuvem: enviar de novo ou excluir
     │   ├── EntryForm.jsx      # Aba Registrar
     │   ├── StepsCard.jsx      # Passos do dia no Registrar (ou o convite para conectar o Samsung Health)
@@ -415,6 +416,10 @@ Como funciona:
 - Não restrinja a chave de API por "referenciador HTTP" no Google Cloud: o app Android não envia esse cabeçalho e deixaria de entrar. O que vale a pena é a **restrição por API**: em Google Cloud → APIs e serviços → Credenciais, abra a chave e deixe marcadas só **Identity Toolkit API** e **Token Service API**, as duas que o login usa. Assim a chave, que é pública, não serve para mais nada.
 
 **Neste repositório a chave já está em `src/config.js`**, então o login vem ligado: os passos 1 a 3 estão feitos e faltam os passos 4 a 6. **Sem a chave** (valor padrão trocado por `''`, ou a variável `VITE_FIREBASE_API_KEY` definida e vazia), o login fica desligado e o app funciona sem tela de login, com requisições sem autenticação. Em Ajustes, o cartão "Proteção com login" lembra o que falta.
+
+### Outra conta no mesmo aparelho
+
+Sair da conta não apaga o que está guardado no aparelho (registros em cache, fotos e registro privado). Por isso o app lembra qual conta entrou primeiro ([`src/lib/device-owner.js`](src/lib/device-owner.js)). Se outra entrar, nada do app aparece até o banco aceitá-la: recusada pelas regras, ela volta à tela de login com o motivo. Se você trocar de conta e publicar as regras com o UID novo, a conta nova passa a ser a dona. Com o banco ainda aberto, qualquer conta passa: publicar as regras continua sendo o passo que protege os dados.
 
 ## Backup no Google Drive
 

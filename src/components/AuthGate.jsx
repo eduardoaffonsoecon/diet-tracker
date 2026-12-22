@@ -1,7 +1,8 @@
-import { Fragment, useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import { auth } from '../cloud.js';
 import { setCloudAuth } from '../native/index.js';
 import LoginScreen from './LoginScreen.jsx';
+import OwnerGate from './OwnerGate.jsx';
 
 // Porta de entrada do app. Com o login ligado (há chave de API) e ninguém conectado, mostra a
 // tela de login no lugar do app; os dados guardados no aparelho continuam lá, só ficam escondidos.
@@ -21,6 +22,10 @@ export default function AuthGate({ children }) {
 
   if (!auth.enabled) return children;
   if (!state.user) return <LoginScreen auth={auth} notice={state.notice} />;
-  // Outra conta: o app é montado de novo, do zero.
-  return <Fragment key={state.user.uid}>{children}</Fragment>;
+  // Outra conta: o app é montado de novo, do zero, e só depois de o banco aceitar essa conta.
+  return (
+    <OwnerGate key={state.user.uid} uid={state.user.uid}>
+      {children}
+    </OwnerGate>
+  );
 }

@@ -422,6 +422,47 @@ test('banco recusando a conta (401): o registro fica na fila, o app avisa e envi
   await expect(banner(page)).toHaveCount(0);
 });
 
+test('outra conta neste aparelho: nada do app aparece, e ela volta ao login com o motivo', async ({ page }) => {
+  await signIn(page);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('diet-owner-uid'))).toBe(ACCOUNT.uid);
+  await openSettings(page);
+  await page.getByRole('button', { name: 'Sair', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Sair' }).click();
+  await loginIsOpen(page);
+
+  // Uma conta nova, criada na própria tela de login. O banco só libera a conta de sempre.
+  await page.evaluate(() => {
+    window.__seen = [];
+    new MutationObserver(() => {
+      if (document.querySelector('nav')) window.__seen.push('app');
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+  await page.getByRole('button', { name: 'Criar conta' }).click();
+  const form = loginForm(page);
+  await form.email.fill('intruso@exemplo.com');
+  await form.password.fill('senha-qualquer');
+  await form.confirm.fill('senha-qualquer');
+  await form.submit.click();
+  await expect(page.locator('[data-session-notice]')).toContainText(
+    'Esta conta não tem acesso aos dados deste aparelho',
+  );
+  expect(await page.evaluate(() => window.__seen), 'o app não pode aparecer nem por um instante').toEqual([]);
+  expect(await session(page)).toBeNull();
+
+  // A conta de sempre continua entrando, com tudo no lugar.
+  await submitLogin(page);
+  await appIsOpen(page);
+});
+
+test('conta nova aceita pelas regras do banco passa a ser a dona do aparelho', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => localStorage.setItem('diet-owner-uid', 'uidDaContaAntiga'));
+  await page.reload();
+  await submitLogin(page);
+  await appIsOpen(page);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('diet-owner-uid'))).toBe(ACCOUNT.uid);
+});
+
 // --- Ajustes → Conta ---
 
 test('banco aberto: Ajustes avisa, mostra o passo a passo e as regras com o UID, e copia', async ({

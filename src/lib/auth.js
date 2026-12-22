@@ -333,8 +333,9 @@ export function createAuth({
     },
 
     // Sai da conta neste aparelho. Os dados guardados no aparelho não são apagados.
-    signOut() {
-      endSession(null);
+    // `reason` ({ code, message }) é o motivo que a tela de login mostra, quando foi o app que encerrou.
+    signOut(reason = null) {
+      endSession(reason);
     },
 
     // Limpa o aviso de sessão encerrada (depois que a tela de login o mostrou).
