@@ -32,7 +32,7 @@ import ConfirmDialog from './ConfirmDialog.jsx';
 import { clearExportCache } from './export-sink.js';
 import { photoStore, usePhotos } from './photos/photo-store.js';
 import { PrivateImportNote } from './PrivateSettings.jsx';
-import { GOLD_ICON, RowIcon, RowText, Section, pressableRow, rowClass } from './settings-ui.jsx';
+import { GOLD_ICON, RowIcon, RowText, Section, pressableRow } from './settings-ui.jsx';
 import { useSteps } from './steps-context.js';
 import { BUTTON } from './theme.js';
 import { Card, Spinner, Switch } from './ui.jsx';
@@ -475,25 +475,28 @@ export default function BackupSection({ settings, entries, onImport, notify, use
         </ErrorNote>
       )}
 
+      {/* O título em cima e a escolha embaixo, na largura toda: lado a lado, o texto ficava espremido. */}
       <Card className="mt-3 overflow-hidden p-0!" data-backup-reminder-setting>
-        <div className={rowClass}>
-          <RowIcon Icon={BellRing} className={GOLD_ICON} />
-          <RowText
-            id={reminderTitleId}
-            hintId={reminderHintId}
-            title="Lembrete de backup"
-            hint={
-              reminder.interval === 'never'
-                ? 'Sem aviso no Registrar'
-                : 'Aviso no Registrar quando houver fotos ou registro privado novos'
-            }
-          />
+        <div className="px-3.5 py-3.5">
+          <div className="mb-3 flex items-center gap-2.5">
+            <RowIcon Icon={BellRing} className={GOLD_ICON} />
+            <RowText
+              id={reminderTitleId}
+              hintId={reminderHintId}
+              title="Lembrete de backup"
+              hint={
+                reminder.interval === 'never'
+                  ? 'Sem aviso no Registrar'
+                  : 'Aviso no Registrar quando houver fotos ou registro privado novos'
+              }
+            />
+          </div>
           <select
             value={reminder.interval}
             onChange={(event) => backupReminder.setInterval(event.target.value)}
             aria-labelledby={reminderTitleId}
             aria-describedby={reminderHintId}
-            className="h-11 max-w-[48%] shrink-0 rounded-xl bg-white/5 px-2.5 text-sm font-bold text-zinc-50 ring-1 ring-inset ring-white/8 [color-scheme:dark] hover:bg-white/8"
+            className="h-11 w-full rounded-2xl bg-white/5 px-3 text-sm font-bold text-zinc-50 ring-1 ring-inset ring-white/8 [color-scheme:dark] hover:bg-white/8"
           >
             {BACKUP_INTERVALS.map((option) => (
               <option key={option.value} value={option.value}>
