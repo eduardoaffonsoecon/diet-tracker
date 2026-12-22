@@ -88,6 +88,7 @@ O seletor **Lista | Calendário** troca a lista por um **calendário do mês**: 
 - **Passos por dia:** barras em azul claro nos dias com a meta batida e em azul escuro nos outros, com a meta numa linha tracejada dourada, a média por dia e os dias na meta (ex.: "8 de 14"). Só aparece quando há passos no período.
 - **Peso:** peso atual, variação desde a pesagem anterior, variação no período, **ritmo** (ex.: "−0,3 kg por semana"), mínimo, máximo e a **próxima pesagem** (ex.: "domingo"). O gráfico de linha se adapta à frequência das pesagens do período: com pesagens semanais ou espaçadas, mostra os pontos ligados e uma reta de **tendência**; com pesagens quase diárias, mantém a **média móvel de 7 dias**. Só aparece quando há alguma pesagem no período; com uma só, mostra os números sem o gráfico.
 - **Meta de peso:** o peso desejado, quanto falta, o progresso desde o ponto de partida e a **previsão** de quando a meta seria alcançada no ritmo recente, sempre como um período ("por volta do fim de março de 2027", "Faixa provável: entre 12/03 e 03/04"), nunca um dia exato. O gráfico mostra as pesagens, a tendência, o caminho previsto com a **faixa provável** abrindo em leque, a linha da meta e as marcas de hoje e da data desejada. O app diz cada situação como ela é: poucas pesagens ("Ainda sem previsão", com o que falta), peso parado, peso se afastando da meta, meta atingida, pesagens antigas demais. Com data desejada, diz se o ritmo chega a tempo e, se não, o **ritmo que seria preciso**; um ritmo acima de 1% do peso por semana ganha um aviso curto, sem sermão. Usa todas as pesagens, não só as do período escolhido. Sem meta, o cartão convida a definir uma. Veja [as regras da previsão](#regras-de-cálculo-dos-relatórios).
+- **Índice de rotina:** um número por mês em **base 100**, como um índice econômico: 100 é a média dos 3 primeiros meses fechados. Combina dieta (40%), exercício (20%), sono (20%), passos (10%) e estudo (10%); o peso corporal não entra. Mostra a variação no mês, no ano e em 12 meses, o gráfico, quanto cada hábito puxou o índice e, em **Como é calculado**, a metodologia. Não segue o período escolhido no topo. O mês corrente é uma prévia, e um mês com menos de 10 dias registrados (ou menos da metade dos dias) fica sem índice: nada é interpolado.
 - **Medidas:** o valor atual de cada medida corporal, a variação **desde o registro anterior** e **desde o primeiro**, e o gráfico da medida escolhida (um toque na lista troca a medida). Também usa todos os registros. Só aparece quando há alguma medida.
 - **Exportação CSV**, com prévia dos 5 últimos registros.
 - **Compartilhar com o(a) nutricionista:** o botão **Compartilhar**, ao lado do título, abre uma folha com a prévia de uma **imagem do resumo** do período escolhido (PNG preto e dourado, 1080 × 1350, pronta para o WhatsApp) e as opções **Copiar texto** (um resumo curto, com emojis e quebras de linha) e **PDF / imprimir** (versão em fundo branco com a tabela dos dias e as anotações). Detalhes em [Compartilhar o resumo](#compartilhar-o-resumo).
@@ -234,6 +235,7 @@ diet-tracker/
     │   ├── DailyBarChart.jsx  # Gráfico de barras por dia
     │   ├── WeightChart.jsx    # Seção de peso do relatório
     │   ├── WeightGoalCard.jsx # Meta de peso no relatório: progresso, previsão e gráfico em leque
+    │   ├── RoutineIndexCard.jsx # Índice de rotina (base 100) no relatório: variações, gráfico e metodologia
     │   ├── MeasuresCard.jsx   # Medidas corporais no relatório: histórico e variação de cada medida
     │   ├── ShareReport.jsx    # Botão "Compartilhar" do relatório e a folha com a prévia da imagem
     │   ├── PrintReport.jsx    # Versão do resumo para imprimir ou salvar em PDF
@@ -298,6 +300,9 @@ diet-tracker/
         ├── stats.js           # Filtros por período, médias, semanas, sequência, dados dos gráficos
         ├── weight.js          # Peso e anotação: validação, formatação, média móvel, tendência, resumo
         ├── weighin.js         # Pesagem semanal: dia da pesagem, próxima pesagem e pesagem atrasada
+        ├── long-term.js       # Histórico de longo prazo: números de cada mês e ano contra ano
+        ├── routine-index.js   # Índice de rotina em base 100: nota do mês, encadeamento, variações e contribuições
+        ├── retrospective.js   # Retrospectiva do ano (ainda sem tela)
         ├── week-summary.js    # Resumo da semana: os 7 dias antes do dia da pesagem e a semana anterior
         ├── weight-goal.js     # Meta de peso: tendência, previsão com faixa provável, prazo, textos e dados do gráfico
         ├── measures.js        # Medidas corporais: as cinco medidas, validação, campos do formulário e histórico
@@ -845,6 +850,7 @@ Sem os dois primeiros _secrets_, cada build é assinado com uma chave temporári
 - [x] Backup completo em um arquivo .zip (registros, passos, metas, fotos e registro privado), restauração com prévia e lembrete de backup dentro do app.
 - [x] Meta de peso com previsão (faixa provável, prazo e ritmo necessário) e medidas corporais com histórico.
 - [x] Resumo da semana no dia da pesagem, com a semana anterior ao lado.
+- [x] Índice de rotina em base 100, com variação no mês, no ano e em 12 meses.
 - [x] Bloqueio do app Android com a digital, o rosto ou o bloqueio de tela do celular, com o conteúdo oculto nos apps recentes.
 - [x] Backup automático das fotos de progresso e do registro privado no Google Drive da própria pessoa (opcional; falta só a configuração no Google Cloud para ligar).
 - [x] Aviso de atualização dentro do app Android, com download pelo navegador e alerta quando a assinatura do APK novo é diferente da instalada.

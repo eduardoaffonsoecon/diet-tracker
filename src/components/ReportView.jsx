@@ -13,6 +13,7 @@ import { exportCSV as exportCSVFile, exportFailure } from './data-export.js';
 import InsightsCard from './InsightsCard.jsx';
 import MeasuresCard from './MeasuresCard.jsx';
 import PrivateYearCard from './PrivateYearCard.jsx';
+import RoutineIndexCard from './RoutineIndexCard.jsx';
 import ShareReport from './ShareReport.jsx';
 import { useSettings } from './settings-context.js';
 import { useSteps } from './steps-context.js';
@@ -615,6 +616,9 @@ export default function ReportView({ entries, today = todayISO(), userId, onRegi
           </Card>
         </>
       )}
+
+      {/* Índice de rotina, base 100: a série inteira, mês a mês, sem seguir o período. */}
+      <RoutineIndexCard entries={entries} today={today} />
 
       {/* Registro privado: ano-calendário, só neste aparelho; fica fora do resumo compartilhado e do CSV */}
       <PrivateYearCard today={today} />
