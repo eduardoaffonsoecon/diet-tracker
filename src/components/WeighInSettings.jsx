@@ -3,6 +3,7 @@ import { useId, useState } from 'react';
 import { cx } from '../lib/cx.js';
 import { formatFull, todayISO } from '../lib/dates.js';
 import { formatWeight } from '../lib/weight.js';
+import { remainingLabel } from '../lib/weight-goal.js';
 import { WEIGH_IN_WEEKDAYS, normalizeWeighInDay } from '../lib/weighin.js';
 import GoalSheet from './GoalSheet.jsx';
 import { GOLD_ICON, RowIcon, RowText, Section, pressableRow } from './settings-ui.jsx';
@@ -17,9 +18,11 @@ const capitalize = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 function GoalRow({ entries, onSettingsChange }) {
   const today = todayISO();
   const [editing, setEditing] = useState(false);
-  const { goal, hasGoal, points, messages } = useWeightGoal({ entries, today });
+  const { goal, hasGoal, points, projection } = useWeightGoal({ entries, today });
   const hint = hasGoal
-    ? `${formatWeight(goal.target)} kg${goal.date ? ` até ${formatFull(goal.date)}` : ''} · ${messages.headline}`
+    ? [`${formatWeight(goal.target)} kg${goal.date ? ` até ${formatFull(goal.date)}` : ''}`, remainingLabel(projection)]
+        .filter(Boolean)
+        .join(' · ')
     : 'Peso desejado e, se quiser, até quando';
   return (
     <>

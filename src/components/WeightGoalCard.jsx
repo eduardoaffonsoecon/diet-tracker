@@ -112,13 +112,15 @@ function GoalChart({ chart, projection }) {
   const span = x.to - x.from;
   const tick = (day) =>
     span >= MONTH_TICKS_FROM_DAYS ? monthTick(fromDayNumber(day)) : formatDayMonth(fromDayNumber(day));
-  // O rótulo da meta fica do lado da linha em que o peso não passa.
-  const goalLabelPosition = direction > 0 ? 'insideTopLeft' : 'insideBottomLeft';
+  // O rótulo da meta fica do lado da linha em que o peso não passa: abaixo dela para quem quer
+  // perder peso (as pesagens vêm de cima), acima para quem quer ganhar.
+  const goalLabelPosition = direction > 0 ? 'insideBottomLeft' : 'insideTopLeft';
   const etaDay = eta ? dayNumber(eta.date) : null;
   const etaFrom = eta ? Math.max(dayNumber(eta.early), x.from) : null;
   const etaTo = eta ? Math.min(eta.late ? dayNumber(eta.late) : x.to, x.to) : null;
-  // "hoje" à esquerda da linha quando ela está na metade direita do gráfico, e vice-versa.
-  const side = (day) => ((day - x.from) / span > 0.5 ? 'insideTopLeft' : 'insideTopRight');
+  // O texto fica à esquerda da linha quando ela está na metade direita do gráfico, e vice-versa
+  // (insideTopRight ancora o fim do texto na linha).
+  const side = (day) => ((day - x.from) / span > 0.5 ? 'insideTopRight' : 'insideTopLeft');
 
   return (
     <figure className="mt-4" data-goal-chart>

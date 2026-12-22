@@ -470,19 +470,25 @@ test('goalChart: histórico, reta do ajuste, previsão e faixas até depois da m
     chart.rows.filter((row) => row.trend !== undefined).map((row) => row.day),
     [points[0].day, points.at(-1).day],
   );
-  // A previsão começa na última pesagem, vai até o fim do eixo e para na meta.
+  // O caminho central começa na última pesagem e termina onde encontra a meta (a data provável).
   const path = chart.rows.filter((row) => row.mid !== undefined);
   assert.equal(path[0].day, points.at(-1).day);
-  assert.equal(path.at(-1).day, chart.x.to);
-  assert.equal(path.at(-1).mid, 78);
-  assert.deepEqual(path.at(-1).outer, [78, 78]);
-  for (const row of path) {
-    assert.ok(row.outer[0] <= row.inner[0] && row.inner[0] <= row.mid, JSON.stringify(row));
-    assert.ok(row.mid <= row.inner[1] && row.inner[1] <= row.outer[1], JSON.stringify(row));
-    assert.ok(row.outer[0] >= 78);
+  assert.equal(path.at(-1).day, dayNumber(p.eta.date));
+  assert.ok(Math.abs(path.at(-1).mid - 78) < 0.06, String(path.at(-1).mid));
+  for (const row of path) assert.ok(row.mid >= 78, JSON.stringify(row));
+  // As faixas vão até o fim do eixo, paradas na meta depois que o cenário lento chega.
+  const bands = chart.rows.filter((row) => row.outer !== undefined);
+  assert.equal(bands[0].day, points.at(-1).day);
+  assert.equal(bands.at(-1).day, chart.x.to);
+  assert.deepEqual(bands.at(-1).outer, [78, 78]);
+  assert.deepEqual(bands.at(-1).inner, [78, 78]);
+  for (const row of bands) {
+    assert.ok(row.outer[0] <= row.inner[0] && row.inner[0] <= row.inner[1] && row.inner[1] <= row.outer[1]);
+    assert.ok(row.outer[0] >= 78, JSON.stringify(row));
+    if (row.mid !== undefined) assert.ok(row.inner[0] <= row.mid && row.mid <= row.inner[1], JSON.stringify(row));
   }
-  // O eixo de peso cobre a meta e as pesagens.
-  assert.ok(chart.y.domain[0] <= 78 && chart.y.domain[1] >= 86.2);
+  // O eixo de peso cobre as pesagens e a meta, com folga abaixo dela para o rótulo.
+  assert.ok(chart.y.domain[0] <= 77.4 && chart.y.domain[1] >= 86.2);
 });
 
 test('goalChart: sem previsão, só o histórico e a meta', () => {

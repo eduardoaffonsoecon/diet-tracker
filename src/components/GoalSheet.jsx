@@ -1,7 +1,7 @@
-import { CircleAlert, Target, Trash2 } from 'lucide-react';
-import { useId, useState } from 'react';
+import { CalendarDays, CircleAlert, Target, Trash2 } from 'lucide-react';
+import { useId, useRef, useState } from 'react';
 import { cx } from '../lib/cx.js';
-import { addDays, formatDayMonth, formatFull } from '../lib/dates.js';
+import { addDays, formatDayMonth, formatDayMonthLong, formatFull } from '../lib/dates.js';
 import {
   WEIGHT_MAX,
   WEIGHT_MIN,
@@ -38,6 +38,18 @@ export default function GoalSheet({ goal, points, today, onSave, onClose }) {
   const [target, setTarget] = useState(() => weightToInput(goal.target));
   const [date, setDate] = useState(goal.date ?? '');
   const [restart, setRestart] = useState(false);
+  const dateRef = useRef(null);
+  // O seletor de data é o do sistema; o texto do botão é do app (sempre "14 de março de 2027").
+  const openPicker = () => {
+    const input = dateRef.current;
+    try {
+      input.showPicker();
+    } catch {
+      // Sem showPicker (navegadores antigos): o toque no campo abre o seletor.
+      input.focus();
+      input.click();
+    }
+  };
 
   const targetError = weightError(target);
   const targetKg = targetError ? null : parseWeightInput(target);
@@ -123,22 +135,32 @@ export default function GoalSheet({ goal, points, today, onSave, onClose }) {
         </div>
 
         <div>
-          <label htmlFor={`${id}-date`} className={labelClass}>
+          <p id={`${id}-date-label`} className={labelClass}>
             Data desejada (opcional)
-          </label>
-          <div className="flex items-center gap-2">
+          </p>
+          <div className="relative flex items-center gap-2">
+            <button
+              type="button"
+              onClick={openPicker}
+              aria-labelledby={`${id}-date-label ${id}-date-value`}
+              aria-describedby={`${id}-date-hint`}
+              className={cx(fieldClass(dateError), 'flex h-12 min-w-0 flex-1 items-center gap-2.5 py-0 text-left')}
+            >
+              <CalendarDays size={18} className="shrink-0 text-gold-400" aria-hidden />
+              <span id={`${id}-date-value`} className={cx('truncate', date ? 'font-semibold' : 'text-zinc-400')}>
+                {date ? formatDayMonthLong(date, today) : 'Escolher data'}
+              </span>
+            </button>
             <input
-              id={`${id}-date`}
+              ref={dateRef}
               type="date"
               value={date}
               min={addDays(today, 1)}
               onChange={(event) => setDate(event.target.value)}
-              aria-invalid={dateError ? true : undefined}
-              aria-describedby={`${id}-date-hint`}
-              className={cx(
-                fieldClass(dateError),
-                'h-12 min-w-0 flex-1 font-semibold tabular-nums [color-scheme:dark]',
-              )}
+              tabIndex={-1}
+              aria-hidden
+              data-goal-date
+              className="sr-only bottom-0 left-4"
             />
             {date && (
               <button

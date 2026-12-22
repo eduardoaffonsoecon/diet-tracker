@@ -476,17 +476,24 @@ export function goalChart(projection, points, today) {
     const fitFrom = dayNumber(fit.from);
     row(fitFrom).trend = round(band(fitFrom).mid, 2);
     row(lastDay).trend = round(band(lastDay).mid, 2);
+    // O caminho central termina onde encontra a meta; as faixas seguem até o cenário lento chegar.
+    const arrival = eta ? dayNumber(eta.date) : null;
     const step = Math.max(1, Math.ceil((to - lastDay) / CHART_PATH_STEPS));
-    for (let day = lastDay; ; day = Math.min(day + step, to)) {
+    const days = new Set(arrival !== null && arrival <= to ? [arrival] : []);
+    for (let day = lastDay; day < to; day += step) days.add(day);
+    days.add(to);
+    for (const day of [...days].sort((a, b) => a - b)) {
       const at = band(day);
       const point = row(day);
-      point.mid = round(stop(at.mid), 2);
+      if (arrival === null || day <= arrival) point.mid = round(stop(at.mid), 2);
       point.outer = [round(stop(at.low), 2), round(stop(at.high), 2)];
       point.inner = [round(stop(at.innerLow), 2), round(stop(at.innerHigh), 2)];
       values.push(...point.outer);
-      if (day >= to) break;
     }
   }
+  // Folga para o rótulo da meta, do lado da linha em que o peso não passa.
+  const spread = Math.max(...values) - Math.min(...values);
+  values.push(target + (direction > 0 ? 1 : -1) * Math.max(0.6, spread * 0.14));
 
   const axis = weightAxis(
     values.map((weight) => ({ weight })),
