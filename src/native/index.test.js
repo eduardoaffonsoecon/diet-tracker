@@ -7,9 +7,11 @@ import {
   getHealthStatus,
   getNativeInfo,
   getNotificationStatus,
+  getSigningDigest,
   isNativeApp,
   onAppResume,
   onOpenRegister,
+  openExternalUrl,
   openHealthSettings,
   readDailySteps,
   readDaySummary,
@@ -24,6 +26,7 @@ import {
 
 afterEach(() => {
   delete globalThis.document;
+  delete globalThis.window;
 });
 
 test('isNativeApp é false fora do app Android', () => {
@@ -74,6 +77,32 @@ test('lembrete de registro: nada é agendado, guardado ou ouvido fora do app', a
 test('openHealthSettings não faz nada e getNativeInfo devolve null', async () => {
   assert.equal(await openHealthSettings(), undefined);
   assert.equal(await getNativeInfo(), null);
+});
+
+test('aviso de atualização: sem assinatura instalada, e o link abre numa aba nova', async () => {
+  assert.equal(await getSigningDigest(), null);
+
+  const apk = 'https://github.com/eduardoaffonsoecon/diet-tracker/releases/download/android-v57/diet-tracker.apk';
+  // Sem window.open (aqui, no Node) não há como abrir.
+  await assert.rejects(openExternalUrl(apk), /Não foi possível abrir/);
+
+  const opened = [];
+  globalThis.window = { open: (...args) => (opened.push(args), null) };
+  assert.equal(await openExternalUrl(apk), undefined);
+  assert.deepEqual(opened, [[apk, '_blank', 'noopener,noreferrer']]);
+
+  // Só https: nada de http, de esquemas que executam código ou de texto que não é endereço.
+  for (const url of [
+    'http://github.com/a.apk',
+    'javascript:alert(1)',
+    'intent://x#Intent;end',
+    'github.com',
+    '',
+    null,
+  ]) {
+    await assert.rejects(openExternalUrl(url), TypeError, String(url));
+  }
+  assert.equal(opened.length, 1);
 });
 
 test('onAppResume sem document devolve uma função que não faz nada', () => {
