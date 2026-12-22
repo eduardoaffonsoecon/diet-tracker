@@ -2,11 +2,24 @@
 
 Pasta temporária. Guarda o trabalho interrompido em 22/12/2026, 01:35 UTC, quando o uso do limite de 5 horas chegou a 72% com oito agentes em paralelo. Esta pasta sai do repositório antes do pull request.
 
+## Estado em 22/12/2026, 11:45 UTC: projeto pausado pelo dono
+
+O dono pediu para parar o projeto por enquanto e só resolver a lista dele. Não há retomada agendada: retomar apenas quando ele mandar.
+
+O que ele resolveu nesta data:
+
+- Nome do app escolhido: **Áureo**. Falta desenhar o ícone e trocar o nome exibido (o `appId` `com.diettracker.app` não muda).
+- Login: a chave de API da Web chegou pela conversa (não está gravada aqui; dá para reler em Google Cloud → APIs e serviços → Credenciais → "Browser key (auto created by Firebase)"). Testada contra o Identity Toolkit com uma conta inexistente: a resposta foi `INVALID_LOGIN_CREDENTIALS`, a de quando o Authentication está iniciado e o provedor e-mail/senha está ligado.
+- Secrets da assinatura: ele informa que colou os dois. Daqui não dá para conferir (a API de secrets devolve 403); a confirmação vem na primeira build, pela linha de assinatura nas notas do release.
+- Os ramos `claude/wip-android-app` e `claude/wip-gold-theme` continuam existindo (só limpeza).
+
+Ao retomar, ligar o login: colocar a chave como padrão em `src/config.js` (os testes continuam desligando o login com a variável vazia), rodar tudo e avisar o dono de que o GitHub ou o Google podem mandar um aviso automático de chave pública, o que é esperado para chave de API do Firebase. A versão web fica na Vercel, então a chave no código dispensa configurar variável lá. Depois de criar a conta dele: desligar o cadastro de novos usuários no Authentication e publicar as regras geradas pelo app.
+
 ## Regras de uso combinadas
 
 - Parar perto de 70% do limite de 5 horas.
-- Parar se o limite semanal "all models" chegar a 95%. A medição devolve dois números (`seven_day` e `seven_day_overage_included`); até o dono dizer qual aparece na tela dele, vale o mais alto, parando os agentes em 94%.
-- Em 22/12 às 05:24 UTC: 5 horas em 46%, semanal em 85% e 93%. O semanal renova às 14:00 UTC de 22/12.
+- Parar se o semanal "all models" chegar a 95%. O dono confirmou em 22/12: o número que ele vê como "all models" é o `seven_day` (86% às 11:41 UTC). O número mais alto (`seven_day_overage_included`, 94%) é o semanal do Fable, que ele liberou até estourar.
+- O semanal renova às 14:00 UTC de 22/12.
 - Ao parar: salvar o trabalho, atualizar estas anotações e avisar o dono.
 - Dois ou três agentes em paralelo, não oito. Retomar um agente parado custa caro (o histórico dele é relido).
 
@@ -108,8 +121,9 @@ Composição corporal pelo relógio, conquistas, lembrete inteligente de passos,
 
 ## Decisões pendentes do dono
 
-- Colar `ANDROID_KEYSTORE_BASE64` e `ANDROID_KEYSTORE_PASSWORD` nos secrets do GitHub (arquivos enviados na conversa).
-- Ativar o login por e-mail e senha no Firebase e informar a chave de API da Web.
-- Escolher o nome e o ícone.
+- Secrets da assinatura: o dono informa que colou; confirmar na primeira build.
+- Login: chave recebida e provedor ligado (ver o estado de 22/12). Falta, com a versão nova instalada: criar a conta, desligar novos cadastros e publicar as regras.
+- Google Drive: passos no console do Google Cloud (API do Drive, tela de consentimento, clientes OAuth), junto com o dono quando o recurso estiver pronto.
+- Nome escolhido: Áureo. Falta aprovar o ícone.
 - Dizer qual site usa para os exames.
 - Visibilidade do registro privado: o repositório é público, então o código desse recurso ficaria visível. Decidir entre publicar assim mesmo ou tornar o repositório privado antes (o aviso de atualização e o link do APK dependem de o repositório ser público).
