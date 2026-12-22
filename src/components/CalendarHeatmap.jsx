@@ -19,10 +19,12 @@ import { formatDayMonthLong, formatMonth, formatWeekdayName, relativeDayLabel, t
 import { exerciseName, hasExercise } from '../lib/entries.js';
 import { formatSteps, stepsOf } from '../lib/steps.js';
 import { formatWeight, hasWeight } from '../lib/weight.js';
+import { PrivateDayMark, PrivateDetailRow } from './PrivateCalendar.jsx';
 import { useSettings } from './settings-context.js';
 import { useSteps } from './steps-context.js';
 import { BODY, BUTTON, EXERCISE_ICONS, HABITS, MISSED, SLEEP_TONES } from './theme.js';
 import { Card, IconBadge, StackedBar } from './ui.jsx';
+import { usePrivateDays } from './use-private-log.js';
 
 const WEEKDAYS = [
   { short: 'Dom', name: 'domingo' },
@@ -202,6 +204,7 @@ function DayDetail({ id, day, entry, today, onEdit, onClose, ref }) {
             {hasWeight(entry) && (
               <DetailRow habit={BODY} label="Peso" value={`${formatWeight(entry.weight)} kg`} valueClass={BODY.light} />
             )}
+            <PrivateDetailRow day={day} />
           </ul>
           {entry.note && (
             <p className="mt-3 flex gap-2.5 rounded-2xl bg-white/4 px-4 py-3 text-sm leading-relaxed text-zinc-300">
@@ -226,6 +229,7 @@ function DayDetail({ id, day, entry, today, onEdit, onClose, ref }) {
               <StepsRow day={day} />
             </ul>
           )}
+          <PrivateDetailRow day={day} standalone />
           <button type="button" onClick={() => onEdit(day)} className={cx(buttonClass, BUTTON.primary)}>
             <Plus size={18} strokeWidth={2.6} aria-hidden /> Registrar este dia
           </button>
@@ -248,6 +252,7 @@ export default function CalendarHeatmap({ entries, today = todayISO(), onEdit })
   const pendingFocus = useRef(false);
   const pendingScroll = useRef(false);
   const detailId = useId();
+  const privateDays = usePrivateDays(); // registro privado (só neste aparelho): marca e nome lido
 
   // Só um dia por vez entra na ordem de tabulação; as setas movem o foco entre os dias.
   const tabDay = monthOf(focusDay) === month ? focusDay : monthOf(today) === month ? today : firstDayOf(month);
@@ -387,7 +392,7 @@ export default function CalendarHeatmap({ entries, today = todayISO(), onEdit })
                         tabIndex={day === tabDay ? 0 : -1}
                         disabled={status === 'future'}
                         onClick={() => select(day)}
-                        aria-label={dayLabel(day, entry, today)}
+                        aria-label={privateDays.describe(day, dayLabel(day, entry, today))}
                         aria-expanded={status === 'future' ? undefined : isSelected}
                         aria-controls={status === 'future' ? undefined : detailId}
                         aria-current={day === today ? 'date' : undefined}
@@ -402,6 +407,9 @@ export default function CalendarHeatmap({ entries, today = todayISO(), onEdit })
                           <MissedMark
                             className={cx('absolute right-1 top-1', isSelected ? 'text-zinc-950/75' : 'text-rose-200')}
                           />
+                        )}
+                        {privateDays.has(day) && (
+                          <PrivateDayMark icon={privateDays.icon} dark={isSelected && status !== 'empty'} />
                         )}
                         {entry?.cheatMeal && (
                           <span
