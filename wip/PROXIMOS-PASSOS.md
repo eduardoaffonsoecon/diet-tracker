@@ -32,6 +32,12 @@ O dono mandou seguir até estourar o semanal do Fable. Continuam valendo as outr
 - O e2e do conjunto com o backup completo junto passou: 192 de 192 (ramo em `879e17a`).
 - Semana nova: valem 70% da janela de 5 horas e 95% do semanal "all models". O dono ainda não disse se quer um teto semanal menor para esta semana.
 
+## Estado em 22/12/2026, 14:40 UTC
+
+- Junto ao ramo (`da042bf`): o ajuste das exportações no app Android (backup em JSON, CSV de Ajustes e do Relatório e a exportação da tela de erro saem pela folha de compartilhamento; uma exportação por vez). No ramo do agente, sobre o mesmo código: 650 unitários e e2e 194 de 194. No conjunto eu rodei lint, formato, 650 unitários e build.
+- Agentes em andamento: Drive (`a70738d960faaf9a7`), meta de peso e medidas (`a3c57f5bc8970dea0`) e, novo, histórico de longo prazo com índice base 100 e resumo para o médico (`acb46740db29f26da`, portas 9661/4411/4413, capturas em `round3-history`).
+- O resumo para o médico deixa um ponto marcado para as medidas corporais; ligar depois de juntar o ramo da meta.
+
 ## Regras de uso combinadas
 
 - Parar perto de 70% do limite de 5 horas.
