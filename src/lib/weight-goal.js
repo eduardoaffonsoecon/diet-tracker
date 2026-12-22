@@ -343,6 +343,13 @@ function describeNeeds(needs) {
   return `faltam ${plural(needs.days, 'dia', 'dias')} entre a primeira e a última`;
 }
 
+// "faltam 4,4 kg", "meta atingida" ou null (sem pesagem ainda).
+export function remainingLabel(projection) {
+  if (projection.status === 'reached') return 'meta atingida';
+  if (projection.remaining === null || projection.remaining === undefined) return null;
+  return `faltam ${kg(projection.remaining)}`;
+}
+
 // Frases da meta para a tela, as mesmas no cartão do relatório e no resumo do dia de pesagem:
 // - headline: a situação em uma frase curta;
 // - detail: a faixa provável, o ritmo ou o que falta (null quando não há o que acrescentar);
