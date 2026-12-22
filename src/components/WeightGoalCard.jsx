@@ -7,7 +7,7 @@ import { dayNumber, dayTicks, formatWeight, fromDayNumber } from '../lib/weight.
 import { GOAL_FIT_WINDOWS, goalChart, remainingLabel } from '../lib/weight-goal.js';
 import GoalSheet from './GoalSheet.jsx';
 import { GoalProgress } from './GoalSummary.jsx';
-import { BODY, BRAND, BUTTON, CHART, SURFACE } from './theme.js';
+import { BODY, BRAND, BUTTON, CHART, tone } from './theme.js';
 import { Card } from './ui.jsx';
 import { useWeightGoal } from './use-weight-goal.js';
 
@@ -29,12 +29,12 @@ const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', '
 const monthTick = (iso) => `${MONTHS[Number(iso.slice(5, 7)) - 1]}/${iso.slice(2, 4)}`;
 
 function Swatch({ kind }) {
-  if (kind === 'dot') return <span className="h-2 w-2 rounded-full" style={{ backgroundColor: BODY.hex }} />;
+  if (kind === 'dot') return <span className="h-2 w-2 rounded-full" style={{ backgroundColor: tone(BODY.hex) }} />;
   if (kind === 'band') {
     return (
       <svg width="14" height="10" className="shrink-0" aria-hidden focusable="false">
-        <rect width="14" height="10" rx="2" fill={BODY.hex} opacity={OUTER_OPACITY + INNER_OPACITY} />
-        <line x1="0" y1="5" x2="14" y2="5" stroke={BODY.hex} strokeWidth="2" strokeDasharray="4 2" />
+        <rect width="14" height="10" rx="2" fill={tone(BODY.hex)} opacity={OUTER_OPACITY + INNER_OPACITY} />
+        <line x1="0" y1="5" x2="14" y2="5" stroke={tone(BODY.hex)} strokeWidth="2" strokeDasharray="4 2" />
       </svg>
     );
   }
@@ -45,7 +45,7 @@ function Swatch({ kind }) {
         y1="1"
         x2="14"
         y2="1"
-        stroke={kind === 'goal' ? BRAND.gold : TREND_COLOR}
+        stroke={kind === 'goal' ? tone(BRAND.gold) : TREND_COLOR}
         strokeWidth="2"
         strokeDasharray={kind === 'goal' ? undefined : '4 2'}
       />
@@ -181,7 +181,7 @@ function GoalChart({ chart, projection }) {
                 dataKey="outer"
                 type="linear"
                 stroke="none"
-                fill={BODY.hex}
+                fill={tone(BODY.hex)}
                 fillOpacity={OUTER_OPACITY}
                 activeDot={false}
                 isAnimationActive={false}
@@ -190,7 +190,7 @@ function GoalChart({ chart, projection }) {
                 dataKey="inner"
                 type="linear"
                 stroke="none"
-                fill={BODY.hex}
+                fill={tone(BODY.hex)}
                 fillOpacity={INNER_OPACITY}
                 activeDot={false}
                 isAnimationActive={false}
@@ -206,7 +206,7 @@ function GoalChart({ chart, projection }) {
           {deadlineDay !== null && (
             <ReferenceLine
               x={deadlineDay}
-              stroke={BRAND.gold}
+              stroke={tone(BRAND.gold)}
               strokeOpacity={0.55}
               strokeDasharray="2 3"
               label={{
@@ -220,12 +220,12 @@ function GoalChart({ chart, projection }) {
           )}
           <ReferenceLine
             y={target}
-            stroke={BRAND.gold}
+            stroke={tone(BRAND.gold)}
             strokeWidth={1.5}
             label={{
               value: `meta ${formatWeight(target)}`,
               position: goalLabelPosition,
-              fill: BRAND.goldLight,
+              fill: tone(BRAND.goldLight),
               fontSize: 11,
               fontWeight: 700,
             }}
@@ -248,7 +248,7 @@ function GoalChart({ chart, projection }) {
             <Line
               dataKey="mid"
               type="linear"
-              stroke={BODY.hex}
+              stroke={tone(BODY.hex)}
               strokeWidth={2}
               strokeDasharray={DASH}
               strokeLinecap="round"
@@ -261,11 +261,15 @@ function GoalChart({ chart, projection }) {
             dataKey="weight"
             type="linear"
             connectNulls
-            stroke={BODY.hex}
+            stroke={tone(BODY.hex)}
             strokeWidth={2}
             strokeLinejoin="round"
-            dot={history.length <= MAX_DOTS ? { r: 4, fill: BODY.hex, stroke: SURFACE.card, strokeWidth: 2 } : false}
-            activeDot={{ r: 5, fill: BODY.hex, stroke: SURFACE.card, strokeWidth: 2 }}
+            dot={
+              history.length <= MAX_DOTS
+                ? { r: 4, fill: tone(BODY.hex), stroke: 'var(--color-surface)', strokeWidth: 2 }
+                : false
+            }
+            activeDot={{ r: 5, fill: tone(BODY.hex), stroke: 'var(--color-surface)', strokeWidth: 2 }}
             isAnimationActive={false}
           />
           {eta && etaTo > etaFrom && (
@@ -274,14 +278,21 @@ function GoalChart({ chart, projection }) {
                 { x: etaFrom, y: target },
                 { x: etaTo, y: target },
               ]}
-              stroke={BRAND.gold}
+              stroke={tone(BRAND.gold)}
               strokeWidth={7}
               strokeOpacity={0.5}
               strokeLinecap="round"
             />
           )}
           {eta && etaDay <= x.to && (
-            <ReferenceDot x={etaDay} y={target} r={5} fill={BRAND.goldLight} stroke={SURFACE.card} strokeWidth={2} />
+            <ReferenceDot
+              x={etaDay}
+              y={target}
+              r={5}
+              fill={tone(BRAND.goldLight)}
+              stroke="var(--color-surface)"
+              strokeWidth={2}
+            />
           )}
         </ComposedChart>
       </div>

@@ -5,6 +5,7 @@
  * Contrato (a interface importa exatamente estes nomes):
  *
  *   isNativeApp(): boolean
+ *   setSystemBars('dark' | 'light'): ícones das barras do sistema de acordo com o tema do app
  *     true só dentro do app Android.
  *
  *   getHealthStatus(): Promise<'unavailable' | 'not_installed' | 'needs_update' | 'needs_permission' | 'granted'>
@@ -35,7 +36,7 @@
  *                                      weightKg: number | null }>
  *     Dados de um dia local no Health Connect (o Samsung Health grava sono, exercícios e peso lá), só dos tipos
  *     permitidos; os outros, e os sem dado, voltam null ou [].
- *     - sleepMinutes: minutos dormidos nas sessões de sono que terminam no dia entre 00:00 e 18:00 (a noite que
+ *     - sleepMinutes: minutos dormidos nas sessões de sono que terminam entre as 18:00 da véspera e as 18:00 do dia (a noite que
  *       termina nesse dia, mais cochilos até o fim da tarde): o tempo da sessão menos as fases acordado, fora da
  *       cama e acordado na cama (sem fases, a sessão inteira). Sessões sobrepostas (celular e relógio) contam uma vez.
  *     - exercises: sessões de exercício que começam no dia, somadas por tipo e do maior para o menor. type é a
@@ -153,7 +154,7 @@
  * { status: 'unavailable', accessToken: null } e clearDriveToken não faz nada. Nada disso lança erro.
  */
 import { App } from '@capacitor/app';
-import { Capacitor, registerPlugin } from '@capacitor/core';
+import { Capacitor, SystemBars, registerPlugin } from '@capacitor/core';
 import { isISODate } from '../lib/dates.js';
 import { normalizeDriveAuth, openTokenChannel } from './drive.js';
 import { normalizeAuthResult, normalizeLockStatus, normalizePrompt } from './lock.js';
@@ -178,6 +179,16 @@ const pick = (value, allowed) => (allowed.includes(value) ? value : 'unavailable
 
 export function isNativeApp() {
   return Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
+}
+
+// Ícones das barras do sistema: claros sobre o tema escuro, escuros sobre o claro. Nunca lança.
+export async function setSystemBars(theme) {
+  if (!isNativeApp()) return;
+  try {
+    await SystemBars.setStyle({ style: theme === 'light' ? 'LIGHT' : 'DARK' });
+  } catch {
+    // sem as barras (versão antiga do sistema): o app segue igual
+  }
 }
 
 export async function getHealthStatus() {

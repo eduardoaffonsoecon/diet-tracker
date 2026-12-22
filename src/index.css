@@ -2,6 +2,7 @@
 @import 'tailwindcss' source('.');
 @import './palette.css';
 @import './theme.css';
+@import './light.css';
 
 @theme {
   /* Fonte servida pelo próprio app (@fontsource-variable/plus-jakarta-sans, importada em main.jsx). */
@@ -204,7 +205,7 @@
 
   button:focus-visible,
   input:focus-visible {
-    outline: 2px solid color-mix(in oklab, var(--color-gold-300) 85%, transparent);
+    outline: 2px solid color-mix(in oklab, var(--text-color-gold-300) 85%, transparent);
     outline-offset: 2px;
   }
 

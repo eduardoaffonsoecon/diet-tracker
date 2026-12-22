@@ -94,7 +94,11 @@ test('BRAND e SURFACE repetem os tokens de theme.css', () => {
   assert.equal(TOKENS.ink, '#000000');
   assert.equal(SURFACE.card, TOKENS.surface);
   assert.equal(SURFACE.raised, TOKENS['surface-raised']);
-  assert.equal(CHART.empty, TOKENS['zinc-700']);
+  assert.equal(CHART.empty, 'var(--chart-empty)');
+  assert.match(
+    readFileSync(join(SRC, 'light.css'), 'utf8'),
+    new RegExp(`:root,[^}]*--chart-empty: ${TOKENS['zinc-700']}`),
+  );
 });
 
 test('a dieta é o dourado da marca', () => {
@@ -208,4 +212,45 @@ test('o código só usa famílias de cor fixadas em palette.css ou theme.css', (
   const missing = [...used].filter((family) => !families.has(family));
   assert.deepEqual(missing, [], `famílias sem valores fixados: ${missing.join(', ')}`);
   assert.ok(used.has('gold'));
+});
+
+// ---- Tema claro (light.css) ----
+const lightCss = readFileSync(join(SRC, 'light.css'), 'utf8');
+const lightBlock = lightCss.match(/html\[data-theme='light'\] \{([^}]*)\}/)[1];
+const darkBlock = lightCss.match(/html\[data-theme='light'\] \[data-dark\] \{([^}]*)\}/)[1];
+const readTokens = (block) =>
+  Object.fromEntries([...block.matchAll(/--([\w-]+):\s*([^;]+);/g)].map(([, k, v]) => [k, v]));
+const LIGHT = readTokens(lightBlock);
+const DARK = readTokens(darkBlock);
+
+test('tema claro: todo texto passa de 4,5:1 no fundo da página e nos cartões', () => {
+  // zinc-600 e zinc-700 são os tons de item desativado e de dia futuro, sem exigência de contraste.
+  const texts = Object.entries(LIGHT).filter(([name]) => /^text-color-(?!zinc-[67]00)/.test(name));
+  assert.ok(texts.length > 25);
+  for (const [name, hex] of texts) {
+    for (const surface of [LIGHT['color-ink'], LIGHT['color-surface']]) {
+      assert.ok(contrast(hex, surface) >= 4.5, `${name} ${hex} sobre ${surface}: ${contrast(hex, surface).toFixed(2)}`);
+    }
+  }
+});
+
+test('tema claro: cada cor de texto usada nas telas tem a sua versão', () => {
+  const files = readdirSync(SRC, { recursive: true }).filter((f) => /\.jsx?$/.test(f) && !f.includes('.test.'));
+  const source = files.map((f) => readFileSync(join(SRC, f), 'utf8')).join('\n');
+  const used = new Set(
+    [...source.matchAll(/\btext-((?:zinc|gold|coral|pearl|rose|orange|sky|slate|teal|violet)-\d+)/g)].map((m) => m[1]),
+  );
+  // Já escuros nos dois temas: texto sobre fundo dourado, relatório em papel branco e estudo > 4 h.
+  const dark = /^(zinc-(?:800|9[05]0)|gold-[78]00|rose-700|teal-600)$/;
+  for (const name of used)
+    assert.ok(dark.test(name) || LIGHT[`text-color-${name}`], `falta --text-color-${name} em light.css`);
+});
+
+test('[data-dark] devolve ao escuro tudo o que o tema claro troca', () => {
+  for (const name of Object.keys(LIGHT).filter((n) => n !== 'glow'))
+    assert.ok(DARK[name], `falta ${name} em [data-dark]`);
+  for (const [name, value] of Object.entries(DARK)) {
+    const token = TOKENS[name.replace(/^text-color-|^color-/, '')];
+    if (/^(text-)?color-/.test(name) && token) assert.equal(value, token, name);
+  }
 });

@@ -138,6 +138,7 @@ export default function PrintReport({ summary, rows, onClose }) {
   return createPortal(
     <div
       data-print-view
+      data-dark
       ref={panelRef}
       role="dialog"
       aria-modal="true"

@@ -12,6 +12,14 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <title>Áureo</title>
+    <script>
+      // Tema antes da primeira pintura (lib/theme-mode.js cuida do resto).
+      try {
+        var mode = localStorage.getItem('diet-theme');
+        if (mode === 'light' || (mode === 'auto' && matchMedia('(prefers-color-scheme: light)').matches))
+          document.documentElement.dataset.theme = 'light';
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

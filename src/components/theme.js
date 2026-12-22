@@ -9,15 +9,20 @@ export const BRAND = { gold: '#e1b446', goldLight: '#f0c967', goldDark: '#a27824
 // Fundo da página (ink), cartões (surface) e superfícies elevadas, como avisos e dicas (surface-raised).
 export const SURFACE = { page: '#000000', card: '#0e0e0f', raised: '#141415' };
 
-// Gráficos (Recharts): eixos em zinc-400, grade e trilhas em branco translúcido, dica em grafite.
+// Cor de gráfico que acompanha o tema: no escuro, o próprio valor; no claro, a versão mais fechada que
+// light.css define para os tons que sumiriam no branco. Só para SVG e estilos; o canvas usa o valor puro.
+export const tone = (hex) => `var(--tone-${hex.slice(1)}, ${hex})`;
+
+// Gráficos (Recharts): eixos em zinc-400, grade e trilhas em véu translúcido, dica em grafite. Os
+// valores de cada tema estão em light.css.
 export const CHART = {
-  axis: '#a1a1aa',
-  grid: 'rgba(255, 255, 255, 0.06)',
-  axisLine: 'rgba(255, 255, 255, 0.08)',
-  track: 'rgba(255, 255, 255, 0.04)',
-  cursor: 'rgba(255, 255, 255, 0.15)',
+  axis: 'var(--chart-axis)',
+  grid: 'var(--chart-grid)',
+  axisLine: 'var(--chart-line)',
+  track: 'var(--chart-track)',
+  cursor: 'var(--chart-cursor)',
   // Sem informação: sono não informado no gráfico e dia sem registro escolhido no calendário (zinc-700).
-  empty: '#3f3f46',
+  empty: 'var(--chart-empty)',
   tooltip: 'rounded-xl border border-gold-400/20 bg-surface-raised/95 px-3 py-2 text-xs shadow-xl shadow-black/60',
 };
 

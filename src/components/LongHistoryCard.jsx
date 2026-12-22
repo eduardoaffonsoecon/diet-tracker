@@ -24,7 +24,7 @@ import { formatSteps } from '../lib/steps.js';
 import { formatWeight, formatWeightChange } from '../lib/weight.js';
 import { useSettings } from './settings-context.js';
 import { useSteps } from './steps-context.js';
-import { BODY, HABITS } from './theme.js';
+import { BODY, HABITS, tone } from './theme.js';
 import { Card, Segmented } from './ui.jsx';
 
 const VIEWS = [
@@ -36,13 +36,13 @@ const VIEWS = [
 const FIRST_MONTHS = 12;
 
 const BAR_COLORS = {
-  diet: HABITS.diet.hex,
-  exercise: HABITS.exercise.hex,
-  sleep: HABITS.sleep.hex,
-  steps: HABITS.exercise.hex,
-  study: HABITS.study.hex,
-  cheats: HABITS.cheat.hex,
-  weight: BODY.hex,
+  diet: tone(HABITS.diet.hex),
+  exercise: tone(HABITS.exercise.hex),
+  sleep: tone(HABITS.sleep.hex),
+  steps: tone(HABITS.exercise.hex),
+  study: tone(HABITS.study.hex),
+  cheats: tone(HABITS.cheat.hex),
+  weight: tone(BODY.hex),
 };
 
 const plural = (n, one, many) => `${n.toLocaleString('pt-BR')} ${n === 1 ? one : many}`;

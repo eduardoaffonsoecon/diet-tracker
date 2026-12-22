@@ -5,7 +5,7 @@ import { cx } from '../lib/cx.js';
 import { formatDayMonth, formatFull, formatWeekdayName } from '../lib/dates.js';
 import { formatMeasure, formatMeasureChange, measureAxis, measureHistory, measureRecords } from '../lib/measures.js';
 import { dayTicks, fromDayNumber } from '../lib/weight.js';
-import { BODY, CHART, SURFACE } from './theme.js';
+import { BODY, CHART, tone } from './theme.js';
 import { Card } from './ui.jsx';
 
 const AXIS_TICK = { fill: CHART.axis, fontSize: 11 };
@@ -19,7 +19,7 @@ function MeasureTooltip({ active, payload, label }) {
     <div className={cx(CHART.tooltip, 'backdrop-blur-sm')}>
       <p className="font-semibold text-zinc-200">{formatFull(point.date)}</p>
       <p className="mt-0.5 flex items-center gap-1.5 text-zinc-400">
-        <span className="h-2 w-2 rounded-full" style={{ backgroundColor: BODY.hex }} /> {label}:{' '}
+        <span className="h-2 w-2 rounded-full" style={{ backgroundColor: tone(BODY.hex) }} /> {label}:{' '}
         <span className="font-semibold tabular-nums text-zinc-200">{cm(point.value)}</span>
       </p>
     </div>
@@ -106,11 +106,15 @@ function MeasureChart({ measure }) {
           <Line
             dataKey="value"
             type="linear"
-            stroke={BODY.hex}
+            stroke={tone(BODY.hex)}
             strokeWidth={2}
             strokeLinejoin="round"
-            dot={points.length <= 20 ? { r: 4, fill: BODY.hex, stroke: SURFACE.card, strokeWidth: 2 } : false}
-            activeDot={{ r: 5, fill: BODY.hex, stroke: SURFACE.card, strokeWidth: 2 }}
+            dot={
+              points.length <= 20
+                ? { r: 4, fill: tone(BODY.hex), stroke: 'var(--color-surface)', strokeWidth: 2 }
+                : false
+            }
+            activeDot={{ r: 5, fill: tone(BODY.hex), stroke: 'var(--color-surface)', strokeWidth: 2 }}
             isAnimationActive={false}
           />
         </LineChart>

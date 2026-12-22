@@ -19,7 +19,18 @@ import RoutineIndexCard from './RoutineIndexCard.jsx';
 import ShareReport from './ShareReport.jsx';
 import { useSettings } from './settings-context.js';
 import { useSteps } from './steps-context.js';
-import { BRAND, BUTTON, CHART, EXERCISE_TONES, HABITS, MISSED, SLEEP_TONES, STEP_TONES, STUDY_TONES } from './theme.js';
+import {
+  BRAND,
+  BUTTON,
+  CHART,
+  EXERCISE_TONES,
+  HABITS,
+  MISSED,
+  SLEEP_TONES,
+  STEP_TONES,
+  STUDY_TONES,
+  tone,
+} from './theme.js';
 import { ActivityRings, Card, EmptyState, PageTitle, Segmented, StackedBar } from './ui.jsx';
 import WeightChart from './WeightChart.jsx';
 import WeightGoalCard from './WeightGoalCard.jsx';
@@ -45,15 +56,15 @@ function ExercisePatterns({ ids }) {
     <svg width="0" height="0" className="absolute" aria-hidden focusable="false">
       <defs>
         <pattern id={ids.Caminhada} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-          <rect width="6" height="6" fill={EXERCISE_TONES.Caminhada} />
+          <rect width="6" height="6" fill={tone(EXERCISE_TONES.Caminhada)} />
           <rect width="2.25" height="6" fill={SHADE} />
         </pattern>
         <pattern id={ids.Pilates} width="5" height="5" patternUnits="userSpaceOnUse">
-          <rect width="5" height="5" fill={EXERCISE_TONES.Pilates} />
+          <rect width="5" height="5" fill={tone(EXERCISE_TONES.Pilates)} />
           <circle cx="2.5" cy="2.5" r="1.15" fill={SHADE} />
         </pattern>
         <pattern id={ids.Fisioterapia} width="5" height="5" patternUnits="userSpaceOnUse">
-          <rect width="5" height="5" fill={EXERCISE_TONES.Fisioterapia} />
+          <rect width="5" height="5" fill={tone(EXERCISE_TONES.Fisioterapia)} />
           <rect width="5" height="1.6" fill={SHADE} />
         </pattern>
       </defs>
@@ -155,10 +166,10 @@ function StepsReport({ range, today }) {
         valueHeader="Passos"
         data={data}
         dataKey="steps"
-        colorFor={(d) => (d.reached ? STEP_TONES.reached : STEP_TONES.below)}
+        colorFor={(d) => (d.reached ? tone(STEP_TONES.reached) : tone(STEP_TONES.below))}
         describe={(d) => `${formatSteps(d.steps)} passos${d.reached ? ' · meta atingida' : ''}`}
         domain={[0, Math.ceil(top * 1.08)]}
-        reference={{ value: goal, color: BRAND.goldLight }}
+        reference={{ value: goal, color: tone(BRAND.goldLight) }}
         emptyLabel="Sem dados de passos"
         intro={
           <dl className="mb-4 grid grid-cols-2 gap-2">
@@ -169,16 +180,24 @@ function StepsReport({ range, today }) {
       >
         <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-400" aria-label="Legenda">
           <li className="flex items-center gap-1.5">
-            <Swatch color={STEP_TONES.reached} />
+            <Swatch color={tone(STEP_TONES.reached)} />
             Meta atingida
           </li>
           <li className="flex items-center gap-1.5">
-            <Swatch color={STEP_TONES.below} />
+            <Swatch color={tone(STEP_TONES.below)} />
             Abaixo da meta
           </li>
           <li className="flex items-center gap-1.5">
             <svg width="16" height="10" className="shrink-0" aria-hidden focusable="false">
-              <line x1="0" y1="5" x2="16" y2="5" stroke={BRAND.goldLight} strokeWidth="1.5" strokeDasharray="4 3" />
+              <line
+                x1="0"
+                y1="5"
+                x2="16"
+                y2="5"
+                stroke={tone(BRAND.goldLight)}
+                strokeWidth="1.5"
+                strokeDasharray="4 3"
+              />
             </svg>
             Meta de {formatSteps(goal)}
           </li>
@@ -200,7 +219,7 @@ function Distribution({ title, options, counts, tones, total }) {
       <div className="mt-2 flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs" aria-hidden>
         {options.map((o) => (
           <span key={o.value} className="flex items-center gap-1.5 text-zinc-400">
-            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: tones[o.value].hex }} />
+            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: tone(tones[o.value].hex) }} />
             {o.label}
             <span className="font-semibold tabular-nums text-zinc-200">{counts[o.value]}</span>
           </span>
@@ -343,7 +362,7 @@ export default function ReportView({ entries, today = todayISO(), userId, onRegi
   // Preenchimento de cada tipo; um exercício sem tipo ("Outro") leva o tom liso da Musculação.
   const exerciseFill = {
     Caminhada: `url(#${patternIds.Caminhada})`,
-    Musculação: EXERCISE_TONES.Musculação,
+    Musculação: tone(EXERCISE_TONES.Musculação),
     Pilates: `url(#${patternIds.Pilates})`,
     Fisioterapia: `url(#${patternIds.Fisioterapia})`,
   };
@@ -494,14 +513,14 @@ export default function ReportView({ entries, today = todayISO(), userId, onRegi
               valueHeader="Sono"
               data={chartData}
               dataKey="sleepValue"
-              colorFor={(d) => SLEEP_TONES[d.sleepCategory]?.hex ?? CHART.empty}
+              colorFor={(d) => (SLEEP_TONES[d.sleepCategory] ? tone(SLEEP_TONES[d.sleepCategory].hex) : CHART.empty)}
               describe={(d) => {
                 const option = SLEEP_LABEL[d.sleepCategory];
                 return option ? `${option.label} · ${option.hint.replace('Sono ', '')}` : 'Sono não informado';
               }}
               domain={[0, 9]}
             >
-              <Legend items={SLEEP_OPTIONS.map((o) => ({ label: o.label, color: SLEEP_TONES[o.value].hex }))} />
+              <Legend items={SLEEP_OPTIONS.map((o) => ({ label: o.label, color: tone(SLEEP_TONES[o.value].hex) }))} />
             </DailyBarChart>
           </Card>
 
@@ -513,7 +532,7 @@ export default function ReportView({ entries, today = todayISO(), userId, onRegi
               defs={<ExercisePatterns ids={patternIds} />}
               data={chartData}
               dataKey="exerciseMinutes"
-              colorFor={(d) => exerciseFill[d.exercise] ?? EXERCISE_TONES.Musculação}
+              colorFor={(d) => exerciseFill[d.exercise] ?? tone(EXERCISE_TONES.Musculação)}
               describe={(d) => (d.exercise ? `${d.exercise} · ${d.exerciseMinutes} min` : 'Sem exercício')}
               domain={[0, 60]}
               valueLabel={(v) => (v ? `${v}` : '')}

@@ -1,6 +1,7 @@
 import { LoaderCircle } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import { cx } from '../lib/cx.js';
+import { tone } from './theme.js';
 
 // Cartão grafite sobre o fundo preto. `highlight`: cartão de destaque, com um fio dourado fino.
 export function Card({ className, highlight = false, children, ...props }) {
@@ -74,7 +75,7 @@ export function Switch({ checked, onChange, label, activeClass = 'bg-gold-400', 
     >
       <span
         className={cx(
-          'absolute left-1 top-1 h-6 w-6 rounded-full bg-white shadow-md transition-transform duration-200 motion-reduce:transition-none',
+          'absolute left-1 top-1 h-6 w-6 rounded-full bg-knob shadow-md transition-transform duration-200 motion-reduce:transition-none',
           'forced-colors:forced-color-adjust-none',
           checked ? 'translate-x-6 forced-colors:bg-[Highlight]' : 'forced-colors:bg-[CanvasText]',
         )}
@@ -226,8 +227,8 @@ export function ActivityRings({ rings, size = 156, stroke = 10, gap = 3, classNa
           {rings.map((ring, i) =>
             ring.gradient ? (
               <linearGradient key={ring.key ?? i} id={`${id}-ring-${i}`} x1="0" y1="1" x2="1" y2="0">
-                <stop offset="0%" stopColor={ring.gradient[0]} />
-                <stop offset="100%" stopColor={ring.gradient[1]} />
+                <stop offset="0%" stopColor={tone(ring.gradient[0])} />
+                <stop offset="100%" stopColor={tone(ring.gradient[1])} />
               </linearGradient>
             ) : null,
           )}
@@ -283,7 +284,7 @@ export function StackedBar({ segments, label }) {
             <div
               key={s.key}
               className="h-full transition-all duration-500"
-              style={{ width: `${(s.value / total) * 100}%`, backgroundColor: s.color }}
+              style={{ width: `${(s.value / total) * 100}%`, backgroundColor: tone(s.color) }}
             />
           ) : null,
         )}

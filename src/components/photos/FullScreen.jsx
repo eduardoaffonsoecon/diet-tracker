@@ -117,6 +117,7 @@ export default function FullScreen({
       tabIndex={-1}
       inert={suspended}
       data-photo-screen
+      data-dark
       className={cx(
         'fixed inset-0 z-50 flex flex-col bg-ink text-zinc-100 outline-hidden',
         'transition-opacity duration-200 starting:opacity-0 motion-reduce:transition-none',

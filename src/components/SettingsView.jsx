@@ -6,6 +6,7 @@ import {
   CloudOff,
   CloudUpload,
   RefreshCw,
+  SunMoon,
   UserRound,
   Vibrate,
 } from 'lucide-react';
@@ -13,6 +14,8 @@ import { useState } from 'react';
 import { cx } from '../lib/cx.js';
 import { hapticsEnabled, setHapticsEnabled } from '../lib/haptics.js';
 import { SETTINGS_FIELDS } from '../lib/settings.js';
+import { themeMode } from '../lib/theme-mode.js';
+import { themeControl } from '../theme-mode.js';
 import AccountSection from './AccountSection.jsx';
 import AppUpdateCard from './AppUpdateCard.jsx';
 import AppVersionRows from './AppVersionRows.jsx';
@@ -25,7 +28,7 @@ import SecuritySettings from './SecuritySettings.jsx';
 import { GOLD_ICON, RowIcon, RowText, Section, pressableRow, rowClass } from './settings-ui.jsx';
 import Stepper from './Stepper.jsx';
 import { HABITS } from './theme.js';
-import { Card, Spinner, Switch } from './ui.jsx';
+import { Card, Segmented, Spinner, Switch } from './ui.jsx';
 import { useDriveCovered } from './use-drive-backup.js';
 import WalkSettings from './WalkSettings.jsx';
 import WeighInSettings from './WeighInSettings.jsx';
@@ -43,6 +46,12 @@ const SYNC_STATES = {
   // Login ligado e o banco recusando a conta (veja a seção Conta).
   denied: { label: 'Acesso negado pelo banco', className: 'text-rose-300', Icon: CloudAlert },
 };
+
+const THEME_OPTIONS = [
+  { value: 'dark', label: 'Escuro' },
+  { value: 'light', label: 'Claro' },
+  { value: 'auto', label: 'Automático' },
+];
 
 // `label` nomeia o seletor para leitores de tela ("Aumentar refeições livres por semana");
 // o título visível fica curto para caber numa linha no celular.
@@ -78,6 +87,7 @@ export default function SettingsView({
   notify,
 }) {
   const [haptics, setHaptics] = useState(() => hapticsEnabled());
+  const [theme, setTheme] = useState(() => themeMode());
   // O backup no Drive está ligado e em dia: a seção Dados não alerta sobre o que só está aqui.
   const driveCovered = useDriveCovered();
   const canVibrate = typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
@@ -144,6 +154,26 @@ export default function SettingsView({
 
       <Section title="Preferências">
         <Card className="overflow-hidden p-0!">
+          <div className="border-b border-white/6">
+            <div className={rowClass}>
+              <RowIcon Icon={SunMoon} className={GOLD_ICON} />
+              <RowText
+                title="Aparência"
+                hint={theme === 'auto' ? 'Acompanha o tema do aparelho' : 'Preto e dourado ou branco e dourado'}
+              />
+            </div>
+            <div className="px-3.5 pb-3.5">
+              <Segmented
+                label="Aparência"
+                options={THEME_OPTIONS}
+                value={theme}
+                onChange={(mode) => {
+                  themeControl.set(mode);
+                  setTheme(mode);
+                }}
+              />
+            </div>
+          </div>
           {/* O rótulo cobre a linha inteira: tocar em qualquer ponto alterna o switch. */}
           <label className={cx(rowClass, 'cursor-pointer')}>
             <RowIcon Icon={Vibrate} className={GOLD_ICON} />

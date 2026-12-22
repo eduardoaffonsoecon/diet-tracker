@@ -3,11 +3,12 @@ import { cx } from '../lib/cx.js';
 import { PRIVATE_ICONS, PRIVATE_LABEL_MAX } from '../lib/private-prefs.js';
 import { monthText } from '../lib/private-stats.js';
 import { PRIVATE_ICON_SET, PRIVATE_TONE } from './private-theme.js';
+import { tone } from './theme.js';
 
 // Peças visuais do registro privado, usadas no Registrar, no relatório, no histórico e em Ajustes.
 
 const BAR_FILL = {
-  backgroundImage: `linear-gradient(to top, ${PRIVATE_TONE.gradient[1]}, ${PRIVATE_TONE.gradient[0]})`,
+  backgroundImage: `linear-gradient(to top, ${tone(PRIVATE_TONE.gradient[1])}, ${tone(PRIVATE_TONE.gradient[0])})`,
 };
 
 // O desenho do ícone escolhido para o registro (a estrela, se a chave não existir).

@@ -21,7 +21,7 @@ import {
 } from '../lib/routine-index.js';
 import { useSettings } from './settings-context.js';
 import { useSteps } from './steps-context.js';
-import { BRAND, CHART } from './theme.js';
+import { BRAND, CHART, tone } from './theme.js';
 import { Card } from './ui.jsx';
 
 const AXIS_TICK = { fill: CHART.axis, fontSize: 11 };
@@ -163,9 +163,9 @@ export default function RoutineIndexCard({ entries, today }) {
             <Line
               dataKey="index"
               type="linear"
-              stroke={BRAND.gold}
+              stroke={tone(BRAND.gold)}
               strokeWidth={2.5}
-              dot={{ r: 3, fill: BRAND.gold, strokeWidth: 0 }}
+              dot={{ r: 3, fill: tone(BRAND.gold), strokeWidth: 0 }}
               activeDot={{ r: 5 }}
               isAnimationActive={false}
             />

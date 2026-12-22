@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import { cx } from '../../lib/cx.js';
-import { BRAND } from '../theme.js';
+import { BRAND, tone } from '../theme.js';
 import { POSE_VIEWBOX, posePaths } from './pose-shapes.js';
 
 // Dourado da marca, do claro (cabeça) ao ouro velho (pés). gold-200 não está em BRAND.
@@ -34,8 +34,8 @@ export default function PoseFigure({ pose, fill = 0.2, rim = 1.6, className }) {
     >
       <defs>
         <linearGradient id={`${id}-gold`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor={GOLD_SOFT} />
-          <stop offset="0.55" stopColor={BRAND.gold} />
+          <stop offset="0" stopColor={tone(GOLD_SOFT)} />
+          <stop offset="0.55" stopColor={tone(BRAND.gold)} />
           <stop offset="1" stopColor={BRAND.goldDark} />
         </linearGradient>
         {layers.map((layer, i) => {

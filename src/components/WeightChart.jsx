@@ -17,7 +17,7 @@ import { describeNextWeighIn } from '../lib/weighin.js';
 import { cx } from '../lib/cx.js';
 import NextWeighIn from './NextWeighIn.jsx';
 import { useSettings } from './settings-context.js';
-import { BODY, CHART, SURFACE } from './theme.js';
+import { BODY, CHART, tone } from './theme.js';
 import { Card } from './ui.jsx';
 
 // A linha de contexto (média móvel ou tendência) acompanha a linha do peso (platina): cinza médio
@@ -61,7 +61,7 @@ function WeightTooltip({ active, payload, context }) {
     <div className={cx(CHART.tooltip, 'backdrop-blur-sm')}>
       <p className="font-semibold text-zinc-200">{formatFull(point.date)}</p>
       <p className="mt-0.5 flex items-center gap-1.5 text-zinc-400">
-        <Swatch color={BODY.hex} /> Peso:{' '}
+        <Swatch color={tone(BODY.hex)} /> Peso:{' '}
         <span className="font-semibold tabular-nums text-zinc-200">{kg(point.weight)}</span>
       </p>
       {context && (
@@ -222,11 +222,15 @@ export default function WeightChart({ entries, periodEntries, today = todayISO()
               <Line
                 dataKey="weight"
                 type="linear"
-                stroke={BODY.hex}
+                stroke={tone(BODY.hex)}
                 strokeWidth={2}
                 strokeLinejoin="round"
-                dot={count <= MAX_DOTS ? { r: 4, fill: BODY.hex, stroke: SURFACE.card, strokeWidth: 2 } : false}
-                activeDot={{ r: 5, fill: BODY.hex, stroke: SURFACE.card, strokeWidth: 2 }}
+                dot={
+                  count <= MAX_DOTS
+                    ? { r: 4, fill: tone(BODY.hex), stroke: 'var(--color-surface)', strokeWidth: 2 }
+                    : false
+                }
+                activeDot={{ r: 5, fill: tone(BODY.hex), stroke: 'var(--color-surface)', strokeWidth: 2 }}
                 isAnimationActive={false}
               />
             </LineChart>
@@ -257,7 +261,7 @@ export default function WeightChart({ entries, periodEntries, today = todayISO()
           {context && (
             <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-400" aria-hidden>
               <span className="flex items-center gap-1.5">
-                <Swatch color={BODY.hex} /> Peso
+                <Swatch color={tone(BODY.hex)} /> Peso
               </span>
               <span className="flex items-center gap-1.5">
                 <Swatch color={AVERAGE_COLOR} line /> {context.label}
