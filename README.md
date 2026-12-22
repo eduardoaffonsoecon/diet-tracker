@@ -31,6 +31,7 @@ Aplicação web _mobile-first_ para registrar hábitos diários — dieta, ativi
 - [Modelo de dados](#modelo-de-dados)
 - [Regras de cálculo dos relatórios](#regras-de-cálculo-dos-relatórios)
 - [Exportação CSV](#exportação-csv)
+- [Compartilhar o resumo](#compartilhar-o-resumo)
 - [Deploy](#deploy)
 - [App Android](#app-android)
 - [Próximos passos](#próximos-passos)
@@ -79,6 +80,7 @@ O seletor **Lista | Calendário** troca a lista por um **calendário do mês**: 
 - **Passos por dia:** barras em azul claro nos dias com a meta batida e em azul escuro nos outros, com a meta numa linha tracejada dourada, a média por dia e os dias na meta (ex.: "8 de 14"). Só aparece quando há passos no período.
 - **Peso:** gráfico de linha com a média móvel de 7 dias, peso atual, variação no período, mínimo e máximo. Só aparece quando há alguma pesagem no período; com uma só, mostra os números sem o gráfico.
 - **Exportação CSV**, com prévia dos 5 últimos registros.
+- **Compartilhar com o(a) nutricionista:** o botão **Compartilhar**, ao lado do título, abre uma folha com a prévia de uma **imagem do resumo** do período escolhido (PNG preto e dourado, 1080 × 1350, pronta para o WhatsApp) e as opções **Copiar texto** (um resumo curto, com emojis e quebras de linha) e **PDF / imprimir** (versão em fundo branco com a tabela dos dias e as anotações). Detalhes em [Compartilhar o resumo](#compartilhar-o-resumo).
 
 ### ⚙️ Ajustes
 
@@ -153,6 +155,8 @@ diet-tracker/
     │   ├── InsightsCard.jsx   # Card "Destaques" do relatório
     │   ├── DailyBarChart.jsx  # Gráfico de barras por dia
     │   ├── WeightChart.jsx    # Seção de peso do relatório
+    │   ├── ShareReport.jsx    # Botão "Compartilhar" do relatório e a folha com a prévia da imagem
+    │   ├── PrintReport.jsx    # Versão do resumo para imprimir ou salvar em PDF
     │   ├── UpdatePrompt.jsx   # Registro do service worker e aviso de nova versão (fora do app Android)
     │   ├── SettingsView.jsx   # Tela de Ajustes (carregada sob demanda)
     │   ├── WalkSettings.jsx   # Seção "Passos e caminhada" dos Ajustes
@@ -183,6 +187,10 @@ diet-tracker/
         ├── calendar.js        # Grade do mês, navegação e rótulos acessíveis do calendário
         ├── dates.js           # Datas locais (AAAA-MM-DD)
         ├── csv.js             # Geração e download do CSV
+        ├── report-summary.js  # Resumo do período para compartilhar: números, texto e linhas da tabela
+        ├── share-card.js      # Imagem do resumo (PNG 1080 × 1350) desenhada no Canvas 2D
+        ├── share.js           # Regras de envio: imagem e texto no app Android e no navegador
+        ├── share-platform.js  # Plugins Share e Filesystem, Web Share, download e área de transferência
         ├── cx.js              # Junta classes CSS
         └── constants.js       # Opções dos campos e limite padrão de refeições livres
 ```
@@ -318,6 +326,24 @@ Texto livre (descrição, anotação e os demais campos de texto) que começa co
 
 O arquivo é gerado em UTF-8 com BOM, para que os acentos apareçam corretamente no Excel.
 
+## Compartilhar o resumo
+
+O botão **Compartilhar** do Relatório resume o período selecionado (7, 14, 30, 60 dias ou tudo), com as mesmas contas da tela:
+
+- **Imagem do resumo** (a opção principal): título com o período ("Resumo · 7 a 20 de dezembro"), anéis e barras da aderência à dieta, ao sono, ao exercício e ao estudo, sequência atual e recorde, refeições livres por semana contra o limite, dias e minutos de exercício, média de passos e dias na meta (com passos no período), variação do peso entre a primeira e a última pesagem do período, com o número de pesagens (com pesagens no período), e até 2 destaques. É desenhada direto no Canvas 2D, com a fonte do app, e a folha mostra a prévia antes de enviar, com uma descrição dos números para leitores de tela.
+- **Texto:** resumo curto para colar no WhatsApp, com emojis, quebras de linha e números no formato brasileiro (sem tabelas).
+- **PDF / imprimir** (só no navegador): abre uma versão em fundo branco, texto preto e detalhes dourados, com o resumo do período, os destaques, a tabela dos dias (data, dieta ✓/✕, exercício, sono, estudo, refeição livre, peso e passos, inclusive os dias sem registro) e as anotações. **Imprimir ou salvar PDF** abre o diálogo de impressão do navegador. No app Android ela não aparece, porque o WebView não imprime.
+
+Como cada opção envia:
+
+| Onde                   | Imagem                                                                                                          | Texto                              |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| App Android            | Grava o PNG no cache do app e abre o compartilhamento do Android (`@capacitor/filesystem` e `@capacitor/share`) | Compartilhamento do Android        |
+| Celular (navegador)    | Compartilhamento do sistema com o arquivo (Web Share API)                                                       | Copia para a área de transferência |
+| Computador (navegador) | Baixa `resumo-diet-tracker-AAAA-MM-DD-a-AAAA-MM-DD.png`                                                         | Copia para a área de transferência |
+
+Nada sai do aparelho sem a pessoa escolher para onde mandar. O resumo leva só números, destaques e anotações: fotos nunca entram.
+
 ## Deploy
 
 O app é publicado na Vercel a partir do GitHub. `npm run build` gera um site estático em `dist/`, que também pode ir para qualquer outra hospedagem estática (Firebase Hosting, Netlify, GitHub Pages etc.). Se o app for servido em um subcaminho (por exemplo, `usuario.github.io/diet-tracker/`), configure a opção [`base`](https://vitejs.dev/config/shared-options.html#base) no `vite.config.js` e ajuste `start_url`, `scope` e `id` do manifesto, que fica no `vite.config.js`.
@@ -444,6 +470,7 @@ Sem os quatro _secrets_, cada build é assinado com uma chave temporária criada
 - [x] Ajustes com metas configuráveis, backup em JSON (exportar e importar) e desfazer exclusão.
 - [x] Tema preto e dourado, com ícones novos e cores dos hábitos verificadas por testes de contraste e de daltonismo.
 - [x] Passos diários do Samsung Health (pelo app Android) no Registrar, no Histórico e no Relatório, e plano de caminhada com lembretes.
+- [x] Compartilhar o resumo do relatório com o(a) nutricionista: imagem, texto para o WhatsApp e versão para imprimir ou salvar em PDF.
 
 ### A fazer
 
