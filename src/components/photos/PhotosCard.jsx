@@ -16,10 +16,16 @@ const timeOf = (iso) => {
 // Um quadro 3:4 por pose. Vazio: a silhueta da pose e "Tirar foto". Com foto: a miniatura, que
 // abre o visualizador (refazer e excluir ficam lá). O botão é o mesmo nos dois estados, então o
 // foco volta para ele depois da câmera.
-function Slot({ pose, meta, date, today, disabled }) {
+function Slot({ pose, meta, date, today, disabled, loading }) {
   const url = usePhotoURL(meta, 'thumb');
   const alt = photoAlt(pose, date, today);
   const time = meta && timeOf(meta.takenAt);
+
+  // Enquanto o acervo é lido (um instante ao abrir o app), o quadro fica neutro: sem oferecer
+  // "Tirar foto" para um dia que talvez já tenha a foto.
+  if (loading) {
+    return <div aria-hidden className="aspect-[3/4] w-full rounded-2xl bg-white/4 motion-safe:animate-pulse" />;
+  }
 
   const open = () => {
     if (meta) photoOverlays.openViewer({ date, pose });
@@ -98,15 +104,17 @@ export default function PhotosCard({ date, today = todayISO() }) {
   const future = date > today;
   const blocked = future || !photos.available;
 
-  const summary = !photos.available
-    ? 'Indisponível neste navegador'
-    : future
-      ? 'Só até hoje'
-      : taken === 2
-        ? 'Frente e lado prontas'
-        : taken === 1
-          ? '1 de 2 fotos'
-          : 'Frente e lado';
+  const summary = !photos.ready
+    ? 'Carregando…'
+    : !photos.available
+      ? 'Indisponível neste navegador'
+      : future
+        ? 'Só até hoje'
+        : taken === 2
+          ? 'Frente e lado prontas'
+          : taken === 1
+            ? '1 de 2 fotos'
+            : 'Frente e lado';
 
   return (
     <Card highlight aria-labelledby={titleId} data-photos-card>
@@ -132,7 +140,15 @@ export default function PhotosCard({ date, today = todayISO() }) {
 
       <div className="mt-4 grid grid-cols-2 gap-3">
         {POSES.map((pose) => (
-          <Slot key={pose} pose={pose} meta={day?.[pose] ?? null} date={date} today={today} disabled={blocked} />
+          <Slot
+            key={pose}
+            pose={pose}
+            meta={day?.[pose] ?? null}
+            date={date}
+            today={today}
+            disabled={blocked}
+            loading={!photos.ready}
+          />
         ))}
       </div>
 
