@@ -3,12 +3,15 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import {
+  authenticateWithDevice,
+  getDeviceLockStatus,
   getHealthPermissions,
   getHealthStatus,
   getNativeInfo,
   getNotificationStatus,
   getSigningDigest,
   isNativeApp,
+  onAppPause,
   onAppResume,
   onOpenRegister,
   openExternalUrl,
@@ -22,6 +25,7 @@ import {
   scheduleWalkReminders,
   setCloudAuth,
   setLoggedDays,
+  setSecureScreen,
   setSyncTarget,
 } from './index.js';
 
@@ -138,4 +142,36 @@ test('onAppResume usa visibilitychange no navegador', () => {
   stop();
   target.dispatchEvent(new Event('visibilitychange'));
   assert.equal(calls, 1);
+});
+
+test('onAppPause: o contrário do onAppResume, com as mesmas garantias', () => {
+  assert.doesNotThrow(onAppPause(() => {}));
+  assert.throws(() => onAppPause(null), TypeError);
+
+  const target = new EventTarget();
+  globalThis.document = {
+    visibilityState: 'visible',
+    addEventListener: target.addEventListener.bind(target),
+    removeEventListener: target.removeEventListener.bind(target),
+  };
+  let calls = 0;
+  const stop = onAppPause(() => calls++);
+
+  target.dispatchEvent(new Event('visibilitychange')); // ainda visível
+  assert.equal(calls, 0);
+  globalThis.document.visibilityState = 'hidden';
+  target.dispatchEvent(new Event('visibilitychange'));
+  assert.equal(calls, 1);
+
+  stop();
+  target.dispatchEvent(new Event('visibilitychange'));
+  assert.equal(calls, 1);
+});
+
+test('o bloqueio do app não existe fora do app Android: nada confirma, nada protege a tela', async () => {
+  assert.deepEqual(await getDeviceLockStatus(), { available: false, reason: 'unsupported' });
+  assert.deepEqual(await authenticateWithDevice({ title: 'Desbloquear' }), { result: 'failed', reason: 'unsupported' });
+  assert.deepEqual(await authenticateWithDevice(), { result: 'failed', reason: 'unsupported' });
+  assert.equal(await setSecureScreen(true), false);
+  assert.equal(await setSecureScreen(false), false);
 });

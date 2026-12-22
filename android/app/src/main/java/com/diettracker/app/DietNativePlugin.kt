@@ -14,6 +14,7 @@ import com.diettracker.app.auth.CloudAuth
 import com.diettracker.app.auth.CloudSession
 import com.diettracker.app.health.HealthDay
 import com.diettracker.app.health.HealthSteps
+import com.diettracker.app.lock.AppLock
 import com.diettracker.app.log.LogNotifier
 import com.diettracker.app.log.LogPlan
 import com.diettracker.app.log.LogReminderStore
@@ -46,7 +47,8 @@ import java.time.format.DateTimeParseException
 /**
  * Ponte nativa do Diet Tracker, usada por src/native/index.js (registerPlugin('DietNative')):
  * passos, sono, exercício e peso do Health Connect, permissão de notificações, lembretes de
- * caminhada, o lembrete de registro (com o evento "openRegister" ao tocar nele) e o apoio ao aviso de
+ * caminhada, o lembrete de registro (com o evento "openRegister" ao tocar nele), o bloqueio do app
+ * (digital, rosto ou bloqueio de tela do celular, em lock/AppLock.kt) e o apoio ao aviso de
  * atualização (assinatura do app instalado e abertura do download no navegador).
  */
 @CapacitorPlugin(
@@ -66,6 +68,8 @@ class DietNativePlugin : Plugin() {
         LogReminders.apply(context, LogReminderStore.loadPlan(context), catchUp = true)
         // O app foi aberto pelo lembrete de registro: o JavaScript recebe o evento quando começar a ouvir.
         activity?.intent?.let(::forwardOpenRegister)
+        // Bloqueio do app com "ocultar nos apps recentes": a janela já nasce protegida.
+        activity?.let { screen -> screen.runOnUiThread { AppLock.restoreSecureScreen(screen) } }
     }
 
     override fun handleOnNewIntent(intent: Intent) {
@@ -366,6 +370,34 @@ class DietNativePlugin : Plugin() {
         }
         LogReminderStore.saveSyncTarget(context, target)
         call.resolve()
+    }
+
+    // ---- Bloqueio do app (lock/AppLock.kt) --------------------------------------------------------
+
+    private val lockPrompter = AppLock.Prompter()
+
+    @PluginMethod
+    fun getDeviceLockStatus(call: PluginCall) {
+        call.resolve(AppLock.status(context).toJs())
+    }
+
+    @PluginMethod
+    fun authenticateWithDevice(call: PluginCall) {
+        // O aviso do sistema precisa da activity e da thread principal.
+        activity.runOnUiThread {
+            lockPrompter.authenticate(activity, call.getString("title"), call.getString("subtitle")) { outcome ->
+                call.resolve(outcome.toJs())
+            }
+        }
+    }
+
+    @PluginMethod
+    fun setSecureScreen(call: PluginCall) {
+        val on = call.getBoolean("enabled", false) == true
+        activity.runOnUiThread {
+            AppLock.setSecureScreen(activity, on)
+            call.resolve()
+        }
     }
 
     // ---- Login -----------------------------------------------------------------------------------

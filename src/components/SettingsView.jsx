@@ -20,6 +20,7 @@ import BackupSection from './BackupSection.jsx';
 import LogReminderSettings from './LogReminderSettings.jsx';
 import PhotosSettings from './photos/PhotosSettings.jsx';
 import PrivateSettings from './PrivateSettings.jsx';
+import SecuritySettings from './SecuritySettings.jsx';
 import { GOLD_ICON, RowIcon, RowText, Section, pressableRow, rowClass } from './settings-ui.jsx';
 import Stepper from './Stepper.jsx';
 import { HABITS } from './theme.js';
@@ -154,6 +155,8 @@ export default function SettingsView({
           </label>
         </Card>
       </Section>
+
+      <SecuritySettings notify={notify} />
 
       <PrivateSettings />
 

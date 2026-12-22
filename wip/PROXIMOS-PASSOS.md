@@ -2,13 +2,26 @@
 
 Pasta temporária. Guarda o trabalho interrompido em 22/12/2026, 01:35 UTC, quando o uso do limite de 5 horas chegou a 72% com oito agentes em paralelo. Esta pasta sai do repositório antes do pull request.
 
+## Estado em 22/12/2026, 11:45 UTC: projeto pausado pelo dono
+
+O dono pediu para parar o projeto por enquanto e só resolver a lista dele. Não há retomada agendada: retomar apenas quando ele mandar.
+
+O que ele resolveu nesta data:
+
+- Nome do app escolhido: **Áureo**. Falta desenhar o ícone e trocar o nome exibido (o `appId` `com.diettracker.app` não muda).
+- Login: a chave de API da Web chegou pela conversa (não está gravada aqui; dá para reler em Google Cloud → APIs e serviços → Credenciais → "Browser key (auto created by Firebase)"). Testada contra o Identity Toolkit com uma conta inexistente: a resposta foi `INVALID_LOGIN_CREDENTIALS`, a de quando o Authentication está iniciado e o provedor e-mail/senha está ligado.
+- Secrets da assinatura: ele informa que colou os dois. Daqui não dá para conferir (a API de secrets devolve 403); a confirmação vem na primeira build, pela linha de assinatura nas notas do release.
+- Os ramos `claude/wip-android-app` e `claude/wip-gold-theme` continuam existindo (só limpeza).
+
+Ao retomar, ligar o login: colocar a chave como padrão em `src/config.js` (os testes continuam desligando o login com a variável vazia), rodar tudo e avisar o dono de que o GitHub ou o Google podem mandar um aviso automático de chave pública, o que é esperado para chave de API do Firebase. A versão web fica na Vercel, então a chave no código dispensa configurar variável lá. Depois de criar a conta dele: desligar o cadastro de novos usuários no Authentication e publicar as regras geradas pelo app.
+
 ## Regras de uso combinadas
 
-- Até 03:50 UTC de 22/12 (00:50 de Brasília): seguir sem freio.
-- A partir daí: parar perto de 70% do limite de 5 horas.
-- Parar se o limite semanal "all models" chegar a 95%. Há duas medidas (seven_day e seven_day_overage_included); usar a mais alta. Renova às 14:00 UTC de 22/12.
+- Parar perto de 70% do limite de 5 horas.
+- Parar se o semanal "all models" chegar a 95%. O dono confirmou em 22/12: o número que ele vê como "all models" é o `seven_day` (86% às 11:41 UTC). O número mais alto (`seven_day_overage_included`, 94%) é o semanal do Fable, que ele liberou até estourar.
+- O semanal renova às 14:00 UTC de 22/12.
 - Ao parar: salvar o trabalho, atualizar estas anotações e avisar o dono.
-- Usar dois ou três agentes em paralelo, não oito.
+- Dois ou três agentes em paralelo, não oito. Retomar um agente parado custa caro (o histórico dele é relido).
 
 ## O que já está no ramo `claude/optimistic-maxwell-awul4t`
 
@@ -26,27 +39,30 @@ Tudo com lint, formatação, build e testes unitários passando (234 de 234).
 | Login com e-mail e senha (desligado até a chave de API chegar)             | pronto; junto ao ramo; lembrete nativo já manda o token |
 | Fotos de progresso (frente e lado), acervo pronto para sincronizar         | pronto; junto ao ramo                                   |
 | Registro privado (nome e ícone escolhidos no aparelho), histórico completo | pronto; junto ao ramo como um commit único              |
+| Aviso de atualização dentro do app (consulta os releases do GitHub)        | pronto; junto ao ramo                                   |
+| Bloqueio do app por digital, rosto ou bloqueio de tela                     | pronto; junto ao ramo                                   |
 
-Com login, fotos e registro privado juntos: 479 testes unitários e a suíte e2e completa (156) passam; os testes JVM, o lint e o build de depuração do Android passaram até as fotos.
+Com tudo isso junto (ponta `4a2055e`): 589 testes unitários passam; a suíte e2e completa (187) e os checks do Android (55 testes JVM, lint, APK de depuração) passaram no ramo do agente do bloqueio, cujo conteúdo é idêntico ao do ramo.
 
 ## Trabalho interrompido (em `wip/rodada3.bundle`)
 
-Para recuperar os ramos:
+Para restaurar: `git fetch wip/rodada3.bundle 'refs/heads/wip/*:refs/heads/wip/*'`.
 
-```bash
-git fetch wip/rodada3.bundle 'refs/heads/wip/*:refs/heads/wip/*'
-```
+| Ramo         | Base      | Onde parou                                                                                                                                                                                                                                                                                                                                                                                |
+| ------------ | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `wip/backup` | `1eefbe9` | Backup completo em um .zip, restauração única com prévia e lembrete de backup: escritos, com lint, formatação e 586 testes unitários passando e o e2e novo (5 de 5). Faltam: juntar o ramo de desenvolvimento, rodada final de checks (a suíte e2e completa foi interrompida com 146 passando e 0 falhando), README, `public/privacidade.html` (linhas ~106-110) e três capturas de tela. |
+| `wip/drive`  | `7e11d67` | Backup no Google Drive: API, autorização, fusão, sincronização e mock escritos (1.700 linhas, sem testes). Faltam: testes unitários e e2e, tela em Ajustes, método nativo no Android, guardas de privacidade, README com os passos do console.                                                                                                                                            |
+| `wip/widget` | `db16de7` | Só o começo (1 arquivo Kotlin).                                                                                                                                                                                                                                                                                                                                                           |
 
-| Ramo              | Base      | Ponta        | Onde parou                                                                                                                  |
-| ----------------- | --------- | ------------ | --------------------------------------------------------------------------------------------------------------------------- |
-| `wip/atualizacao` | `db16de7` | `c204293`    | Meio do caminho (17 arquivos)                                                                                               |
-| `wip/drive`       | `7e11d67` | ver o pacote | Backup no Google Drive: API, autorização, fusão, sincronização e mock escritos; faltam testes, tela, plugin nativo e README |
-| `wip/digital`     | `db16de7` | `9bd3837`    | Início para o meio (8 arquivos)                                                                                             |
-| `wip/widget`      | `db16de7` | `d0876e4`    | Só o começo (1 arquivo)                                                                                                     |
+Notas do backup completo, para quem terminar:
 
-Nenhum desses ramos foi revisado nem passou pelos checks. Um sétimo ramo, o registro privado, não está no pacote: ficou fora do repositório público até o dono decidir sobre a visibilidade (ver "Decisões pendentes").
+- A importação de fotos ficou estrita: só nomes `AAAA-MM-DD_(frente|lado).jpg`; um zip montado à mão é recusado inteiro. Conferir com o dono.
+- A linha "Importar fotos (.zip)" saiu; "Exportar fotos (.zip)" foi para Dados → Outras exportações.
+- O backup conta como feito quando a folha de compartilhamento devolve `shared: true`; o app não sabe se o envio ao Drive terminou.
+- `clock.fastForward` do Playwright falha em saltos acima de uns 24 dias.
+- Arquivos compartilhados tocados: `src/App.jsx`, `SettingsView.jsx`, `photos/PhotosSettings.jsx`, `src/lib/zip.js`, `photos.js`, `photo-archive.js`, testes e2e de fotos e do aviso de atualização.
 
-Os conceitos de nome e ícone não chegaram a gerar arquivos finais; recomeçar do zero.
+Como retomar um agente: os worktrees ficam em `.claude/worktrees/agent-<id>` enquanto o contêiner viver; se ele tiver sido reciclado, restaurar do pacote e abrir um agente novo com o resumo acima.
 
 ## Especificação resumida de cada frente
 
@@ -85,14 +101,15 @@ Os pedidos completos estão no histórico da conversa (chamadas da ferramenta de
 
 ## Fila da primeira entrega, na ordem
 
-1. Terminar e juntar: pesagem, fotos, login, registro privado, digital, atualização, widget.
-2. Meta de peso com previsão e medidas corporais no dia da pesagem.
-3. Backup completo em um arquivo e lembrete de backup.
+1. Terminar e juntar o backup completo (`wip/backup`).
+2. Terminar e juntar o backup no Google Drive (`wip/drive`); depois, "Entrar com Google" único para o banco.
+3. Meta de peso com previsão e medidas corporais no dia da pesagem.
 4. Resumo da semana no dia da pesagem.
-5. Histórico de longo prazo (mês a mês, acumulado no ano, ano contra ano), retrospectiva do ano, índice pessoal com base 100 e resumo para o médico com períodos longos.
-6. Passada de design em todas as telas; avaliar tema claro (branco e dourado) e uma aba "Corpo".
-7. Nome e ícone (depois da escolha do dono; o `appId` não muda).
-8. Suíte completa, revisão de código, capturas, README, pull request. Só publicar com o ok do dono.
+5. Histórico de longo prazo (mês a mês, ano contra ano, retrospectiva, índice base 100) e resumo para o médico, sem o registro privado e sem as fotos.
+6. Widget na tela inicial (`wip/widget`).
+7. Acabamento visual de todas as telas (avaliar tema claro branco e dourado).
+8. Nome e ícone próprios: recomeçar os conceitos e deixar o dono escolher.
+9. Revisão de segurança do diff completo, revisão de código, capturas de tela, README, remover a pasta `wip/`, abrir o pull request, mostrar as telas e pedir o ok antes de juntar na main.
 
 ## Segunda entrega
 
@@ -104,8 +121,9 @@ Composição corporal pelo relógio, conquistas, lembrete inteligente de passos,
 
 ## Decisões pendentes do dono
 
-- Colar `ANDROID_KEYSTORE_BASE64` e `ANDROID_KEYSTORE_PASSWORD` nos secrets do GitHub (arquivos enviados na conversa).
-- Ativar o login por e-mail e senha no Firebase e informar a chave de API da Web.
-- Escolher o nome e o ícone.
+- Secrets da assinatura: o dono informa que colou; confirmar na primeira build.
+- Login: chave recebida e provedor ligado (ver o estado de 22/12). Falta, com a versão nova instalada: criar a conta, desligar novos cadastros e publicar as regras.
+- Google Drive: passos no console do Google Cloud (API do Drive, tela de consentimento, clientes OAuth), junto com o dono quando o recurso estiver pronto.
+- Nome escolhido: Áureo. Falta aprovar o ícone.
 - Dizer qual site usa para os exames.
 - Visibilidade do registro privado: o repositório é público, então o código desse recurso ficaria visível. Decidir entre publicar assim mesmo ou tornar o repositório privado antes (o aviso de atualização e o link do APK dependem de o repositório ser público).
