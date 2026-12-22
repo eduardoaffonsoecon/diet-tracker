@@ -146,7 +146,7 @@ export default function PrivateYearCard({ today }) {
 
       <LockNote className="mt-3">
         <DrivePlace
-          off="Fica só neste aparelho. O backup leva junto."
+          off="Fica neste aparelho, fora do banco de dados. O backup leva junto."
           on="Fica neste aparelho e no seu Google Drive."
         />{' '}
         Não entra no resumo compartilhado nem no CSV.

@@ -33,7 +33,7 @@ function NamePrompt({ prefs }) {
       </label>
       <p id={hintId} className="mt-0.5 text-xs leading-snug text-zinc-400">
         <DrivePlace
-          off="O nome também fica só neste aparelho."
+          off="O nome também fica neste aparelho, fora do banco de dados."
           on="O nome fica neste aparelho e na cópia do seu Google Drive."
         />{' '}
         Dá para mudar depois em Ajustes.
@@ -103,7 +103,7 @@ export default function PrivateDayCard({ date, today }) {
         </h3>
         <p className="text-xs text-zinc-400">
           <DrivePlace
-            off="Fica só neste aparelho. O backup leva junto."
+            off="Fica neste aparelho, fora do banco de dados. O backup leva junto."
             on="Fica neste aparelho e no seu Google Drive."
           />
         </p>

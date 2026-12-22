@@ -41,6 +41,8 @@ jobs:
       VERSION_CODE: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false # nada depois daqui usa git com senha
 
       # O CLI do Capacitor 9 exige Node 24 (o restante do projeto roda no 22 do .nvmrc).
       - uses: actions/setup-node@v7
@@ -54,7 +56,9 @@ jobs:
           java-version: 21
           cache: gradle
 
-      - run: npm ci
+      # Sem os scripts de instalação dos pacotes: este job recebe a chave de assinatura, e nenhum pacote
+      # do projeto precisa deles no Linux.
+      - run: npm ci --ignore-scripts
 
       - name: Versão
         run: |

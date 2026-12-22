@@ -174,7 +174,7 @@ test('marca hoje e um dia passado; o relatório acompanha e continua depois de r
   // Cartão do Registrar: título, aviso de onde fica e um interruptor com nome e estado.
   const card = dayCard(page);
   await expect(card.getByRole('heading', { name: 'Registro privado' })).toBeVisible();
-  await expect(card).toContainText('Fica só neste aparelho. O backup leva junto.');
+  await expect(card).toContainText('Fica neste aparelho, fora do banco de dados. O backup leva junto.');
   const toggle = card.getByRole('switch', { name: 'Privado' });
   await expect(toggle).toHaveAttribute('aria-checked', 'false');
   await expect(card).toContainText('Não marcado');
@@ -251,7 +251,7 @@ test('dias futuros não têm o cartão; sem nenhum dia marcado, o relatório exp
   );
   await expect(report.locator('[data-year-total]')).toHaveCount(0);
   await expect(report.locator('[data-month-bars]')).toHaveCount(0);
-  await expect(report).toContainText('Fica só neste aparelho. O backup leva junto.');
+  await expect(report).toContainText('Fica neste aparelho, fora do banco de dados. O backup leva junto.');
   // Com o registro vazio, o histórico serve para marcar dias passados.
   await report.getByRole('button', { name: 'Marcar dias passados' }).click();
   const dialog = historyDialog(page);
@@ -328,7 +328,7 @@ test('primeiro uso: "Agora não" mantém o nome Privado e não pergunta de novo'
 test('Ajustes: muda o nome e o ícone do registro', async ({ page }) => {
   await openAt(page, { days: [QUIET_DAY, TODAY], prefs: NAMED });
   const settings = await openSettings(page);
-  await expect(page.getByText('ficam só neste aparelho. O backup leva junto.')).toBeVisible();
+  await expect(page.getByText('ficam neste aparelho, fora do banco de dados. O backup leva junto.')).toBeVisible();
 
   const name = settings.getByLabel('Nome do registro');
   await expect(name).toHaveValue('Privado');

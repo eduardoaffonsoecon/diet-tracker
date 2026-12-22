@@ -8,4 +8,5 @@
     <exclude domain="root" path="app_webview/IndexedDB" />
     <exclude domain="root" path="app_webview/Default/Service Worker" />
     <exclude domain="root" path="app_webview/Service Worker" />
+    <exclude domain="sharedpref" path="cloud_auth.xml" />
 </full-backup-content>

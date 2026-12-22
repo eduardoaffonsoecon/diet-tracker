@@ -451,7 +451,7 @@ test('desconectar apagando a cópia: a confirmação diz o que some, e só o Dri
   // A segunda confirmação diz exatamente o que será apagado; cancelar não apaga nada.
   const confirm = page.getByRole('dialog', { name: 'Apagar a cópia do Drive?' });
   await expect(confirm).toContainText(
-    'Serão apagados do seu Google Drive: 2 fotos de progresso e o registro privado. Não dá para desfazer. Nada é apagado deste aparelho.',
+    'Serão apagados do seu Google Drive: 2 fotos de progresso e o registro privado. Não dá para desfazer. Nada é apagado deste aparelho. Se outro aparelho também estiver conectado, desconecte-o antes: ele enviaria tudo de novo.',
   );
   await expect(confirm.getByRole('button', { name: 'Apagar e desconectar' })).toBeFocused();
   await confirm.getByRole('button', { name: 'Cancelar' }).click();

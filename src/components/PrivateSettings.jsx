@@ -90,7 +90,7 @@ export default function PrivateSettings() {
       </Card>
       <LockNote className="mt-2 px-1">
         <DrivePlace
-          off="Os dias marcados, o nome e o ícone ficam só neste aparelho. O backup leva junto."
+          off="Os dias marcados, o nome e o ícone ficam neste aparelho, fora do banco de dados. O backup leva junto."
           on="Os dias marcados, o nome e o ícone ficam neste aparelho e na cópia do seu Google Drive."
         />{' '}
         Não entram no resumo compartilhado nem no CSV.

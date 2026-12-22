@@ -295,11 +295,6 @@ function ReviewView({ data, months, series }) {
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-4xl font-extrabold tabular-nums tracking-tight text-gold-300">{year}</p>
-          <p className="mt-0.5 text-sm text-zinc-400">
-            {stats.recorded === 0
-              ? 'Nenhum registro neste ano.'
-              : `${plural(stats.recorded, 'dia registrado', 'dias registrados')} de ${stats.days}${review.inProgress ? ', até hoje' : ''}`}
-          </p>
         </div>
         {years.length > 1 && (
           <Picker inline label="Ano da retrospectiva" value={year} onChange={(value) => setChosen(Number(value))}>
@@ -311,6 +306,11 @@ function ReviewView({ data, months, series }) {
           </Picker>
         )}
       </div>
+      <p className="mt-0.5 text-sm text-zinc-400">
+        {stats.recorded === 0
+          ? 'Nenhum registro neste ano.'
+          : `${plural(stats.recorded, 'dia registrado', 'dias registrados')} de ${stats.days}${review.inProgress ? ', até hoje' : ''}`}
+      </p>
       {stats.recorded > 0 && (
         <dl className="mt-4 grid grid-cols-2 gap-2">
           <Fact

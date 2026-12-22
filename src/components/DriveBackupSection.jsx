@@ -327,7 +327,7 @@ export default function DriveBackupSection({ notify }) {
         Icon={Trash2}
         iconClass="bg-rose-400/15 text-rose-300"
         title="Apagar a cópia do Drive?"
-        description={`Serão apagados do seu Google Drive: ${describeErase(status.remote)}. Não dá para desfazer. Nada é apagado deste aparelho.`}
+        description={`Serão apagados do seu Google Drive: ${describeErase(status.remote)}. Não dá para desfazer. Nada é apagado deste aparelho. Se outro aparelho também estiver conectado, desconecte-o antes: ele enviaria tudo de novo.`}
         confirmLabel="Apagar e desconectar"
         busyLabel="Apagando…"
         busy={status.busy === 'erasing'}
