@@ -65,6 +65,8 @@ class DietNativePlugin : Plugin() {
         LogReminders.apply(context, LogReminderStore.loadPlan(context), catchUp = true)
         // O app foi aberto pelo lembrete de registro: o JavaScript recebe o evento quando começar a ouvir.
         activity?.intent?.let(::forwardOpenRegister)
+        // Bloqueio do app com "ocultar nos apps recentes": a janela já nasce protegida.
+        activity?.let { screen -> screen.runOnUiThread { AppLock.restoreSecureScreen(screen) } }
     }
 
     override fun handleOnNewIntent(intent: Intent) {
@@ -368,7 +370,7 @@ class DietNativePlugin : Plugin() {
     fun setSecureScreen(call: PluginCall) {
         val on = call.getBoolean("enabled", false) == true
         activity.runOnUiThread {
-            AppLock.setSecureScreen(activity.window, on)
+            AppLock.setSecureScreen(activity, on)
             call.resolve()
         }
     }

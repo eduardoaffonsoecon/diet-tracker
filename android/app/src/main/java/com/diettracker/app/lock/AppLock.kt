@@ -1,8 +1,8 @@
 package com.diettracker.app.lock
 
+import android.app.Activity
 import android.app.KeyguardManager
 import android.content.Context
-import android.view.Window
 import android.view.WindowManager
 import androidx.annotation.MainThread
 import androidx.biometric.BiometricManager
@@ -21,6 +21,9 @@ import org.json.JSONObject
  * nunca vê nem guarda digitais, rostos ou senhas. As regras de quando bloquear ficam na interface
  * (src/lib/app-lock.js); aqui estão só as três peças nativas: a situação do aparelho, o pedido de
  * confirmação e a tela protegida (FLAG_SECURE).
+ *
+ * Nada do bloqueio depende de chave guardada no aparelho: depois de trocar de celular (ou de trocar
+ * a digital pelo PIN), a confirmação continua funcionando com o que o aparelho tiver cadastrado.
  */
 object AppLock {
     /**
@@ -32,6 +35,9 @@ object AppLock {
      * pode ter botão negativo (setNegativeButtonText lançaria erro): o sistema põe o dele.
      */
     const val AUTHENTICATORS = Authenticators.BIOMETRIC_WEAK or Authenticators.DEVICE_CREDENTIAL
+
+    private const val PREFS = "app_lock"
+    private const val KEY_SECURE_SCREEN = "secure_screen"
 
     const val DEFAULT_TITLE = "Desbloquear o Diet Tracker"
     const val DEFAULT_SUBTITLE = "Use sua digital, seu rosto ou o bloqueio de tela do celular"
@@ -122,14 +128,31 @@ object AppLock {
 
     /**
      * Liga ou desliga FLAG_SECURE na janela: com ela, o Android esconde o conteúdo na lista de apps
-     * recentes e bloqueia capturas e gravações de tela.
+     * recentes e bloqueia capturas e gravações de tela. A escolha fica guardada para
+     * [restoreSecureScreen].
      */
     @MainThread
-    fun setSecureScreen(window: Window, on: Boolean) {
+    fun setSecureScreen(activity: Activity, on: Boolean) {
+        activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_SECURE_SCREEN, on).apply()
+        applySecureScreen(activity, on)
+    }
+
+    /**
+     * Ao criar a tela: repõe a proteção escolhida antes de o primeiro quadro aparecer. A interface só
+     * consegue pedir depois de carregar, e até lá a janela ficaria sem a proteção.
+     */
+    @MainThread
+    fun restoreSecureScreen(activity: Activity) {
+        if (activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_SECURE_SCREEN, false)) {
+            applySecureScreen(activity, true)
+        }
+    }
+
+    private fun applySecureScreen(activity: Activity, on: Boolean) {
         if (on) {
-            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         } else {
-            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         }
     }
 
