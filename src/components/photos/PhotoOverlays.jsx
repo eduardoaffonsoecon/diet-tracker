@@ -32,7 +32,7 @@ export default function PhotoOverlays() {
       )}
       {guide && (
         <Suspense fallback={null}>
-          <PoseGuideSheet key={guide.id} pose={guide.pose} onClose={photoOverlays.closeGuide} />
+          <PoseGuideSheet key={guide.id} pose={guide.pose} opener={guide.opener} onClose={photoOverlays.closeGuide} />
         </Suspense>
       )}
     </>

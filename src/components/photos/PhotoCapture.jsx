@@ -406,6 +406,7 @@ export default function PhotoCapture({ request, suspended = false, onClose }) {
       onEscape={counting ? stopCountdown : undefined}
       suspended={suspended}
       focusKey={step}
+      opener={request.opener}
       returnFocus={() =>
         document.querySelector(`[data-photo-slot="${request.pose}"]:not([disabled])`) ??
         document.querySelector(`[data-photo-key="${date}|${request.pose}"]`) ??

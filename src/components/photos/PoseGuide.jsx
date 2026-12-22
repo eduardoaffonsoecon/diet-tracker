@@ -59,10 +59,10 @@ export function PhotoTips({ className }) {
 
 // Guia completo em tela cheia: as poses e as dicas. Aberto pelo "Como tirar" do cartão de fotos
 // e pelo botão de dicas da câmera.
-export default function PoseGuideSheet({ pose = null, onClose }) {
+export default function PoseGuideSheet({ pose = null, opener, onClose }) {
   const titleId = useId();
   return (
-    <FullScreen labelledBy={titleId} onClose={onClose}>
+    <FullScreen labelledBy={titleId} onClose={onClose} opener={opener}>
       <div className="mx-auto flex min-h-0 w-full max-w-md flex-1 flex-col">
         <header className="flex items-center justify-between gap-3 px-4 pb-2 pt-[calc(0.75rem+env(safe-area-inset-top))]">
           <div className="min-w-0">

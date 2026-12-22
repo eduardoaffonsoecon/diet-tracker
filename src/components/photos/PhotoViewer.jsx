@@ -126,6 +126,7 @@ export default function PhotoViewer({ request, onClose }) {
       onClose={onClose}
       onEscape={confirming ? () => !deleting && setConfirming(false) : undefined}
       suspended={confirming}
+      opener={request.opener}
       returnFocus={() =>
         document.querySelector(`[data-photo-key="${request.date}|${request.pose}"]`) ??
         document.querySelector(`[data-photo-slot="${request.pose}"]:not([disabled])`) ??

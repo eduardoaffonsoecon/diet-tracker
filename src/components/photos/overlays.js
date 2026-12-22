@@ -7,6 +7,11 @@ let state = { capture: null, viewer: null, guide: null };
 let sequence = 0;
 const listeners = new Set();
 
+// Quem estava com o foco ao abrir: é para lá que ele volta quando a tela fecha. Guardado já no
+// toque, porque a tela pode demorar a montar (o código dela é baixado na primeira vez) e, até lá,
+// o foco pode ter se perdido.
+const opener = () => (typeof document === 'undefined' ? null : document.activeElement);
+
 function set(patch) {
   state = { ...state, ...patch };
   for (const listener of [...listeners]) listener();
@@ -21,7 +26,7 @@ export const photoOverlays = {
 
   // Câmera para a foto de um dia e de uma pose ('front' | 'side').
   openCapture({ date, pose }) {
-    set({ capture: { id: ++sequence, date, pose } });
+    set({ capture: { id: ++sequence, date, pose, opener: opener() } });
   },
   closeCapture() {
     if (state.capture) set({ capture: null });
@@ -29,7 +34,7 @@ export const photoOverlays = {
 
   // Visualizador. `browse`: as setas e o deslize passam pelos outros dias com foto daquela pose.
   openViewer({ date, pose, browse = false }) {
-    set({ viewer: { id: ++sequence, date, pose, browse } });
+    set({ viewer: { id: ++sequence, date, pose, browse, opener: opener() } });
   },
   closeViewer() {
     if (state.viewer) set({ viewer: null });
@@ -37,7 +42,7 @@ export const photoOverlays = {
 
   // Guia das poses e dicas. `pose` destaca uma das duas.
   openGuide({ pose = null } = {}) {
-    set({ guide: { id: ++sequence, pose } });
+    set({ guide: { id: ++sequence, pose, opener: opener() } });
   },
   closeGuide() {
     if (state.guide) set({ guide: null });

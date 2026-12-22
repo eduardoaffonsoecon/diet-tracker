@@ -17,6 +17,7 @@ let open = 0;
 //   onEscape       opcional: trata o Esc/voltar no lugar do onClose (ex.: cancelar a contagem)
 //   suspended      outra camada está por cima (um diálogo de confirmação, o guia): esta fica
 //                  inert e não responde ao teclado
+//   opener         elemento que abriu a tela (overlays.js): o foco volta para ele ao fechar
 //   returnFocus    função que devolve o elemento a focar ao fechar, se o original tiver sumido
 //   focusKey       quando muda (uma nova etapa na mesma tela), o foco vai para o [data-autofocus]
 //                  da etapa: o botão que estava com o foco deixou de existir
@@ -26,6 +27,7 @@ export default function FullScreen({
   onClose,
   onEscape,
   suspended = false,
+  opener,
   returnFocus,
   focusKey,
   className,
@@ -34,7 +36,10 @@ export default function FullScreen({
   const panelRef = useRef(null);
 
   const escape = useEffectEvent(() => (onEscape ?? onClose)());
-  const fallbackFocus = useEffectEvent(() => returnFocus?.());
+  const focusTarget = useEffectEvent((previous) => {
+    const usable = (element) => element?.isConnected && element !== document.body;
+    return [opener, previous].find(usable) ?? returnFocus?.();
+  });
 
   const onKeyDown = useEffectEvent((event) => {
     if (suspended) return;
@@ -84,8 +89,7 @@ export default function FullScreen({
       open -= 1;
       document.body.style.overflow = overflow;
       if (open === 0) document.getElementById('root')?.removeAttribute('inert');
-      const target = previous?.isConnected && previous !== document.body ? previous : fallbackFocus();
-      target?.focus?.({ preventScroll: true });
+      focusTarget(previous)?.focus?.({ preventScroll: true });
     };
   }, []);
 
