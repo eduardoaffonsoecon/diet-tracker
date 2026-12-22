@@ -19,6 +19,8 @@ import com.diettracker.app.log.LogPlan
 import com.diettracker.app.log.LogReminderStore
 import com.diettracker.app.log.LogReminders
 import com.diettracker.app.log.SyncTarget
+import com.diettracker.app.update.AppSignature
+import com.diettracker.app.update.ExternalLinks
 import com.diettracker.app.walk.WalkNotifier
 import com.diettracker.app.walk.WalkPlan
 import com.diettracker.app.walk.WalkPlanStore
@@ -44,7 +46,8 @@ import java.time.format.DateTimeParseException
 /**
  * Ponte nativa do Diet Tracker, usada por src/native/index.js (registerPlugin('DietNative')):
  * passos, sono, exercício e peso do Health Connect, permissão de notificações, lembretes de
- * caminhada e o lembrete de registro (com o evento "openRegister" ao tocar nele).
+ * caminhada, o lembrete de registro (com o evento "openRegister" ao tocar nele) e o apoio ao aviso de
+ * atualização (assinatura do app instalado e abertura do download no navegador).
  */
 @CapacitorPlugin(
     name = "DietNative",
@@ -283,6 +286,28 @@ class DietNativePlugin : Plugin() {
             }
         }
         return if (WalkNotifier.canPost(context) && !WalkNotifier.isChannelBlocked(context)) "granted" else "denied"
+    }
+
+    // ---- Aviso de atualização --------------------------------------------------------------------
+
+    @PluginMethod
+    fun getSigningDigest(call: PluginCall) {
+        // Sem a chave "sha256" quando o sistema não informa a assinatura: a interface trata como desconhecida.
+        call.resolve(JSObject().put("sha256", AppSignature.sha256(context)))
+    }
+
+    @PluginMethod
+    fun openUrl(call: PluginCall) {
+        val url = ExternalLinks.httpsUrl(call.getString("url"))
+        if (url == null) {
+            call.reject("Endereço inválido: só links https podem ser abertos.", "INVALID_URL")
+            return
+        }
+        if (startFirst(ExternalLinks.browserIntents(url.toUri()))) {
+            call.resolve()
+        } else {
+            call.reject("Não foi possível abrir o navegador.", "UNAVAILABLE")
+        }
     }
 
     // ---- Lembretes de caminhada ------------------------------------------------------------------

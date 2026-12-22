@@ -13,6 +13,8 @@
 //   logPlans: lembretes de registro agendados; loggedDays: última lista de dias registrados;
 //   syncTarget: onde conferir os registros na nuvem.
 //   cloudAuth: o que setCloudAuth recebeu a cada chamada (a sessão do login, ou null).
+//   info: { version, build } do app instalado; signingDigest: SHA-256 do certificado dele (ou null);
+//   openedUrls: endereços abertos no navegador do sistema; openUrlFails: o navegador não abre.
 // window.__native.resume() simula o app voltando para a tela e window.__native.openRegister(data)
 // simula o toque no lembrete de registro (como no Capacitor, o evento espera o primeiro ouvinte).
 
@@ -27,6 +29,9 @@ function install(options) {
     permissions: { sleep: false, exercise: false, weight: false },
     grantTypes: ['sleep', 'exercise', 'weight'],
     summaries: {},
+    info: { version: '1.0.0', build: '1' },
+    signingDigest: null,
+    openUrlFails: false,
     ...options,
     calls: [],
     plans: [],
@@ -34,6 +39,7 @@ function install(options) {
     loggedDays: null,
     syncTarget: null,
     cloudAuth: [],
+    openedUrls: [],
     listeners: [],
     openListeners: [],
     openQueue: [],
@@ -106,7 +112,13 @@ function install(options) {
       state.cloudAuth.push(session ?? null);
       return {};
     },
-    getInfo: () => ({ version: '1.0.0', build: '1' }),
+    getSigningDigest: () => (state.signingDigest ? { sha256: state.signingDigest } : {}),
+    openUrl: ({ url }) => {
+      if (state.openUrlFails) throw new Error('Não foi possível abrir o navegador.');
+      state.openedUrls.push(url);
+      return {};
+    },
+    getInfo: () => state.info,
     removeListener: () => ({}),
   };
   const promise = (name) => ({ name, rtype: 'promise' });
@@ -130,6 +142,8 @@ function install(options) {
           'setLoggedDays',
           'setSyncTarget',
           'setCloudAuth',
+          'getSigningDigest',
+          'openUrl',
           'removeListener',
         ]
           .map(promise)

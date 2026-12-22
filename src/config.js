@@ -21,3 +21,11 @@ export const FIREBASE_API_KEY = import.meta.env.VITE_FIREBASE_API_KEY ?? '';
 export const FIREBASE_AUTH_URL = import.meta.env.VITE_FIREBASE_AUTH_URL || 'https://identitytoolkit.googleapis.com/v1';
 export const FIREBASE_TOKEN_URL =
   import.meta.env.VITE_FIREBASE_TOKEN_URL || 'https://securetoken.googleapis.com/v1/token';
+
+// Aviso de atualização do app Android (lib/app-update.js): repositório do GitHub ('dono/nome')
+// cujo último release traz o APK. A consulta é pública, sem chave e sem nenhum dado da pessoa, e o
+// download só é aberto se o endereço for de um release deste mesmo repositório.
+export const UPDATE_REPO = import.meta.env.VITE_UPDATE_REPO || 'eduardoaffonsoecon/diet-tracker';
+
+// Só para os testes: outro endereço no lugar de api.github.com/repos/{UPDATE_REPO}/releases/latest.
+export const UPDATE_API_URL = import.meta.env.VITE_UPDATE_API_URL || '';

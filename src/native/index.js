@@ -82,6 +82,15 @@
  *     Chama callback quando o app volta ao primeiro plano (no navegador, quando a aba volta a ficar visível).
  *     Devolve a função que cancela.
  *
+ *   getSigningDigest(): Promise<string | null>
+ *     SHA-256 (64 hexadecimais minúsculos) do certificado que assinou o app instalado, o mesmo número que
+ *     `apksigner verify --print-certs` mostra para o APK. O aviso de atualização (lib/app-update.js) compara com o
+ *     do release: se forem diferentes, o Android não instala por cima. null fora do app ou se não der para ler.
+ *   openExternalUrl(url): Promise<void>
+ *     Abre um endereço https no navegador do sistema (no app, um ACTION_VIEW que escolhe o navegador padrão mesmo
+ *     que outro app abra links daquele site; fora do app, uma aba nova). É como o download do APK novo começa.
+ *     Rejeita com TypeError se o endereço não for https e com erro se nada puder abri-lo.
+ *
  *   getNativeInfo(): Promise<{ version: string, build: string } | null>
  *     Versão do app Android (versionName e versionCode), ou null fora dele.
  *
@@ -259,6 +268,33 @@ export function onAppResume(callback) {
   };
   document.addEventListener('visibilitychange', onVisibilityChange);
   return () => document.removeEventListener('visibilitychange', onVisibilityChange);
+}
+
+export async function getSigningDigest() {
+  if (!isNativeApp()) return null;
+  try {
+    const { sha256 } = await DietNative.getSigningDigest();
+    return typeof sha256 === 'string' && /^[0-9a-f]{64}$/i.test(sha256) ? sha256.toLowerCase() : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function openExternalUrl(url) {
+  let target = null;
+  try {
+    target = new URL(url);
+  } catch {
+    // Trata abaixo, junto com os outros endereços recusados.
+  }
+  if (target?.protocol !== 'https:') throw new TypeError(`Endereço inválido para abrir no navegador: ${url}`);
+  if (isNativeApp()) {
+    await DietNative.openUrl({ url: target.href });
+    return;
+  }
+  const opened = globalThis.window?.open?.(target.href, '_blank', 'noopener,noreferrer');
+  // Com "noopener" o navegador devolve null mesmo quando abre: só a falta de window.open é erro.
+  if (opened === undefined) throw new Error('Não foi possível abrir o endereço.');
 }
 
 export async function getNativeInfo() {

@@ -97,7 +97,7 @@ Tela própria, aberta pela engrenagem do cabeçalho (com botão de voltar).
 - **Lembrete de registro:** **Lembrar de registrar o dia** (desligado por padrão) e o horário (padrão 21:00), com a linha "Próximo lembrete: hoje, 21:00" (ou "amanhã… · hoje já está registrado"; no dia da pesagem, "· dia de pesagem"). Fica no Firebase, sincronizado campo a campo como o plano de caminhada. No app, ligar pede antes a permissão de notificações.
 - **Preferências:** vibração ao tocar (ligada por padrão), ao salvar, excluir e alternar opções. Vale só para o aparelho e só funciona em navegadores com suporte (Android).
 - **Dados:** exportar backup em JSON (registros, passos e metas), importar backup e exportar CSV de todo o histórico. A importação valida o arquivo (tipos, faixas, peso de 30 a 300 kg, anotação de até 280 caracteres e nomes de campo aceitos pelo Firebase), mostra uma prévia (novos, que vão substituir e iguais), pede confirmação e grava registro a registro, **sem nunca excluir** o que não está no arquivo. Como há um registro por dia, a correspondência é pela data: um registro do backup substitui o do mesmo dia (que mantém o seu `id`) e nunca move um registro para outro dia. Se o arquivo tiver dois registros no mesmo dia, entra só o mais recente, e a prévia avisa. Os passos do backup também voltam pela data: entram só os dias novos ou com outro total.
-- **Sobre:** estado da sincronização, alterações pendentes, ID de usuário e versão do app.
+- **Sobre:** estado da sincronização, alterações pendentes, ID de usuário e versão do app. No app Android, a linha mostra a versão instalada e o build, e **Procurar atualização** confere na hora se saiu uma versão nova (veja [Atualizações do app](#atualizações-do-app)).
 
 ### 📷 Fotos de progresso
 
@@ -165,7 +165,7 @@ diet-tracker/
 └── src/
     ├── main.jsx               # Ponto de entrada do React
     ├── App.jsx                # Layout, navegação, sincronização e avisos
-    ├── config.js              # URL do Firebase, ID do usuário e chave de API do login
+    ├── config.js              # URL do Firebase, ID do usuário, chave de API do login e repositório das atualizações
     ├── cloud.js               # O login e o cliente do banco usados pelo app inteiro
     ├── index.css              # Estilos globais: fundo preto com brilho dourado, foco e animações
     ├── theme.css              # Tema preto e dourado: escala gold, coral, superfícies e botões
@@ -198,6 +198,9 @@ diet-tracker/
     │   ├── ShareReport.jsx    # Botão "Compartilhar" do relatório e a folha com a prévia da imagem
     │   ├── PrintReport.jsx    # Versão do resumo para imprimir ou salvar em PDF
     │   ├── UpdatePrompt.jsx   # Registro do service worker e aviso de nova versão (fora do app Android)
+    │   ├── AppUpdateCard.jsx  # App Android: cartão "Nova versão disponível" (Registrar e Ajustes)
+    │   ├── AppVersionRows.jsx # Ajustes → Sobre: versão instalada e "Procurar atualização"
+    │   ├── app-update.js      # Estado do aviso de atualização para os componentes (useAppUpdate)
     │   ├── SettingsView.jsx   # Tela de Ajustes (carregada sob demanda)
     │   ├── WalkSettings.jsx   # Seção "Passos e caminhada" dos Ajustes
     │   ├── WeighInSettings.jsx # Seção "Peso" dos Ajustes (dia da pesagem)
@@ -218,6 +221,7 @@ diet-tracker/
         ├── storage.js         # Firebase + cópia local + fila de envios pendentes
         ├── entries.js         # Normalização, um registro por dia e regra de exercício
         ├── http.js            # Requisições com tempo limite e erros que valem reenvio
+        ├── app-update.js      # Aviso de atualização do app Android: consulta ao último release, versão e assinatura
         ├── auth.js            # Login (Firebase Authentication por REST): sessão e renovação do token
         ├── database.js        # Cliente do banco: monta os endereços e põe o token nas requisições
         ├── firebase-console.js # Links para o console do Firebase mostrados nos Ajustes
@@ -470,9 +474,36 @@ O site na Vercel continua igual. Dentro do app, o _service worker_ do PWA não �
 
 1. No celular, abra **<https://github.com/eduardoaffonsoecon/diet-tracker/releases/latest/download/diet-tracker.apk>** e baixe o arquivo. O link aponta sempre para a versão mais nova da `main`.
 2. Abra o `diet-tracker.apk` baixado. Na primeira vez, o Android avisa que o app vem de uma fonte desconhecida: toque em **Configurações**, ligue **Permitir desta fonte** para o navegador (ou para o Meus Arquivos), volte e toque em **Instalar**.
-3. Para atualizar, baixe de novo pelo mesmo link e instale por cima. Se o APK tiver sido gerado sem os [secrets de assinatura](#assinatura-do-apk), desinstale a versão anterior antes.
+3. Para atualizar, o próprio app avisa quando sai uma versão nova e abre o download (veja [Atualizações do app](#atualizações-do-app)); também dá para baixar de novo pelo mesmo link e instalar por cima. Se o APK tiver sido gerado sem os [secrets de assinatura](#assinatura-do-apk), desinstale a versão anterior antes.
 
 Cada execução do workflow **Android** no GitHub Actions também deixa o APK como artefato `diet-tracker.apk` (inclusive nos branches `claude/**`). O release da `main` traz o mesmo passo a passo.
+
+### Atualizações do app
+
+O app instalado avisa quando sai uma versão nova. Não há loja no meio: ele pergunta ao GitHub qual é o último release deste repositório e compara com o que está instalado.
+
+- **Onde aparece:** um cartão **Nova versão disponível** no topo do Registrar, com a versão, o tamanho do download e, quando o release traz, a linha "O que mudou". **Depois** esconde o cartão até sair um build mais novo. Em **Ajustes → Sobre**, a linha **Procurar atualização** consulta na hora e responde "Você já está na versão mais recente", "Nova versão disponível" (com o mesmo cartão logo abaixo) ou o motivo da falha (sem conexão, limite de consultas do GitHub).
+- **Atualizar:** abre o download do `diet-tracker.apk` no navegador do celular, e o cartão passa a mostrar os três passos: o download abre no navegador, toque no arquivo baixado, confirme a instalação. O app não instala nada sozinho: quem instala é o Android, depois da sua confirmação.
+- **Quando consulta:** ao abrir o app e ao voltar para ele, no máximo uma vez a cada 12 horas (a última resposta fica guardada no aparelho, e o cartão reaparece sem nova consulta). Uma consulta automática que falha não mostra nada e é repetida depois de 1 hora, ou depois do horário que o GitHub indicar quando o limite de consultas estoura. Só o app Android consulta; o site continua com o aviso do PWA.
+- **Privacidade:** a consulta é um `GET` em `https://api.github.com/repos/eduardoaffonsoecon/diet-tracker/releases/latest`, só com o cabeçalho `Accept`. Não leva o ID de usuário, o endereço do banco, o login, cookies, o endereço de origem nem a versão instalada; a comparação é feita no aparelho. O GitHub vê o que vê em qualquer acesso: o endereço IP e o navegador.
+- **De onde vem o APK:** o app só abre endereços que começam com `https://github.com/eduardoaffonsoecon/diet-tracker/releases/download/` e terminam em `diet-tracker.apk`. Um endereço diferente na resposta (outro site, outro repositório, `http`) faz o release ser ignorado. O repositório é o de `VITE_UPDATE_REPO` (padrão `eduardoaffonsoecon/diet-tracker`), fixado no build.
+- **O que protege a instalação:** o Android pede a confirmação antes de instalar e **recusa um APK assinado com uma chave diferente** da do app instalado. Por isso a [chave fixa](#assinatura-do-apk) importa: com ela, só quem tem a chave consegue publicar uma atualização que instala por cima.
+
+O release precisa de três coisas para o aviso funcionar, todas geradas pelo workflow `.github/workflows/android.yml`: a tag `android-v<build>` (o `<build>` é o `versionCode`, comparado como número com o instalado), o arquivo `diet-tracker.apk` e, no fim das notas, a linha de assinatura:
+
+```
+<!-- diet-tracker-signing: mode=release cert-sha256=<64 dígitos hexadecimais> -->
+```
+
+- `cert-sha256` é a impressão digital (SHA-256) do certificado que assinou o APK, a mesma que `apksigner verify --print-certs diet-tracker.apk` mostra em "Signer #1 certificate SHA-256 digest".
+- `mode` diz de onde veio a chave: `release` é a chave fixa dos _secrets_; `temporary` é a chave criada só para aquele build.
+- A linha é um comentário HTML: não aparece na página do release, só no texto que o app lê. Rascunhos, pré-releases e releases com outra tag ou sem o APK são ignorados.
+
+O app compara essa impressão digital com a do certificado do app instalado. Se as duas são conhecidas e diferentes, o cartão avisa **antes** do download que é preciso **desinstalar o app atual** (o Android não instala por cima e só diria "App não instalado"), lembra que os registros sincronizados ficam na nuvem e voltam ao abrir o app, e que o que fica só no aparelho (as fotos e o registro privado) precisa ser exportado antes: o backup em JSON de **Ajustes → Dados** e o zip de **Ajustes → Fotos de progresso**. Se uma das duas não é conhecida (um release antigo, sem a linha), vale o fluxo normal.
+
+A seção `## O que mudou` das notas também é escrita pelo workflow, com o assunto do commit publicado (num merge, o título do pull request); o app mostra esse texto sem formatação e com até 160 caracteres.
+
+O aviso depende de o repositório ser público (a consulta não usa chave) e do limite do GitHub para consultas anônimas, de 60 por hora por endereço IP, que o intervalo de 12 horas respeita com folga.
 
 ### Passos do Samsung Health
 
@@ -565,6 +596,7 @@ A interface fala com o Android só por [`src/native/index.js`](src/native/index.
 | `log/LogReminder.kt`              | Lembrete de registro: plano, dias registrados, consulta à nuvem e textos  |
 | `log/LogReminders.kt`             | Alarme diário, canal e notificação do lembrete de registro                |
 | `log/LogReceivers.kt`             | Disparo (confere se o dia já tem registro) e reagendamento                |
+| `update/AppUpdate.kt`             | Aviso de atualização: assinatura do app instalado e links no navegador    |
 
 ### Assinatura do APK
 
@@ -586,7 +618,7 @@ base64 -w0 diet-tracker-release.jks > keystore.b64   # no macOS: base64 -i diet-
 gh secret set ANDROID_KEYSTORE_BASE64 < keystore.b64  # ou cole o conteúdo no GitHub
 ```
 
-Sem os dois primeiros _secrets_, cada build é assinado com uma chave temporária criada no próprio job: o APK funciona, mas para instalar uma versão nova é preciso desinstalar a anterior (o resumo do job avisa). Para assinar localmente, use as variáveis de ambiente `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` e `ANDROID_KEY_PASSWORD` antes de `npm run android:build:release`.
+Sem os dois primeiros _secrets_, cada build é assinado com uma chave temporária criada no próprio job: o APK funciona, mas para instalar uma versão nova é preciso desinstalar a anterior (o resumo do job avisa, e o [aviso de atualização](#atualizações-do-app) do app também). A impressão digital do certificado usado em cada build aparece no resumo do job e vai para as notas do release. Para assinar localmente, use as variáveis de ambiente `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` e `ANDROID_KEY_PASSWORD` antes de `npm run android:build:release`.
 
 ## Próximos passos
 
@@ -610,6 +642,7 @@ Sem os dois primeiros _secrets_, cada build é assinado com uma chave temporári
 - [x] Compartilhar o resumo do relatório com o(a) nutricionista: imagem, texto para o WhatsApp e versão para imprimir ou salvar em PDF.
 - [x] Login com e-mail e senha (Firebase Authentication) e regras do banco restritas à conta, com o passo a passo dentro do app.
 - [x] Fotos de progresso (frente e lado) com guia de poses, câmera com temporizador, antes e depois e backup em zip, guardadas no aparelho.
+- [x] Aviso de atualização dentro do app Android, com download pelo navegador e alerta quando a assinatura do APK novo é diferente da instalada.
 
 ### A fazer
 

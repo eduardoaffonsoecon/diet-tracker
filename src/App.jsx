@@ -20,6 +20,7 @@ import { Suspense, lazy, useCallback, useEffect, useId, useMemo, useRef, useStat
 import { cloud } from './cloud.js';
 import { FIREBASE_DATABASE_URL, USER_ID } from './config.js';
 import AccessBanner from './components/AccessBanner.jsx';
+import AppUpdateCard from './components/AppUpdateCard.jsx';
 import EntryForm from './components/EntryForm.jsx';
 import HistoryTab from './components/HistoryTab.jsx';
 import Skeleton from './components/Skeleton.jsx';
@@ -891,6 +892,8 @@ export default function App() {
               )}
               {!offlineFirstRun && view === 'input' && (
                 <div className="space-y-3">
+                  {/* App Android: aviso de versão nova (no site, não aparece). */}
+                  <AppUpdateCard />
                   <Card highlight>
                     <WeekStrip date={date} today={today} onChange={changeDate} entriesByDate={entriesByDate} />
                   </Card>
