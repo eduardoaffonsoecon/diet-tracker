@@ -25,7 +25,7 @@ Tudo com lint, formatação, build e testes unitários passando (234 de 234).
 | Regras do backup automático do Android (sem as fotos)          | pronto                                                  |
 | Login com e-mail e senha (desligado até a chave de API chegar) | pronto; junto ao ramo; lembrete nativo já manda o token |
 
-A suíte e2e completa passou (98 de 98) depois de juntar a pesagem semanal; o lint do Android e os testes JVM também.
+Com o login junto: a suíte e2e completa passou (124 de 124), e também os testes JVM, o lint e o build de depuração do Android.
 
 ## Trabalho interrompido (em `wip/rodada3.bundle`)
 
@@ -35,12 +35,13 @@ Para recuperar os ramos:
 git fetch wip/rodada3.bundle 'refs/heads/wip/*:refs/heads/wip/*'
 ```
 
-| Ramo              | Base      | Ponta        | Onde parou                                                     |
-| ----------------- | --------- | ------------ | -------------------------------------------------------------- |
-| `wip/fotos`       | `4c046c4` | ver o pacote | Retomado; perto do fim, preparando a loja para a sincronização |
-| `wip/atualizacao` | `db16de7` | `c204293`    | Meio do caminho (17 arquivos)                                  |
-| `wip/digital`     | `db16de7` | `9bd3837`    | Início para o meio (8 arquivos)                                |
-| `wip/widget`      | `db16de7` | `d0876e4`    | Só o começo (1 arquivo)                                        |
+| Ramo              | Base      | Ponta        | Onde parou                                                                             |
+| ----------------- | --------- | ------------ | -------------------------------------------------------------------------------------- |
+| `wip/fotos`       | `4c046c4` | ver o pacote | Retomado; perto do fim, preparando a loja para a sincronização                         |
+| `wip/privado`     | `96a955d` | ver o pacote | Cópia sem histórico do registro privado; em andamento (lojas prontas para sincronizar) |
+| `wip/atualizacao` | `db16de7` | `c204293`    | Meio do caminho (17 arquivos)                                                          |
+| `wip/digital`     | `db16de7` | `9bd3837`    | Início para o meio (8 arquivos)                                                        |
+| `wip/widget`      | `db16de7` | `d0876e4`    | Só o começo (1 arquivo)                                                                |
 
 Nenhum desses ramos foi revisado nem passou pelos checks. Um sétimo ramo, o registro privado, não está no pacote: ficou fora do repositório público até o dono decidir sobre a visibilidade (ver "Decisões pendentes").
 
