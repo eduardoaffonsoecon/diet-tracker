@@ -28,6 +28,7 @@ Aplicação web _mobile-first_ para registrar hábitos diários — dieta, ativi
 - [Como executar](#como-executar)
 - [Configuração do Firebase](#configuração-do-firebase)
 - [Login e proteção dos dados](#login-e-proteção-dos-dados)
+- [Backup no Google Drive](#backup-no-google-drive)
 - [Sincronização e uso offline](#sincronização-e-uso-offline)
 - [Modelo de dados](#modelo-de-dados)
 - [Regras de cálculo dos relatórios](#regras-de-cálculo-dos-relatórios)
@@ -98,6 +99,7 @@ Tela própria, aberta pela engrenagem do cabeçalho (com botão de voltar).
 - **Preferências:** vibração ao tocar (ligada por padrão), ao salvar, excluir e alternar opções. Vale só para o aparelho e só funciona em navegadores com suporte (Android).
 - **Segurança** (só no app Android): **Bloquear o app** com a digital, o rosto ou o bloqueio de tela do celular, o tempo para **bloquear de novo** (imediatamente, 1 minuto ou 5 minutos) e **Ocultar nos apps recentes**, que também bloqueia capturas de tela. Vale só para o aparelho. Veja [Bloqueio do app](#bloqueio-do-app).
 - **Dados:** o **backup completo** em um arquivo .zip (registros, passos, metas, fotos e registro privado), **Importar backup**, o **lembrete de backup** e, em **Outras exportações**, o backup só em JSON, o zip só das fotos e o CSV de todo o histórico. Veja [Backup completo](#-backup-completo). A importação valida o arquivo (tipos, faixas, peso de 30 a 300 kg, anotação de até 280 caracteres e nomes de campo aceitos pelo Firebase), mostra uma prévia (novos, que vão substituir e iguais), pede confirmação e grava registro a registro, **sem nunca excluir** o que não está no arquivo. Como há um registro por dia, a correspondência é pela data: um registro do backup substitui o do mesmo dia (que mantém o seu `id`) e nunca move um registro para outro dia. Se o arquivo tiver dois registros no mesmo dia, entra só o mais recente, e a prévia avisa. Os passos do backup também voltam pela data: entram só os dias novos ou com outro total.
+- **Backup no Google Drive:** guarda sozinho uma cópia das fotos de progresso e do registro privado numa pasta oculta do app no seu Google Drive. Tem **Conectar**, a situação em palavras simples ("Tudo salvo no Drive · há 2 min", "Enviando 3 de 12 fotos", "Sem conexão: tento de novo depois", "Toque para reconectar"), **Sincronizar agora** e **Desconectar**, que pergunta se a cópia do Drive fica ou é apagada. Vem desligado: enquanto o projeto no Google Cloud não estiver configurado, a seção mostra só o que falta. Veja [Backup no Google Drive](#backup-no-google-drive).
 - **Sobre:** estado da sincronização, alterações pendentes, ID de usuário e versão do app. No app Android, a linha mostra a versão instalada e o build, e **Procurar atualização** confere na hora se saiu uma versão nova (veja [Atualizações do app](#atualizações-do-app)).
 
 ### 📷 Fotos de progresso
@@ -109,12 +111,12 @@ Duas fotos por dia, **de frente** e **de lado**, sempre nas mesmas poses, para c
 - **Câmera do app:** tela cheia com a silhueta da pose por cima da imagem, câmera frontal por padrão (com botão para trocar), **temporizador** (sem, 3 s ou 10 s; padrão 10 s) com contagem em números grandes, bipe a cada segundo e vibração no disparo, e o **Fantasma**, que sobrepõe a foto anterior da mesma pose para alinhar. Depois do disparo: **Usar foto** ou **Tirar outra**; depois da de frente, o app oferece a de lado. A foto da câmera frontal é guardada espelhada, como aparece na tela. A câmera é desligada ao sair da tela e quando o app vai para o segundo plano.
 - **Sem a câmera do app** (permissão negada ou navegador sem suporte): depois do guia de poses, **Abrir a câmera do celular** ou **Escolher da galeria**.
 - **Histórico → Fotos:** linha do tempo por mês, com a frente e o lado de cada dia. Tocar abre a foto; as setas do teclado, os botões ou o deslize passam pelos dias. No alto fica o **Antes e depois**: duas datas (por padrão, a primeira foto e a mais recente), um divisor que desliza sobre as duas fotos (também pelo teclado), a opção **Lado a lado**, **Frente | Lado** e os dias entre as fotos.
-- **As fotos ficam no aparelho.** São fotos do corpo, e o banco do app é aberto: por isso elas não vão para o Firebase e não entram no registro do dia, nos ajustes, no backup em JSON nem no CSV. Ficam no IndexedDB do navegador (banco `diet-photos`), reduzidas para até 1600 px no maior lado (JPEG), com uma miniatura de 320 px. No app Android, as fotos ficam fora do backup automático do Google na nuvem, que tem limite de 25 MB por app (veja [Backup automático do Android](#backup-automático-do-android)). Um teste unitário e os testes de ponta a ponta conferem que o código das fotos não fala com a rede e que nenhuma requisição leva dados de foto. Para guardá-las em outro lugar, como o seu Google Drive, faça o [backup completo](#-backup-completo).
-- **Backup das fotos:** as fotos vão no **backup completo** de **Ajustes → Dados**, junto de todo o resto. **Se o app for desinstalado ou os dados dele forem limpos, as fotos se perdem**: faça o backup de vez em quando e guarde o arquivo em outro lugar, como o seu Google Drive. Em **Ajustes → Fotos de progresso** ficam a quantidade de fotos e o espaço usado. Quem quiser só as fotos tem **Exportar fotos (.zip)** em **Outras exportações**: um JPEG por foto (`AAAA-MM-DD_frente.jpg`, `AAAA-MM-DD_lado.jpg`), que abre em qualquer descompactador. A importação **só acrescenta** as fotos que faltam: nunca apaga nem substitui.
+- **As fotos ficam no aparelho.** São fotos do corpo, e o banco do app é aberto: por isso elas não vão para o Firebase e não entram no registro do dia, nos ajustes, no backup em JSON nem no CSV. Ficam no IndexedDB do navegador (banco `diet-photos`), reduzidas para até 1600 px no maior lado (JPEG), com uma miniatura de 320 px. No app Android, as fotos ficam fora do backup automático do Google na nuvem, que tem limite de 25 MB por app (veja [Backup automático do Android](#backup-automático-do-android)). Um teste unitário e os testes de ponta a ponta conferem que o código das fotos não fala com a rede e que nenhuma requisição leva dados de foto. Para guardá-las em outro lugar, faça o [backup completo](#-backup-completo) ou ligue o [backup no Google Drive](#backup-no-google-drive), que é opcional, vem desligado e envia as fotos só para o Drive da sua própria conta.
+- **Backup das fotos:** as fotos vão no **backup completo** de **Ajustes → Dados**, junto de todo o resto. **Se o app for desinstalado ou os dados dele forem limpos, as fotos se perdem**, a menos que o [backup no Google Drive](#backup-no-google-drive) esteja ligado: faça o backup de vez em quando e guarde o arquivo em outro lugar. Em **Ajustes → Fotos de progresso** ficam a quantidade de fotos e o espaço usado. Quem quiser só as fotos tem **Exportar fotos (.zip)** em **Outras exportações**: um JPEG por foto (`AAAA-MM-DD_frente.jpg`, `AAAA-MM-DD_lado.jpg`), que abre em qualquer descompactador. A importação **só acrescenta** as fotos que faltam: nunca apaga nem substitui.
 
 ### 🔒 Registro privado
 
-Um registro à parte, com o nome e o ícone que você escolhe (padrão: "Privado"), para marcar os dias de algo que só interessa a você. **Fica só neste aparelho. O backup leva junto.** Não vai para o Firebase e não entra no resumo compartilhado, na versão para imprimir nem no CSV.
+Um registro à parte, com o nome e o ícone que você escolhe (padrão: "Privado"), para marcar os dias de algo que só interessa a você. **Fica só neste aparelho. O backup leva junto.** Não vai para o Firebase e não entra no resumo compartilhado, na versão para imprimir nem no CSV. Com o [backup no Google Drive](#backup-no-google-drive) ligado (opcional), uma cópia fica também na pasta oculta do app no seu Drive, e as telas passam a dizer isso.
 
 - **Registrar:** um cartão depois dos hábitos marca ou desmarca o dia escolhido (nunca um dia futuro). Grava na hora, sem depender do botão de salvar. No primeiro uso, pergunta uma vez o nome e o ícone.
 - **Relatório:** o cartão "{nome} em {ano}" mostra os dias marcados no ano inteiro (não segue o período escolhido), as barras por mês, a média por mês e o último dia, e abre o **Histórico privado**: a grade do ano (toque num dia para marcar ou desmarcar, com Desfazer), os dias por mês e por dia da semana, o ritmo (médias, maior sequência de semanas seguidas, maior intervalo), a comparação com o ano anterior e os totais desde o início.
@@ -140,7 +142,7 @@ Um arquivo só com tudo o que o app guarda, para trocar de celular ou reinstalar
 - **Arquivo quebrado ou adulterado:** o arquivo vem de fora, então é conferido inteiro antes de qualquer mudança. Só entram os nomes que o app escreve (nada de `..`, caminho absoluto, outra pasta ou outro tipo de arquivo), há limite para a quantidade de itens (20.000) e para o tamanho de cada um (40 MB por foto, 5 MB para o `backup.json`), o CRC de cada item é verificado e cada foto precisa ser um JPEG. Qualquer problema recusa o arquivo inteiro, com uma mensagem que diz o motivo, e **nada é alterado no aparelho**. Se uma foto falhar no meio da gravação, as que já tinham entrado são desfeitas. Por isso, um zip de fotos remontado à mão, com outros nomes ou pastas, não é aceito: use o arquivo como o app exportou.
 - **Memória:** um ano de fotos pode passar de 200 MB. O zip é montado em partes, lendo uma foto por vez, e a importação lê um item por vez; o arquivo nunca é carregado inteiro.
 - **Lembrete de backup** (só dentro do app, sem notificação do sistema): o aparelho guarda quando foi o último backup completo. Quando há fotos ou registro privado mais novos do que ele e o intervalo escolhido já passou, aparece um aviso no alto do **Registrar**, com **Fazer backup agora** e **Depois** (volta em 3 dias). Em **Ajustes → Dados**, a linha "Último backup completo: há 9 dias" mostra a situação, e **Lembrete de backup** escolhe o intervalo: toda semana (padrão), a cada 15 dias, todo mês ou nunca. Sem nada novo no aparelho, o aviso não aparece.
-- **No código:** [`src/lib/full-backup.js`](src/lib/full-backup.js) grava, confere e restaura o arquivo; [`src/lib/backup-reminder.js`](src/lib/backup-reminder.js) tem a regra do lembrete em uma função pura, `shouldRemindBackup({ now, lastBackupAt, interval, snoozedUntil, deviceData, cloudCovered })`. O `cloudCovered` existe para uma sincronização futura: quando ela informar que tudo está salvo, o aviso fica quieto. Os testes de privacidade conferem que esses módulos não falam com a rede.
+- **No código:** [`src/lib/full-backup.js`](src/lib/full-backup.js) grava, confere e restaura o arquivo; [`src/lib/backup-reminder.js`](src/lib/backup-reminder.js) tem a regra do lembrete em uma função pura, `shouldRemindBackup({ now, lastBackupAt, interval, snoozedUntil, deviceData, cloudCovered })`. O `cloudCovered` vem do [backup no Google Drive](#backup-no-google-drive): com ele ligado e em dia, o aviso fica quieto. Os testes de privacidade conferem que esses módulos não falam com a rede.
 
 ### Outros detalhes
 
@@ -163,6 +165,7 @@ Um arquivo só com tudo o que o app guarda, para trocar de celular ou reinstalar
 | Gráficos           | [Recharts 3](https://recharts.github.io/)                                                                                                           |
 | PWA / offline      | [`vite-plugin-pwa`](https://vite-pwa-org.netlify.app/) (Workbox)                                                                                    |
 | Persistência       | [Firebase Realtime Database](https://firebase.google.com/docs/database) (API REST via `fetch`) + `localStorage`                                     |
+| Backup no Drive    | [API do Google Drive v3](https://developers.google.com/workspace/drive/api) (REST via `fetch`), só na pasta oculta do app; opcional                 |
 | Testes             | Executor nativo do Node (`node --test`) e [Playwright](https://playwright.dev/) contra um Firebase falso                                            |
 | App Android        | [Capacitor 9](https://capacitorjs.com/) + plugin próprio em Kotlin (Health Connect e `AlarmManager`)                                                |
 | Qualidade          | ESLint, Prettier e GitHub Actions (`.github/workflows/ci.yml`)                                                                                      |
@@ -181,18 +184,19 @@ diet-tracker/
 ├── assets/icon.svg            # Fonte do ícone e da splash do app Android
 ├── scripts/                   # generate-android-assets.js (ícones e splash do Android)
 ├── public/                    # Favicon, ícones do app e política de privacidade
-├── tests/e2e/                 # Testes de ponta a ponta (Playwright) e o Firebase falso
+├── tests/e2e/                 # Testes de ponta a ponta (Playwright), o Firebase falso e o Google Drive falso
 ├── docs/screenshots/          # Capturas usadas neste README
 └── src/
     ├── main.jsx               # Ponto de entrada do React
     ├── App.jsx                # Layout, navegação, sincronização e avisos
-    ├── config.js              # URL do Firebase, ID do usuário, chave de API do login e repositório das atualizações
+    ├── config.js              # URL do Firebase, ID do usuário, chave de API do login, repositório das atualizações e ID de cliente do Google
     ├── cloud.js               # O login e o cliente do banco usados pelo app inteiro
     ├── app-lock.js            # O bloqueio do app deste aparelho, ligado ao app Android
+    ├── drive.js               # O backup no Google Drive deste aparelho: liga a sincronização aos acervos, ao Drive e à autorização
     ├── index.css              # Estilos globais: fundo preto com brilho dourado, foco e animações
     ├── theme.css              # Tema preto e dourado: escala gold, coral, superfícies e botões
     ├── palette.css            # Paleta de cores do Tailwind 3, mantida no Tailwind 4
-    ├── native/                # Ponte com o app Android (index.js), validação dos dados (plan.js) e respostas do bloqueio (lock.js)
+    ├── native/                # Ponte com o app Android (index.js), validação dos dados (plan.js), respostas do bloqueio (lock.js) e canal do token do Drive (drive.js)
     ├── components/
     │   ├── AppLock.jsx        # Tela de bloqueio do app Android: fica acima de tudo, inclusive do login
     │   ├── AuthGate.jsx       # Com o login ligado, mostra a tela de login até alguém entrar
@@ -231,6 +235,9 @@ diet-tracker/
     │   ├── export-sink.js     # Escolhe o destino do arquivo exportado: download na web, folha de compartilhamento no app
     │   ├── use-backup.js      # Estado das exportações para os componentes (progresso, erro)
     │   ├── use-backup-reminder.js # Situação do lembrete de backup para os componentes (useBackupReminder)
+    │   ├── DriveBackupSection.jsx # Seção "Backup no Google Drive" dos Ajustes: conectar, situação, sincronizar e desconectar
+    │   ├── DrivePlace.jsx     # Texto de onde as fotos e o registro privado ficam (só no aparelho ou também no Drive)
+    │   ├── use-drive-backup.js # Estado do backup no Drive para os componentes (useDriveBackup, useDriveCovered)
     │   ├── WalkSettings.jsx   # Seção "Passos e caminhada" dos Ajustes
     │   ├── WeighInSettings.jsx # Seção "Peso" dos Ajustes (dia da pesagem)
     │   ├── SecuritySettings.jsx # Seção "Segurança" dos Ajustes (bloqueio do app; só no app Android)
@@ -261,6 +268,12 @@ diet-tracker/
         ├── backup.js          # Backup em JSON: exportação, validação e plano de mesclagem
         ├── full-backup.js     # Backup completo em .zip: gravação, conferência do arquivo e restauração
         ├── backup-reminder.js # Lembrete de backup: último backup, intervalo e a regra de quando avisar
+        ├── drive-api.js       # Cliente da API do Google Drive (pasta oculta do app): o único módulo que fala com o Drive
+        ├── drive-auth.js      # Autorização do Google: Google Identity Services no navegador, Google Play services no app
+        ├── drive-merge.js     # Manifesto do backup no Drive, mesclagem por registro e plano de cada sincronização
+        ├── drive-sync.js      # Sincronização com o Drive: quando roda, o que baixa, envia e apaga, e o estado para a tela
+        ├── drive-status.js    # Textos da situação do backup no Drive
+        ├── drive-prefs.js     # O que o aparelho lembra do backup no Drive: ligado e a última sincronização
         ├── haptics.js         # Vibração ao tocar (preferência do aparelho)
         ├── app-lock.js        # Bloqueio do app: preferências do aparelho e regras de quando bloquear
         ├── photos.js          # Fotos de progresso: acervo no IndexedDB do aparelho, índice por dia e pose, comparação
@@ -298,7 +311,7 @@ npm run build        # build de produção (pasta dist/)
 npm run preview      # serve o build localmente
 ```
 
-Na primeira vez, os testes de ponta a ponta precisam do Chromium do Playwright: `npx playwright install chromium`. Eles compilam o app duas vezes: sem chave de API (login desligado), para quase todos os testes, e com chave e um Firebase Authentication falso, para os testes de login (`tests/e2e/auth.spec.js`). O mesmo conjunto de verificações roda no GitHub Actions a cada _push_ e _pull request_.
+Na primeira vez, os testes de ponta a ponta precisam do Chromium do Playwright: `npx playwright install chromium`. Eles compilam o app três vezes: sem chave de API (login desligado) e sem ID de cliente do Google, para quase todos os testes; com chave e um Firebase Authentication falso, para os testes de login (`tests/e2e/auth.spec.js`); e com um ID de cliente de teste e um Google Drive falso, para os testes do backup no Drive (`tests/e2e/drive.spec.js`). Nenhum teste fala com o Google nem com o Firebase de verdade. O mesmo conjunto de verificações roda no GitHub Actions a cada _push_ e _pull request_.
 
 O _service worker_ só é gerado no build: para testar o uso offline, use `npm run build` e `npm run preview`.
 
@@ -370,6 +383,115 @@ Como funciona:
 
 **Neste repositório a chave já está em `src/config.js`**, então o login vem ligado: os passos 1 a 3 estão feitos e faltam os passos 4 a 6. **Sem a chave** (valor padrão trocado por `''`, ou a variável `VITE_FIREBASE_API_KEY` definida e vazia), o login fica desligado e o app funciona sem tela de login, com requisições sem autenticação. Em Ajustes, o cartão "Proteção com login" lembra o que falta.
 
+## Backup no Google Drive
+
+As fotos de progresso e o registro privado não vão para o Firebase. Para que não dependam de um arquivo exportado à mão, o app pode guardar uma cópia deles, sozinho, **no seu próprio Google Drive**. O recurso é opcional e **vem desligado**: ele só existe depois da [configuração no Google Cloud](#configuração-no-google-cloud-uma-vez-só) e só começa quando você toca em **Conectar**, em **Ajustes → Backup no Google Drive**. Enquanto o ID de cliente não estiver no app, nada é carregado do Google, nenhuma requisição sai e os Ajustes mostram só o cartão "Backup automático desligado", com o que falta.
+
+### O que é guardado e onde
+
+- **O que vai:** as fotos de progresso (o JPEG inteiro de cada uma) e o registro privado (os dias marcados, o nome e o ícone). **Só isso.** Os registros do dia, os passos e as metas continuam no Firebase e não vão para o Drive.
+- **Onde fica:** na **pasta oculta do app** no seu Drive (`appDataFolder`). Ela não aparece na lista de arquivos do Drive e só este app a lê. O app pede ao Google um único escopo, `https://www.googleapis.com/auth/drive.appdata`, que dá acesso só a essa pasta: ele **não enxerga os seus outros arquivos**. O espaço usado conta na cota da sua conta; dá para ver e apagar esses dados em drive.google.com → **Configurações → Gerenciar apps**.
+- **Formato:** um arquivo por foto (`AAAA-MM-DD_frente.jpg`, `AAAA-MM-DD_lado.jpg`) e um `manifest.json` pequeno, com o índice das fotos (inclusive as excluídas, para a exclusão chegar aos outros aparelhos) e o registro privado, no mesmo formato da seção `privateLog` do backup em JSON. As miniaturas não vão: cada aparelho refaz as suas ao baixar.
+- **Sem criptografia extra:** os arquivos ficam protegidos pela sua conta do Google, como qualquer arquivo do Drive. Quem entra na sua conta do Google e autoriza este app consegue baixá-los.
+- **O token de acesso** (a permissão temporária que o Google entrega) fica só na memória do app: não é gravado no aparelho, não aparece em mensagens de erro nem no manifesto e só é enviado ao endereço da API do Drive. Não há chave secreta de cliente em lugar nenhum do app.
+
+### Quando sincroniza
+
+Só **com o app aberto**, uma rodada por vez:
+
+- ao conectar e ao abrir o app;
+- quando o app volta para a tela e quando a conexão volta;
+- cerca de 4 segundos depois de uma mudança (foto tirada, refeita ou excluída; dia marcado ou desmarcado; nome ou ícone trocados);
+- ao tocar em **Sincronizar agora**;
+- de novo depois de uma falha passageira (em 15 segundos, em 1 minuto e depois a cada 5 minutos).
+
+Cada rodada compara o que há no aparelho com o que há no Drive e faz só o que falta: baixa o que é mais novo lá e envia o que é mais novo aqui. Para cada foto (data e pose) e para cada dia do registro privado **vale a mudança mais recente**; no empate, fica a do aparelho. Uma foto só é apagada do aparelho quando o Drive traz a **exclusão** dela, mais nova do que a foto. Não há fila: fechar o app no meio não estraga nada, e a rodada seguinte continua de onde a anterior parou. Dois aparelhos que sincronizam, um depois do outro, terminam iguais.
+
+A linha de situação diz o que está acontecendo em palavras simples: "Tudo salvo no Drive · há 2 min", "Enviando 3 de 12 fotos", "Baixando 5 de 40 fotos", "Sem conexão: tento de novo depois", "Toque para reconectar", "Seu Google Drive está cheio. Libere espaço lá e toque em Sincronizar agora.". Nenhuma falha do Drive apaga ou bloqueia o que está no aparelho. Com o backup ligado e em dia, o [lembrete de backup](#-backup-completo) não aparece, e a seção **Dados** deixa de alertar que as fotos e o registro privado só existem no aparelho.
+
+**No navegador**, o Google só entrega a permissão depois de um toque: a cada abertura do site, a linha mostra "Toque para reconectar" e um toque basta (em geral, sem a tela de consentimento). **No app Android**, o Google Play services renova a permissão em silêncio, e a sincronização acontece sozinha ao abrir o app.
+
+### Celular novo
+
+Instale o app, entre na sua conta e toque em **Conectar** em **Ajustes → Backup no Google Drive**, com a **mesma conta do Google**. A primeira sincronização baixa tudo ("Baixando 5 de 40 fotos") e junta com o que já houver no aparelho. O [backup completo](#-backup-completo) em .zip continua valendo como cópia a mais.
+
+### Desconectar
+
+**Desconectar** pergunta o que fazer com a cópia: **manter** (ela continua no Drive e volta quando você conectar de novo, aqui ou em outro celular) ou **apagar** (uma segunda confirmação diz quantas fotos e se o registro privado serão apagados do Drive). Nos dois casos, nada é apagado do aparelho.
+
+Desconectar não retira a permissão que o app recebeu na sua conta do Google. Para retirá-la, abra [myaccount.google.com/connections](https://myaccount.google.com/connections), escolha o app e remova o acesso. **Atenção:** se você desconectar o app pelo próprio Drive (**Configurações → Gerenciar apps → Desconectar do Drive**), o Google apaga a pasta oculta, e a cópia se perde. O app nunca faz isso sozinho.
+
+### Configuração no Google Cloud (uma vez só)
+
+O projeto do Google Cloud é o mesmo do Firebase: **`diet-tracker-eduardo`**. Hoje ele não tem tela de consentimento nem cliente OAuth. Faça os passos nesta ordem, no [console do Google Cloud](https://console.cloud.google.com/), com o projeto `diet-tracker-eduardo` escolhido no seletor do alto da página. Os nomes dos menus são os do console em português e podem mudar um pouco com o tempo.
+
+1. **Ative a API do Google Drive.** Menu **APIs e serviços → Biblioteca**, procure **Google Drive API**, abra e clique em **Ativar**. Atalho: <https://console.cloud.google.com/apis/library/drive.googleapis.com?project=diet-tracker-eduardo>.
+2. **Crie a tela de consentimento.** Menu **APIs e serviços → Tela de permissão OAuth** (o console também chama essa área de **Google Auth Platform**; atalho: <https://console.cloud.google.com/auth/overview?project=diet-tracker-eduardo>). Clique em **Vamos começar** e preencha:
+   - **Informações do app:** o nome que vai aparecer na tela do Google (por exemplo, "Diet Tracker") e o seu e-mail de suporte;
+   - **Público-alvo:** **Externo** (a opção "Interno" só existe para contas de empresa, do Google Workspace);
+   - **Dados de contato:** o seu e-mail.
+
+   Aceite a política de dados e clique em **Criar**.
+
+3. **Declare o escopo.** Em **Acesso a dados** (Data Access), clique em **Adicionar ou remover escopos** e marque `https://www.googleapis.com/auth/drive.appdata` ("Ver e gerenciar os dados de configuração do app no seu Google Drive"). Se ele não estiver na lista, cole o endereço no campo de escopos manuais. Salve. O Google classifica esse escopo como **não sensível**. Não adicione nenhum outro.
+4. **Publique o app, para não repetir a permissão toda semana.** Em **Público-alvo** (Audience), o status começa em **Testando**. Enquanto ele está assim:
+   - só as contas listadas em **Usuários de teste** conseguem autorizar o app (no máximo 100); as outras recebem "acesso bloqueado";
+   - **cada autorização vale 7 dias.** Passada uma semana, o Google esquece a permissão: o app mostra "Toque para reconectar" e a tela do Google volta a pedir o consentimento. Nada é apagado do Drive nem do aparelho, mas o backup fica parado até você autorizar de novo, **toda semana**.
+
+   Para evitar isso, clique em **Publicar app** e confirme: o status passa para **Em produção**, e a autorização deixa de vencer em 7 dias. Como o app pede só um escopo não sensível, a verificação de escopos sensíveis ou restritos não se aplica; se o console oferecer a verificação da marca (nome e logotipo), ela é opcional para o uso pessoal. Em produção, qualquer conta do Google consegue autorizar o app, mas cada pessoa só alcança a pasta oculta do **próprio** Drive: ninguém vê os seus dados por causa disso. Se você autorizou o app enquanto o status era Testando, autorize de novo depois de publicar (a autorização antiga continua com o prazo de 7 dias). Se preferir ficar em Testando, adicione o seu e-mail em **Usuários de teste** e conte com a reautorização semanal.
+
+5. **Crie o cliente OAuth do app Android.** Em **Clientes** (Clients; no menu antigo, **Credenciais → Criar credenciais → ID do cliente OAuth**), clique em **Criar cliente** e preencha:
+   - **Tipo de aplicativo:** **Android**;
+   - **Nome:** qualquer um (por exemplo, "Diet Tracker Android");
+   - **Nome do pacote:** `com.diettracker.app`;
+   - **Impressão digital do certificado SHA-1:** **cole aqui o SHA-1 da chave de assinatura do release** (20 pares de letras e números separados por dois-pontos, como `AB:CD:…`). É o da chave fixa dos _secrets_ `ANDROID_KEYSTORE_*` (veja [Assinatura do APK](#assinatura-do-apk)); com o arquivo da chave em mãos, `keytool -list -v -keystore diet-tracker-release.jks -alias diet-tracker` mostra o mesmo valor. Atenção: é o **SHA-1**, não o SHA-256 que aparece nas notas do release.
+
+   Clique em **Criar**. Esse cliente não gera nada para pôr no código: o Google reconhece o app instalado pelo pacote e pela assinatura. Por isso, um APK assinado com outra chave (o de debug de `npm run android:build`, ou um build do GitHub Actions sem os _secrets_ de assinatura) não é reconhecido, e **Conectar** responde "O Google não reconheceu este app". Para testar um APK de debug, crie outro cliente Android com o SHA-1 da chave de debug (`keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android`).
+
+6. **Crie o cliente OAuth da Web.** De novo em **Clientes → Criar cliente**:
+   - **Tipo de aplicativo:** **Aplicativo da Web**;
+   - **Nome:** por exemplo, "Diet Tracker Web";
+   - **Origens JavaScript autorizadas:** o endereço do site publicado, sem barra no fim (o domínio da Vercel, `https://…`) e, para desenvolver, `http://localhost:5173` e `http://localhost`;
+   - **URIs de redirecionamento autorizados:** deixe vazio.
+
+   Clique em **Criar** e copie o **ID do cliente** (termina em `.apps.googleusercontent.com`). **Não copie a chave secreta do cliente** (_client secret_): o app não a usa, e ela não pode ir para o repositório.
+
+7. **Ponha o ID do cliente no app.** Como na chave do login, há dois jeitos:
+   - valor padrão em `src/config.js`, na linha de `GOOGLE_CLIENT_ID` (troque o `''` depois de `??` pelo ID). É o caminho para o **app Android**, que é compilado pelo GitHub Actions a partir do código; ou
+   - variável de ambiente `VITE_GOOGLE_CLIENT_ID` (na Vercel: Settings → Environment Variables, e depois um novo deploy; no computador: arquivo `.env.local`).
+
+   O ID do cliente da Web é **público**: fica visível no site, como a URL do banco. É ele que **liga o recurso**, no site e no app Android. No app Android ele não é enviado ao Google (quem identifica o app é o cliente do passo 5), mas sem ele o app também mostra só o cartão "Backup automático desligado".
+
+8. **Atualize e conecte.** Com o site publicado de novo e o APK novo instalado, abra **Ajustes → Backup no Google Drive → Conectar**, escolha a conta e aceite. A tela do Google deve pedir só o acesso aos dados de configuração do próprio app no Drive.
+
+A [restrição por API](#login-e-proteção-dos-dados) da chave de API do login não atrapalha: o Drive é acessado com o token do OAuth, não com a chave.
+
+| Variável                | Padrão                                   | Para quê                                                                                                    |
+| ----------------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `VITE_GOOGLE_CLIENT_ID` | `''` (recurso desligado)                 | ID do cliente OAuth da Web. Vazio, o backup no Drive não existe no build                                    |
+| `VITE_DRIVE_API_URL`    | `https://www.googleapis.com`             | Endereço da API do Drive. Só muda nos testes; o cliente se recusa a enviar o token a qualquer outra origem  |
+| `VITE_GOOGLE_GSI_URL`   | `https://accounts.google.com/gsi/client` | Script do Google Identity Services, carregado só no navegador e só com o recurso ligado. Só muda nos testes |
+
+### Como funciona no código
+
+- [`src/lib/drive-api.js`](src/lib/drive-api.js) é o **único módulo que faz requisições ao Drive** (API REST v3, com `fetch`): lista, baixa, envia (em uma parte só ou, acima de 5 MB, em envio retomável) e apaga, sempre na pasta `appDataFolder`. Ele confere o endereço antes de cada requisição e não envia o token a outra origem. Num 401, pede um token novo uma vez e repete.
+- [`src/lib/drive-auth.js`](src/lib/drive-auth.js) esconde de onde vem o token atrás de uma interface só (`getAccessToken({ interactive })` e `disconnect()`): no navegador, o Google Identity Services, carregado sob demanda; no app Android, o método `authorizeDrive` do plugin, que usa o `AuthorizationClient` do Google Play services e só abre a tela do Google quando a pessoa tocou em conectar ([`drive/DriveAuth.kt`](android/app/src/main/java/com/diettracker/app/drive/DriveAuth.kt)). O token do app Android chega à interface por um canal de uso único, e não pelo resultado do plugin, que o Capacitor escreve no console em builds de depuração.
+- [`src/lib/drive-merge.js`](src/lib/drive-merge.js) tem o formato do manifesto e as regras, em funções puras: mesclar dois manifestos e montar o plano de uma rodada (o que baixar, enviar e apagar).
+- [`src/lib/drive-sync.js`](src/lib/drive-sync.js) executa a rodada e mantém o estado que a tela mostra; [`src/drive.js`](src/drive.js) liga tudo aos acervos do aparelho, e [`src/components/DriveBackupSection.jsx`](src/components/DriveBackupSection.jsx) é a seção dos Ajustes.
+- **Travas:** [`src/lib/drive-privacy.test.js`](src/lib/drive-privacy.test.js) falha se outro módulo passar a falar com o Drive, se a camada do Drive importar o banco ou o login do app, se aparecer um endereço que não seja do Google, se o token for guardado ou se o ID de cliente padrão deixar de ser vazio sem que alguém mude o teste de propósito. Os testes de ponta a ponta conferem, com o backup ligado, que as fotos e o registro privado só vão para o Drive (falso), nunca para o Firebase (falso), e, com ele desligado, que nenhuma requisição sai para o Google.
+
+### O que só um celular e um projeto de verdade confirmam
+
+Os testes nunca falam com o Google: tudo roda contra um Drive e um Google Identity Services falsos (`tests/e2e/mock-drive.js`). Ficam por confirmar, no primeiro uso real:
+
+- a tela de consentimento do Google, no navegador e no app Android, e o texto que ela mostra;
+- que o Google reconhece o APK assinado com a chave do release (cliente Android com o pacote e o SHA-1 certos) e o que ele responde quando não reconhece (o app espera o erro `DEVELOPER_ERROR` e mostra "O Google não reconheceu este app");
+- a renovação silenciosa do token pelo Google Play services ao abrir o app, e o prazo de 7 dias enquanto o status é Testando;
+- as requisições do WebView do app Android (`https://localhost`) e do site à API do Drive de verdade (CORS), inclusive o cabeçalho `Location` do envio retomável, que só é usado para arquivos acima de 5 MB;
+- as respostas de erro reais (Drive cheio, API desligada, limite de requisições), que o app reconhece pelo formato documentado;
+- o comportamento do pop-up do Google em cada navegador (bloqueio de pop-ups, navegação anônima);
+- o que o Google faz com a pasta oculta quando o acesso do app é removido na conta.
+
 ## Sincronização e uso offline
 
 - Ao abrir o app, ele envia o que estiver pendente e baixa os registros da nuvem.
@@ -384,7 +506,7 @@ Como funciona:
 - Os ajustes seguem a mesma ideia: cópia no `localStorage` (`diet-settings`) e envio por `PATCH` só dos campos alterados, para não desfazer uma meta alterada em outro aparelho. Os campos ainda não confirmados ficam pendentes (`diet-settings-pending`, também offline) e são reenviados na próxima sincronização.
 - O lembrete de pesagem atrasada dispensado fica só no aparelho (`diet-weighin-dismissed`, com a data da pesagem perdida) e não vai para a nuvem.
 - Os passos ficam em `/users/{id}/steps/{AAAA-MM-DD}`, um nó por dia, com cópia no `localStorage` (`diet-steps`). Quem grava é o app Android: ao abrir e ao voltar para a tela, ele lê os últimos 30 dias do Health Connect (que manda no total) e grava só os dias que mudaram, com uma fila própria para o que não foi enviado (`diet-steps-unsent`). O site só lê da nuvem, ao abrir e ao sincronizar.
-- As **fotos de progresso não sincronizam**: ficam no IndexedDB do aparelho (banco `diet-photos`) e não vão para o Firebase. O backup delas é o [backup completo](#-backup-completo) de **Ajustes → Dados**. O acervo já está pronto para uma sincronização opcional (por exemplo, com o Google Drive da própria pessoa): cada foto tem um nome de arquivo estável e um `updatedAt`, uma exclusão deixa uma lápide, `subscribeChanges` avisa cada mudança, `put` e `remove` aceitam mudanças vindas de outro aparelho (`{ origin: 'remote', updatedAt }`, a última gravação vence) e `list()` enumera tudo sem ler as imagens. Veja o comentário no topo de [`src/lib/photos.js`](src/lib/photos.js).
+- As **fotos de progresso não vão para o Firebase**: ficam no IndexedDB do aparelho (banco `diet-photos`). O backup delas é o [backup completo](#-backup-completo) de **Ajustes → Dados** e, para quem ligar, o [backup no Google Drive](#backup-no-google-drive), que sincroniza as fotos e o registro privado com o Drive da própria pessoa. O acervo foi feito para isso: cada foto tem um nome de arquivo estável e um `updatedAt`, uma exclusão deixa uma lápide, `subscribeChanges` avisa cada mudança, `put` e `remove` aceitam mudanças vindas de outro aparelho (`{ origin: 'remote', updatedAt }`, a última gravação vence) e `list()` enumera tudo sem ler as imagens. Veja o comentário no topo de [`src/lib/photos.js`](src/lib/photos.js).
 - O próprio app (HTML, JS, CSS, fonte) fica no cache do _service worker_, então ele também abre sem internet. As requisições ao Firebase nunca passam por esse cache.
 
 ## Modelo de dados
@@ -500,7 +622,8 @@ O Diet Tracker também é um app Android (APK), feito com [Capacitor 9](https://
 - lê **sono, exercício e peso** do dia, para preencher o Registrar (só se você conectar esses dados);
 - agenda **lembretes de caminhada** nos dias da semana e no horário escolhidos, que podem tocar só quando a meta de passos do dia ainda não foi batida;
 - agenda o **lembrete de registro**, que só toca nos dias ainda sem registro;
-- **bloqueia o app** com a digital, o rosto ou o bloqueio de tela do celular (opcional).
+- **bloqueia o app** com a digital, o rosto ou o bloqueio de tela do celular (opcional);
+- pede ao **Google Play services** a permissão do [backup no Google Drive](#backup-no-google-drive) (opcional), só para a pasta oculta do app.
 
 O site na Vercel continua igual. Dentro do app, o _service worker_ do PWA não é registrado (os arquivos já vêm no APK) e o aviso de "Pronto para usar offline" não aparece.
 
@@ -566,6 +689,8 @@ O total de cada dia é somado pelo próprio Health Connect, sem contar duas veze
 
 Sono, exercício e peso são pedidos só quando você toca em **Conectar** (Ajustes → Passos e caminhada), e dá para permitir só alguns: os passos continuam funcionando sozinhos. O app só precisa de sono e exercício (o que o Galaxy Watch registra); o peso aparece quando o Samsung Health tem uma pesagem no dia (medição de composição corporal ou registro manual), e a falta dele nunca faz o app pedir de novo.
 
+O [backup no Google Drive](#backup-no-google-drive) não pede nenhuma permissão do Android: a autorização é da sua conta do Google, na tela do próprio Google, e vale só para a pasta oculta do app no Drive. Ela depende do Google Play services; sem ele, **Conectar** avisa que não é possível.
+
 O Health Connect exige uma política de privacidade: ela aparece numa tela do próprio app (aberta a partir das permissões do Health Connect) e no site, em [`/privacidade.html`](public/privacidade.html).
 
 ### Lembretes de caminhada
@@ -604,11 +729,12 @@ O bloqueio protege contra quem pega o celular já desbloqueado; ele não criptog
 
 ### Backup automático do Android
 
-Os dados do app entram no backup automático do Google, na conta de quem usa o aparelho: o cache dos registros, os ajustes, o que é só do aparelho e a sessão. As **fotos de progresso ficam fora desse backup em nuvem** (`data_extraction_rules.xml` e `backup_rules.xml`), porque o Android limita cada app a 25 MB e, acima disso, não copia nada; para elas vale o [backup completo](#-backup-completo) dos Ajustes, que pode ser salvo direto no Google Drive pela folha de compartilhamento. No Android 12 ou superior, a transferência direta de um aparelho para outro, na troca de celular, leva tudo, fotos inclusive.
+Os dados do app entram no backup automático do Google, na conta de quem usa o aparelho: o cache dos registros, os ajustes, o que é só do aparelho e a sessão. As **fotos de progresso ficam fora desse backup em nuvem** (`data_extraction_rules.xml` e `backup_rules.xml`), porque o Android limita cada app a 25 MB e, acima disso, não copia nada; para elas valem o [backup completo](#-backup-completo) dos Ajustes, que pode ser salvo direto no Google Drive pela folha de compartilhamento, e o [backup no Google Drive](#backup-no-google-drive), que as envia sozinho. No Android 12 ou superior, a transferência direta de um aparelho para outro, na troca de celular, leva tudo, fotos inclusive.
 
 ### Limitações
 
 - **Os passos sincronizam ao abrir o app** (ou quando ele volta para a tela). Não há envio ao banco em segundo plano.
+- **O backup no Google Drive também só roda com o app aberto.** Uma foto tirada e o app fechado em seguida, antes do envio, sobe na próxima abertura.
 - O Samsung Health envia os passos ao Health Connect de tempos em tempos, não a cada passo: o número pode ficar alguns minutos atrás do que aparece no Samsung Health.
 - Sem permissão extra, o Health Connect só entrega dados a partir de 30 dias antes da primeira permissão concedida.
 - **O lembrete condicional depende da leitura em segundo plano**, que só existe com um Health Connect recente (em geral, Android 15 ou mais novo); quando o aparelho não tem o recurso, o app nem pede essa permissão. Se a leitura falhar na hora, o lembrete aparece mesmo assim.
@@ -626,7 +752,7 @@ npm run android:sync           # build do site e cópia para o projeto Android (
 npm run android:build          # sync + APK de debug em android/app/build/outputs/apk/debug/
 npm run android:build:release  # sync + APK de release (assinado só com as variáveis abaixo)
 npx cap open android           # abre o projeto no Android Studio
-(cd android && ./gradlew :app:testDebugUnitTest)  # testes JVM dos lembretes, das regras de sono/exercício e do bloqueio
+(cd android && ./gradlew :app:testDebugUnitTest)  # testes JVM dos lembretes, das regras de sono/exercício, do bloqueio e da autorização do Drive
 node scripts/generate-android-assets.js           # refaz ícones e splash a partir de assets/icon.svg
 ```
 
@@ -646,6 +772,7 @@ A interface fala com o Android só por [`src/native/index.js`](src/native/index.
 | `log/LogReceivers.kt`             | Disparo (confere se o dia já tem registro) e reagendamento                |
 | `lock/AppLock.kt`                 | Bloqueio do app: situação do aparelho, aviso do sistema e tela protegida  |
 | `update/AppUpdate.kt`             | Aviso de atualização: assinatura do app instalado e links no navegador    |
+| `drive/DriveAuth.kt`              | Backup no Drive: autorização pelo Google Play services e entrega do token |
 
 ### Assinatura do APK
 
@@ -666,6 +793,8 @@ keytool -genkeypair -v -keystore diet-tracker-release.jks -alias diet-tracker \
 base64 -w0 diet-tracker-release.jks > keystore.b64   # no macOS: base64 -i diet-tracker-release.jks -o keystore.b64
 gh secret set ANDROID_KEYSTORE_BASE64 < keystore.b64  # ou cole o conteúdo no GitHub
 ```
+
+O [backup no Google Drive](#backup-no-google-drive) também depende dessa chave: o Google reconhece o app Android pelo pacote e pelo **SHA-1** do certificado, cadastrados no cliente OAuth do Google Cloud. Um APK assinado com outra chave não consegue conectar ao Drive.
 
 Sem os dois primeiros _secrets_, cada build é assinado com uma chave temporária criada no próprio job: o APK funciona, mas para instalar uma versão nova é preciso desinstalar a anterior (o resumo do job avisa, e o [aviso de atualização](#atualizações-do-app) do app também). A impressão digital do certificado usado em cada build aparece no resumo do job e vai para as notas do release. Para assinar localmente, use as variáveis de ambiente `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` e `ANDROID_KEY_PASSWORD` antes de `npm run android:build:release`.
 
@@ -693,6 +822,7 @@ Sem os dois primeiros _secrets_, cada build é assinado com uma chave temporári
 - [x] Fotos de progresso (frente e lado) com guia de poses, câmera com temporizador, antes e depois e backup em zip, guardadas no aparelho.
 - [x] Backup completo em um arquivo .zip (registros, passos, metas, fotos e registro privado), restauração com prévia e lembrete de backup dentro do app.
 - [x] Bloqueio do app Android com a digital, o rosto ou o bloqueio de tela do celular, com o conteúdo oculto nos apps recentes.
+- [x] Backup automático das fotos de progresso e do registro privado no Google Drive da própria pessoa (opcional; falta só a configuração no Google Cloud para ligar).
 - [x] Aviso de atualização dentro do app Android, com download pelo navegador e alerta quando a assinatura do APK novo é diferente da instalada.
 
 ### A fazer

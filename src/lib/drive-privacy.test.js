@@ -51,6 +51,9 @@ const importersOf = (target) => sourceFiles.filter((file) => importsOf(file).inc
 // Quem fala com o Google.
 const DRIVE_CLIENT = ['lib/drive-api.js', 'lib/drive-auth.js'];
 // A camada inteira: o cliente, a autorização, as regras, o motor e a instância do app.
+// O formato de um ID de cliente OAuth da Web (público), ou vazio.
+const PUBLIC_CLIENT_ID = /^$|^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/;
+
 const DRIVE_LAYER = [...DRIVE_CLIENT, 'lib/drive-merge.js', 'lib/drive-sync.js', 'drive.js'];
 // Quem fala com o Firebase (o banco do app e o login), e a cópia em JSON.
 const FIREBASE_SIDE = [
@@ -151,8 +154,11 @@ test('a camada do Drive só cita endereços do Google', () => {
     config,
     /GOOGLE_GSI_URL = import\.meta\.env\.VITE_GOOGLE_GSI_URL \|\| 'https:\/\/accounts\.google\.com\/gsi\/client';/,
   );
-  // O ID de cliente fica vazio no repositório: o backup nasce desligado.
-  assert.match(config, /GOOGLE_CLIENT_ID = import\.meta\.env\.VITE_GOOGLE_CLIENT_ID \?\? '';/);
+  // O padrão do ID de cliente: vazio (o backup nasce desligado) ou, depois da configuração no
+  // Google Cloud (README), um ID de cliente OAuth da Web, que é público. Nada mais cabe ali.
+  const clientId = /GOOGLE_CLIENT_ID = import\.meta\.env\.VITE_GOOGLE_CLIENT_ID \?\? '([^']*)';/.exec(config);
+  assert.ok(clientId, 'config.js: a linha de GOOGLE_CLIENT_ID mudou de formato');
+  assert.match(clientId[1], PUBLIC_CLIENT_ID);
   // O escopo é só o da pasta oculta do app.
   assert.match(code('lib/drive-auth.js'), /DRIVE_SCOPE = 'https:\/\/www\.googleapis\.com\/auth\/drive\.appdata'/);
   assert.doesNotMatch(code('lib/drive-auth.js'), /auth\/drive['"`\s]|auth\/drive\.file|auth\/drive\.readonly/);
@@ -170,6 +176,12 @@ test('o token de acesso não é guardado nem escrito em lugar nenhum', () => {
 });
 
 test('as travas reconhecem um vazamento (controle do teste)', () => {
+  // No padrão do ID de cliente só cabe o vazio ou um ID de cliente da Web.
+  assert.match('', PUBLIC_CLIENT_ID);
+  assert.match('1234567890-abc123def456.apps.googleusercontent.com', PUBLIC_CLIENT_ID);
+  for (const secret of ['GOCSPX-abcDEF123', 'ya29.a0AfH6SMB', 'AIzaSyD-exemplo', '1//0gRefreshToken', 'qualquer coisa']) {
+    assert.doesNotMatch(secret, PUBLIC_CLIENT_ID, secret);
+  }
   // Um endereço de fora seria apanhado.
   assert.deepEqual(hostsIn("const url = 'https://exemplo.com/upload';"), ['exemplo.com']);
   assert.deepEqual(hostsIn('fetch(`http://localhost:9400/fotos`)'), ['localhost:9400']);
