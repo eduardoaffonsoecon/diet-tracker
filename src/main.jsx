@@ -2,19 +2,26 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import '@fontsource-variable/plus-jakarta-sans';
 import App from './App.jsx';
+import { startAppLock } from './app-lock.js';
+import AppLock from './components/AppLock.jsx';
 import AuthGate from './components/AuthGate.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import PhotoOverlays from './components/photos/PhotoOverlays.jsx';
 import './index.css';
 
+startAppLock();
+
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
-    <ErrorBoundary>
-      <AuthGate>
-        <App />
-        {/* Câmera e visualizador das fotos de progresso, por cima do app (components/photos). */}
-        <PhotoOverlays />
-      </AuthGate>
-    </ErrorBoundary>
+    {/* Bloqueio do app (só no Android): vem antes de tudo, inclusive do login e da tela de erro. */}
+    <AppLock>
+      <ErrorBoundary>
+        <AuthGate>
+          <App />
+          {/* Câmera e visualizador das fotos de progresso, por cima do app (components/photos). */}
+          <PhotoOverlays />
+        </AuthGate>
+      </ErrorBoundary>
+    </AppLock>
   </React.StrictMode>,
 );

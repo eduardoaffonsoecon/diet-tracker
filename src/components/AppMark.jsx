@@ -2,7 +2,8 @@ import { useId } from 'react';
 import { cx } from '../lib/cx.js';
 
 // Marca do app em tamanho grande: a folha dourada sobre preto do ícone (public/favicon.svg), com
-// um halo dourado. Usada na tela de login; o cabeçalho do app tem a versão pequena (App.jsx).
+// um halo dourado. Usada nas telas de login e de bloqueio; o cabeçalho do app tem a versão pequena
+// (App.jsx).
 export default function AppMark({ className }) {
   const gradientId = `mark-gold-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   return (
