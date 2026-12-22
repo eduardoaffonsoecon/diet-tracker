@@ -407,12 +407,12 @@ A interface fala com o Android só por [`src/native/index.js`](src/native/index.
 
 O Android só instala uma versão nova por cima da anterior se as duas forem assinadas com a mesma chave. O workflow `.github/workflows/android.yml` assina o release com estes _secrets_ do repositório (**Settings → Secrets and variables → Actions**):
 
-| Secret                      | O que é                                                          |
-| --------------------------- | ---------------------------------------------------------------- |
-| `ANDROID_KEYSTORE_BASE64`   | O arquivo do keystore (`.jks`) codificado em base64              |
-| `ANDROID_KEYSTORE_PASSWORD` | A senha do keystore                                              |
-| `ANDROID_KEY_ALIAS`         | O nome (alias) da chave dentro do keystore                       |
-| `ANDROID_KEY_PASSWORD`      | A senha da chave (no formato padrão PKCS12, a mesma do keystore) |
+| Secret                      | O que é                                                                              |
+| --------------------------- | ------------------------------------------------------------------------------------ |
+| `ANDROID_KEYSTORE_BASE64`   | O arquivo do keystore (`.jks` ou `.p12`) codificado em base64                        |
+| `ANDROID_KEYSTORE_PASSWORD` | A senha do keystore                                                                  |
+| `ANDROID_KEY_ALIAS`         | Opcional: o nome (alias) da chave dentro do keystore. Sem ele, vale `diet-tracker`   |
+| `ANDROID_KEY_PASSWORD`      | Opcional: a senha da chave. Sem ele, vale a do keystore (o padrão do formato PKCS12) |
 
 Para criar a chave uma única vez (guarde o `.jks` e as senhas fora do git: sem eles, não dá mais para atualizar por cima):
 
@@ -423,7 +423,7 @@ base64 -w0 diet-tracker-release.jks > keystore.b64   # no macOS: base64 -i diet-
 gh secret set ANDROID_KEYSTORE_BASE64 < keystore.b64  # ou cole o conteúdo no GitHub
 ```
 
-Sem os quatro _secrets_, cada build é assinado com uma chave temporária criada no próprio job: o APK funciona, mas para instalar uma versão nova é preciso desinstalar a anterior (o resumo do job avisa). Para assinar localmente, use as variáveis de ambiente `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` e `ANDROID_KEY_PASSWORD` antes de `npm run android:build:release`.
+Sem os dois primeiros _secrets_, cada build é assinado com uma chave temporária criada no próprio job: o APK funciona, mas para instalar uma versão nova é preciso desinstalar a anterior (o resumo do job avisa). Para assinar localmente, use as variáveis de ambiente `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` e `ANDROID_KEY_PASSWORD` antes de `npm run android:build:release`.
 
 ## Próximos passos
 

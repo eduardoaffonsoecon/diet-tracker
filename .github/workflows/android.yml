@@ -78,9 +78,11 @@ jobs:
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/release.jks"
-          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
-            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
-            export ANDROID_KEYSTORE_PASSWORD="$KEYSTORE_PASSWORD" ANDROID_KEY_ALIAS="$KEY_ALIAS" ANDROID_KEY_PASSWORD="$KEY_PASSWORD"
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
+            # O alias e a senha da chave são opcionais: valem "diet-tracker" e a senha do keystore.
+            printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$ANDROID_KEYSTORE_PATH"
+            export ANDROID_KEYSTORE_PASSWORD="$KEYSTORE_PASSWORD"
+            export ANDROID_KEY_ALIAS="${KEY_ALIAS:-diet-tracker}" ANDROID_KEY_PASSWORD="${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
             echo "signing=release" >> "$GITHUB_OUTPUT"
           else
             # Sem os secrets: chave descartável, criada só para este build.
@@ -110,8 +112,7 @@ jobs:
               echo "> [!WARNING]"
               echo "> APK assinado com uma chave temporária, criada só para este build: para instalar,"
               echo "> desinstale antes a versão anterior. Atualizar por cima só funciona com os secrets"
-              echo "> \`ANDROID_KEYSTORE_BASE64\`, \`ANDROID_KEYSTORE_PASSWORD\`, \`ANDROID_KEY_ALIAS\` e"
-              echo "> \`ANDROID_KEY_PASSWORD\` (ver o README)."
+              echo "> \`ANDROID_KEYSTORE_BASE64\` e \`ANDROID_KEYSTORE_PASSWORD\` (ver o README)."
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
