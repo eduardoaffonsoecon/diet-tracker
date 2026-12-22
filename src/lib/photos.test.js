@@ -19,6 +19,7 @@ import {
   neighborDay,
   parsePhotoKey,
   photoAlt,
+  photoFileName,
   photoKey,
   resolveCompare,
 } from './photos.js';
@@ -92,6 +93,7 @@ test('grava, lê de volta e mantém o índice de dias e poses', async () => {
     thumbBytes: 32,
     takenAt: '2026-12-22T10:00:01.000Z',
     savedAt: '2026-12-22T10:00:01.000Z',
+    updatedAt: '2026-12-22T10:00:01.000Z',
   });
 
   const { days, byDate, count, bytes } = store.getSnapshot();
@@ -153,7 +155,7 @@ test('refazer substitui a foto do mesmo dia e pose, sem mexer na outra', async (
   assert.notEqual(again.savedAt, store.getSnapshot().byDate.get('2026-12-22').side.savedAt);
 });
 
-test('excluir tira a foto, a miniatura e a entrada do índice; o dia some quando fica vazio', async () => {
+test('excluir tira a foto e a miniatura e deixa só a lápide no índice; o dia some quando fica vazio', async () => {
   const { store, backend } = setup();
   await store.put('2026-12-22', 'front', photo());
   await store.put('2026-12-22', 'side', photo());
@@ -166,7 +168,27 @@ test('excluir tira a foto, a miniatura e a entrada do índice; o dia some quando
   await store.remove('2026-12-22', 'side');
   assert.deepEqual(store.getSnapshot().days, []);
   assert.deepEqual(store.usage(), { count: 0, days: 0, bytes: 0 });
-  for (const name of ['index', 'full', 'thumb']) assert.equal(backend.stores[name].size, 0);
+  for (const name of ['full', 'thumb']) assert.equal(backend.stores[name].size, 0);
+  // No índice ficam só as duas lápides: data, pose e a hora da exclusão.
+  assert.deepEqual(
+    [...backend.stores.index.values()],
+    [
+      {
+        key: '2026-12-22|front',
+        date: '2026-12-22',
+        pose: 'front',
+        deleted: true,
+        deletedAt: '2026-12-22T10:00:03.000Z',
+      },
+      {
+        key: '2026-12-22|side',
+        date: '2026-12-22',
+        pose: 'side',
+        deleted: true,
+        deletedAt: '2026-12-22T10:00:04.000Z',
+      },
+    ],
+  );
 });
 
 test('nunca aceita dia futuro, data ou pose inválida, nem foto vazia', async () => {
@@ -504,4 +526,283 @@ test('jpegSize lê as dimensões do cabeçalho e recusa o que não é JPEG', () 
   assert.equal(jpegSize('texto'), null);
   // Cortado antes do SOF.
   assert.equal(jpegSize(fakeJpeg(10, 10).subarray(0, 22)), null);
+});
+
+// ---- Pronto para sincronizar: identidade, lápides, avisos de mudança e gravações remotas ----
+
+test('nome estável do arquivo de cada foto', () => {
+  assert.equal(photoFileName('2026-12-22', 'front'), '2026-12-22_frente.jpg');
+  assert.equal(photoFileName('2026-12-22', 'side'), '2026-12-22_lado.jpg');
+});
+
+test('list enumera fotos e lápides com data, pose, nome, updatedAt e tamanho, sem ler as imagens', async () => {
+  const { store, backend } = setup();
+  await store.put('2026-12-20', 'front', photo(100, 1, { takenAt: '2026-12-20T07:00:00.000Z' }));
+  await store.put('2026-12-21', 'side', photo(200, 2));
+  await store.put('2026-12-21', 'front', photo(300, 3));
+  await store.remove('2026-12-21', 'side');
+
+  const reads = [];
+  const get = backend.get;
+  backend.get = (name, key) => {
+    reads.push(name);
+    return get(name, key);
+  };
+  assert.deepEqual(await store.list(), [
+    {
+      date: '2026-12-20',
+      pose: 'front',
+      fileName: '2026-12-20_frente.jpg',
+      deleted: false,
+      updatedAt: '2026-12-22T10:00:01.000Z',
+      bytes: 100,
+      thumbBytes: 32,
+      width: 1200,
+      height: 1600,
+      takenAt: '2026-12-20T07:00:00.000Z',
+    },
+    {
+      date: '2026-12-21',
+      pose: 'front',
+      fileName: '2026-12-21_frente.jpg',
+      deleted: false,
+      updatedAt: '2026-12-22T10:00:03.000Z',
+      bytes: 300,
+      thumbBytes: 32,
+      width: 1200,
+      height: 1600,
+      takenAt: '2026-12-22T10:00:03.000Z',
+    },
+    {
+      date: '2026-12-21',
+      pose: 'side',
+      fileName: '2026-12-21_lado.jpg',
+      deleted: true,
+      updatedAt: '2026-12-22T10:00:04.000Z',
+      deletedAt: '2026-12-22T10:00:04.000Z',
+    },
+  ]);
+  assert.deepEqual(reads, []);
+  // A imagem de uma foto vem por getBlob; a de uma lápide não existe.
+  assert.equal((await store.getBlob('2026-12-21', 'front')).size, 300);
+  assert.equal(await store.getBlob('2026-12-21', 'side'), null);
+});
+
+test('a lápide não conta como foto, sobrevive a reabrir o app e some quando a foto é tirada de novo', async () => {
+  const { store, backend } = setup();
+  await store.put(TODAY, 'front', photo(100, 1));
+  await store.remove(TODAY, 'front');
+  assert.deepEqual(store.usage(), { count: 0, days: 0, bytes: 0 });
+  assert.deepEqual(store.getSnapshot().days, []);
+  const exported = [];
+  for await (const item of store.exportAll()) exported.push(item.meta.key);
+  assert.deepEqual(exported, []);
+
+  const reopened = setup({ backend }).store;
+  await reopened.load();
+  assert.equal(reopened.getSnapshot().count, 0);
+  assert.deepEqual(
+    (await reopened.list()).map((item) => [item.fileName, item.deleted, item.deletedAt]),
+    [[`${TODAY}_frente.jpg`, true, '2026-12-22T10:00:02.000Z']],
+  );
+
+  const again = await store.put(TODAY, 'front', photo(150, 2));
+  assert.equal(again.updatedAt, '2026-12-22T10:00:03.000Z');
+  assert.deepEqual(
+    (await store.list()).map((item) => [item.deleted, item.updatedAt, item.bytes]),
+    [[false, '2026-12-22T10:00:03.000Z', 150]],
+  );
+  assert.equal(backend.stores.index.size, 1);
+});
+
+test('subscribeChanges avisa cada gravação e exclusão, com tipo, data, pose, updatedAt e origem', async () => {
+  const { store } = setup();
+  const changes = [];
+  const stop = store.subscribeChanges((change) => changes.push(change));
+  // Um ouvinte com erro não atrapalha a gravação nem os outros ouvintes.
+  store.subscribeChanges(() => {
+    throw new Error('ouvinte quebrado');
+  });
+  await store.load(); // abrir o acervo não é uma mudança
+  await store.put(TODAY, 'front', photo());
+  await store.put(TODAY, 'front', photo(80)); // refazer
+  await store.remove(TODAY, 'front');
+  await store.remove(TODAY, 'front'); // não havia mais foto: não avisa
+  assert.deepEqual(changes, [
+    { type: 'put', date: TODAY, pose: 'front', updatedAt: '2026-12-22T10:00:01.000Z', origin: 'local' },
+    { type: 'put', date: TODAY, pose: 'front', updatedAt: '2026-12-22T10:00:02.000Z', origin: 'local' },
+    { type: 'delete', date: TODAY, pose: 'front', updatedAt: '2026-12-22T10:00:03.000Z', origin: 'local' },
+  ]);
+  stop();
+  await store.put(TODAY, 'side', photo());
+  assert.equal(changes.length, 3);
+});
+
+test('gravação remota guarda o updatedAt recebido e é avisada como remota', async () => {
+  const { store } = setup();
+  const changes = [];
+  store.subscribeChanges((change) => changes.push(change));
+  const meta = await store.put('2026-12-20', 'front', photo(100, 1, { takenAt: '2026-12-20T07:00:00.000Z' }), {
+    origin: 'remote',
+    updatedAt: '2026-12-20T07:00:05.000Z',
+  });
+  assert.equal(meta.updatedAt, '2026-12-20T07:00:05.000Z');
+  assert.equal(meta.takenAt, '2026-12-20T07:00:00.000Z');
+  // savedAt é a hora deste aparelho: é o que renova a miniatura na tela.
+  assert.equal(meta.savedAt, '2026-12-22T10:00:01.000Z');
+  assert.deepEqual(changes, [
+    { type: 'put', date: '2026-12-20', pose: 'front', updatedAt: '2026-12-20T07:00:05.000Z', origin: 'remote' },
+  ]);
+  assert.equal(store.getSnapshot().count, 1);
+
+  // Sem updatedAt válido não dá para ordenar: é erro de quem chama.
+  await assert.rejects(store.put('2026-12-20', 'side', photo(), { origin: 'remote' }), TypeError);
+  await assert.rejects(store.put('2026-12-20', 'side', photo(), { origin: 'remote', updatedAt: 'ontem' }), TypeError);
+  await assert.rejects(store.remove('2026-12-20', 'front', { origin: 'remote' }), TypeError);
+  assert.equal(changes.length, 1);
+});
+
+test('a última gravação vence: mudança remota mais antiga (ou repetida) é ignorada, a mais nova entra', async () => {
+  const { store } = setup();
+  await store.put(TODAY, 'front', photo(100, 1)); // local, às 10:00:01
+  const changes = [];
+  store.subscribeChanges((change) => changes.push(change));
+
+  const older = { origin: 'remote', updatedAt: '2026-12-22T09:00:00.000Z' };
+  assert.equal(await store.put(TODAY, 'front', photo(200, 2), older), null);
+  assert.equal(await store.remove(TODAY, 'front', older), false);
+  // A mesma mudança chegando de novo (empate) também não muda nada.
+  assert.equal(
+    await store.put(TODAY, 'front', photo(200, 2), { ...older, updatedAt: '2026-12-22T10:00:01.000Z' }),
+    null,
+  );
+  assert.equal((await store.getBlob(TODAY, 'front')).size, 100);
+  assert.deepEqual(changes, []);
+
+  const newer = await store.put(TODAY, 'front', photo(300, 3), {
+    origin: 'remote',
+    updatedAt: '2026-12-22T11:00:00.000Z',
+  });
+  assert.equal(newer.updatedAt, '2026-12-22T11:00:00.000Z');
+  assert.equal((await store.getBlob(TODAY, 'front')).size, 300);
+  assert.equal(await store.remove(TODAY, 'front', { origin: 'remote', updatedAt: '2026-12-22T12:00:00.000Z' }), true);
+  assert.equal(store.getSnapshot().count, 0);
+  assert.deepEqual(changes, [
+    { type: 'put', date: TODAY, pose: 'front', updatedAt: '2026-12-22T11:00:00.000Z', origin: 'remote' },
+    { type: 'delete', date: TODAY, pose: 'front', updatedAt: '2026-12-22T12:00:00.000Z', origin: 'remote' },
+  ]);
+
+  // A lápide também tem carimbo: uma foto mais antiga do que a exclusão não volta, uma mais nova volta.
+  assert.equal(
+    await store.put(TODAY, 'front', photo(400, 4), { origin: 'remote', updatedAt: '2026-12-22T11:30:00.000Z' }),
+    null,
+  );
+  assert.equal(store.getSnapshot().count, 0);
+  await store.put(TODAY, 'front', photo(500, 5), { origin: 'remote', updatedAt: '2026-12-22T12:30:00.000Z' });
+  assert.equal((await store.getBlob(TODAY, 'front')).size, 500);
+  assert.deepEqual(
+    (await store.list()).map((item) => [item.deleted, item.updatedAt]),
+    [[false, '2026-12-22T12:30:00.000Z']],
+  );
+});
+
+test('exclusão remota de uma foto que este aparelho nunca teve fica anotada e barra a foto antiga', async () => {
+  const { store } = setup();
+  const changes = [];
+  store.subscribeChanges((change) => changes.push(change.type));
+  assert.equal(
+    await store.remove('2026-12-10', 'side', { origin: 'remote', updatedAt: '2026-12-11T08:00:00.000Z' }),
+    false,
+  );
+  assert.deepEqual(
+    (await store.list()).map((item) => [item.fileName, item.deleted, item.deletedAt]),
+    [['2026-12-10_lado.jpg', true, '2026-12-11T08:00:00.000Z']],
+  );
+  assert.equal(
+    await store.put('2026-12-10', 'side', photo(), { origin: 'remote', updatedAt: '2026-12-10T08:00:00.000Z' }),
+    null,
+  );
+  assert.equal(store.getSnapshot().count, 0);
+  assert.deepEqual(changes, ['delete']);
+});
+
+test('a ação da pessoa neste aparelho vence o que está guardado, mesmo com o relógio atrasado', async () => {
+  const { store } = setup();
+  // Outro aparelho, com o relógio adiantado, gravou "no futuro".
+  await store.put(TODAY, 'front', photo(100, 1), { origin: 'remote', updatedAt: '2026-12-25T00:00:00.000Z' });
+  const retaken = await store.put(TODAY, 'front', photo(200, 2));
+  assert.equal(retaken.updatedAt, '2026-12-25T00:00:00.001Z');
+  assert.equal((await store.getBlob(TODAY, 'front')).size, 200);
+  assert.equal(await store.remove(TODAY, 'front'), true);
+  assert.equal((await store.list())[0].deletedAt, '2026-12-25T00:00:00.002Z');
+});
+
+test('dia futuro: barrado para o que nasce aqui, aceito quando vem de outro aparelho (outro fuso)', async () => {
+  const { store } = setup();
+  await assert.rejects(store.put('2026-12-23', 'front', photo()), RangeError);
+  await store.put('2026-12-23', 'front', photo(), { origin: 'remote', updatedAt: '2026-12-22T23:30:00.000Z' });
+  assert.equal(store.getSnapshot().count, 1);
+});
+
+test('gravações simultâneas no mesmo dia e pose saem em ordem: fica a mais nova, no índice e na imagem', async () => {
+  const { store, backend } = setup();
+  await store.load();
+  await Promise.all([
+    store.put(TODAY, 'front', photo(100, 1), { origin: 'remote', updatedAt: '2026-12-22T09:00:00.000Z' }),
+    store.put(TODAY, 'front', photo(200, 2), { origin: 'remote', updatedAt: '2026-12-22T08:00:00.000Z' }),
+    store.remove(TODAY, 'front', { origin: 'remote', updatedAt: '2026-12-22T07:00:00.000Z' }),
+  ]);
+  assert.equal(store.getSnapshot().byDate.get(TODAY).front.bytes, 100);
+  assert.equal(backend.stores.full.get(`${TODAY}|front`).byteLength, 100);
+  assert.equal(backend.stores.index.get(`${TODAY}|front`).updatedAt, '2026-12-22T09:00:00.000Z');
+});
+
+test('importAll mantém o updatedAt do backup, avisa as mudanças e devolve com carimbo novo o que tinha sido excluído', async () => {
+  const { store } = setup();
+  await store.put('2026-12-21', 'front', photo(100, 1));
+  await store.remove('2026-12-21', 'front'); // lápide às 10:00:02
+  const changes = [];
+  store.subscribeChanges((change) => changes.push(change));
+
+  const result = await store.importAll([
+    { date: '2026-12-20', pose: 'front', ...photo(110, 1), updatedAt: '2026-12-20T07:00:09.000Z' },
+    { date: '2026-12-20', pose: 'side', ...photo(120, 2) }, // backup antigo, sem updatedAt
+    { date: '2026-12-21', pose: 'front', ...photo(130, 3), updatedAt: '2026-12-21T07:00:00.000Z' },
+  ]);
+  assert.deepEqual(result, { added: 3, skipped: 0, invalid: 0 });
+  assert.deepEqual(changes, [
+    { type: 'put', date: '2026-12-20', pose: 'front', updatedAt: '2026-12-20T07:00:09.000Z', origin: 'local' },
+    { type: 'put', date: '2026-12-20', pose: 'side', updatedAt: '2026-12-22T10:00:04.000Z', origin: 'local' },
+    // A pessoa pediu a foto de volta: a volta vale mais do que a exclusão (10:00:02).
+    { type: 'put', date: '2026-12-21', pose: 'front', updatedAt: '2026-12-22T10:00:05.000Z', origin: 'local' },
+  ]);
+  assert.equal(store.getSnapshot().count, 3);
+  assert.equal((await store.list()).filter((item) => item.deleted).length, 0);
+});
+
+test('fotos gravadas antes do updatedAt valem pela hora em que foram guardadas', async () => {
+  const backend = createMemoryBackend();
+  const key = '2026-12-01|front';
+  await backend.write([
+    { store: 'full', key, value: fakeJpeg(3, 4, 50).buffer },
+    { store: 'thumb', key, value: fakeJpeg(3, 4, 30).buffer },
+    {
+      store: 'index',
+      key,
+      value: {
+        key,
+        date: '2026-12-01',
+        pose: 'front',
+        width: 3,
+        height: 4,
+        bytes: 50,
+        thumbBytes: 30,
+        takenAt: '2026-12-01T07:00:00.000Z',
+        savedAt: '2026-12-01T07:00:02.000Z',
+      },
+    },
+  ]);
+  const { store } = setup({ backend });
+  assert.equal((await store.list())[0].updatedAt, '2026-12-01T07:00:02.000Z');
+  assert.equal(store.getSnapshot().byDate.get('2026-12-01').front.updatedAt, '2026-12-01T07:00:02.000Z');
 });

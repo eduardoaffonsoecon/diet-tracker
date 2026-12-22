@@ -9,11 +9,10 @@ import {
   importPhotoArchive,
   openPhotoArchive,
   parsePhotoFileName,
-  photoFileName,
   planPhotoImport,
   writePhotoArchive,
 } from './photo-archive.js';
-import { createMemoryBackend, createPhotoStore, jpegSize } from './photos.js';
+import { createMemoryBackend, createPhotoStore, jpegSize, photoFileName } from './photos.js';
 import { ZipError, bytesSource, concatBytes, openZip, zipSync } from './zip.js';
 
 const TODAY = '2026-12-22';
@@ -28,7 +27,16 @@ function fakeJpeg(width, height, size, fill) {
   return bytes;
 }
 
-const newStore = () => createPhotoStore({ backend: createMemoryBackend(), today: () => TODAY, storage: null });
+// Cada gravação acontece um segundo depois da anterior, a partir de start.
+function newStore(start = '2026-12-22T11:00:00.000Z') {
+  let clock = Date.parse(start);
+  return createPhotoStore({
+    backend: createMemoryBackend(),
+    now: () => new Date((clock += 1000)),
+    today: () => TODAY,
+    storage: null,
+  });
+}
 
 async function seeded() {
   const store = newStore();
@@ -111,6 +119,7 @@ test('exporta um zip com as fotos, o manifesto e o leia-me', async () => {
         date: '2026-11-02',
         pose: 'front',
         takenAt: '2026-11-02T10:00:00.000Z',
+        updatedAt: '2026-12-22T11:00:03.000Z',
         width: 1200,
         height: 1600,
         bytes: 4000,
@@ -120,6 +129,7 @@ test('exporta um zip com as fotos, o manifesto e o leia-me', async () => {
         date: '2026-12-21',
         pose: 'front',
         takenAt: '2026-12-21T10:41:00.000Z',
+        updatedAt: '2026-12-22T11:00:01.000Z',
         width: 1200,
         height: 1600,
         bytes: 3000,
@@ -129,6 +139,7 @@ test('exporta um zip com as fotos, o manifesto e o leia-me', async () => {
         date: '2026-12-21',
         pose: 'side',
         takenAt: '2026-12-21T10:42:00.000Z',
+        updatedAt: '2026-12-22T11:00:02.000Z',
         width: 1200,
         height: 1600,
         bytes: 2500,
@@ -162,15 +173,16 @@ test('exportar e importar em outro aparelho devolve as mesmas fotos, com a hora 
   assert.equal(archive.exportedAt, '2026-12-22T12:00:00.000Z');
   assert.equal(archive.ignored, 0);
   assert.deepEqual(
-    archive.photos.map((p) => [p.date, p.pose, p.bytes, p.takenAt]),
+    archive.photos.map((p) => [p.date, p.pose, p.bytes, p.takenAt, p.updatedAt]),
     [
-      ['2026-11-02', 'front', 4000, '2026-11-02T10:00:00.000Z'],
-      ['2026-12-21', 'front', 3000, '2026-12-21T10:41:00.000Z'],
-      ['2026-12-21', 'side', 2500, '2026-12-21T10:42:00.000Z'],
+      ['2026-11-02', 'front', 4000, '2026-11-02T10:00:00.000Z', '2026-12-22T11:00:03.000Z'],
+      ['2026-12-21', 'front', 3000, '2026-12-21T10:41:00.000Z', '2026-12-22T11:00:01.000Z'],
+      ['2026-12-21', 'side', 2500, '2026-12-21T10:42:00.000Z', '2026-12-22T11:00:02.000Z'],
     ],
   );
 
-  const other = newStore();
+  // O outro aparelho importa horas depois.
+  const other = newStore('2026-12-22T18:00:00.000Z');
   await other.load();
   const plan = planPhotoImport(archive, other.getSnapshot(), TODAY);
   assert.deepEqual([plan.total, plan.fresh.length, plan.existing.length, plan.future.length], [3, 3, 0, 0]);
@@ -190,6 +202,80 @@ test('exportar e importar em outro aparelho devolve as mesmas fotos, com a hora 
     fakeJpeg(1200, 1600, 2500, 2),
   );
   assert.deepEqual(other.usage(), { count: 3, days: 2, bytes: 4000 + 3000 + 2500 + 3 * 16 });
+  // O updatedAt de cada foto é o do aparelho de origem: os dois acervos ficam iguais para uma
+  // sincronização, que não precisa reenviar nada.
+  assert.deepEqual(
+    (await other.list()).map((item) => [item.fileName, item.updatedAt]),
+    [
+      ['2026-11-02_frente.jpg', '2026-12-22T11:00:03.000Z'],
+      ['2026-12-21_frente.jpg', '2026-12-22T11:00:01.000Z'],
+      ['2026-12-21_lado.jpg', '2026-12-22T11:00:02.000Z'],
+    ],
+  );
+});
+
+test('zip sem updatedAt (backup antigo) ou com a foto trocada à mão: importa como mudança de agora', async () => {
+  const source = await seeded();
+  const { bytes } = await exportBytes(source, { now: NOW });
+  const zip = await openZip(bytesSource(bytes));
+  const files = await Promise.all(
+    zip.entries.map(async (entry) => ({ name: entry.name, data: await zip.read(entry) })),
+  );
+  const manifest = JSON.parse(new TextDecoder().decode(files.find((file) => file.name === 'manifest.json').data));
+  const rebuild = (photos, replace = {}) =>
+    zipSync(
+      files.map((file) =>
+        file.name === 'manifest.json'
+          ? { name: file.name, data: JSON.stringify({ ...manifest, photos }) }
+          : { name: file.name, data: replace[file.name] ?? file.data },
+      ),
+    );
+
+  // Backup de antes do updatedAt: o manifesto só tem a hora da foto.
+  const old = await openPhotoArchive(
+    bytesSource(rebuild(manifest.photos.map((item) => ({ ...item, updatedAt: undefined })))),
+  );
+  assert.deepEqual(
+    old.photos.map((p) => [p.takenAt, p.updatedAt]),
+    [
+      ['2026-11-02T10:00:00.000Z', null],
+      ['2026-12-21T10:41:00.000Z', null],
+      ['2026-12-21T10:42:00.000Z', null],
+    ],
+  );
+  const target = newStore('2026-12-22T18:00:00.000Z');
+  await target.load();
+  const result = await importPhotoArchive(target, planPhotoImport(old, target.getSnapshot(), TODAY), { prepare });
+  assert.deepEqual(result, { added: 3, skipped: 0, invalid: 0 });
+  assert.deepEqual(
+    (await target.list()).map((item) => [item.takenAt, item.updatedAt]),
+    [
+      ['2026-11-02T10:00:00.000Z', '2026-12-22T18:00:01.000Z'],
+      ['2026-12-21T10:41:00.000Z', '2026-12-22T18:00:02.000Z'],
+      ['2026-12-21T10:42:00.000Z', '2026-12-22T18:00:03.000Z'],
+    ],
+  );
+
+  // Alguém trocou um JPEG dentro do zip: o updatedAt do manifesto já não fala dessa imagem.
+  const edited = await openPhotoArchive(
+    bytesSource(rebuild(manifest.photos, { '2026-12-21_lado.jpg': fakeJpeg(1200, 1600, 999, 8) })),
+  );
+  assert.deepEqual(
+    edited.photos.map((p) => [p.bytes, p.updatedAt]),
+    [
+      [4000, '2026-12-22T11:00:03.000Z'],
+      [3000, '2026-12-22T11:00:01.000Z'],
+      [999, null],
+    ],
+  );
+  // Um updatedAt que não é uma data também é deixado de lado.
+  const broken = await openPhotoArchive(
+    bytesSource(rebuild(manifest.photos.map((item) => ({ ...item, updatedAt: 'ontem' })))),
+  );
+  assert.deepEqual(
+    broken.photos.map((p) => p.updatedAt),
+    [null, null, null],
+  );
 });
 
 test('importar mescla: o que já existe fica como está, dia futuro não entra, nada é excluído', async () => {

@@ -1,17 +1,28 @@
-// Fotos de progresso (frente e lado), guardadas SÓ neste aparelho.
+// Fotos de progresso (frente e lado), guardadas neste aparelho.
 //
-// Regra de privacidade: são fotos do corpo, e o banco do app (Firebase) é aberto. Por isso nada
-// daqui vai para a rede: nem a imagem, nem a miniatura, nem um indicador de que o dia tem foto.
-// Este módulo não importa lib/storage.js, lib/settings.js, lib/http.js nem lib/backup.js, e não
-// chama fetch; o teste photos-privacy.test.js falha se isso mudar.
+// Privacidade: são fotos do corpo, e o banco do app (Firebase) é aberto. Por isso nada daqui vai
+// para o Firebase: nem a imagem, nem a miniatura, nem um indicador de que o dia tem foto. Este
+// módulo não fala com a rede: não importa lib/storage.js, lib/settings.js, lib/http.js nem
+// lib/backup.js, e não chama fetch (o teste photos-privacy.test.js falha se isso mudar).
+//
+// Pronto para sincronizar: uma camada opcional (por exemplo, o Google Drive da própria pessoa, com
+// consentimento explícito) pode ser construída por cima deste acervo sem mudá-lo. Para isso:
+//   • cada foto tem identidade estável (data + pose; photoFileName dá o nome do arquivo) e um
+//     updatedAt (ISO) que decide quem vence: a última gravação ganha;
+//   • excluir deixa uma lápide { date, pose, deletedAt } no índice, para outro aparelho saber da
+//     exclusão; tirar a foto de novo apaga a lápide;
+//   • subscribeChanges avisa cada gravação e exclusão; put e remove aceitam
+//     { origin: 'remote', updatedAt } para aplicar o que veio de fora sem devolver o eco;
+//   • list() enumera fotos e lápides sem ler as imagens; getBlob lê uma imagem.
 //
 // Armazenamento: IndexedDB (banco "diet-photos"), em três object stores com a mesma chave
 // "AAAA-MM-DD|pose":
-//   index → { key, date, pose, width, height, bytes, thumbBytes, takenAt, savedAt }
+//   index → foto:   { key, date, pose, width, height, bytes, thumbBytes, takenAt, savedAt, updatedAt }
+//           lápide: { key, date, pose, deleted: true, deletedAt }
 //           (pequeno: é só o que o app lê ao abrir)
 //   full  → ArrayBuffer com o JPEG (lado maior de ~1600 px)
 //   thumb → ArrayBuffer com a miniatura em JPEG (lado maior de ~320 px)
-// As três gravações de uma foto vão na mesma transação.
+// As gravações de uma foto (ou de uma exclusão) vão na mesma transação.
 import { formatDayMonthLong, formatMonth, isISODate, parseISODate, todayISO } from './dates.js';
 
 export const POSES = ['front', 'side'];
@@ -26,6 +37,9 @@ export const DB_NAME = 'diet-photos';
 const STORES = ['index', 'full', 'thumb'];
 
 export const isPose = (pose) => POSES.includes(pose);
+// Nome estável do arquivo de uma foto (no backup em zip e em uma futura sincronização):
+// "2026-12-22_frente.jpg".
+export const photoFileName = (date, pose) => `${date}_${POSE_FILE_NAMES[pose]}.jpg`;
 export const otherPose = (pose) => (pose === 'front' ? 'side' : 'front');
 export const photoKey = (date, pose) => `${date}|${pose}`;
 
@@ -56,12 +70,24 @@ export function formatBytes(bytes) {
 
 // ---- Índice: dias e poses ----
 
-const isMeta = (meta) =>
+const isRecord = (meta) =>
   meta !== null &&
   typeof meta === 'object' &&
   isISODate(meta.date) &&
   isPose(meta.pose) &&
   meta.key === photoKey(meta.date, meta.pose);
+// Uma foto excluída deixa uma lápide (deleted: true) no índice, no lugar do registro da foto.
+const isMeta = (meta) => isRecord(meta) && meta.deleted !== true;
+
+// Instante (ISO) válido? É o que ordena as gravações entre aparelhos.
+export const isTimestamp = (value) => typeof value === 'string' && !Number.isNaN(Date.parse(value));
+// Quando o registro mudou pela última vez: a foto pelo updatedAt, a lápide pelo deletedAt.
+// Registros antigos, de antes do updatedAt, valem pela hora em que foram gravados.
+const stampOf = (entry) => {
+  const stamp = entry?.deleted ? entry.deletedAt : (entry?.updatedAt ?? entry?.savedAt ?? entry?.takenAt);
+  return isTimestamp(stamp) ? stamp : null;
+};
+const stampTime = (stamp) => (stamp ? Date.parse(stamp) : -Infinity);
 
 // Dias com alguma foto, do mais antigo para o mais recente: [{ date, front, side }] (meta ou null).
 export function buildDays(metas) {
@@ -318,19 +344,52 @@ const EMPTY = Object.freeze({
   bytes: 0,
 });
 
-// Acervo de fotos. O índice (dias, poses, tamanhos) fica na memória depois de load(); as imagens
-// são lidas sob demanda. subscribe/getSnapshot servem ao useSyncExternalStore do React.
+// O que list() mostra de cada registro do índice: o bastante para comparar dois acervos.
+const describe = (entry) =>
+  entry.deleted
+    ? {
+        date: entry.date,
+        pose: entry.pose,
+        fileName: photoFileName(entry.date, entry.pose),
+        deleted: true,
+        updatedAt: entry.deletedAt,
+        deletedAt: entry.deletedAt,
+      }
+    : {
+        date: entry.date,
+        pose: entry.pose,
+        fileName: photoFileName(entry.date, entry.pose),
+        deleted: false,
+        updatedAt: entry.updatedAt,
+        bytes: entry.bytes,
+        thumbBytes: entry.thumbBytes,
+        width: entry.width,
+        height: entry.height,
+        takenAt: entry.takenAt,
+      };
+
+// Acervo de fotos. O índice (dias, poses, tamanhos, lápides) fica na memória depois de load(); as
+// imagens são lidas sob demanda. subscribe/getSnapshot servem ao useSyncExternalStore do React.
 //
-//   load()                         lê o índice (uma vez; as chamadas seguintes reaproveitam)
-//   getSnapshot()                  { ready, available, days, byDate, count, bytes }
-//   put(date, pose, photo)         grava { full, thumb, width, height, takenAt? }; devolve o meta
-//   remove(date, pose)             exclui; devolve true se havia foto
-//   getBlob(date, pose, kind)      Blob da imagem ('full') ou da miniatura ('thumb'), ou null
-//   getURL(date, pose, kind)       object URL (quem chama dá o revokeObjectURL), ou null
-//   usage()                        { count, days, bytes }
-//   exportAll()                    gerador assíncrono de { meta, bytes } em ordem de data
-//   importAll(photos, onProgress)  mescla: só entra o que ainda não existe; nunca exclui
-//   persist()                      pede ao navegador para não descartar os dados
+//   load()                            lê o índice (uma vez; as chamadas seguintes reaproveitam)
+//   getSnapshot()                     { ready, available, days, byDate, count, bytes } (só fotos)
+//   put(date, pose, photo, options)   grava { full, thumb, width, height, takenAt? }; devolve o meta
+//   remove(date, pose, options)       exclui e deixa a lápide; devolve true se havia foto
+//   getBlob(date, pose, kind)         Blob da imagem ('full') ou da miniatura ('thumb'), ou null
+//   getURL(date, pose, kind)          object URL (quem chama dá o revokeObjectURL), ou null
+//   usage()                           { count, days, bytes }
+//   list()                            fotos e lápides, com data, pose, fileName, updatedAt e
+//                                     tamanho, sem ler as imagens
+//   subscribeChanges(listener)        avisa cada gravação e exclusão:
+//                                     { type: 'put' | 'delete', date, pose, updatedAt, origin }
+//   exportAll()                       gerador assíncrono de { meta, bytes } em ordem de data
+//   importAll(photos, onProgress)     mescla: só entra o que ainda não existe; nunca exclui
+//   persist()                         pede ao navegador para não descartar os dados
+//
+// options de put e remove: { origin: 'remote', updatedAt } aplica uma mudança vinda de outro
+// aparelho, com o carimbo dela. Ela só entra se for mais nova do que o que há aqui (a última
+// gravação vence) e sai no aviso com origin 'remote', para quem sincroniza não devolver o eco.
+// Sem options, a mudança é deste aparelho (origin 'local') e leva a hora atual.
 export function createPhotoStore({
   backend = createIndexedDBBackend(),
   now = () => new Date(),
@@ -338,14 +397,16 @@ export function createPhotoStore({
   storage = globalThis.navigator?.storage,
   createObjectURL = (blob) => URL.createObjectURL(blob),
 } = {}) {
-  let index = new Map(); // chave → meta
+  let index = new Map(); // chave → registro da foto ou lápide
   let snapshot = EMPTY;
   let loading = null;
   let persistAsked = false;
+  let queue = Promise.resolve();
   const listeners = new Set();
+  const changeListeners = new Set();
 
   const publish = (patch = {}) => {
-    const metas = [...index.values()];
+    const metas = [...index.values()].filter(isMeta);
     const days = buildDays(metas);
     snapshot = Object.freeze({
       ready: snapshot.ready,
@@ -359,9 +420,44 @@ export function createPhotoStore({
     for (const listener of [...listeners]) listener();
   };
 
+  const emit = (type, date, pose, updatedAt, origin) => {
+    for (const listener of [...changeListeners]) {
+      try {
+        listener({ type, date, pose, updatedAt, origin });
+      } catch {
+        // Um ouvinte com erro não desfaz a gravação nem cala os outros.
+      }
+    }
+  };
+
+  // Uma gravação por vez: comparar os carimbos e gravar não se mistura com outra mudança.
+  const serial = (task) => {
+    const run = queue.then(task);
+    queue = run.catch(() => {});
+    return run;
+  };
+
   const check = (date, pose) => {
     if (!isISODate(date)) throw new TypeError(`Data inválida para a foto: ${date}`);
     if (!isPose(pose)) throw new TypeError(`Pose inválida: ${pose}`);
+  };
+
+  // Carimbo de uma mudança feita neste aparelho: a hora pedida (numa importação) ou a atual, mas
+  // sempre depois do que já existe para aquele dia e pose. Assim a ação da pessoa vence o que
+  // estava guardado, mesmo com o relógio atrasado.
+  const localStamp = (current, at, preferred) => {
+    const floor = stampTime(stampOf(current));
+    for (const candidate of [preferred, at]) {
+      if (isTimestamp(candidate) && Date.parse(candidate) > floor) return new Date(candidate).toISOString();
+    }
+    return new Date(floor + 1).toISOString();
+  };
+
+  // Carimbo de uma mudança vinda de outro aparelho, ou null se ela for mais antiga do que o que há
+  // aqui. No empate fica como está: é a mesma mudança chegando de novo.
+  const remoteStamp = (current, updatedAt) => {
+    if (!isTimestamp(updatedAt)) throw new TypeError('Uma mudança remota precisa do updatedAt (ISO).');
+    return Date.parse(updatedAt) > stampTime(stampOf(current)) ? new Date(updatedAt).toISOString() : null;
   };
 
   async function persist() {
@@ -379,10 +475,18 @@ export function createPhotoStore({
   function load({ force = false } = {}) {
     if (force) loading = null;
     loading ??= backend.getAll('index').then(
-      (metas) => {
-        index = new Map(metas.filter(isMeta).map((meta) => [meta.key, meta]));
+      (entries) => {
+        // Fotos gravadas antes do updatedAt valem pela hora em que foram guardadas.
+        index = new Map(
+          entries
+            .filter(isRecord)
+            .map((entry) => [
+              entry.key,
+              entry.deleted || entry.updatedAt ? entry : { ...entry, updatedAt: stampOf(entry) },
+            ]),
+        );
         publish({ ready: true, available: true });
-        if (index.size) persist();
+        if (snapshot.count) persist();
         return snapshot;
       },
       () => {
@@ -395,11 +499,11 @@ export function createPhotoStore({
     return loading;
   }
 
-  async function writePhoto(date, pose, photo) {
+  // saved: a hora deste aparelho na gravação; updatedAt: o carimbo da mudança.
+  async function writePhoto(date, pose, photo, saved, updatedAt) {
     const [full, thumb] = await Promise.all([toArrayBuffer(photo.full), toArrayBuffer(photo.thumb)]);
     if (!full.byteLength || !thumb.byteLength) throw new TypeError('Foto vazia.');
     const key = photoKey(date, pose);
-    const stamp = now().toISOString();
     const meta = {
       key,
       date,
@@ -408,9 +512,13 @@ export function createPhotoStore({
       height: Math.round(photo.height) || 0,
       bytes: full.byteLength,
       thumbBytes: thumb.byteLength,
-      takenAt: typeof photo.takenAt === 'string' ? photo.takenAt : stamp,
-      savedAt: stamp,
+      takenAt: typeof photo.takenAt === 'string' ? photo.takenAt : saved,
+      // savedAt: quando entrou neste aparelho (renova a miniatura na tela).
+      // updatedAt: quando a foto mudou, em qualquer aparelho (decide quem vence numa sincronização).
+      savedAt: saved,
+      updatedAt,
     };
+    // A gravação no índice substitui a lápide, se a foto tinha sido excluída.
     await backend.write([
       { store: 'full', key, value: full },
       { store: 'thumb', key, value: thumb },
@@ -429,25 +537,56 @@ export function createPhotoStore({
     },
     getSnapshot: () => snapshot,
 
-    async put(date, pose, photo) {
-      check(date, pose);
-      if (date > today()) throw new RangeError('Não dá para guardar fotos de dias futuros.');
-      await load();
-      const meta = await writePhoto(date, pose, photo);
-      publish();
-      persist();
-      return meta;
+    subscribeChanges(listener) {
+      changeListeners.add(listener);
+      return () => changeListeners.delete(listener);
     },
 
-    async remove(date, pose) {
+    // Devolve o meta gravado, ou null quando uma mudança remota é mais antiga do que o que há aqui.
+    async put(date, pose, photo, { origin = 'local', updatedAt } = {}) {
       check(date, pose);
+      const remote = origin === 'remote';
+      // O dia futuro só é barrado para o que nasce aqui: o outro aparelho conferiu no relógio dele.
+      if (!remote && date > today()) throw new RangeError('Não dá para guardar fotos de dias futuros.');
       await load();
-      const key = photoKey(date, pose);
-      const existed = index.has(key);
-      await backend.write(STORES.map((store) => ({ store, key, value: undefined })));
-      index.delete(key);
-      if (existed) publish();
-      return existed;
+      return serial(async () => {
+        const current = index.get(photoKey(date, pose));
+        const at = now().toISOString();
+        const stamp = remote ? remoteStamp(current, updatedAt) : localStamp(current, at);
+        if (!stamp) return null;
+        const meta = await writePhoto(date, pose, photo, at, stamp);
+        publish();
+        persist();
+        emit('put', date, pose, stamp, remote ? 'remote' : 'local');
+        return meta;
+      });
+    },
+
+    // A foto sai e fica uma lápide no índice, para outro aparelho saber da exclusão.
+    async remove(date, pose, { origin = 'local', updatedAt } = {}) {
+      check(date, pose);
+      const remote = origin === 'remote';
+      await load();
+      return serial(async () => {
+        const key = photoKey(date, pose);
+        const current = index.get(key);
+        const existed = isMeta(current);
+        // Aqui não havia foto: nada foi excluído, então não há o que contar a outro aparelho.
+        // Já a exclusão remota fica anotada mesmo assim, para barrar uma foto mais antiga que chegue depois.
+        if (!remote && !existed) return false;
+        const stamp = remote ? remoteStamp(current, updatedAt) : localStamp(current, now().toISOString());
+        if (!stamp) return false;
+        const tombstone = { key, date, pose, deleted: true, deletedAt: stamp };
+        await backend.write([
+          { store: 'full', key, value: undefined },
+          { store: 'thumb', key, value: undefined },
+          { store: 'index', key, value: tombstone },
+        ]);
+        index.set(key, tombstone);
+        if (existed) publish();
+        emit('delete', date, pose, stamp, remote ? 'remote' : 'local');
+        return existed;
+      });
     },
 
     async getBlob(date, pose, kind = 'full') {
@@ -465,18 +604,26 @@ export function createPhotoStore({
       return { count: snapshot.count, days: snapshot.days.length, bytes: snapshot.bytes };
     },
 
+    // Fotos e lápides em ordem de data e pose, sem ler as imagens (getBlob lê uma).
+    async list() {
+      await load();
+      return [...index.values()].sort((a, b) => a.key.localeCompare(b.key)).map(describe);
+    },
+
     async *exportAll() {
       await load();
-      const metas = [...index.values()].sort((a, b) => a.key.localeCompare(b.key));
+      const metas = [...index.values()].filter(isMeta).sort((a, b) => a.key.localeCompare(b.key));
       for (const meta of metas) {
         const buffer = await backend.get('full', meta.key);
         if (buffer) yield { meta, bytes: new Uint8Array(buffer) };
       }
     },
 
-    // photos: lista (ou iterável assíncrono) de { date, pose, full, thumb, width, height, takenAt? }.
-    // Uma foto que já existe naquele dia e pose fica como está. Dias futuros e itens inválidos
-    // são ignorados. Devolve { added, skipped, invalid }.
+    // photos: lista (ou iterável assíncrono) de { date, pose, full, thumb, width, height, takenAt?,
+    // updatedAt? }. Uma foto que já existe naquele dia e pose fica como está. Dias futuros e itens
+    // inválidos são ignorados. O updatedAt do backup é mantido (o mesmo acervo em dois aparelhos
+    // fica igual); uma foto que volta depois de excluída aqui ganha um carimbo novo, para a volta
+    // valer mais do que a exclusão. Devolve { added, skipped, invalid }.
     async importAll(photos, onProgress) {
       await load();
       const result = { added: 0, skipped: 0, invalid: 0 };
@@ -486,16 +633,22 @@ export function createPhotoStore({
           done += 1;
           if (!photo || !isISODate(photo.date) || !isPose(photo.pose) || photo.date > today()) {
             result.invalid += 1;
-          } else if (index.has(photoKey(photo.date, photo.pose))) {
-            result.skipped += 1;
           } else {
-            try {
-              await writePhoto(photo.date, photo.pose, photo);
-              result.added += 1;
-            } catch (error) {
-              if (!(error instanceof TypeError)) throw error;
-              result.invalid += 1;
-            }
+            const outcome = await serial(async () => {
+              const current = index.get(photoKey(photo.date, photo.pose));
+              if (isMeta(current)) return 'skipped';
+              try {
+                const at = now().toISOString();
+                const stamp = localStamp(current, at, photo.updatedAt);
+                await writePhoto(photo.date, photo.pose, photo, at, stamp);
+                emit('put', photo.date, photo.pose, stamp, 'local');
+                return 'added';
+              } catch (error) {
+                if (!(error instanceof TypeError)) throw error;
+                return 'invalid';
+              }
+            });
+            result[outcome] += 1;
           }
           onProgress?.(done);
         }

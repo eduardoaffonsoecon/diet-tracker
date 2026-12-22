@@ -6,14 +6,16 @@
 //   manifest.json                                  { app, kind, version, exportedAt, photos: [...] }
 //   LEIA-ME.txt                                    como restaurar
 //
-// A importação se guia pelos nomes dos arquivos (o manifesto só acrescenta a hora da foto), então
-// também aceita um zip refeito à mão. Ela mescla: só entram as fotos de dias e poses que ainda não
-// existem no aparelho; nada é substituído nem excluído.
+// A importação se guia pelos nomes dos arquivos, então também aceita um zip refeito à mão ou sem
+// manifesto. O manifesto só acrescenta, para cada foto, a hora em que foi tirada (takenAt) e a da
+// última mudança (updatedAt, que uma sincronização usa para decidir qual versão vale). Ela mescla:
+// só entram as fotos de dias e poses que ainda não existem no aparelho; nada é substituído nem
+// excluído.
 //
 // Privacidade: este arquivo só sai do aparelho por uma ação da pessoa (baixar ou compartilhar).
 // Nada daqui é enviado ao Firebase.
 import { isISODate } from './dates.js';
-import { POSE_FILE_NAMES, isPose, photoKey } from './photos.js';
+import { isPose, isTimestamp, photoFileName, photoKey } from './photos.js';
 import { ZipError, createZipWriter, openZip } from './zip.js';
 
 export const ARCHIVE_APP = 'diet-tracker';
@@ -23,7 +25,6 @@ export const ARCHIVE_VERSION = 1;
 export const MAX_PHOTO_BYTES = 40 * 1024 * 1024;
 
 export const archiveFilename = (date) => `diet-tracker-fotos-${date}.zip`;
-export const photoFileName = (date, pose) => `${date}_${POSE_FILE_NAMES[pose]}.jpg`;
 
 const POSE_BY_NAME = { frente: 'front', front: 'front', lado: 'side', side: 'side', perfil: 'side' };
 
@@ -45,7 +46,7 @@ const README = [
   'Para restaurar no app: Ajustes > Fotos de progresso > Importar fotos (.zip).',
   'A importação só acrescenta as fotos que ainda não estão no aparelho; nada é apagado.',
   '',
-  'Guarde este arquivo em um lugar seguro: as fotos não ficam na nuvem do app.',
+  'Guarde este arquivo em um lugar seguro, como o seu Google Drive: o app guarda as fotos só no aparelho.',
   '',
 ].join('\r\n');
 
@@ -64,6 +65,7 @@ export async function writePhotoArchive(store, sink, { now = new Date(), onProgr
       date: meta.date,
       pose: meta.pose,
       takenAt: meta.takenAt,
+      updatedAt: meta.updatedAt,
       width: meta.width,
       height: meta.height,
       bytes: bytes.length,
@@ -94,8 +96,10 @@ async function readManifest(zip) {
   }
 }
 
-// Abre um zip de fotos. Devolve { photos: [{ date, pose, name, bytes, takenAt, read() }], ignored,
-// exportedAt } ou lança ZipError com uma mensagem para a pessoa.
+// Abre um zip de fotos. Devolve { photos: [{ date, pose, name, bytes, takenAt, updatedAt, read() }],
+// ignored, exportedAt } ou lança ZipError com uma mensagem para a pessoa. updatedAt é null quando o
+// zip não traz o manifesto, ou quando o arquivo da foto foi trocado depois da exportação (o tamanho
+// não bate): aí a foto entra como uma mudança de agora.
 // Com duas fotos para o mesmo dia e pose (pastas diferentes), vale a primeira.
 export async function openPhotoArchive(source) {
   const zip = await openZip(source);
@@ -103,11 +107,9 @@ export async function openPhotoArchive(source) {
   if (manifest && Number.isInteger(manifest.version) && manifest.version > ARCHIVE_VERSION) {
     throw new ZipError('O arquivo é de uma versão mais nova do app. Atualize o app e tente de novo.');
   }
-  const takenAt = new Map();
+  const listed = new Map();
   for (const item of Array.isArray(manifest?.photos) ? manifest.photos : []) {
-    if (item && isISODate(item.date) && isPose(item.pose) && typeof item.takenAt === 'string') {
-      takenAt.set(photoKey(item.date, item.pose), item.takenAt);
-    }
+    if (item && isISODate(item.date) && isPose(item.pose)) listed.set(photoKey(item.date, item.pose), item);
   }
 
   const photos = [];
@@ -124,11 +126,18 @@ export async function openPhotoArchive(source) {
       continue;
     }
     seen.add(key);
+    const item = listed.get(key);
     photos.push({
       ...parsed,
       name: entry.name,
       bytes: entry.size,
-      takenAt: takenAt.get(key) ?? (Number.isNaN(entry.modified.getTime()) ? null : entry.modified.toISOString()),
+      takenAt:
+        typeof item?.takenAt === 'string'
+          ? item.takenAt
+          : Number.isNaN(entry.modified.getTime())
+            ? null
+            : entry.modified.toISOString(),
+      updatedAt: isTimestamp(item?.updatedAt) && item.bytes === entry.size ? item.updatedAt : null,
       read: () => zip.read(entry),
     });
   }
@@ -167,7 +176,15 @@ export async function importPhotoArchive(store, plan, { prepare, onProgress } = 
       const prepared = await Promise.resolve()
         .then(async () => prepare(await photo.read(), photo))
         .catch(() => null);
-      yield prepared && { ...prepared, date: photo.date, pose: photo.pose, takenAt: photo.takenAt ?? undefined };
+      yield (
+        prepared && {
+          ...prepared,
+          date: photo.date,
+          pose: photo.pose,
+          takenAt: photo.takenAt ?? undefined,
+          updatedAt: photo.updatedAt ?? undefined,
+        }
+      );
     }
   }
   return store.importAll(photos(), (done) => onProgress?.(done, plan.fresh.length));
