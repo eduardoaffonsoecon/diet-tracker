@@ -59,7 +59,8 @@ object CloudAuthLogic {
     /** Respostas que encerram a sessão: tentar de novo não adianta. */
     val REFUSED_CODES = setOf("TOKEN_EXPIRED", "USER_DISABLED", "USER_NOT_FOUND", "INVALID_REFRESH_TOKEN")
 
-    private val ERROR_CODE = Regex("^[A-Z][A-Z0-9_]+")
+    // "TOKEN_EXPIRED" ou "USER_DISABLED : The user account…"; uma frase ("API key not valid.") não é um código.
+    private val ERROR_CODE = Regex("^([A-Z][A-Z0-9_]+)(\\s*:.*)?$", RegexOption.DOT_MATCHES_ALL)
 
     fun isHttps(url: String): Boolean = url.startsWith("https://", ignoreCase = true) && url.length > "https://".length
 
@@ -116,7 +117,7 @@ object CloudAuthLogic {
     /** Código do erro: `{ "error": { "message": "TOKEN_EXPIRED" } }`, às vezes com um complemento depois. */
     fun errorCode(json: JSONObject): String? {
         val message = json.optJSONObject("error")?.optString("message", "") ?: json.optString("error", "")
-        return ERROR_CODE.find(message)?.value
+        return ERROR_CODE.find(message.trim())?.groupValues?.get(1)
     }
 }
 
