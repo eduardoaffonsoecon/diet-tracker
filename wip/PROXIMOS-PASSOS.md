@@ -68,13 +68,14 @@ Entrou no ramo `claude/optimistic-maxwell-awul4t`:
 - **Resumo da semana** no dia da pesagem (`week-summary.js`, `WeekSummaryCard.jsx`), recolhido por padrão.
 - **Índice de rotina em base 100** no Relatório (`routine-index.js`, `RoutineIndexCard.jsx`).
 - **Resumo para o médico** de 3, 6 ou 12 meses (`doctor-summary.js`, `DoctorSummaryCard.jsx`), já com as medidas; as travas de privacidade conferem os módulos novos.
+- O resumo para o médico fica longe do registro privado no Relatório (o índice de rotina entre os dois), para poder ser mostrado na consulta.
 - **Correção no bloqueio do app:** ao desbloquear, o foco ia para o título da página em vez de voltar para onde estava (controles com `transition-all` continuavam escondidos no primeiro instante).
 
 Falta do histórico de longo prazo: as **telas** de mês a mês, ano contra ano e retrospectiva. A lógica está pronta e testada em `long-term.js` e `retrospective.js`, ainda sem nenhum componente.
 
 Dicas para os testes: a suíte e2e divide bem em quatro partes (`--shard=i/4`), cada uma em um worktree próprio (o Vite recusa dois builds na mesma pasta) e com as quatro portas próprias (`E2E_MOCK_PORT`, `E2E_APP_PORT`, `E2E_AUTH_PORT`, `E2E_DRIVE_PORT`): cerca de 3 minutos em vez de 6.
 
-Checks no conjunto (`0afa0f9`): lint e formato limpos; a suíte e2e completa estava rodando quando esta nota foi gravada (o resultado entra no próximo commit). Unitários (813) e build passaram antes da correção do bloqueio. Android (`cap sync`, 67 testes JVM, lint e APK de depuração) passou em `7d7c9a8`; `android/` não mudou depois.
+Checks no conjunto (`0cbf119`): lint, formato e build limpos; 813 unitários; e2e completo 225 de 225. Android (`cap sync`, 67 testes JVM, lint e APK de depuração) passou em `7d7c9a8`; `android/` não mudou depois. Nada foi testado em um celular de verdade.
 
 Ao retomar: (1) telas do histórico; (2) widget; (3) acabamento visual; (4) nome e ícone; (5) revisão de segurança, revisão de código e pull request.
 
