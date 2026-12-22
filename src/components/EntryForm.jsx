@@ -19,6 +19,8 @@ import { useHealthAutofill } from './health-autofill.js';
 import StepsCard from './StepsCard.jsx';
 import { BUTTON, EXERCISE_ICONS, HABITS, MISSED, SLEEP_TONES } from './theme.js';
 import { Card, ChoiceGroup, HabitCard, IconBadge, Spinner, Switch } from './ui.jsx';
+import { useWeighIn } from './use-weigh-in.js';
+import WeighInCard from './WeighInCard.jsx';
 
 // Campos de texto do formulário: o registro já chega normalizado (lib/entries.js), mas um valor
 // que não é texto nunca pode chegar ao .trim() abaixo.
@@ -141,6 +143,8 @@ export default function EntryForm({
   const sleepOption = SLEEP_OPTIONS.find((o) => o.value === fields.sleepCategory);
   const studyOption = STUDY_OPTIONS.find((o) => o.value === fields.studyHours);
   const lastWeight = lastWeightBefore(entriesByDate.values(), date);
+  // Pesagem semanal: onde o campo de peso aparece neste dia (destaque, "Corpo e notas" ou só o link).
+  const weighIn = useWeighIn({ date, today, weight: fields.weight, savedWeight: saved.weight, entriesByDate });
 
   const durationMissing = Boolean(fields.exercise) && !fields.exerciseMinutes;
   const studyMissing = Boolean(fields.studied) && !fields.studyHours;
@@ -186,6 +190,16 @@ export default function EntryForm({
         </div>
         <DayRing arcs={ringArcs} status={status} celebrate={justSaved && status === 'saved'} />
       </div>
+
+      {/* Dia de pesagem (ou lembrete de pesagem atrasada): o peso em destaque, antes dos hábitos. */}
+      <WeighInCard
+        weighIn={weighIn}
+        weight={fields.weight}
+        lastWeight={lastWeight}
+        date={date}
+        onChange={set}
+        weightTag={healthTag('weight')}
+      />
 
       {/* Passos do dia (Samsung Health): só leitura, fora dos campos do registro. */}
       <StepsCard date={date} today={today} />
@@ -341,6 +355,9 @@ export default function EntryForm({
         weight={fields.weight}
         note={fields.note}
         lastWeight={lastWeight}
+        date={date}
+        today={today}
+        weighIn={weighIn}
         onChange={set}
         weightTag={healthTag('weight')}
       />

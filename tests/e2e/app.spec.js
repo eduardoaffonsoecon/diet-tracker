@@ -7,6 +7,7 @@ test('registra o dia de hoje e grava só esse registro', async ({ page }) => {
   await expect(formStatus(page)).toHaveText('Novo registro');
 
   await page.getByRole('button', { name: 'Musculação' }).click();
+  // Nome exato: os dias da faixa da semana também são botões, com "exercício 45 min" no rótulo.
   await page.getByRole('button', { name: '45 min', exact: true }).click();
   await page.getByRole('button', { name: '6–8 h' }).click();
   await page.getByRole('switch', { name: 'Estudou hoje' }).click();

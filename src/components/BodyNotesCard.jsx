@@ -1,112 +1,76 @@
-import { CircleAlert } from 'lucide-react';
+import { NotebookPen, Plus } from 'lucide-react';
 import { useId } from 'react';
 import { cx } from '../lib/cx.js';
-import { formatDayMonth } from '../lib/dates.js';
-import {
-  NOTE_MAX_LENGTH,
-  WEIGHT_MAX,
-  WEIGHT_MIN,
-  formatWeight,
-  formatWeightChange,
-  parseWeightInput,
-  sanitizeWeightInput,
-  weightError,
-} from '../lib/weight.js';
+import { NOTE_MAX_LENGTH, formatWeight, parseWeightInput, weightError } from '../lib/weight.js';
+import { fieldClass, labelClass } from './field-styles.js';
+import NextWeighIn from './NextWeighIn.jsx';
 import { BODY } from './theme.js';
 import { HabitCard } from './ui.jsx';
+import WeightField from './WeightField.jsx';
 
-// Borda e anel de foco dourados; rosa quando o valor é inválido (só uma cor por vez, para o CSS não brigar).
-const fieldClass = (invalid) =>
-  cx(
-    'w-full rounded-2xl border bg-white/5 px-4 py-3 text-base text-zinc-100 transition-colors placeholder:text-zinc-400 focus:ring-2 focus:outline-hidden',
-    invalid
-      ? 'border-rose-400/70 focus:border-rose-400 focus:ring-rose-400/25'
-      : 'border-white/6 focus:border-gold-400/70 focus:ring-gold-400/20',
+// Fora do dia de pesagem, o peso fica atrás deste link: a linha diz quando é a próxima pesagem
+// e deixa registrar um peso extra. O ::before do botão completa a área de toque de 44px.
+function WeighInRow({ next, today, onReveal }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1" data-weigh-in-row>
+      <p className="text-xs text-zinc-400">
+        Próxima pesagem:{' '}
+        <span className="font-semibold text-zinc-200">
+          <NextWeighIn next={next} />
+        </span>
+      </p>
+      <button
+        type="button"
+        onClick={onReveal}
+        className={cx(
+          BODY.light,
+          "relative -mr-1 inline-flex items-center gap-1 rounded-lg px-1 py-1 text-[13px] font-semibold underline decoration-slate-300/30 underline-offset-4 before:absolute before:-inset-x-1 before:-inset-y-2.5 before:content-[''] hover:decoration-slate-200",
+        )}
+      >
+        <Plus size={14} strokeWidth={2.6} aria-hidden />
+        {today ? 'Registrar peso hoje' : 'Registrar peso neste dia'}
+      </button>
+    </div>
   );
-
-const labelClass = 'mb-2 block text-[11px] font-bold uppercase tracking-widest text-zinc-400';
-
-// Texto ao lado do campo de peso: variação em relação à última pesagem ou uma referência.
-function weightHint(kg, lastWeight) {
-  if (kg !== null && lastWeight) {
-    return {
-      main: `${formatWeightChange(kg - lastWeight.weight)} kg`,
-      sub: `em relação a ${formatDayMonth(lastWeight.date)}`,
-    };
-  }
-  if (kg !== null) return { main: 'Primeira pesagem', sub: 'sem registro anterior' };
-  if (lastWeight) return { main: 'Opcional', sub: `última pesagem em ${formatDayMonth(lastWeight.date)}` };
-  return { main: 'Opcional', sub: 'use vírgula ou ponto' };
 }
 
 // Cartão "Corpo e notas" do formulário: peso (kg) e anotação do dia, ambos opcionais.
 // Recebe os textos dos campos e devolve as alterações por onChange({ weight }) ou onChange({ note }).
+//
+// O peso é semanal (`weighIn`, de useWeighIn): na pesagem da semana o campo fica no cartão de
+// destaque do topo (WeighInCard) e este cartão cuida só da anotação; nos outros dias o campo só
+// aparece aqui se o dia já tem peso ou depois do toque em "Registrar peso hoje".
 // weightTag: etiqueta ao lado do rótulo do peso (o peso veio do Samsung Health).
-export default function BodyNotesCard({ weight, note, lastWeight, onChange, weightTag }) {
+export default function BodyNotesCard({ weight, note, lastWeight, date, today, weighIn, onChange, weightTag }) {
   const id = useId();
-  const error = weightError(weight);
-  const kg = error ? null : parseWeightInput(weight);
-  const hint = weightHint(kg, lastWeight);
+  const { placement } = weighIn;
+  const inline = placement === 'inline';
+  const notesOnly = placement === 'featured';
+  const kg = !inline || weightError(weight) ? null : parseWeightInput(weight);
   const remaining = NOTE_MAX_LENGTH - note.length;
   const summary = [kg !== null && `${formatWeight(kg)} kg`, note.trim() && 'com anotação'].filter(Boolean).join(' · ');
 
   return (
     <HabitCard
-      habit={BODY}
-      summary={summary || 'Peso e anotação do dia'}
+      habit={notesOnly ? { ...BODY, Icon: NotebookPen } : BODY}
+      title={notesOnly ? 'Anotação do dia' : BODY.label}
+      summary={summary || (notesOnly ? 'Opcional' : inline ? 'Peso e anotação do dia' : 'Anotação do dia')}
       summaryClass={summary ? BODY.text : undefined}
     >
-      <div>
-        <label htmlFor={`${id}-weight`} className={labelClass}>
-          Peso (kg)
-          {weightTag && <span className="ml-2 align-middle">{weightTag}</span>}
-        </label>
-        {/* Com texto ampliado, a dica desce para baixo do campo em vez de espremê-lo. */}
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <div className="relative w-full max-w-44 min-w-0">
-            <input
-              id={`${id}-weight`}
-              type="text"
-              inputMode="decimal"
-              autoComplete="off"
-              value={weight}
-              onChange={(e) => onChange({ weight: sanitizeWeightInput(e.target.value) })}
-              placeholder={lastWeight ? `último: ${formatWeight(lastWeight.weight)} kg` : 'Ex.: 82,4'}
-              aria-invalid={error ? true : undefined}
-              aria-describedby={`${id}-weight-hint`}
-              className={cx(
-                fieldClass(error),
-                'text-lg font-semibold tabular-nums placeholder:text-base placeholder:font-normal',
-                weight && 'pr-11',
-              )}
-            />
-            {weight && (
-              <span
-                className="pointer-events-none absolute inset-y-0 right-4 flex items-center text-sm font-semibold text-zinc-400"
-                aria-hidden
-              >
-                kg
-              </span>
-            )}
-          </div>
-          <p id={`${id}-weight-hint`} className="min-w-28 flex-1 text-xs leading-snug">
-            {error ? (
-              <span className="flex items-start gap-1.5 font-semibold text-rose-300">
-                <CircleAlert size={14} className="mt-px shrink-0" aria-hidden />
-                Entre {WEIGHT_MIN} e {WEIGHT_MAX} kg
-              </span>
-            ) : (
-              <>
-                <span className="block font-semibold tabular-nums text-zinc-200">{hint.main}</span>{' '}
-                <span className="block text-zinc-400">{hint.sub}</span>
-              </>
-            )}
-          </p>
-        </div>
-      </div>
+      {inline && (
+        <WeightField
+          weight={weight}
+          lastWeight={lastWeight}
+          date={date}
+          onChange={onChange}
+          focusOnMount={weighIn.focus}
+          tag={weightTag}
+        />
+      )}
+      {placement === 'hidden' && <WeighInRow next={weighIn.next} today={date === today} onReveal={weighIn.reveal} />}
 
       <div>
-        <label htmlFor={`${id}-note`} className={labelClass}>
+        <label htmlFor={`${id}-note`} className={notesOnly ? 'sr-only' : labelClass}>
           Anotação do dia
         </label>
         <textarea
