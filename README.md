@@ -62,6 +62,7 @@ A navegação fica na parte de baixo da tela, com três abas. A engrenagem no to
 - **Pesagem atrasada:** se o dia da pesagem passou sem peso, nos 2 dias seguintes o formulário de hoje mostra o lembrete "Você não se pesou no domingo. **Registrar hoje?**", que abre o campo em destaque (selo **Pesagem da semana**); o peso salvo continua nesse cartão, porque vale pela pesagem que faltou. O ✕ dispensa o lembrete naquela semana, só naquele aparelho (o link **Registrar peso hoje** continua lá). Ele some sozinho quando o peso é registrado e não aparece para quem ainda não tem nenhuma pesagem.
 - **Peso e anotação** são opcionais. O peso aceita vírgula ou ponto, com uma casa decimal, de 30 a 300 kg, e o campo mostra o último peso registrado antes daquele dia e a diferença para ele. A anotação funciona todos os dias e tem até 280 caracteres, com contador.
 - **Meta de peso:** junto do campo de peso fica um resumo da meta ("Meta 80,0 kg · faltam 3,2 kg", a barra de progresso e a previsão em uma frase, como "No ritmo atual, por volta de meados de fevereiro de 2027"). Ele acompanha a pesagem que está sendo digitada, e um toque abre a folha para **definir, editar ou remover** a meta: o peso desejado e, se quiser, uma data. Sem meta, aparece só o link **Definir meta de peso** (depois da primeira pesagem). A previsão completa fica no Relatório.
+- **Resumo da semana:** no dia da pesagem, um cartão recolhido acima do formulário traz os **7 dias completos anteriores** (no domingo, de domingo a sábado). Aberto, mostra dieta, exercício, sono, refeições livres, passos e o peso de hoje contra a pesagem anterior, com a semana antes deles ao lado ("antes: 4 de 7 dias"). Os totais são sempre sobre os dias registrados, para um dia sem registro não virar falta. Precisa de pelo menos 3 registros na semana, pode ser dispensado e volta na semana seguinte.
 - **Medidas corporais** (opcionais): cintura, quadril, peito, braço e coxa, em centímetros, com uma casa decimal (de 10 a 300). No dia da pesagem, o cartão **Peso** convida com **Adicionar medidas**; nos outros dias, o link **Registrar medidas** aparece junto do campo de peso; um dia que já tem medidas mostra sempre os campos, para corrigir. Cada campo lembra o último registro daquela medida ("última: 91,5 · 13/12") e mostra a variação ao digitar. **Onde medir** abre o guia de onde passar a fita em cada medida (medir sempre do mesmo jeito importa mais que o milímetro). Nenhuma medida é obrigatória, e elas são salvas com o registro do dia.
 - **Botão de salvar fixo** na parte de baixo. Quando não há alterações, ele mostra "Tudo salvo".
 - **Passos do dia:** um cartão no topo do formulário mostra os passos do dia escolhido, com anel de progresso até a meta (8.000 por padrão), quanto falta, **"Meta atingida"**, a fonte (Samsung Health · Health Connect) e a hora da última atualização. Os passos vêm do [app Android](#app-android); no app sem permissão de leitura, o cartão vira o convite **Conectar Samsung Health** (ou leva à instalação/atualização do Health Connect). No site, sem nenhum passo sincronizado, nada aparece.
@@ -214,6 +215,7 @@ diet-tracker/
     │   ├── DayRing.jsx        # Anel do dia ao lado do título do formulário
     │   ├── BodyNotesCard.jsx  # Cartão de peso e anotação do formulário (fora do dia de pesagem, o link do peso)
     │   ├── WeighInCard.jsx    # Peso em destaque no dia de pesagem e o lembrete de pesagem atrasada
+    │   ├── WeekSummaryCard.jsx # Resumo da semana no dia da pesagem
     │   ├── WeightField.jsx    # Campo de peso, usado nos dois cartões
     │   ├── NextWeighIn.jsx    # "Próxima pesagem: domingo" (Registrar e Relatório)
     │   ├── use-weigh-in.js    # Onde o campo de peso aparece no dia aberto (useWeighIn)
@@ -296,6 +298,7 @@ diet-tracker/
         ├── stats.js           # Filtros por período, médias, semanas, sequência, dados dos gráficos
         ├── weight.js          # Peso e anotação: validação, formatação, média móvel, tendência, resumo
         ├── weighin.js         # Pesagem semanal: dia da pesagem, próxima pesagem e pesagem atrasada
+        ├── week-summary.js    # Resumo da semana: os 7 dias antes do dia da pesagem e a semana anterior
         ├── weight-goal.js     # Meta de peso: tendência, previsão com faixa provável, prazo, textos e dados do gráfico
         ├── measures.js        # Medidas corporais: as cinco medidas, validação, campos do formulário e histórico
         ├── insights.js        # Recorde, dieta por dia da semana e padrões automáticos
@@ -519,6 +522,7 @@ Os testes nunca falam com o Google: tudo roda contra um Drive e um Google Identi
 - Sem conexão, o app mostra a última cópia salva no aparelho.
 - Os ajustes seguem a mesma ideia: cópia no `localStorage` (`diet-settings`) e envio por `PATCH` só dos campos alterados, para não desfazer uma meta alterada em outro aparelho. Os campos ainda não confirmados ficam pendentes (`diet-settings-pending`, também offline) e são reenviados na próxima sincronização.
 - O lembrete de pesagem atrasada dispensado fica só no aparelho (`diet-weighin-dismissed`, com a data da pesagem perdida) e não vai para a nuvem.
+- O resumo da semana dispensado também fica só no aparelho (`diet-week-summary-dismissed`, com a data do dia da pesagem).
 - Os passos ficam em `/users/{id}/steps/{AAAA-MM-DD}`, um nó por dia, com cópia no `localStorage` (`diet-steps`). Quem grava é o app Android: ao abrir e ao voltar para a tela, ele lê os últimos 30 dias do Health Connect (que manda no total) e grava só os dias que mudaram, com uma fila própria para o que não foi enviado (`diet-steps-unsent`). O site só lê da nuvem, ao abrir e ao sincronizar.
 - As **fotos de progresso não vão para o Firebase**: ficam no IndexedDB do aparelho (banco `diet-photos`). O backup delas é o [backup completo](#-backup-completo) de **Ajustes → Dados** e, para quem ligar, o [backup no Google Drive](#backup-no-google-drive), que sincroniza as fotos e o registro privado com o Drive da própria pessoa. O acervo foi feito para isso: cada foto tem um nome de arquivo estável e um `updatedAt`, uma exclusão deixa uma lápide, `subscribeChanges` avisa cada mudança, `put` e `remove` aceitam mudanças vindas de outro aparelho (`{ origin: 'remote', updatedAt }`, a última gravação vence) e `list()` enumera tudo sem ler as imagens. Veja o comentário no topo de [`src/lib/photos.js`](src/lib/photos.js).
 - O próprio app (HTML, JS, CSS, fonte) fica no cache do _service worker_, então ele também abre sem internet. As requisições ao Firebase nunca passam por esse cache.
@@ -840,6 +844,7 @@ Sem os dois primeiros _secrets_, cada build é assinado com uma chave temporári
 - [x] Fotos de progresso (frente e lado) com guia de poses, câmera com temporizador, antes e depois e backup em zip, guardadas no aparelho.
 - [x] Backup completo em um arquivo .zip (registros, passos, metas, fotos e registro privado), restauração com prévia e lembrete de backup dentro do app.
 - [x] Meta de peso com previsão (faixa provável, prazo e ritmo necessário) e medidas corporais com histórico.
+- [x] Resumo da semana no dia da pesagem, com a semana anterior ao lado.
 - [x] Bloqueio do app Android com a digital, o rosto ou o bloqueio de tela do celular, com o conteúdo oculto nos apps recentes.
 - [x] Backup automático das fotos de progresso e do registro privado no Google Drive da própria pessoa (opcional; falta só a configuração no Google Cloud para ligar).
 - [x] Aviso de atualização dentro do app Android, com download pelo navegador e alerta quando a assinatura do APK novo é diferente da instalada.

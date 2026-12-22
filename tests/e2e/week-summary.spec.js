@@ -55,8 +55,17 @@ test('no domingo, mostra a semana que terminou ao lado da anterior', async ({ pa
   await openApp(page);
 
   await expect(page.getByRole('region', { name: 'Resumo da semana' })).toBeVisible();
+  // Recolhido: o essencial em uma linha, e o campo de peso continua à vista.
+  await expect(card(page)).toContainText('Dieta: 5 de 6 dias');
+  await expect(row(page, 'diet')).toBeHidden();
+  await expect(page.locator('[data-weigh-in-card]').getByLabel('Peso (kg)')).toBeInViewport();
+  const toggle = card(page).getByRole('button', { name: /^Resumo da semana/ });
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(row(page, 'diet')).toBeVisible();
   await expect(card(page)).toContainText(
-    `${dayMonth(addDays(today, -7))} a ${dayMonth(addDays(today, -1))} · 6 de 7 dias registrados`,
+    `${dayMonth(addDays(today, -7))} a ${dayMonth(addDays(today, -1))} · 6/7 registrados`,
   );
   await expect(row(page, 'weight')).toContainText(`82,3 kg−0,7 kg desde ${dayMonth(addDays(today, -7))}`);
   await expect(row(page, 'diet')).toContainText('5 de 6 dias');

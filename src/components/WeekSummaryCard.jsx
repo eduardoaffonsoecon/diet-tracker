@@ -1,4 +1,4 @@
-import { CalendarCheck, Check, Footprints, X } from 'lucide-react';
+import { CalendarCheck, Check, ChevronDown, Footprints, X } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 import { cx } from '../lib/cx.js';
 import { formatDayMonth } from '../lib/dates.js';
@@ -53,9 +53,11 @@ function Row({ row }) {
 }
 
 // Resumo da semana no Registrar, no dia da pesagem (as regras estão em lib/week-summary.js).
-// Aparece só em "hoje", some ao ser dispensado e volta na semana seguinte.
+// Aparece só em "hoje", some ao ser dispensado e volta na semana seguinte. Vem recolhido, com o
+// essencial em uma linha: no dia da pesagem, o campo de peso logo abaixo continua à vista.
 export default function WeekSummaryCard({ entriesByDate, today }) {
-  const titleId = useId();
+  const listId = useId();
+  const [open, setOpen] = useState(false);
   const settings = useSettings();
   const { steps } = useSteps();
   const [dismissed, setDismissed] = useState(readDismissed);
@@ -76,31 +78,51 @@ export default function WeekSummaryCard({ entriesByDate, today }) {
     document.querySelector('form [data-page-title]')?.focus({ preventScroll: true });
   };
 
+  const text = (id) => summary.rows.find((row) => row.id === id).value;
   return (
-    <Card aria-labelledby={titleId} data-week-summary className="motion-safe:animate-fade-up">
-      <div className="flex items-start gap-3">
-        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-gold-400/15 text-gold-300">
-          <CalendarCheck size={20} strokeWidth={2.2} aria-hidden />
-        </span>
-        <div className="min-w-0 flex-1">
-          <h2 id={titleId} className="font-bold leading-tight text-zinc-100">
-            Resumo da semana
-          </h2>
-          <p className="mt-0.5 text-sm text-zinc-400">
-            {formatDayMonth(summary.from)} a {formatDayMonth(summary.to)} · {summary.recorded} de 7 dias registrados
-          </p>
-        </div>
+    <Card aria-label="Resumo da semana" data-week-summary className="p-3! motion-safe:animate-fade-up">
+      <div className="flex items-center gap-1">
+        <h2 className="min-w-0 flex-1">
+          <button
+            type="button"
+            onClick={() => setOpen(!open)}
+            aria-expanded={open}
+            aria-controls={listId}
+            className="flex w-full items-center gap-3 rounded-2xl p-1 text-left transition-colors hover:bg-white/4 motion-reduce:transition-none"
+          >
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-gold-400/15 text-gold-300">
+              <CalendarCheck size={20} strokeWidth={2.2} aria-hidden />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-bold leading-tight text-zinc-100">Resumo da semana</span>
+              <span className="mt-0.5 block truncate text-sm font-normal text-zinc-400">
+                {open
+                  ? `${formatDayMonth(summary.from)} a ${formatDayMonth(summary.to)} · ${summary.recorded}/7 registrados`
+                  : `Dieta: ${text('diet')}`}
+              </span>
+            </span>
+            <ChevronDown
+              size={18}
+              strokeWidth={2.4}
+              aria-hidden
+              className={cx(
+                'shrink-0 text-zinc-400 transition-transform duration-300 motion-reduce:transition-none',
+                open && 'rotate-180',
+              )}
+            />
+          </button>
+        </h2>
         <button
           type="button"
           onClick={dismiss}
           aria-label="Dispensar o resumo desta semana"
           title="Dispensar"
-          className="-mr-1.5 -mt-1.5 grid h-11 w-11 shrink-0 place-items-center rounded-full text-zinc-400 transition-colors hover:bg-white/6 hover:text-zinc-200 motion-reduce:transition-none"
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-zinc-400 transition-colors hover:bg-white/6 hover:text-zinc-200 motion-reduce:transition-none"
         >
           <X size={16} strokeWidth={2.4} aria-hidden />
         </button>
       </div>
-      <ul className="mt-2 divide-y divide-white/6">
+      <ul id={listId} hidden={!open} className="mt-1 divide-y divide-white/6 px-1">
         {summary.rows.map((row) => (
           <Row key={row.id} row={row} />
         ))}
