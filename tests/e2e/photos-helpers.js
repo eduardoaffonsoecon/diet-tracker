@@ -7,7 +7,7 @@ export { expect, mock };
 const JPEG_MAGIC = Buffer.from([0xff, 0xd8, 0xff]);
 
 // Trava de privacidade de todos os testes de fotos: guarda cada requisição que a página faz e, no
-// fim do teste, confere que nenhuma levou dados de foto. As fotos ficam só no aparelho.
+// fim do teste, confere que nenhuma levou dados de foto: o app não envia as fotos.
 function assertNoPhotoData(requests, appOrigin) {
   const mockOrigin = new URL(MOCK).origin;
   expect(requests.length, 'a página fez requisições (o vigia está ligado)').toBeGreaterThan(0);
@@ -118,11 +118,31 @@ export async function storedPhotos(page) {
         .map((byte) => byte.toString(16).padStart(2, '0'))
         .join('');
     const out = {};
-    for (const [key, meta] of await all('index')) out[key] = { ...meta };
-    for (const [key, bytes] of await all('full')) out[key].sha = await sha(bytes);
-    for (const [key, bytes] of await all('thumb')) out[key].thumbStored = bytes.byteLength;
+    // Uma foto excluída deixa só a lápide no índice (ver storedTombstones): não conta como foto.
+    for (const [key, meta] of await all('index')) if (!meta.deleted) out[key] = { ...meta };
+    // Imagem sem registro de foto (órfã) aparece na lista, para o teste falhar.
+    for (const [key, bytes] of await all('full')) (out[key] ??= { orphan: true }).sha = await sha(bytes);
+    for (const [key, bytes] of await all('thumb')) (out[key] ??= { orphan: true }).thumbStored = bytes.byteLength;
     db.close();
     return out;
+  });
+}
+
+// Lápides das fotos excluídas, como estão no IndexedDB: { 'AAAA-MM-DD|pose': deletedAt }.
+export async function storedTombstones(page) {
+  return page.evaluate(async () => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('diet-photos');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const entries = await new Promise((resolve, reject) => {
+      const request = db.transaction('index').objectStore('index').getAll();
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    db.close();
+    return Object.fromEntries(entries.filter((entry) => entry.deleted).map((entry) => [entry.key, entry.deletedAt]));
   });
 }
 

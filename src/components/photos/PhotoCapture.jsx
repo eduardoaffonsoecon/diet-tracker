@@ -132,7 +132,7 @@ function Corners() {
 // 'live' (prévia com a silhueta por cima, temporizador e disparo), 'review' (usar ou refazer) e
 // 'next' (depois da foto de frente, oferece a de lado).
 //
-// A foto é gravada na hora em que a pessoa toca em "Usar foto", só neste aparelho. A câmera é
+// A foto é gravada na hora em que a pessoa toca em "Usar foto", no acervo deste aparelho. A câmera é
 // desligada ao sair da prévia, quando o app vai para o segundo plano e ao fechar a tela.
 export default function PhotoCapture({ request, suspended = false, onClose }) {
   const titleId = useId();
@@ -720,7 +720,7 @@ export default function PhotoCapture({ request, suspended = false, onClose }) {
             ) : (
               <div className="px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3">
                 <p className="mb-3 text-center text-sm text-zinc-300">
-                  Corpo inteiro no quadro, da cabeça aos pés? A foto fica só neste aparelho.
+                  Corpo inteiro no quadro, da cabeça aos pés? A foto fica neste aparelho.
                 </p>
                 <div className="flex gap-2">
                   <button

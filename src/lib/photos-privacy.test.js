@@ -1,5 +1,7 @@
-// Fotos do corpo nunca saem do aparelho. Este teste é uma trava: falha se o código das fotos
-// passar a falar com a rede, ou se o código que fala com o Firebase passar a mexer nas fotos.
+// As fotos do corpo ficam no aparelho, e o banco do app (Firebase) é aberto. Este teste é uma
+// trava: falha se o código das fotos passar a falar com a rede, ou se o código que fala com o
+// Firebase passar a mexer nas fotos. Uma sincronização futura, com consentimento (por exemplo, o
+// Google Drive da própria pessoa), fica em outra camada, por cima do acervo, fora desta lista.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';

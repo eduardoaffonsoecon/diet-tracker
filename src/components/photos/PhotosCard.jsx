@@ -95,7 +95,7 @@ function Slot({ pose, meta, date, today, disabled, loading }) {
 }
 
 // Cartão "Fotos do dia" da aba Registrar: frente e lado do dia escolhido.
-// As fotos são gravadas na hora, só neste aparelho (lib/photos.js): não fazem parte do registro,
+// As fotos são gravadas na hora, no acervo deste aparelho (lib/photos.js): não fazem parte do registro,
 // não dependem do botão Salvar e não deixam o formulário "com alterações".
 export default function PhotosCard({ date, today = todayISO() }) {
   const titleId = useId();
@@ -159,7 +159,7 @@ export default function PhotosCard({ date, today = todayISO() }) {
           ? 'Este navegador não deixa o app guardar fotos (janela anônima?).'
           : future
             ? 'Fotos só de hoje ou de dias que já passaram.'
-            : 'Ficam só neste aparelho: não vão para a nuvem nem para o backup em JSON.'}
+            : 'Ficam neste aparelho. Para guardá-las em outro lugar, exporte o backup em Ajustes.'}
       </p>
     </Card>
   );

@@ -99,8 +99,8 @@ Duas fotos por dia, **de frente** e **de lado**, sempre nas mesmas poses, para c
 - **Câmera do app:** tela cheia com a silhueta da pose por cima da imagem, câmera frontal por padrão (com botão para trocar), **temporizador** (sem, 3 s ou 10 s; padrão 10 s) com contagem em números grandes, bipe a cada segundo e vibração no disparo, e o **Fantasma**, que sobrepõe a foto anterior da mesma pose para alinhar. Depois do disparo: **Usar foto** ou **Tirar outra**; depois da de frente, o app oferece a de lado. A foto da câmera frontal é guardada espelhada, como aparece na tela. A câmera é desligada ao sair da tela e quando o app vai para o segundo plano.
 - **Sem a câmera do app** (permissão negada ou navegador sem suporte): depois do guia de poses, **Abrir a câmera do celular** ou **Escolher da galeria**.
 - **Histórico → Fotos:** linha do tempo por mês, com a frente e o lado de cada dia. Tocar abre a foto; as setas do teclado, os botões ou o deslize passam pelos dias. No alto fica o **Antes e depois**: duas datas (por padrão, a primeira foto e a mais recente), um divisor que desliza sobre as duas fotos (também pelo teclado), a opção **Lado a lado**, **Frente | Lado** e os dias entre as fotos.
-- **As fotos ficam só no aparelho.** São fotos do corpo, e o banco do app é aberto: por isso elas **nunca** vão para o Firebase nem para servidor algum, e não entram no registro do dia, nos ajustes, no backup em JSON nem no CSV. Ficam no IndexedDB do navegador (banco `diet-photos`), reduzidas para até 1600 px no maior lado (JPEG), com uma miniatura de 320 px. No app Android, os dados da WebView ficam fora do backup na nuvem do Google. Um teste unitário e os testes de ponta a ponta conferem que o código das fotos não fala com a rede e que nenhuma requisição leva dados de foto.
-- **Backup das fotos:** em **Ajustes → Fotos de progresso** ficam a quantidade de fotos, o espaço usado, **Exportar fotos (.zip)** e **Importar fotos (.zip)**. O zip tem um JPEG por foto (`AAAA-MM-DD_frente.jpg`, `AAAA-MM-DD_lado.jpg`) e abre em qualquer descompactador; no app Android ele sai pela folha de compartilhamento (Salvar em Arquivos, Drive…). A importação **só acrescenta** as fotos que faltam: nunca apaga nem substitui. **Se o app for desinstalado ou os dados dele forem limpos, as fotos se perdem**: exporte o zip de vez em quando.
+- **As fotos ficam no aparelho.** São fotos do corpo, e o banco do app é aberto: por isso elas não vão para o Firebase e não entram no registro do dia, nos ajustes, no backup em JSON nem no CSV. Ficam no IndexedDB do navegador (banco `diet-photos`), reduzidas para até 1600 px no maior lado (JPEG), com uma miniatura de 320 px. No app Android, os dados da WebView ficam fora do backup automático do Android. Um teste unitário e os testes de ponta a ponta conferem que o código das fotos não fala com a rede e que nenhuma requisição leva dados de foto. Para guardá-las em outro lugar, como o seu Google Drive, exporte o backup (abaixo).
+- **Backup das fotos:** em **Ajustes → Fotos de progresso** ficam a quantidade de fotos, o espaço usado, **Exportar fotos (.zip)** e **Importar fotos (.zip)**. O zip tem um JPEG por foto (`AAAA-MM-DD_frente.jpg`, `AAAA-MM-DD_lado.jpg`) e abre em qualquer descompactador; no app Android ele sai pela folha de compartilhamento (Salvar em Arquivos, Drive…). A importação **só acrescenta** as fotos que faltam: nunca apaga nem substitui. **Se o app for desinstalado ou os dados dele forem limpos, as fotos se perdem**: exporte o zip de vez em quando e guarde-o em outro lugar, como o seu Google Drive.
 
 ### Outros detalhes
 
@@ -190,7 +190,7 @@ diet-tracker/
         ├── walk.js            # Plano de caminhada: dias da semana e próximo lembrete
         ├── backup.js          # Backup em JSON: exportação, validação e plano de mesclagem
         ├── haptics.js         # Vibração ao tocar (preferência do aparelho)
-        ├── photos.js          # Fotos de progresso: acervo no IndexedDB (só no aparelho), índice por dia e pose, comparação
+        ├── photos.js          # Fotos de progresso: acervo no IndexedDB do aparelho, índice por dia e pose, comparação
         ├── photo-image.js     # Redução, JPEG e miniatura das fotos (canvas)
         ├── photo-archive.js   # Backup das fotos em .zip: exportação e importação que só acrescenta
         ├── zip.js             # Leitor e gravador de ZIP sem compressão, com CRC-32
@@ -255,7 +255,7 @@ As variáveis de ambiente facilitam trocar de banco, mas não escondem os valore
 - Sem conexão, o app mostra a última cópia salva no aparelho.
 - Os ajustes seguem a mesma ideia: cópia no `localStorage` (`diet-settings`) e envio por `PATCH` só dos campos alterados, para não desfazer uma meta alterada em outro aparelho. Os campos ainda não confirmados ficam pendentes (`diet-settings-pending`, também offline) e são reenviados na próxima sincronização.
 - Os passos ficam em `/users/{id}/steps/{AAAA-MM-DD}`, um nó por dia, com cópia no `localStorage` (`diet-steps`). Quem grava é o app Android: ao abrir e ao voltar para a tela, ele lê os últimos 30 dias do Health Connect (que manda no total) e grava só os dias que mudaram, com uma fila própria para o que não foi enviado (`diet-steps-unsent`). O site só lê da nuvem, ao abrir e ao sincronizar.
-- As **fotos de progresso não sincronizam**: ficam só no IndexedDB do aparelho (banco `diet-photos`) e nunca vão para a nuvem. O backup delas é o zip de **Ajustes → Fotos de progresso**.
+- As **fotos de progresso não sincronizam**: ficam no IndexedDB do aparelho (banco `diet-photos`) e não vão para o Firebase. O backup delas é o zip de **Ajustes → Fotos de progresso**. O acervo já está pronto para uma sincronização opcional (por exemplo, com o Google Drive da própria pessoa): cada foto tem um nome de arquivo estável e um `updatedAt`, uma exclusão deixa uma lápide, `subscribeChanges` avisa cada mudança, `put` e `remove` aceitam mudanças vindas de outro aparelho (`{ origin: 'remote', updatedAt }`, a última gravação vence) e `list()` enumera tudo sem ler as imagens. Veja o comentário no topo de [`src/lib/photos.js`](src/lib/photos.js).
 - O próprio app (HTML, JS, CSS, fonte) fica no cache do _service worker_, então ele também abre sem internet. As requisições ao Firebase nunca passam por esse cache.
 
 ## Modelo de dados
@@ -379,7 +379,7 @@ O total de cada dia é somado pelo próprio Health Connect, sem contar duas veze
 | Notificações (Android 13+)                         | Mostrar os lembretes de caminhada                                                            |
 | Alarmes e lembretes (opcional, nos ajustes do app) | Tocar no minuto exato; sem ela, o horário é aproximado (alguns minutos depois)               |
 | Inicialização do aparelho                          | Reagendar os lembretes depois de reiniciar o celular                                         |
-| Câmera                                             | Tirar as fotos de progresso dentro do app; as fotos ficam só no aparelho                     |
+| Câmera                                             | Tirar as fotos de progresso dentro do app; as fotos ficam no aparelho                        |
 
 O Health Connect exige uma política de privacidade: ela aparece numa tela do próprio app (aberta a partir das permissões do Health Connect) e no site, em [`/privacidade.html`](public/privacidade.html).
 
@@ -464,7 +464,7 @@ Sem os quatro _secrets_, cada build é assinado com uma chave temporária criada
 - [x] Ajustes com metas configuráveis, backup em JSON (exportar e importar) e desfazer exclusão.
 - [x] Tema preto e dourado, com ícones novos e cores dos hábitos verificadas por testes de contraste e de daltonismo.
 - [x] Passos diários do Samsung Health (pelo app Android) no Registrar, no Histórico e no Relatório, e plano de caminhada com lembretes.
-- [x] Fotos de progresso (frente e lado) com guia de poses, câmera com temporizador, antes e depois e backup em zip, guardadas só no aparelho.
+- [x] Fotos de progresso (frente e lado) com guia de poses, câmera com temporizador, antes e depois e backup em zip, guardadas no aparelho.
 
 ### A fazer
 

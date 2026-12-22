@@ -156,7 +156,7 @@ export default function PhotosTimeline({ today }) {
         </button>
         <p className="mt-3 flex items-center justify-center gap-1.5 text-xs text-zinc-400">
           <Lock size={13} strokeWidth={2.4} className="text-gold-300" aria-hidden />
-          As fotos ficam só neste aparelho.
+          As fotos ficam neste aparelho.
         </p>
       </Card>
     );

@@ -1,5 +1,5 @@
 // Acervo de fotos do app (um só, sobre o IndexedDB) e os hooks que o ligam ao React.
-// As fotos ficam só neste aparelho: ver lib/photos.js.
+// As fotos ficam neste aparelho e não vão para o Firebase: ver lib/photos.js.
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { createPhotoStore } from '../../lib/photos.js';
 

@@ -40,7 +40,7 @@ function PlanLine({ label, value, tone = 'text-zinc-100' }) {
 }
 
 // Bloco "Fotos de progresso" dos Ajustes: quantas fotos há e quanto ocupam, exportar e importar
-// o .zip. As fotos existem só neste aparelho; o zip é o único backup delas.
+// o .zip. As fotos ficam neste aparelho; o zip é como a pessoa as guarda em outro lugar.
 export default function PhotosSettings({ notify }) {
   const photos = usePhotos();
   const [exporting, setExporting] = useState(null); // { done, total }
@@ -213,9 +213,9 @@ export default function PhotosSettings({ notify }) {
       <p className="mt-2 flex items-start gap-2 px-1 text-xs leading-snug text-zinc-400">
         <Smartphone size={14} strokeWidth={2.2} className="mt-px shrink-0 text-gold-300" aria-hidden />
         <span>
-          <strong className="font-semibold text-zinc-200">As fotos ficam só neste aparelho.</strong> Não vão para a
-          nuvem nem entram no backup em JSON. Se o app for desinstalado ou os dados dele forem limpos, elas se perdem:
-          exporte o .zip de vez em quando e guarde em um lugar seguro.
+          <strong className="font-semibold text-zinc-200">As fotos ficam neste aparelho.</strong> Exporte o backup para
+          guardá-las em outro lugar, como o seu Google Drive. Elas não entram no backup em JSON e se perdem se o app for
+          desinstalado ou os dados dele forem limpos.
         </span>
       </p>
 

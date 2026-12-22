@@ -19,6 +19,7 @@ import {
   openedCameraStreams,
   seedPhotos,
   storedPhotos,
+  storedTombstones,
   test,
   todayIn,
   trackCameraStreams,
@@ -27,7 +28,7 @@ import {
 // Fotos de progresso: câmera do app (com a câmera falsa do Chromium), caminho sem câmera pelo
 // seletor de arquivo, cartão do Registrar, linha do tempo, antes e depois e o backup em .zip.
 // Em todos os testes, a fixture `network` (photos-helpers.js) confere que nenhuma requisição
-// levou dados de foto: elas ficam só no aparelho.
+// levou dados de foto: o app não as envia.
 
 // Vídeo da câmera falsa: metade esquerda vermelha, metade direita azul (para conferir o espelho).
 // Y4M sem compressão, escrito aqui mesmo.
@@ -115,7 +116,7 @@ test('câmera do app: guia, contagem de 3 s, foto guardada na hora e espelhada c
   // Cartão vazio: as duas silhuetas e um botão por pose.
   await expect(card(page).getByRole('heading', { name: 'Fotos do dia' })).toBeVisible();
   await expect(card(page).locator('[data-pose-figure]')).toHaveCount(2);
-  await expect(card(page).getByText('Ficam só neste aparelho')).toBeVisible();
+  await expect(card(page).getByText('Ficam neste aparelho')).toBeVisible();
   const frontSlot = page.getByRole('button', { name: 'Tirar foto de frente' });
   await expect(page.getByRole('button', { name: 'Tirar foto de lado' })).toBeVisible();
 
@@ -680,8 +681,11 @@ test('Ajustes: exporta as fotos em .zip e importa de volta, mesclando sem apagar
   const block = page.locator('[data-photos-settings]');
   await expect(page.getByRole('heading', { name: 'Fotos de progresso' })).toBeVisible();
   await expect(block.getByText(/^3 fotos em 2 dias · \d+(,\d)? (kB|MB)$/)).toBeVisible();
-  await expect(page.getByText('As fotos ficam só neste aparelho.')).toBeVisible();
-  await expect(page.getByText(/Se o app for desinstalado ou os dados dele forem limpos, elas se perdem/)).toBeVisible();
+  await expect(page.getByText('As fotos ficam neste aparelho.')).toBeVisible();
+  await expect(
+    page.getByText(/Exporte o backup para guardá-las em outro lugar, como o seu Google Drive\./),
+  ).toBeVisible();
+  await expect(page.getByText(/se perdem se o app for desinstalado ou os dados dele forem limpos/)).toBeVisible();
 
   // Exportar: um download com todas as fotos, o manifesto e um leia-me.
   const [download] = await Promise.all([
@@ -722,6 +726,11 @@ test('Ajustes: exporta as fotos em .zip e importa de volta, mesclando sem apagar
     await expect(page.locator('[data-photo-viewer]')).toBeHidden();
   }
   expect(Object.keys(await storedPhotos(page))).toEqual([`${today}|front`]);
+  // Cada exclusão deixa uma lápide (data, pose e hora), sem imagem: é o que uma sincronização
+  // futura usa para levar a exclusão a outro aparelho.
+  const tombstones = await storedTombstones(page);
+  expect(Object.keys(tombstones).sort()).toEqual([`${old}|front`, `${today}|side`].sort());
+  expect(Date.parse(tombstones[`${old}|front`])).toBeGreaterThan(Date.parse(original[`${old}|front`].updatedAt));
 
   // Uma foto nova, que não está no zip: a importação não pode mexer nela.
   await page.getByRole('button', { name: `Adicionar foto de lado de ${longDate(today, today)}` }).click();
@@ -753,6 +762,11 @@ test('Ajustes: exporta as fotos em .zip e importa de volta, mesclando sem apagar
   expect(restored[`${old}|front`].takenAt).toBe(original[`${old}|front`].takenAt);
   expect(restored[`${today}|front`].sha).toBe(original[`${today}|front`].sha);
   expect(restored[`${today}|side`].sha).toBe(edited[`${today}|side`].sha);
+  // A foto que não mudou mantém o carimbo; a que voltou do zip vale mais do que a exclusão dela;
+  // tirar de novo ou importar apaga a lápide.
+  expect(restored[`${today}|front`].updatedAt).toBe(original[`${today}|front`].updatedAt);
+  expect(Date.parse(restored[`${old}|front`].updatedAt)).toBeGreaterThan(Date.parse(tombstones[`${old}|front`]));
+  expect(await storedTombstones(page)).toEqual({});
 
   // Importar o mesmo arquivo de novo: nada a fazer.
   await page.locator('input[data-photos-import]').setInputFiles(zipPath);

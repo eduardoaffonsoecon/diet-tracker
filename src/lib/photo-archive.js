@@ -46,7 +46,7 @@ const README = [
   'Para restaurar no app: Ajustes > Fotos de progresso > Importar fotos (.zip).',
   'A importação só acrescenta as fotos que ainda não estão no aparelho; nada é apagado.',
   '',
-  'Guarde este arquivo em um lugar seguro, como o seu Google Drive: o app guarda as fotos só no aparelho.',
+  'Guarde este arquivo em um lugar seguro, como o seu Google Drive: o app guarda as fotos no aparelho.',
   '',
 ].join('\r\n');
 
