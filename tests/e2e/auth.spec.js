@@ -492,6 +492,11 @@ test('banco protegido: estado calmo, com a dica de desativar novos cadastros', a
 
   const tip = page.locator('[data-signup-tip]');
   await expect(tip).toContainText('Último passo (recomendado): desative novos cadastros');
+  // O banco de teste não é um projeto do Firebase: o link leva à página inicial do console.
+  await expect(tip.getByRole('link', { name: /Abrir no Firebase/ })).toHaveAttribute(
+    'href',
+    'https://console.firebase.google.com/',
+  );
   await tip.getByRole('button', { name: /Já desativei os novos cadastros/ }).click();
   await expect(tip).toHaveCount(0);
   await page.reload();

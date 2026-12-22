@@ -223,7 +223,16 @@ function RulesBlock({ rules, notify }) {
 const SIGNUP_TIP = (
   <>
     desative novos cadastros em <Strong>Authentication → Configurações → Ações do usuário</Strong> (Settings → User
-    actions), desmarcando <Strong>Ativar criação (inscrição)</Strong>. Assim ninguém mais cria conta no seu projeto.
+    actions), desmarcando <Strong>Ativar criação (inscrição)</Strong>. Assim ninguém mais cria conta no seu projeto.{' '}
+    <a
+      href={LINKS.settings}
+      target="_blank"
+      rel="noreferrer"
+      className="whitespace-nowrap font-semibold text-gold-300 underline decoration-gold-300/40 underline-offset-2 hover:text-gold-200"
+    >
+      Abrir no Firebase
+      <span className="sr-only"> (abre em outra janela)</span>
+    </a>
   </>
 );
 

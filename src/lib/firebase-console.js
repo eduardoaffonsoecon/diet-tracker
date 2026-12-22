@@ -1,4 +1,4 @@
-// Links para o console do Firebase, mostrados nos passos de "Proteger meus dados" (Ajustes → Conta).
+// Links para o console do Firebase, mostrados em Ajustes → Conta ("Proteger meus dados").
 //
 // O id do projeto sai do endereço do banco: o banco padrão de um projeto se chama
 // {projeto}-default-rtdb (ou só {projeto}, nos projetos antigos em firebaseio.com). Quando o
@@ -8,8 +8,9 @@ export const CONSOLE_HOME = 'https://console.firebase.google.com/';
 
 const DEFAULT_SUFFIX = '-default-rtdb';
 
-// { home, rules, signIn, settings, project }: página das regras do banco, dos provedores de login
-// e das configurações do Authentication. `project` é null quando não deu para descobrir o projeto.
+// { rules, settings, project }: a página das regras do banco e a das configurações do
+// Authentication (onde se desativam os novos cadastros). `project` é null quando não deu para
+// descobrir o projeto.
 export function consoleLinks(databaseUrl) {
   let host = '';
   try {
@@ -25,13 +26,10 @@ export function consoleLinks(databaseUrl) {
     : legacy
       ? instance
       : null;
-  if (!project)
-    return { home: CONSOLE_HOME, rules: CONSOLE_HOME, signIn: CONSOLE_HOME, settings: CONSOLE_HOME, project };
+  if (!project) return { rules: CONSOLE_HOME, settings: CONSOLE_HOME, project };
   const base = `${CONSOLE_HOME}project/${project}`;
   return {
-    home: `${base}/overview`,
     rules: `${base}/database/${instance}/rules`,
-    signIn: `${base}/authentication/providers`,
     settings: `${base}/authentication/settings`,
     project,
   };
