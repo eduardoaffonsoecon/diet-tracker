@@ -18,7 +18,8 @@ const timeOf = (iso) => {
 // foco volta para ele depois da câmera.
 function Slot({ pose, meta, date, today, disabled, loading }) {
   const url = usePhotoURL(meta, 'thumb');
-  const alt = photoAlt(pose, date, today);
+  // Texto e hora só existem para um quadro com foto.
+  const alt = meta ? photoAlt(pose, date, today) : '';
   const time = meta && timeOf(meta.takenAt);
 
   // Enquanto o acervo é lido (um instante ao abrir o app), o quadro fica neutro: sem oferecer
