@@ -1,11 +1,17 @@
-// ZIP mínimo para o backup das fotos: escreve sem compressão (método 0, "stored"), porque JPEG
-// já é comprimido, e lê arquivos "stored" ou "deflate" (um zip refeito no computador costuma vir
-// comprimido). Sem ZIP64, sem criptografia e sem arquivos divididos: cabe até 4 GB e 65.535 itens.
+// ZIP mínimo para os backups (o das fotos e o completo): escreve sem compressão (método 0,
+// "stored"), porque JPEG já é comprimido, e lê arquivos "stored" ou "deflate" (um zip refeito no
+// computador costuma vir comprimido). Sem ZIP64, sem criptografia e sem arquivos divididos: cabe
+// até 4 GB e 65.535 itens.
 //
 // O escritor entrega o arquivo em partes, na ordem em que devem ser gravadas: dá para montar um
 // Blob no navegador ou gravar aos poucos no app Android, sem manter o zip inteiro na memória.
 // O leitor usa acesso aleatório (lê o diretório central no fim e depois cada item), então também
 // não precisa carregar o arquivo inteiro.
+//
+// O arquivo lido vem de fora e pode estar quebrado ou ter sido montado para dar trabalho. Por isso
+// o leitor limita a quantidade de itens (maxEntries), recusa itens que se sobrepõem ou que passam
+// do diretório central, limita o tamanho de cada item lido (maxBytes) e para de descomprimir
+// quando o conteúdo passa do tamanho declarado. Todo item lido tem o tamanho e o CRC conferidos.
 
 const SIG_LOCAL = 0x04034b50;
 const SIG_CENTRAL = 0x02014b50;
@@ -77,6 +83,7 @@ const fromDos = (date, time) =>
 // nessa ordem, as partes formam o arquivo .zip.
 export function createZipWriter() {
   const entries = [];
+  const names = new Set();
   let offset = 0;
   let finished = false;
 
@@ -92,10 +99,11 @@ export function createZipWriter() {
       const bytes = toBytes(data);
       const nameBytes = encoder.encode(name);
       if (!nameBytes.length || nameBytes.length > MAX_U16) throw new ZipError(`Nome de arquivo inválido: ${name}`);
-      if (entries.some((entry) => entry.name === name)) throw new ZipError(`Arquivo repetido no zip: ${name}`);
+      if (names.has(name)) throw new ZipError(`Arquivo repetido no zip: ${name}`);
       if (entries.length >= MAX_U16 || bytes.length > MAX_U32 || offset + bytes.length > MAX_U32 - 0x10000) {
         throw new ZipError('Fotos demais para um único arquivo .zip.');
       }
+      names.add(name);
       const crc = crc32(bytes);
       const stamp = dosDateTime(modified);
       const header = new Uint8Array(LOCAL_HEADER_BYTES + nameBytes.length);
@@ -180,21 +188,43 @@ export const blobSource = (blob) => ({
   read: async (start, end) => new Uint8Array(await blob.slice(start, end).arrayBuffer()),
 });
 
-async function inflateRaw(bytes) {
+const CORRUPT = 'O arquivo .zip está corrompido.';
+
+// Quanto um item comprimido pode ocupar a mais do que o conteúdo: o deflate, no pior caso, só
+// acrescenta alguns bytes por bloco.
+const maxCompressedSize = (size) => size + Math.ceil(size / 256) + 1024;
+
+// Descomprime até `size` bytes (o tamanho declarado do item). Se o conteúdo for maior do que o
+// declarado, para ali: um item pequeno não consegue encher a memória do aparelho.
+async function inflateRaw(bytes, size) {
   if (typeof DecompressionStream !== 'function') {
-    throw new ZipError('Este aparelho não abre zip comprimido. Exporte as fotos de novo pelo app.');
+    throw new ZipError('Este aparelho não abre zip comprimido. Exporte o arquivo de novo pelo app.');
   }
+  let out;
+  let filled = 0;
   try {
-    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-    return new Uint8Array(await new Response(stream).arrayBuffer());
+    out = new Uint8Array(size);
+    const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (filled + value.length > size) {
+        await reader.cancel().catch(() => {});
+        throw new ZipError(CORRUPT);
+      }
+      out.set(value, filled);
+      filled += value.length;
+    }
   } catch {
-    throw new ZipError('O arquivo .zip está corrompido.');
+    throw new ZipError(CORRUPT);
   }
+  return filled === size ? out : out.subarray(0, filled);
 }
 
-// Abre um zip: devolve os itens do diretório central e read(item), que lê, descomprime se
-// preciso e confere o CRC do conteúdo. Lança ZipError quando o arquivo não é um zip legível.
-export async function openZip(source) {
+// Abre um zip: devolve os itens do diretório central e read(item, { maxBytes }), que lê um item,
+// descomprime se preciso e confere o tamanho e o CRC do conteúdo. Lança ZipError quando o arquivo
+// não é um zip legível, tem mais de `maxEntries` itens ou tem itens que se sobrepõem.
+export async function openZip(source, { maxEntries = MAX_U16 } = {}) {
   if (source.size < END_BYTES) throw new ZipError('O arquivo não é um .zip válido.');
   const tailStart = Math.max(0, source.size - END_BYTES - MAX_COMMENT_BYTES);
   const tail = await source.read(tailStart, source.size);
@@ -217,6 +247,7 @@ export async function openZip(source) {
     throw new ZipError('Este .zip é grande demais (formato ZIP64).');
   }
   if (centralOffset + centralSize > source.size) throw new ZipError('O arquivo .zip está incompleto.');
+  if (count > maxEntries) throw new ZipError('O arquivo .zip tem itens demais.');
 
   const central = await source.read(centralOffset, centralOffset + centralSize);
   const view = new DataView(central.buffer, central.byteOffset, central.byteLength);
@@ -224,7 +255,7 @@ export async function openZip(source) {
   let at = 0;
   for (let i = 0; i < count; i++) {
     if (at + CENTRAL_HEADER_BYTES > central.length || view.getUint32(at, true) !== SIG_CENTRAL) {
-      throw new ZipError('O arquivo .zip está corrompido.');
+      throw new ZipError(CORRUPT);
     }
     const nameLength = view.getUint16(at + 28, true);
     const extraLength = view.getUint16(at + 30, true);
@@ -240,21 +271,38 @@ export async function openZip(source) {
       compressedSize: view.getUint32(at + 20, true),
       size: view.getUint32(at + 24, true),
       offset: view.getUint32(at + 42, true),
+      nameLength,
     });
     at += CENTRAL_HEADER_BYTES + nameLength + extraLength + commentLength;
+    if (at > central.length) throw new ZipError(CORRUPT);
   }
 
-  async function read(entry) {
+  // Cada item ocupa o seu trecho do arquivo, antes do diretório central. Itens sobrepostos são o
+  // truque de um zip pequeno que finge ter muito conteúdo: recusados.
+  let floor = 0;
+  for (const entry of [...entries].sort((a, b) => a.offset - b.offset)) {
+    if (entry.offset < floor) throw new ZipError(CORRUPT);
+    floor = entry.offset + LOCAL_HEADER_BYTES + entry.nameLength + entry.compressedSize;
+  }
+  if (floor > centralOffset) throw new ZipError(CORRUPT);
+
+  // maxBytes: o maior conteúdo aceito para este item. O tamanho declarado é conferido antes de
+  // qualquer leitura, então um item enorme é recusado sem ocupar memória.
+  async function read(entry, { maxBytes = MAX_U32 } = {}) {
     if (entry.flags & ENCRYPTED_FLAG) throw new ZipError(`"${entry.name}" está protegido por senha.`);
     if (entry.method !== 0 && entry.method !== 8) throw new ZipError(`"${entry.name}" usa uma compressão não aceita.`);
+    if (entry.size > maxBytes) throw new ZipError(`"${entry.name}" é grande demais.`);
+    const sizeFits =
+      entry.method === 0 ? entry.compressedSize === entry.size : entry.compressedSize <= maxCompressedSize(entry.size);
+    if (!sizeFits) throw new ZipError(`"${entry.name}" está corrompido dentro do .zip.`);
     if (entry.offset + LOCAL_HEADER_BYTES > source.size) throw new ZipError('O arquivo .zip está incompleto.');
     const header = await source.read(entry.offset, entry.offset + LOCAL_HEADER_BYTES);
     const local = new DataView(header.buffer, header.byteOffset, header.byteLength);
-    if (local.getUint32(0, true) !== SIG_LOCAL) throw new ZipError('O arquivo .zip está corrompido.');
+    if (local.getUint32(0, true) !== SIG_LOCAL) throw new ZipError(CORRUPT);
     const start = entry.offset + LOCAL_HEADER_BYTES + local.getUint16(26, true) + local.getUint16(28, true);
     if (start + entry.compressedSize > source.size) throw new ZipError('O arquivo .zip está incompleto.');
     const raw = await source.read(start, start + entry.compressedSize);
-    const data = entry.method === 0 ? raw : await inflateRaw(raw);
+    const data = entry.method === 0 ? raw : await inflateRaw(raw, entry.size);
     if (data.length !== entry.size || crc32(data) !== entry.crc) {
       throw new ZipError(`"${entry.name}" está corrompido dentro do .zip.`);
     }
