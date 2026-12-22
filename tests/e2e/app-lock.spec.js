@@ -225,10 +225,13 @@ test.describe('ligar e desligar em Ajustes', () => {
         overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         options: [...section.querySelectorAll('[role="radiogroup"] label')].map((label) => {
           const box = label.getBoundingClientRect();
-          return { height: box.height, clipped: label.scrollWidth > label.clientWidth };
+          return { top: Math.round(box.top), height: box.height, clipped: label.scrollWidth > label.clientWidth };
         }),
       }));
       expect(sizes.overflow, `sem rolagem lateral em ${width} px`).toBe(0);
+      // Nas larguras comuns de celular as três opções ficam na mesma linha; em 320 px, quebram.
+      if (width >= 360)
+        expect(new Set(sizes.options.map((option) => option.top)).size, `uma linha em ${width} px`).toBe(1);
       for (const option of sizes.options) {
         expect(option.height, `alvo de toque em ${width} px`).toBeGreaterThanOrEqual(44);
         expect(option.clipped, `texto inteiro em ${width} px`).toBe(false);

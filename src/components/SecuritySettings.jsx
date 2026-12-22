@@ -97,7 +97,7 @@ export default function SecuritySettings({ notify, lock = appLock }) {
                   <label
                     key={delay.value}
                     className={cx(
-                      'relative grid h-11 min-w-fit flex-1 cursor-pointer place-items-center whitespace-nowrap rounded-2xl px-2.5 text-sm font-bold transition-all duration-150 active:scale-[0.97] motion-reduce:transition-none',
+                      'relative grid h-11 min-w-fit flex-1 cursor-pointer place-items-center whitespace-nowrap rounded-2xl px-2 text-sm font-bold transition-all duration-150 active:scale-[0.97] motion-reduce:transition-none',
                       'has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-gold-300/85',
                       'forced-colors:border forced-colors:border-[ButtonText]',
                       checked
