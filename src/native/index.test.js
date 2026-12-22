@@ -20,6 +20,7 @@ import {
   requestNotificationPermission,
   scheduleLogReminder,
   scheduleWalkReminders,
+  setCloudAuth,
   setLoggedDays,
   setSyncTarget,
 } from './index.js';
@@ -77,6 +78,12 @@ test('lembrete de registro: nada é agendado, guardado ou ouvido fora do app', a
 test('openHealthSettings não faz nada e getNativeInfo devolve null', async () => {
   assert.equal(await openHealthSettings(), undefined);
   assert.equal(await getNativeInfo(), null);
+});
+
+test('setCloudAuth não faz nada (com sessão, sem sessão ou com um valor inesperado)', async () => {
+  assert.equal(await setCloudAuth({ apiKey: 'k', tokenUrl: 'https://token.test', refreshToken: 'r' }), undefined);
+  assert.equal(await setCloudAuth(null), undefined);
+  assert.equal(await setCloudAuth('texto'), undefined);
 });
 
 test('aviso de atualização: sem assinatura instalada, e o link abre numa aba nova', async () => {

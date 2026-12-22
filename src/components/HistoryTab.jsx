@@ -1,11 +1,16 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import CalendarHeatmap from './CalendarHeatmap.jsx';
 import HistoryView from './HistoryView.jsx';
+import { usePhotos } from './photos/photo-store.js';
 import { PageTitle, Segmented } from './ui.jsx';
+
+// A linha do tempo das fotos só é baixada quando a pessoa abre "Fotos".
+const PhotosTimeline = lazy(() => import('./photos/PhotosTimeline.jsx'));
 
 const MODES = [
   { value: 'list', label: 'Lista' },
   { value: 'calendar', label: 'Calendário' },
+  { value: 'photos', label: 'Fotos' },
 ];
 
 // Lembra a última visualização escolhida neste aparelho (só uma conveniência).
@@ -13,20 +18,25 @@ const MODE_KEY = 'diet-history-mode';
 
 function readMode() {
   try {
-    return localStorage.getItem(MODE_KEY) === 'calendar' ? 'calendar' : 'list';
+    const stored = localStorage.getItem(MODE_KEY);
+    return MODES.some((mode) => mode.value === stored) ? stored : 'list';
   } catch {
     return 'list';
   }
 }
 
-// Aba Histórico: alterna entre a lista de registros (HistoryView) e o calendário do mês.
+// Aba Histórico: alterna entre a lista de registros (HistoryView), o calendário do mês e as fotos
+// de progresso (que ficam só neste aparelho e não dependem de haver registros).
 // O título e o seletor ficam sempre no mesmo lugar da árvore: trocar de visualização
 // não remonta o seletor, e o foco continua no botão tocado. As demais props seguem para a lista.
 export default function HistoryTab({ entries, today, onEdit, ...listProps }) {
   const [mode, setMode] = useState(readMode);
   // Só anima a troca de visualização; ao abrir a aba, a página inteira já entra animada.
   const [switched, setSwitched] = useState(false);
-  const showCalendar = entries.length > 0 && mode === 'calendar';
+  const photos = usePhotos();
+  const view = mode === 'photos' ? 'photos' : entries.length > 0 && mode === 'calendar' ? 'calendar' : 'list';
+  // Sem registros, o seletor só aparece se houver fotos para ver (ou se a pessoa já está nelas).
+  const showModes = entries.length > 0 || photos.count > 0 || mode === 'photos';
 
   const changeMode = (next) => {
     setMode(next);
@@ -46,13 +56,17 @@ export default function HistoryTab({ entries, today, onEdit, ...listProps }) {
           entries.length > 0 && `${entries.length} ${entries.length === 1 ? 'dia registrado' : 'dias registrados'}`
         }
       />
-      {entries.length > 0 && (
+      {showModes && (
         <div className="mb-4">
           <Segmented label="Visualização do histórico" options={MODES} value={mode} onChange={changeMode} />
         </div>
       )}
-      <div key={showCalendar ? 'calendar' : 'list'} className={switched ? 'motion-safe:animate-fade-up' : undefined}>
-        {showCalendar ? (
+      <div key={view} className={switched ? 'motion-safe:animate-fade-up' : undefined}>
+        {view === 'photos' ? (
+          <Suspense fallback={null}>
+            <PhotosTimeline today={today} />
+          </Suspense>
+        ) : view === 'calendar' ? (
           <CalendarHeatmap entries={entries} today={today} onEdit={onEdit} />
         ) : (
           <HistoryView {...listProps} entries={entries} today={today} onEdit={onEdit} />

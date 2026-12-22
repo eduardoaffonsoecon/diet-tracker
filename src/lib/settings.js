@@ -10,12 +10,14 @@
 // não desfaz os dias escolhidos em outro. O lembrete de registro segue o mesmo caminho
 // ('logReminder/enabled', 'logReminder/time'). Os campos ainda não confirmados pela nuvem ficam em
 // 'diet-settings-pending' (também offline) e são reenviados na próxima sincronização; enquanto
-// estiverem pendentes, o valor local prevalece sobre o da nuvem.
+// estiverem pendentes, o valor local prevalece sobre o da nuvem. Com o login ligado, um 401/403
+// (o banco negou o acesso à conta) também deixa os campos pendentes, com `denied: true` no resultado.
 //
 // Preferências do aparelho (como a vibração) não ficam aqui: veja haptics.js.
 import { normalizeTime } from '../native/plan.js';
 import { CHEAT_LIMIT_PER_WEEK } from './constants.js';
-import { REQUEST_TIMEOUT_MS, isRetryable, request } from './http.js';
+import { createDatabase, isAccessDenied } from './database.js';
+import { isRetryable } from './http.js';
 
 export const SETTINGS_KEY = 'diet-settings';
 export const SETTINGS_PENDING_KEY = 'diet-settings-pending'; // lista dos campos pendentes (JSON)
@@ -29,6 +31,9 @@ export const SETTINGS_FIELDS = {
   exerciseDaysPerWeek: { default: 0, min: 0, max: 7 },
   // Meta diária de passos (lidos do Samsung Health pelo app Android).
   stepGoal: { default: 8000, min: 1000, max: 30000, step: 500 },
+  // Dia da semana da pesagem (0 = domingo … 6 = sábado; lib/weighin.js). `choice`: é uma escolha,
+  // não uma quantidade, então um valor fora da faixa volta ao padrão em vez de ir para o limite.
+  weighInDay: { default: 0, min: 0, max: 6, choice: true },
 };
 
 // Plano de caminhada: dias da semana (0 = domingo … 6 = sábado), horário do lembrete e se ele só
@@ -101,9 +106,10 @@ export function normalizeSettings(raw) {
   const settings = {};
   for (const [key, field] of Object.entries(SETTINGS_FIELDS)) {
     const value = toNumber(source[key]);
-    settings[key] = Number.isFinite(value)
-      ? Math.min(field.max, Math.max(field.min, Math.round(value)))
-      : field.default;
+    const valid = field.choice
+      ? Number.isInteger(value) && value >= field.min && value <= field.max
+      : Number.isFinite(value);
+    settings[key] = valid ? Math.min(field.max, Math.max(field.min, Math.round(value))) : field.default;
   }
   settings.walkPlan = normalizeWalkPlan(source.walkPlan);
   settings.logReminder = normalizeLogReminder(source.logReminder);
@@ -127,16 +133,18 @@ const sameValue = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
 // Compara os ajustes nas chaves dadas (por padrão, em todas).
 export const sameSettings = (a, b, keys = SETTINGS_KEYS) => keys.every((key) => sameValue(a?.[key], b?.[key]));
 
+// `db` é o cliente do banco (lib/database.js), dividido com os outros stores; sem ele, o store
+// cria o seu a partir de baseUrl, userId, fetchImpl, timeoutMs e auth.
 export function createSettingsStore({
   baseUrl,
   userId,
   storage = globalThis.localStorage,
-  fetchImpl = (...args) => globalThis.fetch(...args),
+  fetchImpl,
   now = () => new Date(),
-  timeoutMs = REQUEST_TIMEOUT_MS,
+  timeoutMs,
+  auth,
+  db = createDatabase({ baseUrl, userId, auth, fetchImpl, timeoutMs }),
 }) {
-  const url = `${baseUrl}/users/${encodeURIComponent(userId)}/settings.json`;
-
   const readCache = () => {
     try {
       const raw = storage.getItem(SETTINGS_KEY);
@@ -190,7 +198,9 @@ export function createSettingsStore({
 
   // Envia os campos pendentes. Um envio por vez: alterações feitas durante o envio (toques
   // seguidos no +/−) saem logo depois, e a nuvem termina sempre com a última versão.
-  // Resultado: { synced } ou, se o servidor recusar (4xx), { synced: false, rejected: true }.
+  // Resultado: { synced } ou, se o servidor recusar os dados (4xx), { synced: false, rejected: true }.
+  // Com o login ligado, o banco negar o acesso à conta dá { synced: false, denied: true }: os
+  // campos continuam pendentes.
   function push() {
     if (flushing) {
       again = true;
@@ -211,11 +221,10 @@ export function createSettingsStore({
           }
           if (wholePlan) body.walkPlan = settings.walkPlan;
           if (updatedAt) body.updatedAt = updatedAt;
-          await request(fetchImpl, url, {
+          await db.request(['settings'], {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(body),
-            timeoutMs,
           });
           for (const key of fields) if (versions[key] === sent[key]) dirty.delete(key);
           if (wholePlan) walkPlanInCloud = true;
@@ -224,7 +233,8 @@ export function createSettingsStore({
         } while (again);
         return { synced: true };
       } catch (error) {
-        if (isRetryable(error)) return { synced: false }; // sem conexão: continua pendente
+        // Sem conexão, acesso negado à conta ou sessão encerrada: continua pendente.
+        if (isRetryable(error)) return { synced: false, ...(isAccessDenied(error) && { denied: true }) };
         // Recusado: reenviar daria o mesmo erro. O próximo load traz a versão da nuvem.
         for (const key of fields) dirty.delete(key);
         persistDirty();
@@ -262,21 +272,24 @@ export function createSettingsStore({
     get: () => settings,
     pendingCount: () => (dirty.size ? 1 : 0),
 
-    // Envia o que estiver pendente e baixa a versão da nuvem. Sem conexão, fica com a cópia local.
+    // Envia o que estiver pendente e baixa a versão da nuvem. Sem conexão (ou com o acesso negado
+    // pelo banco: `denied: true`), fica com a cópia local.
     async load() {
       if (dirty.size) {
         const pushed = await push();
-        if (!pushed.synced && !pushed.rejected) return { settings, status: 'offline' };
+        if (!pushed.synced && !pushed.rejected) {
+          return { settings, status: 'offline', ...(pushed.denied && { denied: true }) };
+        }
       }
       // Versão de cada campo antes do download: um campo alterado durante ele é mais novo que a
       // resposta, mesmo que o envio já tenha terminado (e o campo não esteja mais pendente).
       const before = { ...versions };
       try {
-        const data = await request(fetchImpl, url, { json: true, timeoutMs });
+        const data = await db.request(['settings'], { json: true });
         applyRemote(data, (key) => dirty.has(key) || versions[key] !== before[key]);
         return { settings, status: status() };
-      } catch {
-        return { settings, status: 'offline' };
+      } catch (error) {
+        return { settings, status: 'offline', ...(isAccessDenied(error) && { denied: true }) };
       }
     },
 

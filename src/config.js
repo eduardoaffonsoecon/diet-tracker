@@ -7,6 +7,21 @@ export const FIREBASE_DATABASE_URL =
 // Quem usar o mesmo ID (por exemplo, o nutricionista) vê os mesmos dados.
 export const USER_ID = import.meta.env.VITE_USER_ID || 'eduardoaffonso';
 
+// Login (Firebase Authentication, e-mail e senha, pela API REST). A chave de API web do Firebase
+// identifica o projeto e não é um segredo: fica visível no código publicado, e quem protege os
+// dados são as regras do banco. Vazia, o login fica desligado e o app funciona como antes,
+// sem autenticação (veja "Login e proteção dos dados" no README).
+//
+// O valor padrão é o depois de `??`: para ligar o login em todos os builds, ponha a chave ali.
+// Uma variável VITE_FIREBASE_API_KEY definida e vazia continua desligando o login (os testes de
+// ponta a ponta usam isso), por isso `??` e não `||`.
+export const FIREBASE_API_KEY = import.meta.env.VITE_FIREBASE_API_KEY ?? '';
+
+// Endereços do Firebase Authentication. Só mudam nos testes, que apontam para um servidor falso.
+export const FIREBASE_AUTH_URL = import.meta.env.VITE_FIREBASE_AUTH_URL || 'https://identitytoolkit.googleapis.com/v1';
+export const FIREBASE_TOKEN_URL =
+  import.meta.env.VITE_FIREBASE_TOKEN_URL || 'https://securetoken.googleapis.com/v1/token';
+
 // Aviso de atualização do app Android (lib/app-update.js): repositório do GitHub cujo último
 // release traz o APK. A consulta é pública, sem chave e sem nenhum dado da pessoa.
 export const UPDATE_REPO = import.meta.env.VITE_UPDATE_REPO || 'eduardoaffonsoecon/diet-tracker';

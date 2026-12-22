@@ -1,5 +1,10 @@
 import { readFile } from 'node:fs/promises';
-import { MOCK, expect, mock, openApp, test } from './fixtures.js';
+import { MOCK, expect, mock, openApp, setWeekday, showWeightField, test } from './fixtures.js';
+
+// A pesagem é semanal (domingo, por padrão): os testes do formulário rodam numa quarta-feira,
+// em que o campo de peso fica atrás do link "Registrar peso hoje". O dia de pesagem, o lembrete
+// de pesagem atrasada e o ajuste do dia ficam em weigh-in.spec.js.
+const WEDNESDAY = 3;
 
 const formStatus = (page) => page.locator('form').getByText(/^(Novo registro|Alterações não salvas|Registro salvo)$/);
 const weightField = (page) => page.getByLabel('Peso (kg)');
@@ -26,6 +31,17 @@ const addDays = (iso, n) => {
 const byDate = (entries) => Object.values(entries).sort((a, b) => a.date.localeCompare(b.date));
 const weighed = (entries) => byDate(entries).filter((e) => typeof e.weight === 'number');
 
+// Ritmo em kg por semana: inclinação da reta de mínimos quadrados das pesagens (lib/weight.js).
+const dayOf = (iso) => Date.parse(`${iso}T12:00:00Z`) / 86_400_000;
+function pacePerWeek(points) {
+  const mean = (values) => values.reduce((sum, v) => sum + v, 0) / values.length;
+  const x = mean(points.map((p) => dayOf(p.date)));
+  const y = mean(points.map((p) => p.weight));
+  const covariance = points.reduce((sum, p) => sum + (dayOf(p.date) - x) * (p.weight - y), 0);
+  const variance = points.reduce((sum, p) => sum + (dayOf(p.date) - x) ** 2, 0);
+  return (covariance / variance) * 7;
+}
+
 async function todayIn(page) {
   return page.evaluate(() => {
     const d = new Date();
@@ -39,12 +55,17 @@ const putEntries = (entries) =>
   fetch(`${MOCK}/users/teste/entries.json`, { method: 'PUT', body: JSON.stringify(entries) });
 
 test('registra peso e anotação e grava os campos novos no registro', async ({ page }) => {
+  await setWeekday(page, WEDNESDAY);
   await openApp(page);
   const today = await todayIn(page);
   const last = weighed(await mock.entries())
     .filter((e) => e.date < today)
     .at(-1);
 
+  // Fora do dia de pesagem o campo só aparece depois do toque em "Registrar peso hoje".
+  await expect(noteField(page)).toBeVisible();
+  await expect(weightField(page)).toHaveCount(0);
+  await showWeightField(page);
   await expect(weightField(page)).toHaveAttribute('placeholder', `último: ${kg(last.weight)} kg`);
   await expect(weightField(page)).toHaveAttribute('inputmode', 'decimal');
 
@@ -75,7 +96,9 @@ test('registra peso e anotação e grava os campos novos no registro', async ({ 
 });
 
 test('valida o peso e limita a anotação a 280 caracteres', async ({ page }) => {
+  await setWeekday(page, WEDNESDAY);
   await openApp(page);
+  await showWeightField(page);
   const save = page.getByRole('button', { name: 'Salvar registro' });
   // O detalhe fica ao lado do campo; o rodapé (role="alert") diz só o que fazer.
   const message = page.getByRole('alert').filter({ hasText: 'Corrija o peso para salvar.' });
@@ -190,21 +213,37 @@ test('relatório mostra a seção de peso com resumo, média móvel e CSV', asyn
   const points = weighed(entries).filter((e) => e.date >= from);
   const first = points[0];
   const current = points.at(-1);
+  const previous = points.at(-2);
   const min = points.reduce((a, b) => (b.weight <= a.weight ? b : a));
   const max = points.reduce((a, b) => (b.weight >= a.weight ? b : a));
 
   await page.getByRole('button', { name: 'Relatório', exact: true }).click();
   const section = weightSection(page);
+  // Números do resumo, pelo rótulo: "No período", "Ritmo", "Mínimo" e "Máximo".
+  const tile = (label) =>
+    section
+      .locator('dl > div')
+      .filter({ has: page.getByRole('term').filter({ hasText: new RegExp(`^${label}$`) }) })
+      .getByRole('definition');
   await expect(section).toBeVisible();
   await expect(section).toContainText(`${points.length} pesagens no período`);
   await expect(section).toContainText(`${kg(current.weight)}kg`);
   await expect(section).toContainText(`Atual · ${dayMonth(current.date)}`);
-  await expect(section).toContainText(`Variação no período: ${change(current.weight - first.weight)} kg`);
-  await expect(section).toContainText(`Variação desde ${dayMonth(first.date)}`);
-  await expect(section.getByRole('definition').first()).toHaveText(`${kg(min.weight)} kg${dayMonth(min.date)}`);
-  await expect(section.getByRole('definition').last()).toHaveText(`${kg(max.weight)} kg${dayMonth(max.date)}`);
+  await expect(section).toContainText(
+    `Variação desde a pesagem anterior: ${change(current.weight - previous.weight)} kg`,
+  );
+  await expect(section).toContainText(`Desde a pesagem de ${dayMonth(previous.date)}`);
+  await expect(section.getByRole('term')).toHaveText(['No período', 'Ritmo', 'Mínimo', 'Máximo']);
+  await expect(tile('No período')).toHaveText(
+    `${change(current.weight - first.weight)} kg desde ${dayMonth(first.date)}`,
+  );
+  // Em 14 dias (o seed vai até ontem) as pesagens não chegam a 2 semanas de intervalo: sem ritmo.
+  await expect(tile('Ritmo')).toContainText('em um período maior');
+  await expect(tile('Mínimo')).toHaveText(`${kg(min.weight)} kg ${dayMonth(min.date)}`);
+  await expect(tile('Máximo')).toHaveText(`${kg(max.weight)} kg ${dayMonth(max.date)}`);
+  await expect(section.getByText(/^Próxima pesagem: /)).toBeVisible();
 
-  // Duas linhas (peso e média), um ponto por pesagem, legenda e tooltip.
+  // Pesagens quase diárias: duas linhas (peso e média), um ponto por pesagem, legenda e tooltip.
   await expect(section.locator('.recharts-line')).toHaveCount(2);
   await expect(section.locator('.recharts-line-dots circle')).toHaveCount(points.length);
   // A legenda (a tabela sr-only do gráfico também tem uma coluna "Média de 7 dias").
@@ -224,6 +263,10 @@ test('relatório mostra a seção de peso com resumo, média móvel e CSV', asyn
 
   await page.getByRole('button', { name: 'Tudo', exact: true }).click();
   await expect(section).toContainText(`${weighed(entries).length} pesagens no período`);
+  // Com o histórico todo há ritmo, e as pesagens quase diárias seguem com a média móvel.
+  await expect(tile('Ritmo')).toHaveText(`${change(pacePerWeek(weighed(entries)))} kg por semana`);
+  await expect(section.getByText('Média de 7 dias', { exact: true }).last()).toBeVisible();
+  await expect(section.getByText('Tendência', { exact: true })).toHaveCount(0);
 
   // CSV: colunas novas no final, com a anotação escapada.
   const [download] = await Promise.all([
@@ -250,8 +293,14 @@ test('relatório com uma só pesagem mostra os números sem gráfico, e sem pesa
   await expect(section).toContainText('1 pesagem no período');
   await expect(section).toContainText('79,5kg');
   await expect(section).toContainText('Só uma pesagem no período');
+  await expect(section).toContainText('Primeira pesagem');
   await expect(section.locator('.recharts-line')).toHaveCount(0);
-  await expect(section.getByRole('definition')).toHaveText([/^79,5 kg/, /^79,5 kg/]);
+  await expect(section.getByRole('definition')).toHaveText([
+    /só uma pesagem$/,
+    /a partir da 3ª pesagem$/,
+    /^79,5 kg/,
+    /^79,5 kg/,
+  ]);
 
   // Registros antigos, sem nenhum peso: o relatório segue igual, sem a seção.
   delete sorted.at(-1).weight;

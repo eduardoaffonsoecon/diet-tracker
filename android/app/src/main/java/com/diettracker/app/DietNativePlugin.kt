@@ -10,6 +10,8 @@ import androidx.activity.result.ActivityResult
 import androidx.core.net.toUri
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
+import com.diettracker.app.auth.CloudAuth
+import com.diettracker.app.auth.CloudSession
 import com.diettracker.app.health.HealthDay
 import com.diettracker.app.health.HealthSteps
 import com.diettracker.app.log.LogNotifier
@@ -363,6 +365,15 @@ class DietNativePlugin : Plugin() {
             return
         }
         LogReminderStore.saveSyncTarget(context, target)
+        call.resolve()
+    }
+
+    // ---- Login -----------------------------------------------------------------------------------
+
+    /** Sessão do login vinda do app (`{ session: { apiKey, tokenUrl, refreshToken } }`), ou `session: null` ao sair. */
+    @PluginMethod
+    fun setCloudAuth(call: PluginCall) {
+        CloudAuth.setSession(context, CloudSession.fromJson(call.data.optJSONObject("session")))
         call.resolve()
     }
 

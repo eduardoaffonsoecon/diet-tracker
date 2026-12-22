@@ -7,6 +7,7 @@ test('registra o dia de hoje e grava só esse registro', async ({ page }) => {
   await expect(formStatus(page)).toHaveText('Novo registro');
 
   await page.getByRole('button', { name: 'Musculação' }).click();
+  // Nome exato: os dias da faixa da semana também são botões, com "exercício 45 min" no rótulo.
   await page.getByRole('button', { name: '45 min', exact: true }).click();
   await page.getByRole('button', { name: '6–8 h' }).click();
   await page.getByRole('switch', { name: 'Estudou hoje' }).click();
@@ -33,6 +34,24 @@ test('registra o dia de hoje e grava só esse registro', async ({ page }) => {
   });
   const writes = (await mock.log()).filter((line) => !line.startsWith('GET'));
   expect(writes).toEqual([`PUT /users/teste/entries/${saved.id}.json`]);
+});
+
+test('pilates e fisioterapia são atividades do formulário, do histórico e do relatório', async ({ page }) => {
+  await openApp(page);
+  await expect(page.getByRole('button', { name: 'Pilates', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Fisioterapia', exact: true }).click();
+  await page.getByRole('button', { name: '60 min', exact: true }).click();
+  await page.getByRole('button', { name: '6–8 h' }).click();
+  await page.getByRole('button', { name: 'Salvar registro' }).click();
+  await expect(page.getByRole('status')).toContainText('Registro salvo');
+
+  const saved = (await mock.entries())[await todayIn(page)];
+  expect(saved).toMatchObject({ exercise: 'Fisioterapia', exerciseMinutes: 60 });
+
+  // No relatório, a legenda do gráfico de exercício lista os quatro tipos.
+  await page.getByRole('button', { name: 'Relatório', exact: true }).click();
+  const legend = page.getByRole('list', { name: 'Legenda' }).filter({ hasText: 'Caminhada' });
+  await expect(legend.getByRole('listitem')).toHaveText(['Caminhada', 'Musculação', 'Pilates', 'Fisioterapia']);
 });
 
 test('valida campos obrigatórios e zera a duração ao desmarcar o exercício', async ({ page }) => {

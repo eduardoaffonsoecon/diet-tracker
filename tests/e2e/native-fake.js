@@ -11,7 +11,8 @@
 //   summaries: { 'AAAA-MM-DD': { sleepMinutes, exercises, weightKg } } no Health Connect;
 //   calls: chamadas recebidas ("método" + argumentos); plans: planos enviados aos lembretes;
 //   logPlans: lembretes de registro agendados; loggedDays: última lista de dias registrados;
-//   syncTarget: onde conferir os registros na nuvem;
+//   syncTarget: onde conferir os registros na nuvem.
+//   cloudAuth: o que setCloudAuth recebeu a cada chamada (a sessão do login, ou null).
 //   info: { version, build } do app instalado; signingDigest: SHA-256 do certificado dele (ou null);
 //   openedUrls: endereços abertos no navegador do sistema; openUrlFails: o navegador não abre.
 // window.__native.resume() simula o app voltando para a tela e window.__native.openRegister(data)
@@ -37,6 +38,7 @@ function install(options) {
     logPlans: [],
     loggedDays: null,
     syncTarget: null,
+    cloudAuth: [],
     openedUrls: [],
     listeners: [],
     openListeners: [],
@@ -106,6 +108,10 @@ function install(options) {
       state.syncTarget = target;
       return {};
     },
+    setCloudAuth: ({ session }) => {
+      state.cloudAuth.push(session ?? null);
+      return {};
+    },
     getSigningDigest: () => (state.signingDigest ? { sha256: state.signingDigest } : {}),
     openUrl: ({ url }) => {
       if (state.openUrlFails) throw new Error('Não foi possível abrir o navegador.');
@@ -135,6 +141,7 @@ function install(options) {
           'scheduleLogReminder',
           'setLoggedDays',
           'setSyncTarget',
+          'setCloudAuth',
           'getSigningDigest',
           'openUrl',
           'removeListener',
@@ -175,6 +182,7 @@ export const fakeAndroid = (page, options = {}) => page.addInitScript(install, o
 // Estado do app simulado (sem as funções).
 export const nativeState = (page) =>
   page.evaluate(() => {
-    const { calls, plans, health, notifications, permissions, logPlans, loggedDays, syncTarget } = window.__native;
-    return { calls, plans, health, notifications, permissions, logPlans, loggedDays, syncTarget };
+    const { calls, plans, health, notifications, permissions, logPlans, loggedDays, syncTarget, cloudAuth } =
+      window.__native;
+    return { calls, plans, health, notifications, permissions, logPlans, loggedDays, syncTarget, cloudAuth };
   });
