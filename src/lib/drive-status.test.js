@@ -72,6 +72,7 @@ test('cada erro tem a sua frase, e o Drive cheio é dito com todas as letras', (
     'misconfigured',
     'api_disabled',
     'device_full',
+    'photo_unreadable',
     'server',
     'unknown',
   ]) {
@@ -80,7 +81,7 @@ test('cada erro tem a sua frase, e o Drive cheio é dito com todas as letras', (
     assert.ok(described.text.length > 20, error);
     seen.add(described.text);
   }
-  assert.equal(seen.size, 8);
+  assert.equal(seen.size, 9);
   assert.match(text({ state: 'error', error: 'quota' }), /Google Drive está cheio/);
   assert.match(text({ state: 'error', error: 'newer_format' }), /versão mais nova do app/);
   assert.match(text({ state: 'error', error: 'unavailable' }), /Google Play services/);

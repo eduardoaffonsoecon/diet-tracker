@@ -24,6 +24,8 @@ const ERROR_TEXTS = {
   misconfigured: 'O Google não reconheceu este app. Falta terminar a configuração no Google Cloud.',
   api_disabled: 'A API do Google Drive está desligada no projeto do Google Cloud.',
   device_full: 'Este aparelho está sem espaço para baixar as fotos do Drive.',
+  photo_unreadable:
+    'Uma foto deste aparelho não pôde ser lida e ficou fora da cópia. O resto foi salvo. Refaça ou exclua essa foto.',
   server: 'O Google Drive não respondeu. Tento de novo depois.',
   unknown: 'Não deu para sincronizar. Toque em Sincronizar agora para tentar de novo.',
 };

@@ -883,10 +883,43 @@ test('foto refeita durante o envio: a rodada seguinte leva a versão nova', asyn
   assert.equal(manifestOf(w.drive).photos[1].updatedAt, (await a.photos.list())[1].updatedAt);
 });
 
+test('foto que este aparelho não consegue ler: avisa, envia as outras e não repete a rodada sem parar', async () => {
+  const w = world();
+  const a = device(w);
+  await a.photos.put('2026-12-20', 'front', photo(1));
+  await a.photos.put('2026-12-21', 'front', photo(2));
+  // O registro da foto existe, mas a imagem não (armazenamento danificado).
+  const { getBlob } = a.photos;
+  a.photos.getBlob = (date, ...rest) =>
+    date === '2026-12-20' ? Promise.resolve(null) : getBlob.call(a.photos, date, ...rest);
+  let requests = 0;
+  a.net.before = async () => {
+    requests += 1;
+    if (requests > 40) a.net.online = false; // sem este freio, o defeito não terminaria nunca
+  };
+  await a.connect();
+  assert.ok(requests < 20, `requisições demais: ${requests}`);
+  assert.equal(a.status().state, 'error');
+  assert.equal(a.status().error, 'photo_unreadable');
+  assert.equal(a.timers.size, 0, 'não tenta de novo sozinho');
+  assert.deepEqual(
+    photoFiles(w.drive).map((file) => fillOf(file.content)),
+    [2],
+  );
+  // Refeita, a foto sobe e tudo volta ao normal.
+  delete a.photos.getBlob;
+  a.photos.getBlob = getBlob;
+  await a.photos.put('2026-12-20', 'front', photo(11));
+  await a.flush();
+  assert.equal(a.status().state, 'synced');
+  assert.equal(photoFiles(w.drive).length, 2);
+});
+
 test('cada erro vira um estado para a tela e a decisão de tentar de novo', () => {
   const cases = [
     [new DriveSyncError('newer_format'), 'error', 'newer_format', false],
     [new DriveSyncError('device_full'), 'error', 'device_full', false],
+    [new DriveSyncError('photo_unreadable'), 'error', 'photo_unreadable', false],
     [new DriveAuthError('needs_auth'), 'needs_auth', null, false],
     [new DriveAuthError('cancelled'), 'needs_auth', null, false],
     [new DriveAuthError('denied'), 'needs_auth', null, false],

@@ -60,6 +60,7 @@ export const CHECKPOINT_EVERY = 10;
 // Uma rodada que não pode continuar:
 //   newer_format  o manifesto do Drive é de uma versão mais nova do app
 //   device_full   este aparelho não tem espaço para as fotos que viriam do Drive
+//   photo_unreadable  uma foto daqui não pôde ser lida; o resto foi salvo
 export class DriveSyncError extends Error {
   constructor(code) {
     super(`A sincronização com o Drive parou (${code})`);
@@ -120,7 +121,8 @@ const OFF = Object.freeze({
 //   step        durante a rodada: 'check' | 'download' | 'upload'
 //   progress    { done, total } das fotos do passo atual, ou null
 //   error       com state 'error': 'quota' | 'newer_format' | 'unavailable' | 'misconfigured' |
-//               'api_disabled' | 'device_full' | 'server' | 'unknown'
+//               'api_disabled' | 'device_full' | 'photo_unreadable' |
+//               'server' | 'unknown'
 //   busy        'connecting' | 'disconnecting' | 'erasing' enquanto um toque é atendido
 //   lastSyncAt  hora (ISO) da última rodada completa neste aparelho
 //   remote      depois de uma rodada: { photos, privateLog } (quantas fotos e se há registro
@@ -301,14 +303,18 @@ export function createDriveSync({
 
     // 6. Fotos mais novas aqui.
     let sent = 0;
+    let lost = 0; // fotos daqui cuja imagem não pôde ser lida
     for (const [index, item] of plan.uploads.entries()) {
       check();
       publish({ step: 'upload', progress: { done: index, total: plan.uploads.length } });
       // A foto mudou depois do plano (refeita ou excluída agora há pouco): fica para a próxima rodada.
-      const current = photos.getSnapshot().byDate.get(item.date)?.[item.pose];
-      const blob = current?.updatedAt === item.updatedAt ? await photos.getBlob(item.date, item.pose, 'full') : null;
+      const isCurrent = () => photos.getSnapshot().byDate.get(item.date)?.[item.pose]?.updatedAt === item.updatedAt;
+      const blob = isCurrent() ? await photos.getBlob(item.date, item.pose, 'full') : null;
       if (!blob) {
-        dirty = true;
+        // Se a foto continua a mesma, a imagem é que não pôde ser lida neste aparelho: outra
+        // rodada agora daria no mesmo. As outras seguem, e a pessoa é avisada no fim.
+        if (isCurrent()) lost += 1;
+        else dirty = true;
         continue;
       }
       await api.upload({
@@ -337,6 +343,7 @@ export function createDriveSync({
       await api.remove(extra.id);
     }
     check();
+    if (lost) throw new DriveSyncError('photo_unreadable');
     return { photos: countPhotos(plan.photos), privateLog: Boolean(section) };
   }
 
