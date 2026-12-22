@@ -2,12 +2,13 @@
 
 Pasta temporária. Guarda o trabalho interrompido em 22/12/2026, 01:35 UTC, quando o uso do limite de 5 horas chegou a 72% com oito agentes em paralelo. Esta pasta sai do repositório antes do pull request.
 
-## Regra de uso combinada
+## Regras de uso combinadas
 
-- Parar perto de 90% do limite de 5 horas.
-- Parar perto de 70% se o ritmo indicar que o limite vai estourar antes de renovar.
-- Ao parar: anotar aqui e continuar na rodada seguinte.
-- Usar menos agentes em paralelo (dois ou três por vez).
+- Até 03:50 UTC de 22/12 (00:50 de Brasília): seguir sem freio.
+- A partir daí: parar perto de 70% do limite de 5 horas.
+- Parar se o limite semanal "all models" chegar a 95% (estava em 77% à 01:56 UTC; renova às 14:00 UTC).
+- Ao parar: salvar o trabalho, atualizar estas anotações e avisar o dono.
+- Usar dois ou três agentes em paralelo, não oito.
 
 ## O que já está no ramo `claude/optimistic-maxwell-awul4t`
 
@@ -20,8 +21,10 @@ Tudo com lint, formatação, build e testes unitários passando (234 de 234).
 | Samsung Health preenche sono, exercício e peso sozinho | pronto; e2e 82 de 82 no ramo do agente     |
 | Lembrete de registro à noite                           | pronto                                     |
 | Pilates e Fisioterapia nas atividades                  | pronto; e2e dos arquivos afetados passando |
+| Pesagem semanal no dia escolhido                       | pronto; junto ao ramo                      |
+| Regras do backup automático do Android (sem as fotos)  | pronto                                     |
 
-A suíte e2e completa ainda não rodou depois de juntar tudo.
+A suíte e2e completa passou (98 de 98) depois de juntar a pesagem semanal; o lint do Android e os testes JVM também.
 
 ## Trabalho interrompido (em `wip/rodada3.bundle`)
 
@@ -31,14 +34,13 @@ Para recuperar os ramos:
 git fetch wip/rodada3.bundle 'refs/heads/wip/*:refs/heads/wip/*'
 ```
 
-| Ramo              | Base      | Ponta     | Onde parou                                                                |
-| ----------------- | --------- | --------- | ------------------------------------------------------------------------- |
-| `wip/pesagem`     | `4c046c4` | `1487356` | Código e README com commits; faltavam os testes e2e e as capturas         |
-| `wip/fotos`       | `4c046c4` | `36d062f` | Quase pronto (36 arquivos); faltavam ajustes de texto, capturas e checks  |
-| `wip/login`       | `4c046c4` | `db641a4` | Código escrito (35 arquivos); faltavam config do Playwright, e2e e checks |
-| `wip/atualizacao` | `db16de7` | `c204293` | Meio do caminho (17 arquivos)                                             |
-| `wip/digital`     | `db16de7` | `9bd3837` | Início para o meio (8 arquivos)                                           |
-| `wip/widget`      | `db16de7` | `d0876e4` | Só o começo (1 arquivo)                                                   |
+| Ramo              | Base      | Ponta        | Onde parou                                                     |
+| ----------------- | --------- | ------------ | -------------------------------------------------------------- |
+| `wip/fotos`       | `4c046c4` | ver o pacote | Retomado; perto do fim, preparando a loja para a sincronização |
+| `wip/login`       | `4c046c4` | ver o pacote | Retomado; nos testes e2e e nos checks                          |
+| `wip/atualizacao` | `db16de7` | `c204293`    | Meio do caminho (17 arquivos)                                  |
+| `wip/digital`     | `db16de7` | `9bd3837`    | Início para o meio (8 arquivos)                                |
+| `wip/widget`      | `db16de7` | `d0876e4`    | Só o começo (1 arquivo)                                        |
 
 Nenhum desses ramos foi revisado nem passou pelos checks. Um sétimo ramo, o registro privado, não está no pacote: ficou fora do repositório público até o dono decidir sobre a visibilidade (ver "Decisões pendentes").
 
@@ -54,6 +56,13 @@ Os pedidos completos estão no histórico da conversa (chamadas da ferramenta de
 - **Bloqueio por digital:** BiometricPrompt com PIN de reserva; bloqueio ao abrir e ao voltar depois de um tempo; sem laço de bloqueio com câmera e telas do sistema; opção de ocultar nos apps recentes.
 - **Aviso de atualização:** consulta o release mais recente no GitHub, compara com o build instalado, avisa no Registrar e em Ajustes. O workflow grava o SHA-256 do certificado nas notas do release; se for diferente do instalado, o app avisa que é preciso desinstalar antes.
 - **Widget:** passos do dia com anel, estado do registro, sequência na dieta e atalho para o Registrar. `RemoteViews`, sem Glance.
+
+## Mudanças de rumo depois da primeira parada
+
+- **Tudo com cópia na nuvem.** O dono pode trocar de celular e prefere o Google Drive. O backup automático no Drive (fotos e registro privado) passou para a primeira entrega, logo depois de juntar fotos, login e registro privado. Ideia: um único "Entrar com Google" que protege o banco (Firebase Auth com o provedor Google) e libera o Drive. No Android, autorização nativa com a impressão digital da chave fixa; no site, Google Identity Services. Testar com um Drive simulado.
+- **Lojas prontas para sincronizar.** As lojas de fotos e do registro privado ganham data de alteração, marca de exclusão, aviso de mudanças e gravação com origem remota.
+- **Registro privado genérico.** O repositório é público: o código não diz o que o registro guarda. O nome e o ícone são escolhidos no aparelho. Ao juntar esse ramo, usar `git merge --squash`, porque o histórico dele tem o texto antigo.
+- **Backup do Google.** Os dados do app entram no backup automático, menos as fotos (limite de 25 MB do Android).
 
 ## Pontos de integração já conhecidos
 
