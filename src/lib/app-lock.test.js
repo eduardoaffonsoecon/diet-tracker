@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   AUTH_GRACE_MS,
+  AUTH_SETTLE_MS,
   DEFAULT_LOCK_PREFS,
   LOCK_PREFS_KEY,
   LOCK_PROMPTS,
@@ -374,7 +375,7 @@ test('sair de verdade com a tela de bloqueio aberta mostra o aviso de novo ao vo
   await settle();
   await app.answer(CANCELLED);
   // Uma saída nova, começada depois de o aviso fechar (mesmo que curta).
-  app.advance(SECOND);
+  app.advance(AUTH_SETTLE_MS);
   await away(app, 2 * SECOND);
   assert.equal(app.prompts.length, 2);
   assert.equal(app.state().failure, null);
@@ -382,15 +383,38 @@ test('sair de verdade com a tela de bloqueio aberta mostra o aviso de novo ao vo
   assert.equal(app.state().locked, false);
 });
 
-test('logo depois de desbloquear, só a volta do próprio aviso é ignorada', async () => {
+test('passado o instante do aviso, uma saída nova vale mesmo dentro do tempo de tolerância', async () => {
   const app = setup({ prefs: { ...ENABLED, relock: 'immediate' } });
   app.lock.start();
   await settle();
   await app.answer(SUCCESS);
-  // Uma saída começada depois de desbloquear vale, mesmo dentro do tempo de tolerância.
-  app.advance(SECOND);
+  // Uma saída começada depois de desbloquear, já fora do instante em que o aviso fecha.
+  app.advance(AUTH_SETTLE_MS);
   await away(app, SECOND);
   assert.equal(app.state().locked, true);
+});
+
+test('aparelho que pausa e retoma o app ao fechar o aviso: não bloqueia de novo nem reabre o aviso', async () => {
+  // Deu certo, e o app ainda sai e volta num instante.
+  const unlockedApp = setup({ prefs: { ...ENABLED, relock: 'immediate' } });
+  unlockedApp.lock.start();
+  await settle();
+  await unlockedApp.answer(SUCCESS);
+  unlockedApp.advance(200);
+  await away(unlockedApp, 300);
+  assert.equal(unlockedApp.state().locked, false);
+  assert.equal(unlockedApp.prompts.length, 1);
+
+  // Cancelado, e o app ainda sai e volta num instante: o aviso não volta sozinho.
+  const lockedApp = setup({ prefs: ENABLED });
+  lockedApp.lock.start();
+  await settle();
+  await lockedApp.answer(CANCELLED);
+  lockedApp.advance(200);
+  await away(lockedApp, 300);
+  assert.equal(lockedApp.state().locked, true);
+  assert.equal(lockedApp.prompts.length, 1);
+  assert.deepEqual(lockedApp.state().failure, CANCELLED);
 });
 
 test('a volta do aviso só é ignorada por pouco tempo', async () => {

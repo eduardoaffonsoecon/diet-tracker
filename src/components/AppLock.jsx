@@ -139,7 +139,7 @@ function Cover({ mode, state, lock, focusBeforeRef }) {
       aria-labelledby={titleId}
       aria-describedby={mode === 'shield' ? undefined : textId}
       onCancel={(event) => event.preventDefault()}
-      className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-y-auto border-0 bg-ink p-0 text-zinc-100 outline-hidden backdrop:bg-ink"
+      className="fixed inset-0 m-0 h-full max-h-none w-full max-w-none overflow-y-auto border-0 bg-ink p-0 text-zinc-100 outline-hidden backdrop:bg-ink"
     >
       <div className="relative mx-auto flex min-h-full w-full max-w-sm flex-col px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-[calc(1.5rem+env(safe-area-inset-top))] text-center">
         {/* Luz dourada no alto, a mesma ideia do halo da marca. */}

@@ -16,8 +16,9 @@
 // - Sem laço de bloqueio: o aviso do sistema, a câmera, o seletor de arquivos, o compartilhar e as
 //   telas do Health Connect também pausam e retomam o app. A volta que fecha uma pausa começada
 //   antes de uma confirmação dar certo, até AUTH_GRACE_MS depois dela, é do próprio aviso e não
-//   bloqueia. O resto fica por conta do tempo escolhido: com "Imediatamente", cada saída pede a
-//   confirmação de novo, uma vez só.
+//   bloqueia; o mesmo vale para qualquer volta nos AUTH_SETTLE_MS seguintes ao fechamento do aviso
+//   (há aparelhos que ainda pausam e retomam o app nesse instante). O resto fica por conta do tempo
+//   escolhido: com "Imediatamente", cada saída pede a confirmação de novo, uma vez só.
 // - Uma confirmação em andamento não segura o bloqueio: se o tempo fora já passou do escolhido, o app
 //   bloqueia mesmo assim (uma resposta perdida não pode deixar o conteúdo aberto), e a confirmação
 //   que der certo logo depois desbloqueia.
@@ -41,6 +42,8 @@ export const DEFAULT_LOCK_PREFS = Object.freeze({ enabled: false, relock: '1m', 
 // Até quanto tempo depois de o aviso do sistema fechar a volta ao app ainda pode ser a dele (só vale
 // para a pausa que começou antes de o aviso fechar).
 export const AUTH_GRACE_MS = 10_000;
+// Logo depois de o aviso fechar, qualquer volta ao app ainda é tratada como a dele.
+export const AUTH_SETTLE_MS = 2000;
 
 // Textos do aviso do sistema.
 export const LOCK_PROMPTS = {
@@ -103,7 +106,13 @@ const SUPERSEDED = Object.freeze({ result: 'cancelled', reason: 'superseded' });
 
 // `native` são as funções de src/native/index.js (isNativeApp, getDeviceLockStatus,
 // authenticateWithDevice, setSecureScreen); `now` devolve a hora em milissegundos.
-export function createAppLock({ native, storage = defaultStorage(), now = () => Date.now(), graceMs = AUTH_GRACE_MS }) {
+export function createAppLock({
+  native,
+  storage = defaultStorage(),
+  now = () => Date.now(),
+  graceMs = AUTH_GRACE_MS,
+  settleMs = AUTH_SETTLE_MS,
+}) {
   const supported = native.isNativeApp() === true;
   const listeners = new Set();
 
@@ -250,9 +259,10 @@ export function createAppLock({ native, storage = defaultStorage(), now = () => 
         update({ shielded: false });
         return;
       }
-      // A volta é do próprio aviso do sistema quando a pausa começou antes de ele fechar, e ele
-      // fechou há pouco.
-      const closes = (endedAt) => endedAt !== null && since <= endedAt && at >= endedAt && at - endedAt < graceMs;
+      // A volta é do próprio aviso do sistema quando ele acabou de fechar, ou quando a pausa começou
+      // antes de ele fechar e ele fechou há pouco.
+      const closes = (endedAt) =>
+        endedAt !== null && at >= endedAt && (at - endedAt < settleMs || (since <= endedAt && at - endedAt < graceMs));
       if (state.locked) {
         if (!inFlight && !closes(lastAuthEndAt)) unlock();
         return;
