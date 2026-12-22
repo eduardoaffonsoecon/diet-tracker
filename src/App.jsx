@@ -28,6 +28,7 @@ import HistoryTab from './components/HistoryTab.jsx';
 import Skeleton from './components/Skeleton.jsx';
 import UpdatePrompt from './components/UpdatePrompt.jsx';
 import WeekStrip from './components/WeekStrip.jsx';
+import WeekSummaryCard from './components/WeekSummaryCard.jsx';
 import { useLogReminderSync } from './components/log-reminder-sync.js';
 import { SettingsContext } from './components/settings-context.js';
 import { StepsContext, useStepsSync } from './components/steps-context.js';
@@ -915,6 +916,8 @@ export default function App() {
                   <Card highlight>
                     <WeekStrip date={date} today={today} onChange={changeDate} entriesByDate={entriesByDate} />
                   </Card>
+                  {/* No dia da pesagem: como foram os 7 dias anteriores. */}
+                  {date === today && <WeekSummaryCard entriesByDate={entriesByDate} today={today} />}
                   <EntryForm
                     key={`${date}|${existing?.updatedAt ?? existing?.id ?? 'novo'}`}
                     date={date}
