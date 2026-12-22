@@ -9,6 +9,7 @@ import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricManager.Authenticators
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
 import androidx.fragment.app.FragmentActivity
 import com.getcapacitor.JSObject
 import org.json.JSONObject
@@ -38,6 +39,14 @@ object AppLock {
 
     private const val PREFS = "app_lock"
     private const val KEY_SECURE_SCREEN = "secure_screen"
+
+    /**
+     * Erros mais novos do aviso do sistema (android.hardware.biometrics.BiometricPrompt): sensor
+     * desligado pela privacidade do aparelho e biometria desativada para apps. A biblioteca ainda
+     * não os oferece como API pública, então os valores ficam aqui.
+     */
+    const val ERROR_SENSOR_PRIVACY_ENABLED = 18
+    const val ERROR_NOT_ENABLED_FOR_APPS = 21
 
     const val DEFAULT_TITLE = "Desbloquear o Diet Tracker"
     const val DEFAULT_SUBTITLE = "Use sua digital, seu rosto ou o bloqueio de tela do celular"
@@ -110,8 +119,8 @@ object AppLock {
             BiometricPrompt.ERROR_HW_UNAVAILABLE,
             BiometricPrompt.ERROR_HW_NOT_PRESENT,
             BiometricPrompt.ERROR_SECURITY_UPDATE_REQUIRED,
-            BiometricPrompt.ERROR_SENSOR_PRIVACY_ENABLED,
-            BiometricPrompt.ERROR_NOT_ENABLED_FOR_APPS,
+            ERROR_SENSOR_PRIVACY_ENABLED,
+            ERROR_NOT_ENABLED_FOR_APPS,
             -> Outcome.failed("unavailable")
 
             // ERROR_UNABLE_TO_PROCESS, ERROR_NO_SPACE, ERROR_VENDOR e códigos de versões futuras.
@@ -133,7 +142,7 @@ object AppLock {
      */
     @MainThread
     fun setSecureScreen(activity: Activity, on: Boolean) {
-        activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_SECURE_SCREEN, on).apply()
+        activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean(KEY_SECURE_SCREEN, on) }
         applySecureScreen(activity, on)
     }
 

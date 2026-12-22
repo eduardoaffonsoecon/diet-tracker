@@ -35,10 +35,12 @@ class AppLockTest {
             BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE,
             BiometricManager.BIOMETRIC_ERROR_HW_UNAVAILABLE,
             BiometricManager.BIOMETRIC_ERROR_SECURITY_UPDATE_REQUIRED,
-            BiometricManager.BIOMETRIC_ERROR_LOCKOUT,
-            BiometricManager.BIOMETRIC_ERROR_NOT_ENABLED_FOR_APPS,
-            BiometricManager.BIOMETRIC_ERROR_IDENTITY_CHECK_NOT_ACTIVE,
             BiometricManager.BIOMETRIC_STATUS_UNKNOWN,
+            // Códigos mais novos do Android: bloqueio temporário (7), verificação de identidade (20)
+            // e biometria desativada para apps (21).
+            7,
+            20,
+            21,
             999,
         )
         for (code in codes) {
@@ -100,8 +102,8 @@ class AppLockTest {
             BiometricPrompt.ERROR_HW_UNAVAILABLE to "unavailable",
             BiometricPrompt.ERROR_HW_NOT_PRESENT to "unavailable",
             BiometricPrompt.ERROR_SECURITY_UPDATE_REQUIRED to "unavailable",
-            BiometricPrompt.ERROR_SENSOR_PRIVACY_ENABLED to "unavailable",
-            BiometricPrompt.ERROR_NOT_ENABLED_FOR_APPS to "unavailable",
+            AppLock.ERROR_SENSOR_PRIVACY_ENABLED to "unavailable",
+            AppLock.ERROR_NOT_ENABLED_FOR_APPS to "unavailable",
             BiometricPrompt.ERROR_UNABLE_TO_PROCESS to "error",
             BiometricPrompt.ERROR_NO_SPACE to "error",
             BiometricPrompt.ERROR_VENDOR to "error",
