@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { backupFilename, createBackup, parseBackup, planImport, sameEntry } from './backup.js';
+import {
+  BACKUP_MIME,
+  backupFileText,
+  backupFilename,
+  createBackup,
+  parseBackup,
+  planImport,
+  sameEntry,
+} from './backup.js';
 import { DEFAULT_SETTINGS } from './settings.js';
 
 const entry = (date, fields = {}) => ({
@@ -327,4 +335,17 @@ test('planImport: dois registros do arquivo no mesmo dia viram uma gravação s�
 test('planImport de um backup vazio não grava nada', () => {
   const plan = planImport([], [entry('2026-01-01')]);
   assert.deepEqual(plan, { total: 0, added: [], replaced: [], same: [], writes: [] });
+});
+
+test('backupFileText: o texto do arquivo é um JSON legível que o próprio app importa', () => {
+  const entry = { id: 'a', date: '2026-12-22', diet: true, note: 'maçã e pão de queijo' };
+  const backup = createBackup([entry], null, new Date('2026-12-22T12:00:00Z'), { '2026-12-22': { count: 8000 } }, null);
+  const text = backupFileText(backup);
+  assert.ok(text.includes('\n  "app": "diet-tracker"'), 'com recuo, para abrir em um editor');
+  assert.deepEqual(JSON.parse(text), backup);
+  const parsed = parseBackup(text);
+  assert.equal(parsed.ok, true);
+  assert.equal(parsed.backup.entries[0].note, entry.note);
+  assert.equal(BACKUP_MIME, 'application/json');
+  assert.equal(backupFilename('2026-12-22'), 'diet-tracker-backup-2026-12-22.json');
 });
