@@ -159,3 +159,14 @@ test('as cores da imagem são tokens do tema (theme.css e palette.css)', () => {
     assert.ok(tokens.has(hex), `${name} (${hex}) não é um token do tema`);
   }
 });
+
+test('com dois destaques longos, nada invade o rodapé', () => {
+  const long = 'Nos dias em que você bate a meta de passos, cumpre a dieta 94% das vezes, contra 40% nos outros dias.';
+  const ctx = fakeContext();
+  drawShareCard(ctx, { ...summary, highlights: [long, long] });
+  const footer = ctx.texts.filter((t) => t.text === 'Diet Tracker' || t.text.startsWith('Gerado em'));
+  const ruleTop = Math.min(...footer.map((t) => t.y)) - 60;
+  const body = ctx.texts.filter((t) => !footer.includes(t));
+  assert.ok(Math.max(...body.map((t) => t.y)) < ruleTop, 'texto do conteúdo sobre o fio do rodapé');
+  assert.equal(ctx.texts.filter((t) => t.text.endsWith('…')).length, 0);
+});

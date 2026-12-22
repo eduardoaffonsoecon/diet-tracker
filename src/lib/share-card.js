@@ -250,7 +250,7 @@ export function cardTiles(summary) {
       color: STEP_TONES.reached,
       value: formatSteps(steps.average),
       unit: '/dia',
-      hint: `${steps.atGoal} de ${plural(steps.days, 'dia', 'dias')} na meta · meta de ${formatSteps(steps.goal)}`,
+      hint: `${steps.atGoal} de ${plural(steps.days, 'dia', 'dias')} na meta · de ${formatSteps(steps.goal)} passos`,
     });
   }
   if (weight) {
@@ -321,7 +321,7 @@ function drawHeader(ctx, summary, family) {
 
 function drawAdherence(ctx, summary, y, h, family) {
   drawPanel(ctx, MARGIN, y, INNER, h, { gold: true, radius: 44 });
-  const size = 262;
+  const size = 252;
   const cx = MARGIN + 36 + size / 2;
   const cy = y + h / 2;
   const rows = summary.adherence.map((a) => ({ ...a, habit: HABIT_ROWS[a.key] }));
@@ -334,7 +334,7 @@ function drawAdherence(ctx, summary, y, h, family) {
       color: row.habit.hex,
       gradient: row.habit.gradient,
     })),
-    { size, stroke: 17, gap: 5 },
+    { size, stroke: 16, gap: 5 },
   );
 
   // Centro: a dieta, em branco com o "%" dourado.
@@ -429,17 +429,17 @@ function drawTiles(ctx, tiles, y, h, family) {
       const inner = width - pad * 2;
 
       ctx.beginPath();
-      ctx.arc(x + pad + 6, top + 37, 6, 0, Math.PI * 2);
+      ctx.arc(x + pad + 6, top + 35, 6, 0, Math.PI * 2);
       ctx.fillStyle = tile.color;
       ctx.fill();
       ctx.textAlign = 'left';
       fitSize(ctx, tile.label, 700, 23, inner - 20, family, 18);
       ctx.fillStyle = CARD_COLORS.soft;
-      ctx.fillText(tile.label, x + pad + 20, top + 45);
+      ctx.fillText(tile.label, x + pad + 20, top + 43);
 
       valueWithUnit(ctx, {
         x: x + pad,
-        y: top + 108,
+        y: top + 104,
         value: tile.value,
         unit: tile.unit,
         size: 58,
@@ -450,12 +450,13 @@ function drawTiles(ctx, tiles, y, h, family) {
 
       font(ctx, 500, 20, family);
       ctx.fillStyle = CARD_COLORS.muted;
-      wrapText(ctx, tile.hint, inner, 2).forEach((line, i) => ctx.fillText(line, x + pad, top + 140 + i * 26));
+      wrapText(ctx, tile.hint, inner, 2).forEach((line, i) => ctx.fillText(line, x + pad, top + 135 + i * 26));
     });
   });
 }
 
 const INSIGHT_LINE = 34;
+const MIN_GAP = 18;
 
 function insightLayout(ctx, insights, family) {
   font(ctx, 500, 25, family);
@@ -547,17 +548,17 @@ export function drawShareCard(ctx, summary, { family = CARD_FONT } = {}) {
   const tiles = cardTiles(summary);
   const blocks = insightLayout(ctx, summary.highlights, family);
   const sections = [
-    { height: 296, draw: (y, h) => drawAdherence(ctx, summary, y, h, family) },
-    { height: tiles.length > 3 ? 384 : 182, draw: (y, h) => drawTiles(ctx, tiles, y, h, family) },
+    { height: 284, draw: (y, h) => drawAdherence(ctx, summary, y, h, family) },
+    { height: tiles.length > 3 ? 368 : 175, draw: (y, h) => drawTiles(ctx, tiles, y, h, family) },
   ];
   if (blocks.length)
     sections.push({ height: insightsHeight(blocks), draw: (y, h) => drawInsights(ctx, blocks, y, h, family) });
 
-  const top = 270;
-  const bottom = CARD_HEIGHT - 140;
+  const top = 264;
+  const bottom = CARD_HEIGHT - 136; // acima do fio dourado do rodapé
   const used = sections.reduce((sum, s) => sum + s.height, 0);
-  const gap = Math.max(22, (bottom - top - used) / (sections.length + 1));
-  let y = top + Math.max(0, gap - 22);
+  const gap = Math.max(MIN_GAP, (bottom - top - used) / (sections.length + 1));
+  let y = top + Math.max(0, gap - MIN_GAP);
   for (const section of sections) {
     section.draw(y, section.height);
     y += section.height + gap;

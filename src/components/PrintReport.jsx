@@ -51,7 +51,13 @@ function Metric({ label, value, unit, hint, bar }) {
       <dt className="text-xs font-bold text-zinc-600">{label}</dt>
       <dd className="mt-0.5">
         <span className="text-2xl font-extrabold tabular-nums tracking-tight text-zinc-950">{value}</span>
-        {unit && <span className="ml-1 text-sm font-bold text-gold-700">{unit}</span>}
+        {unit && (
+          <span
+            className={cx('text-sm font-bold text-gold-700', unit === '%' || unit.startsWith('/') ? 'ml-0.5' : 'ml-1')}
+          >
+            {unit}
+          </span>
+        )}
         {bar && (
           <span
             aria-hidden
