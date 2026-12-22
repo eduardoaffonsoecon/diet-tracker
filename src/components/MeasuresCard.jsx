@@ -154,7 +154,7 @@ const spokenChange = (value) => (value === null ? 'sem registro para comparar' :
 const spokenRow = (item) =>
   `${item.label}: ${cm(item.latest.value)}, desde o anterior: ${spokenChange(item.sincePrevious)}, desde o primeiro: ${spokenChange(item.sinceFirst)}`;
 
-const GRID = 'grid grid-cols-[minmax(0,1fr)_4.25rem_3.75rem_3.75rem] items-center gap-x-1';
+const GRID = 'grid grid-cols-[minmax(0,1fr)_3.75rem_3.5rem_3.5rem] items-center gap-x-1.5';
 
 // Cartão "Medidas" do relatório: cada medida corporal ao longo do tempo. A lista traz o valor
 // atual de todas e a variação desde o registro anterior e desde o primeiro; tocar em uma linha
@@ -227,10 +227,7 @@ export default function MeasuresCard({ entries }) {
       </div>
 
       <div className="mt-4 border-t border-white/6 pt-3">
-        <div
-          className={cx(GRID, 'px-3 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-zinc-400')}
-          aria-hidden
-        >
+        <div className={cx(GRID, 'px-3 pb-1.5 text-[11px] font-semibold text-zinc-400')} aria-hidden>
           <span>Medida</span>
           <span className="text-right">Atual</span>
           <span className="text-right">Anterior</span>
