@@ -112,6 +112,16 @@ Duas fotos por dia, **de frente** e **de lado**, sempre nas mesmas poses, para c
 - **As fotos ficam no aparelho.** São fotos do corpo, e o banco do app é aberto: por isso elas não vão para o Firebase e não entram no registro do dia, nos ajustes, no backup em JSON nem no CSV. Ficam no IndexedDB do navegador (banco `diet-photos`), reduzidas para até 1600 px no maior lado (JPEG), com uma miniatura de 320 px. No app Android, as fotos ficam fora do backup automático do Google na nuvem, que tem limite de 25 MB por app (veja [Backup automático do Android](#backup-automático-do-android)). Um teste unitário e os testes de ponta a ponta conferem que o código das fotos não fala com a rede e que nenhuma requisição leva dados de foto. Para guardá-las em outro lugar, como o seu Google Drive, exporte o backup (abaixo).
 - **Backup das fotos:** em **Ajustes → Fotos de progresso** ficam a quantidade de fotos, o espaço usado, **Exportar fotos (.zip)** e **Importar fotos (.zip)**. O zip tem um JPEG por foto (`AAAA-MM-DD_frente.jpg`, `AAAA-MM-DD_lado.jpg`) e abre em qualquer descompactador; no app Android ele sai pela folha de compartilhamento (Salvar em Arquivos, Drive…). A importação **só acrescenta** as fotos que faltam: nunca apaga nem substitui. **Se o app for desinstalado ou os dados dele forem limpos, as fotos se perdem**: exporte o zip de vez em quando e guarde-o em outro lugar, como o seu Google Drive.
 
+### 🔒 Registro privado
+
+Um registro à parte, com o nome e o ícone que você escolhe (padrão: "Privado"), para marcar os dias de algo que só interessa a você. **Fica só neste aparelho. O backup leva junto.** Não vai para o Firebase e não entra no resumo compartilhado, na versão para imprimir nem no CSV.
+
+- **Registrar:** um cartão depois dos hábitos marca ou desmarca o dia escolhido (nunca um dia futuro). Grava na hora, sem depender do botão de salvar. No primeiro uso, pergunta uma vez o nome e o ícone.
+- **Relatório:** o cartão "{nome} em {ano}" mostra os dias marcados no ano inteiro (não segue o período escolhido), as barras por mês, a média por mês e o último dia, e abre o **Histórico privado**: a grade do ano (toque num dia para marcar ou desmarcar, com Desfazer), os dias por mês e por dia da semana, o ritmo (médias, maior sequência de semanas seguidas, maior intervalo), a comparação com o ano anterior e os totais desde o início.
+- **Calendário:** uma marca pequena nos dias marcados e uma linha no detalhe do dia.
+- **Ajustes → Privado:** liga ou desliga o registro (desligado, ele some das telas e os dias continuam guardados), muda o nome e o ícone e tem a opção **Ocultar números no relatório** (os números só aparecem ao tocar em **Mostrar**).
+- **Backup:** o arquivo JSON leva o registro numa seção própria (`privateLog`), com um registro por data (`{ "on": true, "at": "…" }`, inclusive os dias desmarcados) e o nome e o ícone com a hora da escolha. Ao importar, vale o mais novo de cada dia e de cada escolha; nada é apagado, e os backups antigos, sem a seção, continuam valendo.
+
 ### Outros detalhes
 
 - Visual **preto e dourado**. Cada hábito tem uma cor própria (dieta em dourado, exercício em azul, sono em violeta, estudo em verde-água, refeição livre em coral, peso em platina), com textos em contraste de pelo menos 4,5:1 e cores que continuam distintas para quem tem daltonismo vermelho-verde.

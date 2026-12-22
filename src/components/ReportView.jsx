@@ -9,6 +9,7 @@ import { filterByRange, summarize, toChartData, weeklyCheats } from '../lib/stat
 import { formatSteps, stepsChartData, summarizeSteps } from '../lib/steps.js';
 import DailyBarChart from './DailyBarChart.jsx';
 import InsightsCard from './InsightsCard.jsx';
+import PrivateYearCard from './PrivateYearCard.jsx';
 import ShareReport from './ShareReport.jsx';
 import { useSettings } from './settings-context.js';
 import { useSteps } from './steps-context.js';
@@ -597,6 +598,9 @@ export default function ReportView({ entries, today = todayISO(), userId, onRegi
           </Card>
         </>
       )}
+
+      {/* Registro privado: ano-calendário, só neste aparelho; fica fora do resumo compartilhado e do CSV */}
+      <PrivateYearCard today={today} />
     </div>
   );
 }

@@ -38,12 +38,14 @@ import { WEIGH_IN_WEEKDAYS } from '../lib/weighin.js';
 import ConfirmDialog from './ConfirmDialog.jsx';
 import LogReminderSettings from './LogReminderSettings.jsx';
 import PhotosSettings from './photos/PhotosSettings.jsx';
+import PrivateSettings, { PrivateImportNote } from './PrivateSettings.jsx';
 import SecuritySettings from './SecuritySettings.jsx';
 import { GOLD_ICON, RowIcon, RowText, Section, pressableRow, rowClass } from './settings-ui.jsx';
 import Stepper from './Stepper.jsx';
 import { useSteps } from './steps-context.js';
 import { HABITS } from './theme.js';
 import { Card, Spinner, Switch } from './ui.jsx';
+import { usePrivateImport } from './use-private-log.js';
 import WalkSettings from './WalkSettings.jsx';
 import WeighInSettings from './WeighInSettings.jsx';
 
@@ -215,6 +217,7 @@ export default function SettingsView({
 
   const plan = useMemo(() => preview && planImport(preview.entries, entries), [preview, entries]);
   const stepsPlan = useMemo(() => preview && planStepsImport(preview.steps ?? {}, steps), [preview, steps]);
+  const privateImport = usePrivateImport(preview?.privateLog); // registro privado: fica neste aparelho
   const sync = SYNC_STATES[status] ?? SYNC_STATES.synced;
 
   const toggleHaptics = (on) => {
@@ -260,6 +263,12 @@ export default function SettingsView({
   };
 
   const confirmImport = async () => {
+    // O registro privado é mesclado aqui mesmo, no aparelho: não passa pela importação da nuvem.
+    const onlyPrivate = plan.writes.length === 0 && Object.keys(stepsPlan.writes).length === 0 && !applySettings;
+    if (privateImport.apply() && onlyPrivate) {
+      notify('Backup importado: registro privado atualizado');
+      return setPreview(null);
+    }
     const writes = plan.writes;
     setProgress({ done: 0, total: writes.length });
     try {
@@ -279,7 +288,8 @@ export default function SettingsView({
     }
   };
 
-  const nothingToImport = plan && plan.writes.length === 0 && Object.keys(stepsPlan.writes).length === 0;
+  const nothingToImport =
+    plan && plan.writes.length === 0 && Object.keys(stepsPlan.writes).length === 0 && !privateImport.pending;
   const exportedAt = preview?.exportedAt && new Date(preview.exportedAt);
   const exportedOn = exportedAt && !Number.isNaN(exportedAt.getTime()) && exportedAt.toLocaleDateString('pt-BR');
 
@@ -356,6 +366,8 @@ export default function SettingsView({
       </Section>
 
       <SecuritySettings notify={notify} />
+
+      <PrivateSettings />
 
       <Section title="Dados">
         <Card className="divide-y divide-white/6 overflow-hidden p-0!">
@@ -485,6 +497,7 @@ export default function SettingsView({
               currentSettings={settings}
               progress={progress}
             />
+            <PrivateImportNote plan={privateImport} className="mt-3" />
           </>
         )}
       </ConfirmDialog>
