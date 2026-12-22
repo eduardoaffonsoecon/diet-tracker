@@ -303,3 +303,32 @@ export function gisAnswer(drive, { clientId, scope, expectedClientId }) {
   if (consent === 'deny') return { error: 'access_denied' };
   return { access_token: drive.issueToken(), expires_in: 3599, scope, token_type: 'Bearer' };
 }
+
+// O mock como um `fetch`, para os testes unitários (sem rede, sem servidor): as requisições a
+// `baseUrl` vão direto para drive.handle. `before(url, init)` roda antes de cada uma e pode lançar
+// um erro (rede fora do ar) ou esperar. Qualquer outro endereço falha como uma rede sem rota.
+export function driveFetch(drive, baseUrl, { before } = {}) {
+  const base = new URL(baseUrl);
+  const prefix = base.pathname.replace(/\/+$/, '');
+  return async (input, init = {}) => {
+    const url = new URL(input);
+    await before?.(url, init);
+    if (url.origin !== base.origin || !url.pathname.startsWith(`${prefix}/`)) throw new TypeError('fetch failed');
+    const headers = Object.fromEntries(
+      Object.entries(init.headers ?? {}).map(([name, value]) => [name.toLowerCase(), value]),
+    );
+    const body =
+      init.body === undefined || init.body === null
+        ? Buffer.alloc(0)
+        : Buffer.from(typeof init.body === 'string' ? init.body : await new Response(init.body).arrayBuffer());
+    const result = drive.handle({
+      method: init.method ?? 'GET',
+      path: url.pathname.slice(prefix.length),
+      query: url.searchParams,
+      headers,
+      body,
+      baseUrl: base.origin + prefix,
+    });
+    return new Response(result.status === 204 ? null : result.body, { status: result.status, headers: result.headers });
+  };
+}
