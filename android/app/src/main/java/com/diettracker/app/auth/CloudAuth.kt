@@ -130,7 +130,8 @@ object CloudAuthLogic {
  * endereço com `?auth=`.
  *
  * Para passar uma requisição nativa ao banco por aqui, basta trocar o endereço:
- * `val url = CloudAuth.authorizedUrl(context, url)`.
+ * `val url = CloudAuth.authorizedUrl(context, url)`. Se o banco responder 401, [invalidateToken]
+ * e uma nova chamada dão um token novo para repetir a requisição.
  */
 object CloudAuth {
     private const val PREFS = "cloud_auth"
@@ -180,6 +181,14 @@ object CloudAuth {
     /** [authorizedUrl] para corrotinas: faz a renovação do token fora da thread principal. */
     suspend fun authorizedUrlAsync(context: Context, url: String): String =
         withContext(Dispatchers.IO) { authorizedUrl(context, url) }
+
+    /**
+     * Esquece o ID token guardado na memória. Para quando o banco responde 401 a um endereço de
+     * [authorizedUrl]: a chamada seguinte pede um token novo, e a requisição pode ser repetida uma vez.
+     */
+    fun invalidateToken() {
+        synchronized(lock) { cached = null }
+    }
 
     /** ID token atual (renovado quando preciso), ou null sem sessão ou sem conseguir renovar. */
     private fun idToken(context: Context): String? {
