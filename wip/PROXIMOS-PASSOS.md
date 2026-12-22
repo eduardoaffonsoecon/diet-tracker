@@ -14,15 +14,16 @@ Pasta temporária. Guarda o trabalho interrompido em 22/12/2026, 01:35 UTC, quan
 
 Tudo com lint, formatação, build e testes unitários passando (234 de 234).
 
-| Item                                                   | Estado                                     |
-| ------------------------------------------------------ | ------------------------------------------ |
-| Assinatura do APK com dois secrets                     | pronto; faltam os secrets no GitHub        |
-| Resumo para compartilhar (imagem, texto, impressão)    | pronto; e2e 78 de 78 no ramo do agente     |
-| Samsung Health preenche sono, exercício e peso sozinho | pronto; e2e 82 de 82 no ramo do agente     |
-| Lembrete de registro à noite                           | pronto                                     |
-| Pilates e Fisioterapia nas atividades                  | pronto; e2e dos arquivos afetados passando |
-| Pesagem semanal no dia escolhido                       | pronto; junto ao ramo                      |
-| Regras do backup automático do Android (sem as fotos)  | pronto                                     |
+| Item                                                           | Estado                                                  |
+| -------------------------------------------------------------- | ------------------------------------------------------- |
+| Assinatura do APK com dois secrets                             | pronto; faltam os secrets no GitHub                     |
+| Resumo para compartilhar (imagem, texto, impressão)            | pronto; e2e 78 de 78 no ramo do agente                  |
+| Samsung Health preenche sono, exercício e peso sozinho         | pronto; e2e 82 de 82 no ramo do agente                  |
+| Lembrete de registro à noite                                   | pronto                                                  |
+| Pilates e Fisioterapia nas atividades                          | pronto; e2e dos arquivos afetados passando              |
+| Pesagem semanal no dia escolhido                               | pronto; junto ao ramo                                   |
+| Regras do backup automático do Android (sem as fotos)          | pronto                                                  |
+| Login com e-mail e senha (desligado até a chave de API chegar) | pronto; junto ao ramo; lembrete nativo já manda o token |
 
 A suíte e2e completa passou (98 de 98) depois de juntar a pesagem semanal; o lint do Android e os testes JVM também.
 
@@ -37,7 +38,6 @@ git fetch wip/rodada3.bundle 'refs/heads/wip/*:refs/heads/wip/*'
 | Ramo              | Base      | Ponta        | Onde parou                                                     |
 | ----------------- | --------- | ------------ | -------------------------------------------------------------- |
 | `wip/fotos`       | `4c046c4` | ver o pacote | Retomado; perto do fim, preparando a loja para a sincronização |
-| `wip/login`       | `4c046c4` | ver o pacote | Retomado; nos testes e2e e nos checks                          |
 | `wip/atualizacao` | `db16de7` | `c204293`    | Meio do caminho (17 arquivos)                                  |
 | `wip/digital`     | `db16de7` | `9bd3837`    | Início para o meio (8 arquivos)                                |
 | `wip/widget`      | `db16de7` | `d0876e4`    | Só o começo (1 arquivo)                                        |
