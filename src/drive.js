@@ -58,8 +58,14 @@ let started = false;
 // Chamada uma vez, ao abrir o app (main.jsx): sincroniza se o backup estiver ligado neste
 // aparelho e passa a acompanhar as mudanças, a volta ao app e a volta da conexão.
 export function startDriveBackup() {
-  if (!DRIVE_CONFIGURED || started) return;
+  if (started) return;
   started = true;
+  if (!DRIVE_CONFIGURED) {
+    // Um build sem o backup, num aparelho que o tinha ligado: sem como sincronizar, a marca de
+    // "ligado" sai, para as telas não dizerem que os dados estão no Drive.
+    if (drivePrefs.get().connected) drivePrefs.set({ connected: false });
+    return;
+  }
   driveBackup.start();
   onAppResume(() => driveBackup.wake('resume'));
   globalThis.addEventListener?.('online', () => driveBackup.wake('online'));

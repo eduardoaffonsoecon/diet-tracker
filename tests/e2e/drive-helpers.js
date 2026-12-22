@@ -102,9 +102,10 @@ export async function assertFirebaseIsClean() {
   const db = await (await fetch(`${MOCK}/__db`)).text();
   expect(db).not.toMatch(/photo|foto|thumb|data:image|\/9j\/|privad|private|manifest|zarabatana|drive-token/i);
   for (const line of await mock.log()) expect(line).not.toMatch(/photo|foto|thumb|privad|private|manifest|google/i);
-  // E as requisições ao banco não levaram token nenhum do Drive.
+  // O login do app (desligado neste build) não foi chamado, muito menos com um token do Drive.
   const auth = await (await fetch(`${MOCK}/__auth`)).json();
-  expect(auth.requests).toEqual([]);
+  expect(auth.calls).toEqual([]);
+  expect(JSON.stringify(auth)).not.toMatch(/drive-token/);
 }
 
 export const test = base.extend({
