@@ -887,6 +887,7 @@ Sem os dois primeiros _secrets_, cada build é assinado com uma chave temporári
 - [x] Nome e ícone próprios: Áureo, com o monograma Á.
 - [x] Widget na tela inicial do Android: passos de hoje, registro do dia e sequência na dieta.
 - [x] Registros que somem da nuvem continuam no aparelho, e outra conta não abre os dados guardados nele.
+- [x] Tema claro (branco e dourado) opcional, ou automático conforme o aparelho; o padrão continua preto e dourado.
 - [x] Bloqueio do app Android com a digital, o rosto ou o bloqueio de tela do celular, com o conteúdo oculto nos apps recentes.
 - [x] Backup automático das fotos de progresso e do registro privado no Google Drive da própria pessoa (opcional; falta só a configuração no Google Cloud para ligar).
 - [x] Aviso de atualização dentro do app Android, com download pelo navegador e alerta quando a assinatura do APK novo é diferente da instalada.
@@ -895,7 +896,7 @@ Sem os dois primeiros _secrets_, cada build é assinado com uma chave temporári
 
 - [ ] Hábitos personalizados.
 - [ ] Diário de refeições por foto.
-- [ ] Frequência cardíaca de repouso no resumo para o médico.
+- [ ] Média diária dos batimentos medidos pelo relógio e, se o Samsung Health enviar, a frequência de repouso no resumo para o médico.
 - [ ] Exames e consultas.
 - [ ] Mais metas configuráveis (sono mínimo etc.).
 
