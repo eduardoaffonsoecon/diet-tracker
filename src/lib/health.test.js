@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { GENERIC_EXERCISE } from './constants.js';
+import { EXERCISE_TYPES, GENERIC_EXERCISE } from './constants.js';
 import {
   EXERCISE_KINDS,
   describeHealthTypes,
@@ -54,12 +54,15 @@ test('exercício: tipos do Health Connect viram os do app, com "Outro" para o re
   assert.equal(exerciseTypeFor('strength_training'), 'Musculação');
   assert.equal(exerciseTypeFor('weightlifting'), 'Musculação');
   assert.equal(exerciseTypeFor('calisthenics'), 'Musculação');
+  assert.equal(exerciseTypeFor('pilates'), 'Pilates');
   assert.equal(exerciseTypeFor('running'), null);
+  assert.equal(exerciseTypeFor('yoga'), null);
   assert.equal(exerciseTypeFor('desconhecido'), null);
   assert.equal(exerciseLabelFor('running'), 'corrida');
   assert.equal(exerciseLabelFor('desconhecido'), 'exercício');
   // Todos os tipos do app que aparecem no mapa existem no formulário.
-  for (const { type } of Object.values(EXERCISE_KINDS)) assert.ok([null, 'Caminhada', 'Musculação'].includes(type));
+  const formTypes = EXERCISE_TYPES.map((t) => t.value);
+  for (const { type } of Object.values(EXERCISE_KINDS)) assert.ok(type === null || formTypes.includes(type), type);
 });
 
 test('exercício: total de minutos e o tipo com mais minutos no dia', () => {

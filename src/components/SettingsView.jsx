@@ -2,6 +2,7 @@
 import {
   ChevronLeft,
   ChevronRight,
+  CloudAlert,
   CloudCheck,
   CloudOff,
   CloudUpload,
@@ -32,14 +33,18 @@ import { hapticsEnabled, setHapticsEnabled } from '../lib/haptics.js';
 import { SETTINGS_FIELDS, sameSettings } from '../lib/settings.js';
 import { formatSteps, planStepsImport } from '../lib/steps.js';
 import { describeDays } from '../lib/walk.js';
+import AccountSection from './AccountSection.jsx';
+import { WEIGH_IN_WEEKDAYS } from '../lib/weighin.js';
 import ConfirmDialog from './ConfirmDialog.jsx';
 import LogReminderSettings from './LogReminderSettings.jsx';
+import PhotosSettings from './photos/PhotosSettings.jsx';
 import { GOLD_ICON, RowIcon, RowText, Section, pressableRow, rowClass } from './settings-ui.jsx';
 import Stepper from './Stepper.jsx';
 import { useSteps } from './steps-context.js';
 import { HABITS } from './theme.js';
 import { Card, Spinner, Switch } from './ui.jsx';
 import WalkSettings from './WalkSettings.jsx';
+import WeighInSettings from './WeighInSettings.jsx';
 
 // Versão do package.json, injetada pelo Vite (vite.config.js → define).
 const APP_VERSION = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev';
@@ -51,6 +56,8 @@ const SYNC_STATES = {
   synced: { label: 'Tudo sincronizado', className: 'text-gold-300', Icon: CloudCheck },
   pending: { label: 'Envio pendente', className: 'text-orange-400', Icon: CloudUpload },
   offline: { label: 'Offline', className: 'text-zinc-400', Icon: CloudOff },
+  // Login ligado e o banco recusando a conta (veja a seção Conta).
+  denied: { label: 'Acesso negado pelo banco', className: 'text-rose-300', Icon: CloudAlert },
 };
 
 // `label` nomeia o seletor para leitores de tela ("Aumentar refeições livres por semana");
@@ -88,6 +95,7 @@ function describeBackupSettings(settings) {
     );
   }
   if (settings.stepGoal !== undefined) parts.push(`meta de ${formatSteps(settings.stepGoal)} passos`);
+  if (settings.weighInDay !== undefined) parts.push(`pesagem ${WEIGH_IN_WEEKDAYS[settings.weighInDay].every}`);
   if (settings.walkPlan) {
     const { enabled, days, time } = settings.walkPlan;
     parts.push(
@@ -297,6 +305,8 @@ export default function SettingsView({
         </div>
       </div>
 
+      <AccountSection pendingCount={pendingCount} notify={notify} />
+
       <Section title="Metas">
         <Card className="divide-y divide-white/6 overflow-hidden p-0!">
           <GoalRow
@@ -319,6 +329,8 @@ export default function SettingsView({
           />
         </Card>
       </Section>
+
+      <WeighInSettings settings={settings} onSettingsChange={onSettingsChange} />
 
       <WalkSettings settings={settings} onSettingsChange={onSettingsChange} notify={notify} />
 
@@ -388,6 +400,8 @@ export default function SettingsView({
           </p>
         )}
       </Section>
+
+      <PhotosSettings notify={notify} />
 
       <Section title="Sobre">
         <Card className="divide-y divide-white/6 overflow-hidden p-0!">

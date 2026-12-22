@@ -1,4 +1,4 @@
-import { BookOpen, Dumbbell, Footprints, Moon, Pizza, Salad, Weight } from 'lucide-react';
+import { BookOpen, Dumbbell, Footprints, HandHeart, Moon, PersonStanding, Pizza, Salad, Weight } from 'lucide-react';
 
 // Tema preto e dourado. Os tokens do Tailwind (gold-*, coral-*, ink, surface, btn-primary…) ficam
 // em src/theme.css; aqui estão os mesmos valores em hexadecimal, para gráficos e SVGs.
@@ -104,13 +104,25 @@ export const BODY = {
   text: 'text-slate-300',
   light: 'text-slate-200',
   badge: 'bg-slate-300/12 text-slate-200',
+  solid: 'bg-slate-300 text-zinc-950',
 };
 
-export const EXERCISE_ICONS = { Caminhada: Footprints, Musculação: Dumbbell };
+export const EXERCISE_ICONS = {
+  Caminhada: Footprints,
+  Musculação: Dumbbell,
+  Pilates: PersonStanding,
+  Fisioterapia: HandHeart,
+};
 
-// Tipos de exercício nos gráficos: azul bem claro x azul médio e, como a cor sozinha não basta (WCAG 1.4.1),
-// a Caminhada leva listras diagonais (DailyBarChart / ReportView).
-export const EXERCISE_TONES = { Caminhada: '#bae6fd', Musculação: '#38bdf8' };
+// Tipos de exercício nos gráficos: tons de azul e, como a cor sozinha não basta (WCAG 1.4.1), uma
+// textura por tipo (ReportView): Caminhada com listras diagonais, Musculação lisa, Pilates com
+// pontos e Fisioterapia com linhas horizontais.
+export const EXERCISE_TONES = {
+  Caminhada: '#bae6fd',
+  Musculação: '#38bdf8',
+  Pilates: '#7dd3fc',
+  Fisioterapia: '#0ea5e9',
+};
 
 // Passos por dia no relatório: azul-claro nos dias com a meta batida e azul médio abaixo dela.
 // A diferença também está na altura (a linha tracejada da meta) e no texto das dicas.

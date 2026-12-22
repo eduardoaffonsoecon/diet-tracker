@@ -42,7 +42,7 @@ export function formatSleep(minutes) {
 
 // Tipos de exercício do Health Connect (as chaves que o app Android manda, em health/HealthDay.kt)
 // com o nome em português e o tipo do app: caminhada e trilha viram Caminhada; musculação,
-// levantamento de peso e calistenia, Musculação. Os outros não têm tipo no app (null): no
+// levantamento de peso e calistenia, Musculação; pilates, Pilates. Os outros não têm tipo no app (null): no
 // formulário aparecem como "Outro" e contam como exercício pelos minutos.
 export const EXERCISE_KINDS = {
   walking: { label: 'caminhada', type: 'Caminhada' },
@@ -60,7 +60,7 @@ export const EXERCISE_KINDS = {
   rowing: { label: 'remo', type: null },
   stair_climbing: { label: 'escada', type: null },
   yoga: { label: 'ioga', type: null },
-  pilates: { label: 'pilates', type: null },
+  pilates: { label: 'pilates', type: 'Pilates' },
   stretching: { label: 'alongamento', type: null },
   dancing: { label: 'dança', type: null },
   martial_arts: { label: 'artes marciais', type: null },
@@ -72,7 +72,7 @@ export const EXERCISE_KINDS = {
   other: { label: 'exercício', type: null },
 };
 
-// Tipo do app para um exercício do Health Connect: 'Caminhada', 'Musculação' ou null (outro).
+// Tipo do app para um exercício do Health Connect: 'Caminhada', 'Musculação', 'Pilates' ou null (outro).
 export const exerciseTypeFor = (key) => EXERCISE_KINDS[key]?.type ?? null;
 
 // Nome do exercício em minúsculas ("caminhada"); um tipo desconhecido é "exercício".
@@ -166,7 +166,7 @@ const EMPTY_VALUES = {
 
 // Valores do formulário para cada dado que o Samsung Health tem:
 // { sleep?: { sleepCategory }, exercise?: { exercise, exerciseMinutes }, weight?: { weight } }.
-// O exercício entra com o tipo do app (Caminhada, Musculação) ou "Outro" e o total de minutos; o
+// O exercício entra com o tipo do app (Caminhada, Musculação, Pilates) ou "Outro" e o total de minutos; o
 // peso, como texto do campo ("82,4").
 export function healthFieldValues(suggestion) {
   const values = {};

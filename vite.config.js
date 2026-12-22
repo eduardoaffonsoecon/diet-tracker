@@ -42,8 +42,9 @@ export default defineConfig({
         // também venha do cache se a conexão cair.
         clientsClaim: true,
         cleanupOutdatedCaches: true,
-        // As requisições ao Firebase não passam pelo cache do service worker: não há rota para elas,
-        // então vão direto para a rede. Os dados offline ficam com o app (lib/storage.js).
+        // As requisições ao Firebase (banco e login) não passam pelo cache do service worker: não há
+        // rota para elas (nenhum runtimeCaching), então vão direto para a rede, e nenhuma resposta com
+        // token (`?auth=`) fica guardada. Os dados offline ficam com o app (lib/storage.js).
       },
     }),
   ],

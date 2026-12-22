@@ -1,7 +1,7 @@
 import { BarChart3, BookOpen, CalendarCheck, Download, Eye, EyeOff, Pizza, Plus, Timer } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 import { cx } from '../lib/cx.js';
-import { RANGE_OPTIONS, SLEEP_OPTIONS, STUDY_OPTIONS } from '../lib/constants.js';
+import { EXERCISE_TYPES, RANGE_OPTIONS, SLEEP_OPTIONS, STUDY_OPTIONS } from '../lib/constants.js';
 import { downloadCSV, entriesToCSV } from '../lib/csv.js';
 import { addDays, formatDayMonth, todayISO } from '../lib/dates.js';
 import { exerciseName, hasExercise } from '../lib/entries.js';
@@ -28,14 +28,25 @@ const daysBetween = (from, to) =>
 
 const SLEEP_LABEL = Object.fromEntries(SLEEP_OPTIONS.map((o) => [o.value, o]));
 
-// Listras diagonais da Caminhada no gráfico e na legenda: diferença que não depende só da cor.
-function WalkPattern({ id }) {
+// Textura de cada tipo de exercício no gráfico e na legenda, para a diferença não depender só da cor:
+// Caminhada com listras diagonais, Pilates com pontos e Fisioterapia com linhas horizontais. A
+// Musculação é lisa.
+const SHADE = 'rgba(0, 0, 0, 0.42)';
+function ExercisePatterns({ ids }) {
   return (
     <svg width="0" height="0" className="absolute" aria-hidden focusable="false">
       <defs>
-        <pattern id={id} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <pattern id={ids.Caminhada} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
           <rect width="6" height="6" fill={EXERCISE_TONES.Caminhada} />
-          <rect width="2.25" height="6" fill="rgba(0, 0, 0, 0.42)" />
+          <rect width="2.25" height="6" fill={SHADE} />
+        </pattern>
+        <pattern id={ids.Pilates} width="5" height="5" patternUnits="userSpaceOnUse">
+          <rect width="5" height="5" fill={EXERCISE_TONES.Pilates} />
+          <circle cx="2.5" cy="2.5" r="1.15" fill={SHADE} />
+        </pattern>
+        <pattern id={ids.Fisioterapia} width="5" height="5" patternUnits="userSpaceOnUse">
+          <rect width="5" height="5" fill={EXERCISE_TONES.Fisioterapia} />
+          <rect width="5" height="1.6" fill={SHADE} />
         </pattern>
       </defs>
     </svg>
@@ -295,7 +306,12 @@ export default function ReportView({ entries, today = todayISO(), userId, onRegi
   const [showPreview, setShowPreview] = useState(false);
   const { cheatLimitPerWeek: cheatLimit } = useSettings();
   const { steps } = useSteps();
-  const walkPatternId = `walk-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  const patternBase = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const patternIds = {
+    Caminhada: `walk-${patternBase}`,
+    Pilates: `pilates-${patternBase}`,
+    Fisioterapia: `physio-${patternBase}`,
+  };
   const previewId = useId();
 
   const filtered = useMemo(() => filterByRange(entries, range, today), [entries, range, today]);
@@ -316,7 +332,13 @@ export default function ReportView({ entries, today = todayISO(), userId, onRegi
   // Dias do período; em "Tudo", desde o primeiro registro até hoje.
   const firstDate = entries.reduce((min, e) => (e.date < min ? e.date : min), today);
   const periodDays = range === 'all' ? daysBetween(firstDate, today) : range;
-  const walkFill = `url(#${walkPatternId})`;
+  // Preenchimento de cada tipo; um exercício sem tipo ("Outro") leva o tom liso da Musculação.
+  const exerciseFill = {
+    Caminhada: `url(#${patternIds.Caminhada})`,
+    Musculação: EXERCISE_TONES.Musculação,
+    Pilates: `url(#${patternIds.Pilates})`,
+    Fisioterapia: `url(#${patternIds.Fisioterapia})`,
+  };
 
   const goals = [
     { key: 'diet', habit: HABITS.diet, label: 'Dieta', days: stats.dietDays },
@@ -473,20 +495,15 @@ export default function ReportView({ entries, today = todayISO(), userId, onRegi
               title="Exercício por dia"
               aside={<span className="text-xs text-zinc-400">em minutos</span>}
               valueHeader="Exercício"
-              defs={<WalkPattern id={walkPatternId} />}
+              defs={<ExercisePatterns ids={patternIds} />}
               data={chartData}
               dataKey="exerciseMinutes"
-              colorFor={(d) => (d.exercise === 'Caminhada' ? walkFill : EXERCISE_TONES.Musculação)}
+              colorFor={(d) => exerciseFill[d.exercise] ?? EXERCISE_TONES.Musculação}
               describe={(d) => (d.exercise ? `${d.exercise} · ${d.exerciseMinutes} min` : 'Sem exercício')}
               domain={[0, 60]}
               valueLabel={(v) => (v ? `${v}` : '')}
             >
-              <Legend
-                items={[
-                  { label: 'Caminhada', color: walkFill },
-                  { label: 'Musculação', color: EXERCISE_TONES.Musculação },
-                ]}
-              />
+              <Legend items={EXERCISE_TYPES.map((t) => ({ label: t.label, color: exerciseFill[t.value] }))} />
             </DailyBarChart>
           </Card>
 
@@ -494,7 +511,7 @@ export default function ReportView({ entries, today = todayISO(), userId, onRegi
           <StepsReport range={range} today={today} />
 
           {/* Peso (só aparece com alguma pesagem no período) */}
-          <WeightChart entries={entries} periodEntries={filtered} />
+          <WeightChart entries={entries} periodEntries={filtered} today={today} />
 
           {/* Refeições livres por semana */}
           {cheats.weeks.length > 0 && (
