@@ -244,6 +244,7 @@ const BACKUP_MODULES = [
   'lib/full-backup.js',
   'lib/backup-reminder.js',
   'components/backup-export.js',
+  'components/data-export.js',
   'components/use-backup.js',
   'components/use-backup-reminder.js',
   'components/BackupSection.jsx',

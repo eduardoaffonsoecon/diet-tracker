@@ -142,6 +142,7 @@ Um arquivo só com tudo o que o app guarda, para trocar de celular ou reinstalar
 - **Arquivo quebrado ou adulterado:** o arquivo vem de fora, então é conferido inteiro antes de qualquer mudança. Só entram os nomes que o app escreve (nada de `..`, caminho absoluto, outra pasta ou outro tipo de arquivo), há limite para a quantidade de itens (20.000) e para o tamanho de cada um (40 MB por foto, 5 MB para o `backup.json`), o CRC de cada item é verificado e cada foto precisa ser um JPEG. Qualquer problema recusa o arquivo inteiro, com uma mensagem que diz o motivo, e **nada é alterado no aparelho**. Se uma foto falhar no meio da gravação, as que já tinham entrado são desfeitas. Por isso, um zip de fotos remontado à mão, com outros nomes ou pastas, não é aceito: use o arquivo como o app exportou.
 - **Memória:** um ano de fotos pode passar de 200 MB. O zip é montado em partes, lendo uma foto por vez, e a importação lê um item por vez; o arquivo nunca é carregado inteiro.
 - **Lembrete de backup** (só dentro do app, sem notificação do sistema): o aparelho guarda quando foi o último backup completo. Quando há fotos ou registro privado mais novos do que ele e o intervalo escolhido já passou, aparece um aviso no alto do **Registrar**, com **Fazer backup agora** e **Depois** (volta em 3 dias). Em **Ajustes → Dados**, a linha "Último backup completo: há 9 dias" mostra a situação, e **Lembrete de backup** escolhe o intervalo: toda semana (padrão), a cada 15 dias, todo mês ou nunca. Sem nada novo no aparelho, o aviso não aparece.
+- **No app Android, toda exportação sai pela folha de compartilhamento:** a WebView do Android não baixa arquivos, então o backup completo, o zip só das fotos, o backup em JSON, o CSV (dos Ajustes e do Relatório) e os dados exportados pela tela de erro vão para a pasta de cache do app e, dali, para a folha de compartilhamento do sistema. No navegador, todos são um download. Como as exportações do app usam a mesma pasta, esvaziada no começo de cada uma, vale uma por vez: uma segunda, no meio da primeira, é recusada com um aviso.
 - **No código:** [`src/lib/full-backup.js`](src/lib/full-backup.js) grava, confere e restaura o arquivo; [`src/lib/backup-reminder.js`](src/lib/backup-reminder.js) tem a regra do lembrete em uma função pura, `shouldRemindBackup({ now, lastBackupAt, interval, snoozedUntil, deviceData, cloudCovered })`. O `cloudCovered` vem do [backup no Google Drive](#backup-no-google-drive): com ele ligado e em dia, o aviso fica quieto. Os testes de privacidade conferem que esses módulos não falam com a rede.
 
 ### Outros detalhes
@@ -152,7 +153,7 @@ Um arquivo só com tudo o que o app guarda, para trocar de celular ou reinstalar
 - O indicador no canto superior direito mostra se está tudo sincronizado, se há envio pendente, se o app está offline ou se o banco negou o acesso à conta. Tocar nele sincroniza na hora.
 - O cabeçalho mostra a sequência atual de dias na dieta.
 - Com o app aberto na virada do dia, "hoje" acompanha a data: o formulário que estava no dia anterior, sem alterações, passa para o novo dia.
-- Um erro inesperado mostra uma tela de erro com **Recarregar** e a opção de exportar os dados do aparelho em JSON, em vez de uma tela em branco.
+- Um erro inesperado mostra uma tela de erro com **Recarregar** e a opção de exportar os dados do aparelho em JSON (no app Android, pela folha de compartilhamento), em vez de uma tela em branco.
 
 ## Tecnologias
 
@@ -233,6 +234,7 @@ diet-tracker/
     │   ├── BackupReminder.jsx # Aviso "Hora de fazer um backup" no alto do Registrar
     │   ├── backup-export.js   # Exporta o backup completo e o zip das fotos (download ou compartilhamento)
     │   ├── export-sink.js     # Escolhe o destino do arquivo exportado: download na web, folha de compartilhamento no app
+    │   ├── data-export.js     # Exporta o backup em JSON e o CSV pelo mesmo destino
     │   ├── use-backup.js      # Estado das exportações para os componentes (progresso, erro)
     │   ├── use-backup-reminder.js # Situação do lembrete de backup para os componentes (useBackupReminder)
     │   ├── DriveBackupSection.jsx # Seção "Backup no Google Drive" dos Ajustes: conectar, situação, sincronizar e desconectar
@@ -280,14 +282,14 @@ diet-tracker/
         ├── photo-image.js     # Redução, JPEG e miniatura das fotos (canvas)
         ├── photo-archive.js   # Fotos dentro de um .zip: exportação, manifesto e importação que só acrescenta
         ├── zip.js             # Gravador de ZIP sem compressão e leitor com limites, com CRC-32
-        ├── file-sink.js       # Destino de um arquivo gerado: download no navegador, compartilhamento no app Android
+        ├── file-sink.js       # Destino de um arquivo gerado: download no navegador, compartilhamento no app Android (um por vez)
         ├── stats.js           # Filtros por período, médias, semanas, sequência, dados dos gráficos
         ├── weight.js          # Peso e anotação: validação, formatação, média móvel, tendência, resumo
         ├── weighin.js         # Pesagem semanal: dia da pesagem, próxima pesagem e pesagem atrasada
         ├── insights.js        # Recorde, dieta por dia da semana e padrões automáticos
         ├── calendar.js        # Grade do mês, navegação e rótulos acessíveis do calendário
         ├── dates.js           # Datas locais (AAAA-MM-DD)
-        ├── csv.js             # Geração e download do CSV
+        ├── csv.js             # Geração do CSV
         ├── report-summary.js  # Resumo do período para compartilhar: números, texto e linhas da tabela
         ├── share-card.js      # Imagem do resumo (PNG 1080 × 1350) desenhada no Canvas 2D
         ├── share.js           # Regras de envio: imagem e texto no app Android e no navegador
@@ -580,7 +582,7 @@ Ajustes, em `/users/{id}/settings` (cada campo é opcional; o que falta usa o pa
 
 ## Exportação CSV
 
-O botão **Baixar CSV**, no fim do relatório, baixa os registros do período selecionado no arquivo `dieta_{USER_ID}_{AAAA-MM-DD}.csv`, com as colunas:
+O botão **Baixar CSV**, no fim do relatório, baixa os registros do período selecionado no arquivo `dieta_{USER_ID}_{AAAA-MM-DD}.csv` (no app Android, o botão se chama **Exportar CSV** e entrega o arquivo pela folha de compartilhamento), com as colunas:
 
 `Data, Dieta, Exercício, Minutos, Sono, Estudou, Horas Estudo, Cheat Meal, Descrição, Peso (kg), Anotação, Passos`
 

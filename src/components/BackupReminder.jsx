@@ -2,6 +2,7 @@ import { DatabaseBackup, FolderArchive, TriangleAlert } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import { backupReminder, describeLastBackup } from '../lib/backup-reminder.js';
 import { cx } from '../lib/cx.js';
+import { isSinkBusy } from '../lib/file-sink.js';
 import { tap } from '../lib/haptics.js';
 import { useSteps } from './steps-context.js';
 import { BUTTON } from './theme.js';
@@ -51,9 +52,13 @@ export default function BackupReminder({ entries, settings, notify, cloudCovered
         leave();
         notify?.(fullBackupNotice(entries.length, result.photos));
       }
-    } catch {
+    } catch (failure) {
       const { FULL_BACKUP_FAILURE } = await import('./backup-export.js').catch(() => ({}));
-      setError(FULL_BACKUP_FAILURE ?? 'Não foi possível fazer o backup. Tente de novo.');
+      setError(
+        isSinkBusy(failure)
+          ? failure.message
+          : (FULL_BACKUP_FAILURE ?? 'Não foi possível fazer o backup. Tente de novo.'),
+      );
     } finally {
       setProgress(null);
     }

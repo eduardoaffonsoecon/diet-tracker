@@ -235,12 +235,7 @@ export function planImport(incoming, current) {
   return { total: incoming.length, added, replaced, same, writes: [...added, ...replaced] };
 }
 
-export function downloadJSON(filename, data) {
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
+// O texto e o tipo do arquivo de backup. Quem entrega o arquivo (download no navegador, folha de
+// compartilhamento no app Android) é a tela que exporta.
+export const BACKUP_MIME = 'application/json';
+export const backupFileText = (data) => JSON.stringify(data, null, 2);

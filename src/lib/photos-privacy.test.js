@@ -97,6 +97,7 @@ const BACKUP_FILE_MODULES = [
   'lib/full-backup.js',
   'lib/backup-reminder.js',
   'components/backup-export.js',
+  'components/data-export.js',
   'components/export-sink.js',
   'components/use-backup.js',
   'components/use-backup-reminder.js',
