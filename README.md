@@ -91,6 +91,7 @@ O seletor **Lista | Calendário** troca a lista por um **calendário do mês**: 
 - **Peso:** peso atual, variação desde a pesagem anterior, variação no período, **ritmo** (ex.: "−0,3 kg por semana"), mínimo, máximo e a **próxima pesagem** (ex.: "domingo"). O gráfico de linha se adapta à frequência das pesagens do período: com pesagens semanais ou espaçadas, mostra os pontos ligados e uma reta de **tendência**; com pesagens quase diárias, mantém a **média móvel de 7 dias**. Só aparece quando há alguma pesagem no período; com uma só, mostra os números sem o gráfico.
 - **Meta de peso:** o peso desejado, quanto falta, o progresso desde o ponto de partida e a **previsão** de quando a meta seria alcançada no ritmo recente, sempre como um período ("por volta do fim de março de 2027", "Faixa provável: entre 12/03 e 03/04"), nunca um dia exato. O gráfico mostra as pesagens, a tendência, o caminho previsto com a **faixa provável** abrindo em leque, a linha da meta e as marcas de hoje e da data desejada. O app diz cada situação como ela é: poucas pesagens ("Ainda sem previsão", com o que falta), peso parado, peso se afastando da meta, meta atingida, pesagens antigas demais. Com data desejada, diz se o ritmo chega a tempo e, se não, o **ritmo que seria preciso**; um ritmo acima de 1% do peso por semana ganha um aviso curto, sem sermão. Usa todas as pesagens, não só as do período escolhido. Sem meta, o cartão convida a definir uma. Veja [as regras da previsão](#regras-de-cálculo-dos-relatórios).
 - **Índice de rotina:** um número por mês em **base 100**, como um índice econômico: 100 é a média dos 3 primeiros meses fechados. Combina dieta (40%), exercício (20%), sono (20%), passos (10%) e estudo (10%); o peso corporal não entra. Mostra a variação no mês, no ano e em 12 meses, o gráfico, quanto cada hábito puxou o índice e, em **Como é calculado**, a metodologia. Não segue o período escolhido no topo. O mês corrente é uma prévia, e um mês com menos de 10 dias registrados (ou menos da metade dos dias) fica sem índice: nada é interpolado.
+- **Longo prazo:** todo o histórico, sem seguir o período do topo. **Meses** compara mês com mês (dieta, exercício, sono, passos, estudo, refeições livres ou peso), **Anos** põe o mesmo período de dois anos lado a lado, e **Retrospectiva** resume cada ano: totais, maior sequência, evolução do peso, melhor mês e mês mais difícil. Períodos com poucos registros aparecem, mas não são comparados.
 - **Resumo para o médico:** 3, 6 ou 12 meses só em números (peso, medidas, atividade física, passos, sono e alimentação), na tela e como texto para compartilhar ou copiar. Ficam de fora as anotações, a descrição das refeições livres, as fotos e o registro privado; testes automáticos conferem que esse código não tem acesso às fotos nem ao registro privado.
 - **Medidas:** o valor atual de cada medida corporal, a variação **desde o registro anterior** e **desde o primeiro**, e o gráfico da medida escolhida (um toque na lista troca a medida). Também usa todos os registros. Só aparece quando há alguma medida.
 - **Exportação CSV**, com prévia dos 5 últimos registros.
@@ -211,7 +212,8 @@ diet-tracker/
     │   ├── AppLock.jsx        # Tela de bloqueio do app Android: fica acima de tudo, inclusive do login
     │   ├── AuthGate.jsx       # Com o login ligado, mostra a tela de login até alguém entrar
     │   ├── LoginScreen.jsx    # Tela de login: entrar, criar conta e pedir nova senha
-    │   ├── AppMark.jsx        # Marca do app (a folha dourada) das telas de login e de bloqueio
+    │   ├── AppMark.jsx        # Marca do app (o monograma Á) nas telas de login e de bloqueio
+    │   ├── BrandGlyph.jsx     # Desenho do monograma, usado no cabeçalho, no login e na impressão
     │   ├── AccountSection.jsx # Seção "Conta" dos Ajustes: sair e proteção do banco
     │   ├── AccessBanner.jsx   # Aviso de que o banco recusou o acesso da conta
     │   ├── EntryForm.jsx      # Aba Registrar
@@ -239,6 +241,7 @@ diet-tracker/
     │   ├── WeightChart.jsx    # Seção de peso do relatório
     │   ├── WeightGoalCard.jsx # Meta de peso no relatório: progresso, previsão e gráfico em leque
     │   ├── RoutineIndexCard.jsx # Índice de rotina (base 100) no relatório: variações, gráfico e metodologia
+    │   ├── LongHistoryCard.jsx # Longo prazo no relatório: mês a mês, ano contra ano e retrospectiva
     │   ├── DoctorSummaryCard.jsx # Resumo para o médico no relatório (3, 6 ou 12 meses)
     │   ├── MeasuresCard.jsx   # Medidas corporais no relatório: histórico e variação de cada medida
     │   ├── ShareReport.jsx    # Botão "Compartilhar" do relatório e a folha com a prévia da imagem
@@ -304,10 +307,12 @@ diet-tracker/
         ├── stats.js           # Filtros por período, médias, semanas, sequência, dados dos gráficos
         ├── weight.js          # Peso e anotação: validação, formatação, média móvel, tendência, resumo
         ├── weighin.js         # Pesagem semanal: dia da pesagem, próxima pesagem e pesagem atrasada
+        ├── brand.js           # Nome do app e o desenho da marca (o mesmo de assets/icon.svg)
         ├── long-term.js       # Histórico de longo prazo: números de cada mês e ano contra ano
+        ├── history-view.js    # O que a tela de longo prazo mostra de cada mês e de cada ano
         ├── doctor-summary.js  # Resumo para o médico: seções e texto, sem anotações, fotos nem registro privado
         ├── routine-index.js   # Índice de rotina em base 100: nota do mês, encadeamento, variações e contribuições
-        ├── retrospective.js   # Retrospectiva do ano (ainda sem tela)
+        ├── retrospective.js   # Retrospectiva do ano: totais, sequências, melhor mês e índice
         ├── week-summary.js    # Resumo da semana: os 7 dias antes do dia da pesagem e a semana anterior
         ├── weight-goal.js     # Meta de peso: tendência, previsão com faixa provável, prazo, textos e dados do gráfico
         ├── measures.js        # Medidas corporais: as cinco medidas, validação, campos do formulário e histórico
@@ -857,6 +862,8 @@ Sem os dois primeiros _secrets_, cada build é assinado com uma chave temporári
 - [x] Resumo da semana no dia da pesagem, com a semana anterior ao lado.
 - [x] Índice de rotina em base 100, com variação no mês, no ano e em 12 meses.
 - [x] Resumo para o médico, sem fotos, anotações nem o registro privado.
+- [x] Longo prazo no relatório: mês a mês, ano contra ano e retrospectiva do ano.
+- [x] Nome e ícone próprios: Áureo, com o monograma Á.
 - [x] Bloqueio do app Android com a digital, o rosto ou o bloqueio de tela do celular, com o conteúdo oculto nos apps recentes.
 - [x] Backup automático das fotos de progresso e do registro privado no Google Drive da própria pessoa (opcional; falta só a configuração no Google Cloud para ligar).
 - [x] Aviso de atualização dentro do app Android, com download pelo navegador e alerta quando a assinatura do APK novo é diferente da instalada.

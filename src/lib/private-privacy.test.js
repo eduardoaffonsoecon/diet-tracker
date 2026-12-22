@@ -227,6 +227,9 @@ const OUTBOUND = [
   'lib/insights.js',
   'lib/report-summary.js',
   'lib/doctor-summary.js',
+  'lib/history-view.js',
+  'lib/long-term.js',
+  'lib/retrospective.js',
   'lib/share-card.js',
   'lib/share.js',
   'lib/share-platform.js',
@@ -236,6 +239,7 @@ const OUTBOUND = [
   'components/ShareReport.jsx',
   'components/PrintReport.jsx',
   'components/DoctorSummaryCard.jsx',
+  'components/LongHistoryCard.jsx',
   'components/steps-context.js',
   'components/settings-context.js',
 ];

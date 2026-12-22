@@ -12,6 +12,7 @@ import DailyBarChart from './DailyBarChart.jsx';
 import { exportCSV as exportCSVFile, exportFailure } from './data-export.js';
 import DoctorSummaryCard from './DoctorSummaryCard.jsx';
 import InsightsCard from './InsightsCard.jsx';
+import LongHistoryCard from './LongHistoryCard.jsx';
 import MeasuresCard from './MeasuresCard.jsx';
 import PrivateYearCard from './PrivateYearCard.jsx';
 import RoutineIndexCard from './RoutineIndexCard.jsx';
@@ -624,6 +625,9 @@ export default function ReportView({ entries, today = todayISO(), userId, onRegi
 
       {/* Índice de rotina, base 100: a série inteira, mês a mês, sem seguir o período. */}
       <RoutineIndexCard entries={entries} today={today} />
+
+      {/* Longo prazo: mês a mês, ano contra ano e a retrospectiva, também com o histórico inteiro. */}
+      <LongHistoryCard entries={entries} today={today} />
 
       {/* Registro privado: ano-calendário, só neste aparelho; fica fora do resumo compartilhado e do CSV */}
       <PrivateYearCard today={today} />
