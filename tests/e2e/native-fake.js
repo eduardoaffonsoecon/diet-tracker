@@ -6,7 +6,8 @@
 // src/native/index.js) e o plugin App (evento "resume"), com o estado em window.__native:
 //   health, notifications: status atuais; grantHealth/grantNotifications: o que o pedido devolve;
 //   days: passos por dia no Health Connect; conditional: leitura em segundo plano;
-//   calls: chamadas recebidas ("método" + argumentos); plans: planos enviados aos lembretes.
+//   calls: chamadas recebidas ("método" + argumentos); plans: planos enviados aos lembretes;
+//   cloudAuth: o que setCloudAuth recebeu a cada chamada (a sessão do login, ou null).
 // window.__native.resume() simula o app voltando para a tela.
 
 function install(options) {
@@ -20,6 +21,7 @@ function install(options) {
     ...options,
     calls: [],
     plans: [],
+    cloudAuth: [],
     listeners: [],
   };
   state.resume = () => state.listeners.forEach((listener) => listener({}));
@@ -48,6 +50,10 @@ function install(options) {
       state.plans.push(plan);
       return { scheduled: plan.enabled ? plan.days.length : 0, conditional: state.conditional };
     },
+    setCloudAuth: ({ session }) => {
+      state.cloudAuth.push(session ?? null);
+      return {};
+    },
     getInfo: () => ({ version: '1.0.0', build: '1' }),
     removeListener: () => ({}),
   };
@@ -65,6 +71,7 @@ function install(options) {
           'getNotificationStatus',
           'requestNotificationPermission',
           'scheduleWalkReminders',
+          'setCloudAuth',
         ].map(promise),
       },
       {
@@ -91,6 +98,6 @@ export const fakeAndroid = (page, options = {}) => page.addInitScript(install, o
 // Estado do app simulado (sem as funções).
 export const nativeState = (page) =>
   page.evaluate(() => {
-    const { calls, plans, health, notifications } = window.__native;
-    return { calls, plans, health, notifications };
+    const { calls, plans, health, notifications, cloudAuth } = window.__native;
+    return { calls, plans, health, notifications, cloudAuth };
   });

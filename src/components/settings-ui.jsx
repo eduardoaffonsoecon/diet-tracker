@@ -8,11 +8,16 @@ export const rowClass = 'flex min-h-16 w-full items-center gap-2.5 px-3.5 py-3 t
 export const GOLD_ICON = 'bg-white/6 text-gold-300 ring-1 ring-inset ring-gold-400/15';
 export const pressableRow = `${rowClass} transition-colors hover:bg-white/4 active:bg-white/6 focus-visible:outline-offset-[-2px] motion-reduce:transition-none`;
 
-export function Section({ title, children }) {
+// `titleProps`: atributos a mais para o título (ex.: tabIndex, para ele receber o foco).
+export function Section({ title, children, titleProps }) {
   const id = useId();
   return (
     <section aria-labelledby={id}>
-      <h3 id={id} className="mb-2 px-1 text-[11px] font-bold uppercase tracking-widest text-zinc-400">
+      <h3
+        id={id}
+        {...titleProps}
+        className={cx('mb-2 px-1 text-[11px] font-bold uppercase tracking-widest text-zinc-400', titleProps?.className)}
+      >
         {title}
       </h3>
       {children}

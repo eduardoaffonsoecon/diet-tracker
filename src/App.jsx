@@ -3,6 +3,7 @@ import {
   CircleAlert,
   CircleCheck,
   CircleX,
+  CloudAlert,
   CloudCheck,
   CloudOff,
   CloudUpload,
@@ -15,8 +16,10 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { Suspense, lazy, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { FIREBASE_DATABASE_URL, USER_ID } from './config.js';
+import { Suspense, lazy, useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { cloud } from './cloud.js';
+import { USER_ID } from './config.js';
+import AccessBanner from './components/AccessBanner.jsx';
 import EntryForm from './components/EntryForm.jsx';
 import HistoryTab from './components/HistoryTab.jsx';
 import Skeleton from './components/Skeleton.jsx';
@@ -39,10 +42,12 @@ import * as native from './native/index.js';
 const ReportView = lazy(() => import('./components/ReportView.jsx'));
 const SettingsView = lazy(() => import('./components/SettingsView.jsx'));
 
-const store = createEntryStore({ baseUrl: FIREBASE_DATABASE_URL, userId: USER_ID });
-const settingsStore = createSettingsStore({ baseUrl: FIREBASE_DATABASE_URL, userId: USER_ID });
+// Os três stores falam com o banco pelo mesmo cliente (cloud.js), que põe o token do login nas
+// requisições quando o login está ligado.
+const store = createEntryStore({ db: cloud });
+const settingsStore = createSettingsStore({ db: cloud });
 // Passos (Samsung Health, pelo app Android): caminho próprio, fora da fila dos registros.
-const stepsStore = createStepsStore({ baseUrl: FIREBASE_DATABASE_URL, userId: USER_ID });
+const stepsStore = createStepsStore({ db: cloud });
 
 // Aviso com ação (ex.: "Desfazer"): fica mais tempo, com uma barra que mostra o tempo restante.
 const UNDO_TOAST_MS = 9000;
@@ -62,6 +67,10 @@ function rejectionMessage(rejected) {
     ? `Não foi possível excluir o registro${day}: o servidor recusou a exclusão`
     : `Não foi possível salvar o registro${day}: o servidor recusou os dados`;
 }
+
+// Alteração guardada no aparelho mas ainda não enviada. Com o login ligado, o motivo pode ser o
+// banco negando o acesso à conta (`denied`), e não a falta de conexão.
+const DENIED = 'o banco recusou o acesso';
 
 // Registros e ajustes, em paralelo.
 const loadAll = () => Promise.all([store.load(), settingsStore.load()]);
@@ -130,6 +139,8 @@ function revealFocused(event) {
 
 // Título (h2) da tela atual; recebe o foco ao trocar de aba.
 const pageTitle = () => document.querySelector('main [data-page-title]');
+// Título da seção Conta dos Ajustes (components/AccountSection.jsx).
+const accountTitle = () => document.querySelector('main [data-account-title]');
 
 // Foca o elemento assim que ele existir (as abas carregadas sob demanda mostram a silhueta antes).
 // Devolve a função que cancela a espera.
@@ -159,6 +170,8 @@ const SYNC_BADGES = {
   synced: { label: 'Sincronizado', short: null, className: 'text-gold-300', Icon: CloudCheck },
   pending: { label: 'Envio pendente', short: 'Pendente', className: 'text-orange-400', Icon: CloudUpload },
   offline: { label: 'Offline', short: 'Offline', className: 'text-zinc-400', Icon: CloudOff },
+  // Login ligado e o banco recusando a conta: as alterações ficam na fila (veja AccessBanner).
+  denied: { label: 'Acesso negado pelo banco', short: 'Negado', className: 'text-rose-300', Icon: CloudAlert },
 };
 
 const syncLabel = (status, pending) =>
@@ -170,6 +183,7 @@ const SYNC_ANNOUNCEMENTS = {
   synced: 'Tudo sincronizado',
   pending: 'Envio pendente: será enviado quando a internet voltar',
   offline: 'Sem conexão: as alterações ficam no aparelho',
+  denied: 'O banco recusou o acesso: as alterações ficam no aparelho',
 };
 
 // aria-disabled (e não disabled) para o botão não perder o foco enquanto sincroniza.
@@ -413,6 +427,8 @@ export default function App() {
   const celebrationSeq = useRef(0);
   const [scrolled, setScrolled] = useState(() => window.scrollY > 8);
   const [firstRun] = useState(() => !loadedBefore());
+  // Login ligado e o banco recusando as requisições desta conta (401/403 mesmo com o token renovado).
+  const accessDenied = useSyncExternalStore(cloud.onAccessChange, cloud.accessDenied);
 
   useEffect(() => {
     entriesRef.current = entries;
@@ -531,7 +547,7 @@ export default function App() {
     const request = focusRequest.current;
     if (request?.view !== view) return undefined;
     return focusWhenReady(
-      () => (request.target === 'title' ? pageTitle() : request.target),
+      () => (request.target === 'title' ? pageTitle() : request.target === 'account' ? accountTitle() : request.target),
       () => {
         if (focusRequest.current === request) focusRequest.current = null;
       },
@@ -580,6 +596,7 @@ export default function App() {
       return false;
     }
     if (result.synced) showToast(existing ? 'Registro atualizado' : 'Registro salvo');
+    else if (result.denied) showToast(`Salvo no aparelho: ${DENIED}`, 'warning');
     else showToast('Sem conexão: salvo no aparelho, envio quando a internet voltar', 'warning');
     return true;
   };
@@ -599,6 +616,7 @@ export default function App() {
     setStatus(result.status);
     if (reportRejected(result.rejected)) sync();
     else if (result.synced) showToast('Registro restaurado');
+    else if (result.denied) showToast(`Restaurado no aparelho: ${DENIED}`, 'warning');
     else showToast('Sem conexão: restaurado no aparelho, envio quando a internet voltar', 'warning');
   };
 
@@ -630,7 +648,10 @@ export default function App() {
       setStatus(result.status);
       if (reportRejected(result.rejected)) sync();
       else if (!result.synced)
-        updateToast(toastId, { tone: 'warning', detail: 'Sem conexão: envio quando a internet voltar' });
+        updateToast(toastId, {
+          tone: 'warning',
+          detail: result.denied ? `Fica no aparelho: ${DENIED}` : 'Sem conexão: envio quando a internet voltar',
+        });
     });
   };
 
@@ -675,7 +696,9 @@ export default function App() {
       sync(); // a tela volta a mostrar o que está na nuvem
     } else if (unsynced) {
       showToast(
-        `Backup importado no aparelho: ${plural(unsynced, 'envio pendente', 'envios pendentes')} até a internet voltar`,
+        `Backup importado no aparelho: ${plural(unsynced, 'envio pendente', 'envios pendentes')} ${
+          result.denied ? `(${DENIED})` : 'até a internet voltar'
+        }`,
         'warning',
       );
     } else if (incoming.length) {
@@ -727,13 +750,20 @@ export default function App() {
     returnView.current = view;
     goTo('settings');
   };
+  // Do aviso de acesso negado direto para Ajustes → Conta.
+  const openAccount = () => {
+    returnView.current = view;
+    goTo('settings', 'account');
+  };
 
   const pendingCount = store.pendingCount() + settingsPending;
-  const shownStatus = status === 'synced' && settingsPending ? 'pending' : status;
+  const shownStatus =
+    accessDenied && status !== 'syncing' ? 'denied' : status === 'synced' && settingsPending ? 'pending' : status;
   const syncAnnouncement =
     shownStatus === 'pending' ? `${syncLabel('pending', pendingCount)}: será enviado quando a internet voltar` : '';
   // Primeira abertura offline: no lugar do conteúdo da aba, um aviso (Ajustes continua acessível).
-  const offlineFirstRun = firstRun && status === 'offline' && entries.length === 0 && view !== 'settings';
+  const offlineFirstRun =
+    firstRun && status === 'offline' && !accessDenied && entries.length === 0 && view !== 'settings';
   const celebrateFlame = Boolean(celebration?.streakUp);
 
   // Fechar o aviso ou usar a ação dele tira o aviso da tela: se o foco estava ali, ele vai para
@@ -840,6 +870,7 @@ export default function App() {
               onClick={tapOnToggle}
               className="mx-auto max-w-md px-4 pb-[calc(7rem+var(--prompt-space,0rem)+env(safe-area-inset-bottom))] pt-5"
             >
+              {accessDenied && view !== 'settings' && <AccessBanner onOpenAccount={openAccount} />}
               {offlineFirstRun && (
                 <OfflineFirstRun title={PAGE_TITLES[view]} onRetry={sync} retrying={status === 'syncing'} />
               )}

@@ -13,6 +13,7 @@ import {
   requestHealthPermission,
   requestNotificationPermission,
   scheduleWalkReminders,
+  setCloudAuth,
 } from './index.js';
 
 afterEach(() => {
@@ -47,6 +48,12 @@ test('scheduleWalkReminders não agenda nada', async () => {
 test('openHealthSettings não faz nada e getNativeInfo devolve null', async () => {
   assert.equal(await openHealthSettings(), undefined);
   assert.equal(await getNativeInfo(), null);
+});
+
+test('setCloudAuth não faz nada (com sessão, sem sessão ou com um valor inesperado)', async () => {
+  assert.equal(await setCloudAuth({ apiKey: 'k', tokenUrl: 'https://token.test', refreshToken: 'r' }), undefined);
+  assert.equal(await setCloudAuth(null), undefined);
+  assert.equal(await setCloudAuth('texto'), undefined);
 });
 
 test('onAppResume sem document devolve uma função que não faz nada', () => {
