@@ -7,7 +7,8 @@ test('registra o dia de hoje e grava só esse registro', async ({ page }) => {
   await expect(formStatus(page)).toHaveText('Novo registro');
 
   await page.getByRole('button', { name: 'Musculação' }).click();
-  await page.getByRole('button', { name: '45 min' }).click();
+  // Nome exato: os dias da faixa da semana também são botões, com "exercício 45 min" no rótulo.
+  await page.getByRole('button', { name: '45 min', exact: true }).click();
   await page.getByRole('button', { name: '6–8 h' }).click();
   await page.getByRole('switch', { name: 'Estudou hoje' }).click();
   await page.getByRole('button', { name: '2–4 h' }).click();
@@ -45,10 +46,10 @@ test('valida campos obrigatórios e zera a duração ao desmarcar o exercício',
   await page.getByRole('switch', { name: 'Estudou hoje' }).click();
 
   await page.getByRole('button', { name: 'Caminhada' }).click();
-  await page.getByRole('button', { name: '30 min' }).click();
+  await page.getByRole('button', { name: '30 min', exact: true }).click();
   await page.getByRole('button', { name: 'Caminhada' }).click(); // desmarca
   await page.getByRole('button', { name: 'Caminhada' }).click(); // marca de novo
-  await expect(page.getByRole('button', { name: '30 min' })).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByRole('button', { name: '30 min', exact: true })).toHaveAttribute('aria-pressed', 'false');
   await expect(page.getByText('Escolha a duração do exercício.')).toBeVisible();
 });
 
