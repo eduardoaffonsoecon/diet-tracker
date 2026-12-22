@@ -22,7 +22,7 @@ O dono mandou seguir até estourar o semanal do Fable. Continuam valendo as outr
   - `aeec526b7fcdf301c`: backup completo; já juntou o ramo e escreveu README e política; falta a rodada final de checks e as capturas.
   - `a70738d960faaf9a7`: backup no Drive; juntou o ramo e está escrevendo testes; faltam tela, parte nativa, guardas e README.
   - `a3c57f5bc8970dea0`: meta de peso com previsão e medidas corporais; base `9d7106e`, portas 9651/4401/4403, capturas em `round3-goal`.
-- **Ícone do Áureo**: quatro opções enviadas ao dono (espiral áurea, monograma Á, phi, barras áureas), cada uma em fundo preto e branco; aguardando a escolha. O gerador dos SVG está em `wip/marca/gen.py` (`python3 gen.py && node shot.js`).
+- **Ícone do Áureo**: quatro opções enviadas ao dono (espiral áurea, monograma Á, phi, barras áureas), cada uma em fundo preto e branco; aguardando a escolha. O gerador dos SVG e da página de comparação está em `wip/marca/gen.py` (`python3 gen.py` cria `aureo.html` e os SVG; a captura é feita com o Playwright).
 - **Troca do nome para Áureo**: 94 ocorrências de "Diet Tracker" em 41 arquivos. Fazer depois de juntar os agentes, em um commit só. Não mudar identificadores: `appId`, `BACKUP_APP`, nomes de arquivo de backup já exportados, o nome `diet-tracker.apk` e o formato do título do release que `src/lib/app-update.js` lê (ou deixar o leitor tolerante aos dois nomes).
 
 ## Regras de uso combinadas
