@@ -27,6 +27,7 @@ Aplicação web _mobile-first_ para registrar hábitos diários — dieta, ativi
 - [Estrutura do projeto](#estrutura-do-projeto)
 - [Como executar](#como-executar)
 - [Configuração do Firebase](#configuração-do-firebase)
+- [Login e proteção dos dados](#login-e-proteção-dos-dados)
 - [Sincronização e uso offline](#sincronização-e-uso-offline)
 - [Modelo de dados](#modelo-de-dados)
 - [Regras de cálculo dos relatórios](#regras-de-cálculo-dos-relatórios)
@@ -84,6 +85,7 @@ O seletor **Lista | Calendário** troca a lista por um **calendário do mês**: 
 
 Tela própria, aberta pela engrenagem do cabeçalho (com botão de voltar).
 
+- **Conta:** com o login ligado, mostra o e-mail conectado, o botão **Sair** (com confirmação; os dados continuam no aparelho) e a proteção do banco: "Seus dados estão protegidos" ou, se o banco ainda aceitar acesso sem login, o aviso "Seu banco ainda está aberto", com o passo a passo e as regras prontas para copiar. Sem a chave de API, um cartão curto explica o que falta. Veja [Login e proteção dos dados](#login-e-proteção-dos-dados).
 - **Metas:** refeições livres por semana (0 a 7, padrão 2), usada no relatório, e dias de exercício por semana (0 a 7, padrão sem meta). Com uma meta de exercício, a faixa da semana mostra o progresso da semana. As metas ficam no Firebase, valem em todos os aparelhos e também funcionam offline.
 - **Passos e caminhada:** meta diária de passos (1.000 a 30.000, de 500 em 500, padrão 8.000) e o plano de caminhada: dias da semana (botões D S T Q Q S S; padrão segunda, quarta e sexta), horário (padrão 18:00), **Lembrete de caminhada** (desligado por padrão) e **Só se eu ainda não bati a meta** (ligado por padrão), com a linha "Próximo lembrete: quarta, 18:00". Meta e plano ficam no Firebase, como as outras metas, e o app Android reagenda os lembretes sempre que eles mudam. No app, ligar o lembrete pede antes a permissão de notificações, e a seção mostra a situação do Health Connect e das notificações, com os botões para conceder ou abrir os ajustes. No site, um cartão convida a instalar o app Android (os passos e os lembretes só funcionam nele).
 - **Preferências:** vibração ao tocar (ligada por padrão), ao salvar, excluir e alternar opções. Vale só para o aparelho e só funciona em navegadores com suporte (Android).
@@ -95,7 +97,7 @@ Tela própria, aberta pela engrenagem do cabeçalho (com botão de voltar).
 - Visual **preto e dourado**. Cada hábito tem uma cor própria (dieta em dourado, exercício em azul, sono em violeta, estudo em verde-água, refeição livre em coral, peso em platina), com textos em contraste de pelo menos 4,5:1 e cores que continuam distintas para quem tem daltonismo vermelho-verde.
 - Pode ser instalado na tela inicial do celular (ícone e manifesto próprios) e **abre mesmo sem internet**: um _service worker_ guarda o app no aparelho.
 - Quando sai uma versão nova, aparece o aviso **"Nova versão disponível"**; ela só entra ao tocar em **Atualizar**.
-- O indicador no canto superior direito mostra se está tudo sincronizado, se há envio pendente ou se o app está offline. Tocar nele sincroniza na hora.
+- O indicador no canto superior direito mostra se está tudo sincronizado, se há envio pendente, se o app está offline ou se o banco negou o acesso à conta. Tocar nele sincroniza na hora.
 - O cabeçalho mostra a sequência atual de dias na dieta.
 - Com o app aberto na virada do dia, "hoje" acompanha a data: o formulário que estava no dia anterior, sem alterações, passa para o novo dia.
 - Um erro inesperado mostra uma tela de erro com **Recarregar** e a opção de exportar os dados do aparelho em JSON, em vez de uma tela em branco.
@@ -134,12 +136,18 @@ diet-tracker/
 └── src/
     ├── main.jsx               # Ponto de entrada do React
     ├── App.jsx                # Layout, navegação, sincronização e avisos
-    ├── config.js              # URL do Firebase e ID do usuário
+    ├── config.js              # URL do Firebase, ID do usuário e chave de API do login
+    ├── cloud.js               # O login e o cliente do banco usados pelo app inteiro
     ├── index.css              # Estilos globais: fundo preto com brilho dourado, foco e animações
     ├── theme.css              # Tema preto e dourado: escala gold, coral, superfícies e botões
     ├── palette.css            # Paleta de cores do Tailwind 3, mantida no Tailwind 4
     ├── native/                # Ponte com o app Android (index.js) e validação dos dados (plan.js)
     ├── components/
+    │   ├── AuthGate.jsx       # Com o login ligado, mostra a tela de login até alguém entrar
+    │   ├── LoginScreen.jsx    # Tela de login: entrar, criar conta e pedir nova senha
+    │   ├── AppMark.jsx        # Marca do app (a folha dourada) da tela de login
+    │   ├── AccountSection.jsx # Seção "Conta" dos Ajustes: sair e proteção do banco
+    │   ├── AccessBanner.jsx   # Aviso de que o banco recusou o acesso da conta
     │   ├── EntryForm.jsx      # Aba Registrar
     │   ├── StepsCard.jsx      # Passos do dia no Registrar (ou o convite para conectar o Samsung Health)
     │   ├── DayRing.jsx        # Anel do dia ao lado do título do formulário
@@ -172,6 +180,9 @@ diet-tracker/
         ├── storage.js         # Firebase + cópia local + fila de envios pendentes
         ├── entries.js         # Normalização, um registro por dia e regra de exercício
         ├── http.js            # Requisições com tempo limite e erros que valem reenvio
+        ├── auth.js            # Login (Firebase Authentication por REST): sessão e renovação do token
+        ├── database.js        # Cliente do banco: monta os endereços e põe o token nas requisições
+        ├── firebase-console.js # Links para o console do Firebase mostrados nos Ajustes
         ├── settings.js        # Ajustes: padrões, validação, Firebase + cópia local + reenvio
         ├── steps.js           # Passos: Firebase + cópia local, leitura do Health Connect, resumos
         ├── walk.js            # Plano de caminhada: dias da semana e próximo lembrete
@@ -202,7 +213,7 @@ npm run build        # build de produção (pasta dist/)
 npm run preview      # serve o build localmente
 ```
 
-Na primeira vez, os testes de ponta a ponta precisam do Chromium do Playwright: `npx playwright install chromium`. O mesmo conjunto de verificações roda no GitHub Actions a cada _push_ e _pull request_.
+Na primeira vez, os testes de ponta a ponta precisam do Chromium do Playwright: `npx playwright install chromium`. Eles compilam o app duas vezes: sem chave de API (login desligado), para quase todos os testes, e com chave e um Firebase Authentication falso, para os testes de login (`tests/e2e/auth.spec.js`). O mesmo conjunto de verificações roda no GitHub Actions a cada _push_ e _pull request_.
 
 O _service worker_ só é gerado no build: para testar o uso offline, use `npm run build` e `npm run preview`.
 
@@ -223,7 +234,56 @@ Quem usar o mesmo `USER_ID` (por exemplo, o(a) nutricionista) verá os mesmos da
 
 As variáveis de ambiente facilitam trocar de banco, mas não escondem os valores: eles continuam visíveis no código publicado.
 
-> ⚠️ **Segurança:** as requisições são feitas **sem autenticação**. Para o app funcionar, as regras do banco precisam permitir leitura e escrita públicas nesse caminho, ou seja, qualquer pessoa que descubra a URL e o `USER_ID` pode ler, alterar ou apagar os dados. Veja [Próximos passos](#próximos-passos).
+> ⚠️ **Segurança:** enquanto o login não estiver ligado e as regras do banco não forem publicadas, as requisições são feitas **sem autenticação**: qualquer pessoa que descubra a URL e o `USER_ID` pode ler, alterar ou apagar os dados. A seção seguinte mostra como fechar o banco.
+
+## Login e proteção dos dados
+
+O app tem login por **e-mail e senha** (Firebase Authentication, pela API REST, sem SDK). Com ele, as regras do banco passam a aceitar só a sua conta. São seis passos, nesta ordem; os três primeiros e os dois últimos são no [console do Firebase](https://console.firebase.google.com/).
+
+1. **Ative o login por e-mail e senha.** No console, abra o seu projeto e vá em **Authentication** (no menu, dentro de "Criação"). Clique em **Vamos começar**, abra a aba **Método de login** (Sign-in method), escolha **E-mail/senha**, ligue a primeira chave (**Ativar**) e clique em **Salvar**. Deixe "Link do e-mail (login sem senha)" desligado.
+2. **Copie a chave de API da Web.** Clique na engrenagem ao lado de "Visão geral do projeto" → **Configurações do projeto** → aba **Geral**. Copie o valor de **Chave de API da Web** (começa com `AIza`). Ela aparece depois que o Authentication é ativado.
+3. **Ponha a chave no app.** Há dois jeitos:
+   - variável de ambiente `VITE_FIREBASE_API_KEY` (na Vercel: Settings → Environment Variables, e depois um novo deploy; no computador: arquivo `.env.local`); ou
+   - valor padrão em `src/config.js`, na linha de `FIREBASE_API_KEY` (troque o `''` depois de `??` pela chave). É o caminho mais simples para o **app Android**, que é compilado pelo GitHub Actions a partir do código.
+
+   A chave identifica o projeto e **não é um segredo**: ela fica visível no código publicado, como a URL do banco. Quem protege os dados são as regras do passo 5.
+
+4. **Crie a sua conta no app.** Com a chave, o app abre na tela de login. Toque em **Criar conta**, informe o e-mail e uma senha de pelo menos 8 caracteres. Você já entra no app.
+5. **Feche o banco.** No app, abra **Ajustes → Conta**: o aviso "Seu banco ainda está aberto" traz as regras prontas, já com o seu `USER_ID` e o código (UID) da sua conta. Toque em **Copiar regras**. No console, vá em **Realtime Database → Regras**, apague o que estiver lá, cole e clique em **Publicar**. De volta ao app, a seção passa a mostrar "Seus dados estão protegidos". As regras têm este formato:
+
+   ```json
+   {
+     "rules": {
+       ".read": false,
+       ".write": false,
+       "users": {
+         "SEU_USER_ID": {
+           ".read": "auth != null && auth.uid === 'UID_DA_SUA_CONTA'",
+           ".write": "auth != null && auth.uid === 'UID_DA_SUA_CONTA'"
+         }
+       }
+     }
+   }
+   ```
+
+6. **Desative novos cadastros (recomendado).** No console, vá em **Authentication → Configurações → Ações do usuário** (Settings → User actions), desmarque **Ativar criação (inscrição)** e salve. Assim ninguém mais cria conta no seu projeto. Uma conta de outra pessoa não leria os seus dados (as regras só liberam o seu UID), mas não há por que deixar a porta aberta.
+
+> **Publique as regras só depois de entrar com a conta em todos os aparelhos.** Um aparelho com uma versão antiga do app, ou com o login desligado, deixa de ler e de gravar assim que o banco é fechado. Quem acompanha os seus dados (por exemplo, o(a) nutricionista) passa a entrar com a mesma conta.
+
+Como funciona:
+
+- **A senha nunca é guardada.** Ao entrar, o Firebase devolve um _ID token_, que vale cerca de 1 hora e fica só na memória, e um _refresh token_, guardado no `localStorage` (`diet-auth`) junto com o e-mail e o UID. É o refresh token que mantém você conectado ao reabrir o app.
+- **Toda requisição ao banco leva o ID token** (`?auth=`). Um único módulo (`src/lib/database.js`) monta os endereços e põe o token; um teste falha se outro módulo falar com o banco por conta própria.
+- **O token é renovado sozinho**, cerca de 5 minutos antes de vencer. Se o banco responder 401 ou 403, o app renova o token e tenta mais uma vez.
+- **Nada se perde por falta de permissão.** Se o banco continuar recusando (regras publicadas para outra conta, por exemplo), a alteração fica na fila do aparelho, o indicador mostra "Acesso negado pelo banco" e um aviso leva a Ajustes → Conta, que explica como liberar. Quando o acesso volta, a fila é enviada.
+- **Sessão encerrada pelo Firebase** (senha trocada, conta desativada ou apagada): o app volta para a tela de login com o motivo. Os dados e a fila continuam no aparelho.
+- **Sair** (Ajustes → Conta) apaga só a sessão; os registros guardados no aparelho ficam. Sair em uma aba encerra a sessão nas outras.
+- **Esqueci a senha** envia o e-mail de redefinição do próprio Firebase.
+- **A conferência do banco** ("está aberto ou protegido?") é um único `GET` sem token ao nó do usuário, com `shallow=true`, feito ao abrir a seção Conta e quando o app volta para a tela. Ela nunca envia dados.
+- **No app Android**, a sessão também é entregue ao código nativo (`setCloudAuth`), que a guarda nas preferências privadas do app e renova o token por conta própria (`CloudAuth.kt`) quando precisa falar com o banco com o app fechado.
+- Não restrinja a chave de API por "referenciador HTTP" no Google Cloud: o app Android não envia esse cabeçalho e deixaria de entrar.
+
+**Sem a chave** (`VITE_FIREBASE_API_KEY` vazia, o padrão), o login fica desligado e o app funciona exatamente como antes: sem tela de login, com requisições sem autenticação. Em Ajustes, o cartão "Proteção com login" lembra o que falta.
 
 ## Sincronização e uso offline
 
@@ -231,6 +291,7 @@ As variáveis de ambiente facilitam trocar de banco, mas não escondem os valore
 - Cada registro é gravado ou excluído **individualmente** (`PUT`/`DELETE` em `/entries/{id}.json`). Assim, um aparelho com dados antigos não apaga registros criados em outro.
 - Toda alteração entra numa **fila no `localStorage`** (`diet-pending`) **antes** do envio e só sai dela quando o servidor confirma; recarregar ou fechar o app no meio do envio não perde nada. Cada requisição tem tempo limite de 10 s.
 - Falha de rede, tempo esgotado e erro do servidor (5xx, 408, 429) mantêm a alteração na fila, e o indicador mostra "Pendente". A fila é reenviada quando a internet volta, quando o app é reaberto ou quando você toca no indicador; sem conexão, o reenvio para no primeiro erro.
+- Com o login ligado, um **401 ou 403** não é tratado como recusa: o app renova o token, tenta de novo e, se o banco continuar negando, mantém a alteração na fila e avisa (veja [Login e proteção dos dados](#login-e-proteção-dos-dados)).
 - Uma gravação **recusada** pelo servidor (outros 4xx) sai da fila, porque repetir daria o mesmo erro: o app avisa (ex.: "Não foi possível salvar o registro de 12/10: o servidor recusou os dados") e volta a mostrar o que está na nuvem. Ela não impede o envio das alterações seguintes.
 - Um registro novo usa a **própria data como `id`**, então duas abas ou dois aparelhos gravam no mesmo nó. Se a nuvem tiver mais de um registro no mesmo dia (de versões antigas), o app mostra só o mais recente (`updatedAt`; sem `updatedAt` perde; no empate, vence o maior `id`). Abrir o app não exclui nada; ao salvar o dia, as outras cópias daquela data são excluídas.
 - Os dados lidos (nuvem, cópia local e fila) são normalizados: um campo com tipo errado é ignorado na tela, sem mudar o que está na nuvem até o registro ser salvo de novo.
@@ -444,11 +505,12 @@ Sem os quatro _secrets_, cada build é assinado com uma chave temporária criada
 - [x] Ajustes com metas configuráveis, backup em JSON (exportar e importar) e desfazer exclusão.
 - [x] Tema preto e dourado, com ícones novos e cores dos hábitos verificadas por testes de contraste e de daltonismo.
 - [x] Passos diários do Samsung Health (pelo app Android) no Registrar, no Histórico e no Relatório, e plano de caminhada com lembretes.
+- [x] Login com e-mail e senha (Firebase Authentication) e regras do banco restritas à conta, com o passo a passo dentro do app.
 
 ### A fazer
 
-- [ ] **Proteger o banco.** Adotar o Firebase Authentication (login com Google, por exemplo) e restringir as regras para que cada usuário acesse só `users/$uid`, com acesso somente de leitura para o(a) nutricionista. Exige mudanças no console do Firebase.
-- [ ] Visão somente leitura para o(a) nutricionista e mais metas configuráveis (sono mínimo etc.).
+- [ ] Conta própria, somente de leitura, para o(a) nutricionista (hoje, quem acompanha os dados entra com a mesma conta).
+- [ ] Mais metas configuráveis (sono mínimo etc.).
 
 ## Licença
 
