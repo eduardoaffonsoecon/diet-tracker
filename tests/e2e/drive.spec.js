@@ -63,7 +63,10 @@ test('conectar: a primeira cópia leva as fotos e o registro privado, e a tela d
   page,
 }) => {
   const { today, yesterday } = await deviceWithData(page);
+  // Sem o backup no Drive, o que só existe no aparelho pede um backup em arquivo.
+  await expect(page.locator('[data-backup-reminder]')).toBeVisible();
   await openDriveSettings(page);
+  await expect(page.locator('[data-last-backup]')).toContainText('só existem neste aparelho');
 
   // Antes de conectar: o que é guardado, e nada saiu para o Drive.
   await expect(section(page)).toContainText('Fotos de progresso e registro privado, guardados sozinhos no seu Drive');
