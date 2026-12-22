@@ -340,7 +340,10 @@ test('prazo: com folga, no ritmo, apertado e fora de alcance', () => {
 
   const onTrack = goalBy(addDays(free.eta.date, 2));
   assert.equal(onTrack.deadline.status, 'on-track');
-  assert.match(goalMessages(onTrack, TODAY).notes[0].text, /^No ritmo para chegar antes de \d\d\/\d\d, mas o cenário mais lento passa do prazo\.$/);
+  assert.match(
+    goalMessages(onTrack, TODAY).notes[0].text,
+    /^No ritmo para chegar antes de \d\d\/\d\d, mas o cenário mais lento passa do prazo\.$/,
+  );
 
   const tight = goalBy(addDays(free.eta.date, -3));
   assert.equal(tight.deadline.status, 'tight');
