@@ -39,13 +39,8 @@ export function entriesToCSV(entries, steps = {}) {
   return [HEADERS, ...rows].map((row) => row.map(quote).join(',')).join('\n');
 }
 
-// O BOM no início faz o Excel reconhecer o UTF-8 e exibir os acentos corretamente.
-export function downloadCSV(filename, content) {
-  const blob = new Blob(['﻿' + content], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
+// O texto e o tipo do arquivo CSV. O BOM no início faz o Excel reconhecer o UTF-8 e exibir os
+// acentos corretamente. Quem entrega o arquivo (download no navegador, folha de compartilhamento
+// no app Android) é a tela que exporta.
+export const CSV_MIME = 'text/csv;charset=utf-8;';
+export const csvFileText = (content) => `\uFEFF${content}`;

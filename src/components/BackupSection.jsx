@@ -15,9 +15,9 @@ import {
   TriangleAlert,
 } from 'lucide-react';
 import { useEffect, useId, useMemo, useState } from 'react';
-import { backupFilename, createBackup, downloadJSON, planImport } from '../lib/backup.js';
+import { createBackup, planImport } from '../lib/backup.js';
 import { BACKUP_INTERVALS, backupReminder, describeLastBackup } from '../lib/backup-reminder.js';
-import { downloadCSV, entriesToCSV } from '../lib/csv.js';
+import { entriesToCSV } from '../lib/csv.js';
 import { cx } from '../lib/cx.js';
 import { todayISO } from '../lib/dates.js';
 import { isBackupFileError, openBackupFile, restoreBackup } from '../lib/full-backup.js';
@@ -29,6 +29,7 @@ import { describeDays } from '../lib/walk.js';
 import { WEIGH_IN_WEEKDAYS } from '../lib/weighin.js';
 import { blobSource } from '../lib/zip.js';
 import ConfirmDialog from './ConfirmDialog.jsx';
+import { exportBackupJSON, exportCSV as exportCSVFile, exportFailure } from './data-export.js';
 import { clearExportCache } from './export-sink.js';
 import { photoStore, usePhotos } from './photos/photo-store.js';
 import { PrivateImportNote } from './PrivateSettings.jsx';
@@ -289,16 +290,29 @@ export default function BackupSection({ settings, entries, onImport, notify, use
   const busy = fullExport.busy || photosExport.busy || Boolean(reading) || Boolean(progress);
   const canExportPhotos = photos.available && photos.count > 0;
 
-  const exportJSON = () => {
-    downloadJSON(backupFilename(todayISO()), createBackup(entries, settings, new Date(), steps));
-    const stepDays = Object.keys(steps).length;
-    notify(
-      `Backup exportado com ${plural(entries.length, 'registro', 'registros')}` +
-        (stepDays ? ` e passos de ${plural(stepDays, 'dia', 'dias')}` : ''),
-    );
+  // O backup em JSON e o CSV: download no navegador; no app, folha de compartilhamento. O aviso de
+  // "exportado" só aparece quando o arquivo de fato saiu (a pessoa pode fechar a folha).
+  const exportJSON = async () => {
+    try {
+      const { shared } = await exportBackupJSON(createBackup(entries, settings, new Date(), steps));
+      if (!shared) return;
+      const stepDays = Object.keys(steps).length;
+      notify(
+        `Backup exportado com ${plural(entries.length, 'registro', 'registros')}` +
+          (stepDays ? ` e passos de ${plural(stepDays, 'dia', 'dias')}` : ''),
+      );
+    } catch (error) {
+      notify(exportFailure(error), 'error');
+    }
   };
 
-  const exportCSV = () => downloadCSV(`dieta_${userId}_${todayISO()}.csv`, entriesToCSV(entries, steps));
+  const exportCSV = async () => {
+    try {
+      await exportCSVFile(`dieta_${userId}_${todayISO()}.csv`, entriesToCSV(entries, steps));
+    } catch (error) {
+      notify(exportFailure(error), 'error');
+    }
+  };
 
   // Abre e confere o arquivo inteiro (nomes, tamanhos, CRCs, conteúdo) antes de mostrar a prévia.
   const chooseFile = async (event) => {

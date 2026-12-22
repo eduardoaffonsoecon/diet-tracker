@@ -1,5 +1,6 @@
 // As exportações em .zip (backup-export.js) para a seção Dados dos Ajustes, com o estado da tela.
 import { useState } from 'react';
+import { isSinkBusy } from '../lib/file-sink.js';
 import { formatBytes } from '../lib/photos.js';
 import { FULL_BACKUP_FAILURE, exportFullBackup, exportPhotos, fullBackupNotice } from './backup-export.js';
 import { useSteps } from './steps-context.js';
@@ -19,8 +20,8 @@ function useExport({ start, done, failure }) {
     try {
       const result = await start((count, total) => setProgress({ done: count, total }));
       if (result.shared) done(result);
-    } catch {
-      setError(failure);
+    } catch (error) {
+      setError(isSinkBusy(error) ? error.message : failure);
     } finally {
       setProgress(null);
     }

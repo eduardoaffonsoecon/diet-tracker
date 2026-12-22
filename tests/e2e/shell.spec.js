@@ -168,6 +168,9 @@ test('primeira abertura sem internet mostra "Sem conexão" em vez de uma lista v
   await page.getByRole('button', { name: 'Tentar de novo' }).click();
   await expect(page.getByRole('heading', { level: 2, name: 'Hoje' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Sem conexão' })).toHaveCount(0);
+  // O formulário já aparece enquanto a busca está em andamento: espera ela terminar antes de
+  // desligar a internet de novo, senão não há cópia local para mostrar.
+  await expect(page.getByRole('button', { name: /^Sincronizado/ })).toBeVisible();
 
   // Depois de uma sincronização, ficar offline mostra a cópia local normalmente.
   await mock.offline(true);
