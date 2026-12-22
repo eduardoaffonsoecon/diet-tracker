@@ -5,8 +5,9 @@
  * Contrato (a interface importa exatamente estes nomes):
  *
  *   isNativeApp(): boolean
- *   setSystemBars('dark' | 'light'): ícones das barras do sistema de acordo com o tema do app
  *     true só dentro do app Android.
+ *   setSystemBars('dark' | 'light')
+ *     Ícones das barras do sistema de acordo com o tema do app.
  *
  *   getHealthStatus(): Promise<'unavailable' | 'not_installed' | 'needs_update' | 'needs_permission' | 'granted'>
  *     Situação do Health Connect: sem suporte no aparelho, não instalado, desatualizado (Android 13 ou anterior),

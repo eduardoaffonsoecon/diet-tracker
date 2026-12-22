@@ -205,10 +205,10 @@ export default function PhotoCompare({ days, today }) {
                 className="absolute inset-0 h-full w-full bg-black object-contain"
                 style={{ clipPath: `inset(0 0 0 ${split}%)` }}
               />
-              <span aria-hidden className={cx(chip, 'left-2', split < 22 && 'opacity-0')}>
+              <span data-dark aria-hidden className={cx(chip, 'left-2', split < 22 && 'opacity-0')}>
                 Antes · {shortDate(before)}
               </span>
-              <span aria-hidden className={cx(chip, 'right-2', split > 78 && 'opacity-0')}>
+              <span data-dark aria-hidden className={cx(chip, 'right-2', split > 78 && 'opacity-0')}>
                 Depois · {shortDate(after)}
               </span>
               <span

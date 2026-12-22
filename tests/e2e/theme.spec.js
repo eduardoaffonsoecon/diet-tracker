@@ -62,4 +62,16 @@ test('no tema claro, a legenda sobre a foto continua clara', async ({ page }) =>
     return Math.min(...context.getImageData(0, 0, 1, 1).data.slice(0, 3));
   });
   expect(light).toBeGreaterThan(200);
+
+  // Com a foto em tela cheia (preta), a barra do navegador ou do sistema acompanha; ao fechar, volta.
+  const bar = page.locator('meta[name="theme-color"]');
+  await expect(bar).toHaveAttribute('content', '#f8f6f1');
+  await page
+    .getByRole('button', { name: /Foto de frente de/ })
+    .first()
+    .click();
+  await expect(page.locator('[data-photo-screen]')).toBeVisible();
+  await expect(bar).toHaveAttribute('content', '#000000');
+  await page.keyboard.press('Escape');
+  await expect(bar).toHaveAttribute('content', '#f8f6f1');
 });

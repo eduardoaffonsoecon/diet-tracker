@@ -48,6 +48,19 @@ test('automático acompanha o aparelho, inclusive quando ele muda com o app aber
   assert.equal(doc.documentElement.dataset.theme, 'light');
 });
 
+test('sob uma foto em tela cheia, as barras do sistema ficam escuras e o tema não muda', () => {
+  const doc = fakeDoc();
+  const seen = [];
+  const storage = memoryStorage({ 'diet-theme': 'light' });
+  const theme = createThemeController({ storage, doc, media: fakeMedia(false), onChange: (t) => seen.push(t) });
+  theme.start();
+  theme.cover(true);
+  theme.cover(true); // uma segunda tela por cima
+  assert.equal(doc.documentElement.dataset.theme, 'light');
+  theme.cover(false);
+  assert.deepEqual(seen, ['light', 'dark', 'light']);
+});
+
 test('index.html lê a mesma chave antes da primeira pintura', () => {
   const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
   assert.match(html, new RegExp(`localStorage.getItem\\('${THEME_KEY}'\\)`));

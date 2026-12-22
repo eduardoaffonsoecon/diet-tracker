@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { cx } from '../../lib/cx.js';
+import { themeControl } from '../../theme-mode.js';
 import { pushBackHandler } from './back-stack.js';
 
 const FOCUSABLE =
@@ -75,6 +76,7 @@ export default function FullScreen({
     const { overflow } = document.body.style;
     document.body.style.overflow = 'hidden';
     open += 1;
+    themeControl.cover(true);
     // "Voltar" do aparelho faz o mesmo que o Esc.
     const release = pushBackHandler(() => escape());
     const handleKeyDown = (event) => onKeyDown(event);
@@ -88,7 +90,10 @@ export default function FullScreen({
       release();
       open -= 1;
       document.body.style.overflow = overflow;
-      if (open === 0) document.getElementById('root')?.removeAttribute('inert');
+      if (open === 0) {
+        document.getElementById('root')?.removeAttribute('inert');
+        themeControl.cover(false);
+      }
       focusTarget(previous)?.focus?.({ preventScroll: true });
     };
   }, []);

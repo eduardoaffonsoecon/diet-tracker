@@ -37,11 +37,14 @@ export function createThemeController({
   media = globalThis.matchMedia?.('(prefers-color-scheme: light)'),
   onChange = () => {},
 } = {}) {
+  let covered = false;
   const apply = () => {
     const theme = resolveTheme(themeMode(storage), media?.matches ?? false);
     doc.documentElement.dataset.theme = theme;
-    doc.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_COLORS[theme]);
-    onChange(theme);
+    // Sob uma tela cheia preta (fotos), as barras do sistema seguem o preto, e não o tema.
+    const bars = covered ? 'dark' : theme;
+    doc.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_COLORS[bars]);
+    onChange(bars);
     return theme;
   };
   return {
@@ -58,6 +61,12 @@ export function createThemeController({
         // sem armazenamento: vale até fechar o app
       }
       return apply();
+    },
+    // Uma tela cheia preta abriu (true) ou a última fechou (false).
+    cover(on) {
+      if (covered === on) return;
+      covered = on;
+      apply();
     },
   };
 }
