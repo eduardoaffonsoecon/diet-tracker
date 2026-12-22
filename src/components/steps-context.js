@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { normalizePlan } from '../native/plan.js';
 import { syncHealthSteps } from '../lib/steps.js';
+import { useHealthData } from './health-data.js';
 
 // Passos e situação do app Android disponíveis para qualquer componente (Registrar, Histórico,
 // Relatório e Ajustes). App.jsx fornece o valor com useStepsSync; sem provedor, nada de passos.
@@ -16,6 +17,13 @@ const EMPTY = {
   openHealthSettings: async () => false,
   requestNotifications: async () => 'unavailable',
   refresh: async () => {},
+  // Sono, exercício e peso do Samsung Health (health-data.js).
+  healthPermissions: null,
+  daySummaries: {},
+  loadDaySummary: () => {},
+  connectHealthData: async () => null,
+  healthEdited: {},
+  markHealthEdited: () => {},
 };
 
 export const StepsContext = createContext(EMPTY);
@@ -28,6 +36,8 @@ export const useSteps = () => useContext(StepsContext);
 //   ficar visível, só baixa da nuvem, para mostrar o que o celular acabou de sincronizar.
 // - No app Android, agenda os lembretes de caminhada ao abrir e sempre que o plano ou a meta mudam
 //   (o app nativo guarda o plano só no aparelho: depois de reinstalar, ele volta daqui).
+// - Sono, exercício e peso do dia (preenchidos sozinhos no Registrar) vêm de useHealthData
+//   (health-data.js).
 // `native` são as funções de src/native/index.js (injetadas, como o store).
 export function useStepsSync({ store, native, settings, today }) {
   const isNative = useMemo(() => native.isNativeApp(), [native]);
@@ -36,6 +46,7 @@ export function useStepsSync({ store, native, settings, today }) {
   const [health, setHealth] = useState(isNative ? 'checking' : 'unavailable');
   const [notifications, setNotifications] = useState('unavailable');
   const [schedule, setSchedule] = useState(null);
+  const healthData = useHealthData({ native, isNative, health });
   const todayRef = useRef(today);
   const running = useRef(null);
   const again = useRef(false);
@@ -143,6 +154,7 @@ export function useStepsSync({ store, native, settings, today }) {
       openHealthSettings,
       requestNotifications,
       refresh,
+      ...healthData,
     }),
     [
       steps,
@@ -155,6 +167,7 @@ export function useStepsSync({ store, native, settings, today }) {
       openHealthSettings,
       requestNotifications,
       refresh,
+      healthData,
     ],
   );
 }
