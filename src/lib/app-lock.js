@@ -12,11 +12,19 @@
 // - Ao abrir o app com o bloqueio ligado, ele começa bloqueado e o aviso do sistema abre sozinho.
 // - Ao voltar para o app, bloqueia de novo se ele ficou fora por pelo menos o tempo escolhido. O
 //   tempo é a diferença entre a hora da pausa e a da volta (não um timer, que o WebView congela).
+//   Relógio que andou para trás também bloqueia.
 // - Sem laço de bloqueio: o aviso do sistema, a câmera, o seletor de arquivos, o compartilhar e as
-//   telas do Health Connect também pausam e retomam o app. Uma volta enquanto há uma confirmação em
-//   andamento, ou logo depois de ela terminar, é do próprio aviso e é ignorada; o resto fica por
-//   conta do tempo escolhido (com "Imediatamente", cada saída pede a confirmação de novo, uma vez).
-// - Voltar para o app com a tela de bloqueio aberta mostra o aviso de novo (com as mesmas exceções).
+//   telas do Health Connect também pausam e retomam o app. A volta que fecha uma pausa começada
+//   antes de uma confirmação dar certo, até AUTH_GRACE_MS depois dela, é do próprio aviso e não
+//   bloqueia. O resto fica por conta do tempo escolhido: com "Imediatamente", cada saída pede a
+//   confirmação de novo, uma vez só.
+// - Uma confirmação em andamento não segura o bloqueio: se o tempo fora já passou do escolhido, o app
+//   bloqueia mesmo assim (uma resposta perdida não pode deixar o conteúdo aberto), e a confirmação
+//   que der certo logo depois desbloqueia.
+// - Voltar para o app com a tela de bloqueio aberta mostra o aviso de novo, menos quando a volta é
+//   do aviso que acabou de fechar (cancelar não reabre o aviso sozinho: fica o botão).
+// - Com o bloqueio ligado, o conteúdo é coberto assim que o app sai da tela (shielded), antes de se
+//   saber se ele vai bloquear: ao voltar, a tela nunca mostra por um instante o que estava aberto.
 // - Se o celular ficou sem bloqueio de tela, não há como confirmar: o bloqueio do app é desligado e
 //   a pessoa é avisada uma vez (notice), em vez de ficar trancada do lado de fora.
 
@@ -30,8 +38,9 @@ export const RELOCK_DELAYS = [
 
 export const DEFAULT_LOCK_PREFS = Object.freeze({ enabled: false, relock: '1m', hideInRecents: true });
 
-// Voltas ao app até este tempo depois de uma confirmação terminar são do próprio aviso do sistema.
-export const AUTH_GRACE_MS = 3000;
+// Até quanto tempo depois de o aviso do sistema fechar a volta ao app ainda pode ser a dele (só vale
+// para a pausa que começou antes de o aviso fechar).
+export const AUTH_GRACE_MS = 10_000;
 
 // Textos do aviso do sistema.
 export const LOCK_PROMPTS = {
@@ -110,6 +119,8 @@ export function createAppLock({ native, storage = defaultStorage(), now = () => 
     ...prefs,
     // Fora do app Android não há o que bloquear, mesmo que a preferência exista.
     locked: supported && prefs.enabled,
+    // O app está fora da tela com o bloqueio ligado: o conteúdo fica coberto até ele voltar.
+    shielded: false,
     // Há uma confirmação em andamento (o aviso do sistema está, ou vai estar, na tela).
     authenticating: false,
     // Última tentativa de desbloquear que não deu certo: { result: 'cancelled' | 'failed', reason }.
@@ -124,6 +135,7 @@ export function createAppLock({ native, storage = defaultStorage(), now = () => 
   let attempt = 0; // confirmação em andamento; uma mais nova invalida as anteriores
   let inFlight = false;
   let lastAuthEndAt = null; // hora em que o último aviso do sistema fechou
+  let lastSuccessAt = null; // hora da última confirmação que deu certo
   let appliedSecure; // último valor enviado a setSecureScreen
 
   function update(patch) {
@@ -176,14 +188,17 @@ export function createAppLock({ native, storage = defaultStorage(), now = () => 
     if (id !== attempt) return SUPERSEDED;
     inFlight = false;
     // Sem aviso na tela (app em segundo plano), não há volta do aviso para ignorar.
-    if (prompted && outcome.reason !== 'background') lastAuthEndAt = now();
+    if (prompted && outcome.reason !== 'background') {
+      lastAuthEndAt = now();
+      if (outcome.result === 'success') lastSuccessAt = lastAuthEndAt;
+    }
     update({ authenticating: false });
     return outcome;
   }
 
   function disableWithoutScreenLock({ notice = true } = {}) {
     savePrefs({ enabled: false });
-    update({ locked: false, failure: null, notice: notice ? 'no_screen_lock' : state.notice });
+    update({ locked: false, shielded: false, failure: null, notice: notice ? 'no_screen_lock' : state.notice });
     syncSecureScreen();
   }
 
@@ -201,7 +216,7 @@ export function createAppLock({ native, storage = defaultStorage(), now = () => 
   }
 
   function lock() {
-    update({ locked: true, failure: null });
+    update({ locked: true, shielded: false, failure: null });
     return unlock();
   }
 
@@ -222,24 +237,30 @@ export function createAppLock({ native, storage = defaultStorage(), now = () => 
     // O app saiu da tela. Vale a primeira pausa até a próxima volta.
     pause() {
       if (pausedAt === null) pausedAt = now();
+      if (supported && state.enabled && !state.locked) update({ shielded: true });
     },
 
     // O app voltou para a tela.
     resume() {
       const at = now();
-      const away = pausedAt === null ? null : at - pausedAt;
+      const since = pausedAt;
       pausedAt = null;
-      if (!supported || !state.enabled) return;
-      // O aviso do sistema (o nosso) é que tinha tirado o app da tela.
-      if (inFlight) return;
-      if (lastAuthEndAt !== null && at >= lastAuthEndAt && at - lastAuthEndAt < graceMs) return;
-      if (state.locked) {
-        unlock();
+      // Sem pausa registrada não há tempo fora para medir.
+      if (!supported || !state.enabled || since === null) {
+        update({ shielded: false });
         return;
       }
-      // Sem pausa registrada não há tempo fora para medir. Relógio que andou para trás: bloqueia.
-      if (away === null) return;
-      if (away < 0 || away >= relockMs(state.relock)) lock();
+      // A volta é do próprio aviso do sistema quando a pausa começou antes de ele fechar, e ele
+      // fechou há pouco.
+      const closes = (endedAt) => endedAt !== null && since <= endedAt && at >= endedAt && at - endedAt < graceMs;
+      if (state.locked) {
+        if (!inFlight && !closes(lastAuthEndAt)) unlock();
+        return;
+      }
+      const away = at - since;
+      // Bloquear e descobrir acontecem na mesma mudança de estado: o conteúdo não aparece no meio.
+      if (!closes(lastSuccessAt) && (away < 0 || away >= relockMs(state.relock))) lock();
+      else update({ shielded: false });
     },
 
     unlock: () => unlock({ manual: true }),
@@ -255,6 +276,9 @@ export function createAppLock({ native, storage = defaultStorage(), now = () => 
       if (outcome === SUPERSEDED) return { ok: false, result: 'cancelled', reason: null };
       if (outcome.result === 'success') {
         savePrefs({ enabled });
+        // Desligado, nada mais fica bloqueado nem coberto (o app pode ter saído da tela, ou
+        // bloqueado, enquanto o aviso estava aberto).
+        if (!enabled) update({ locked: false, shielded: false, failure: null });
         syncSecureScreen();
         return { ok: true };
       }
