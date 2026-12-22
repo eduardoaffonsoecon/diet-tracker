@@ -5,6 +5,7 @@
 // campo com tipo errado nunca derrube a interface. Ela não grava nada: o formato na nuvem só
 // muda quando o registro é salvo de novo.
 import { isISODate } from './dates.js';
+import { normalizeMeasures } from './measures.js';
 import { WEIGHT_MAX, WEIGHT_MIN } from './weight.js';
 
 const BOOLEAN_FIELDS = ['diet', 'sleepOk', 'cheatMeal', 'studied'];
@@ -26,7 +27,8 @@ export const isValidWeight = (value) =>
 // - booleanos que vierem com outro tipo viram booleanos;
 // - textos que não são texto (número, objeto, lista) são descartados;
 // - minutos de exercício viram número (≥ 0) ou são descartados;
-// - peso fora da faixa ou que não é número e anotação que não é texto são descartados.
+// - peso fora da faixa ou que não é número e anotação que não é texto são descartados;
+// - das medidas corporais (lib/measures.js) ficam só as válidas; sem nenhuma, o campo some.
 // null continua null (o Firebase trata null como ausência); campos desconhecidos são mantidos.
 export function normalizeEntry(raw, id = raw?.id) {
   if (!isPlainObject(raw) || typeof id !== 'string' || id === '' || !isISODate(raw.date)) return null;
@@ -44,6 +46,11 @@ export function normalizeEntry(raw, id = raw?.id) {
   }
   if ('weight' in entry && !isValidWeight(entry.weight)) delete entry.weight;
   if ('note' in entry && typeof entry.note !== 'string') delete entry.note;
+  if ('measures' in entry) {
+    const measures = normalizeMeasures(entry.measures);
+    if (measures) entry.measures = measures;
+    else delete entry.measures;
+  }
   return entry;
 }
 
