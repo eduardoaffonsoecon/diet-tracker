@@ -618,11 +618,12 @@ export default function ReportView({ entries, today = todayISO(), userId, onRegi
         </>
       )}
 
+      {/* Resumo para o médico: 3, 6 ou 12 meses, sem fotos, anotações nem o que fica só no aparelho.
+          Longe do registro privado, para poder ser mostrado na tela durante a consulta. */}
+      <DoctorSummaryCard entries={entries} today={today} notify={notify} />
+
       {/* Índice de rotina, base 100: a série inteira, mês a mês, sem seguir o período. */}
       <RoutineIndexCard entries={entries} today={today} />
-
-      {/* Resumo para o médico: 3, 6 ou 12 meses, sem fotos, anotações nem o que fica só no aparelho. */}
-      <DoctorSummaryCard entries={entries} today={today} notify={notify} />
 
       {/* Registro privado: ano-calendário, só neste aparelho; fica fora do resumo compartilhado e do CSV */}
       <PrivateYearCard today={today} />

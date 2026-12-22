@@ -27,4 +27,13 @@ test('abre, troca o período e copia só os números', async ({ page, context })
   expect(text).toContain('ALIMENTAÇÃO');
   expect(text).not.toContain('ZARABATANA');
   await expect(card(page)).not.toContainText('ZARABATANA');
+
+  // Mostrar a tela ao médico não pode revelar o registro privado: há outro cartão entre os dois.
+  const between = await page.evaluate(() => {
+    const cards = [...document.querySelectorAll('main section')].map((el) => el.getBoundingClientRect().top);
+    const top = document.querySelector('[data-doctor-summary]').getBoundingClientRect().top;
+    const index = document.querySelector('[data-routine-index]').getBoundingClientRect().top;
+    return { next: Math.min(...cards.filter((y) => y > top)), index };
+  });
+  expect(between.next).toBe(between.index);
 });
