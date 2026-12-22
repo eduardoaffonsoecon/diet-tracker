@@ -97,7 +97,7 @@ Tela própria, aberta pela engrenagem do cabeçalho (com botão de voltar).
 - **Lembrete de registro:** **Lembrar de registrar o dia** (desligado por padrão) e o horário (padrão 21:00), com a linha "Próximo lembrete: hoje, 21:00" (ou "amanhã… · hoje já está registrado"; no dia da pesagem, "· dia de pesagem"). Fica no Firebase, sincronizado campo a campo como o plano de caminhada. No app, ligar pede antes a permissão de notificações.
 - **Preferências:** vibração ao tocar (ligada por padrão), ao salvar, excluir e alternar opções. Vale só para o aparelho e só funciona em navegadores com suporte (Android).
 - **Segurança** (só no app Android): **Bloquear o app** com a digital, o rosto ou o bloqueio de tela do celular, o tempo para **bloquear de novo** (imediatamente, 1 minuto ou 5 minutos) e **Ocultar nos apps recentes**, que também bloqueia capturas de tela. Vale só para o aparelho. Veja [Bloqueio do app](#bloqueio-do-app).
-- **Dados:** exportar backup em JSON (registros, passos e metas), importar backup e exportar CSV de todo o histórico. A importação valida o arquivo (tipos, faixas, peso de 30 a 300 kg, anotação de até 280 caracteres e nomes de campo aceitos pelo Firebase), mostra uma prévia (novos, que vão substituir e iguais), pede confirmação e grava registro a registro, **sem nunca excluir** o que não está no arquivo. Como há um registro por dia, a correspondência é pela data: um registro do backup substitui o do mesmo dia (que mantém o seu `id`) e nunca move um registro para outro dia. Se o arquivo tiver dois registros no mesmo dia, entra só o mais recente, e a prévia avisa. Os passos do backup também voltam pela data: entram só os dias novos ou com outro total.
+- **Dados:** o **backup completo** em um arquivo .zip (registros, passos, metas, fotos e registro privado), **Importar backup**, o **lembrete de backup** e, em **Outras exportações**, o backup só em JSON, o zip só das fotos e o CSV de todo o histórico. Veja [Backup completo](#-backup-completo). A importação valida o arquivo (tipos, faixas, peso de 30 a 300 kg, anotação de até 280 caracteres e nomes de campo aceitos pelo Firebase), mostra uma prévia (novos, que vão substituir e iguais), pede confirmação e grava registro a registro, **sem nunca excluir** o que não está no arquivo. Como há um registro por dia, a correspondência é pela data: um registro do backup substitui o do mesmo dia (que mantém o seu `id`) e nunca move um registro para outro dia. Se o arquivo tiver dois registros no mesmo dia, entra só o mais recente, e a prévia avisa. Os passos do backup também voltam pela data: entram só os dias novos ou com outro total.
 - **Sobre:** estado da sincronização, alterações pendentes, ID de usuário e versão do app. No app Android, a linha mostra a versão instalada e o build, e **Procurar atualização** confere na hora se saiu uma versão nova (veja [Atualizações do app](#atualizações-do-app)).
 
 ### 📷 Fotos de progresso
@@ -109,8 +109,8 @@ Duas fotos por dia, **de frente** e **de lado**, sempre nas mesmas poses, para c
 - **Câmera do app:** tela cheia com a silhueta da pose por cima da imagem, câmera frontal por padrão (com botão para trocar), **temporizador** (sem, 3 s ou 10 s; padrão 10 s) com contagem em números grandes, bipe a cada segundo e vibração no disparo, e o **Fantasma**, que sobrepõe a foto anterior da mesma pose para alinhar. Depois do disparo: **Usar foto** ou **Tirar outra**; depois da de frente, o app oferece a de lado. A foto da câmera frontal é guardada espelhada, como aparece na tela. A câmera é desligada ao sair da tela e quando o app vai para o segundo plano.
 - **Sem a câmera do app** (permissão negada ou navegador sem suporte): depois do guia de poses, **Abrir a câmera do celular** ou **Escolher da galeria**.
 - **Histórico → Fotos:** linha do tempo por mês, com a frente e o lado de cada dia. Tocar abre a foto; as setas do teclado, os botões ou o deslize passam pelos dias. No alto fica o **Antes e depois**: duas datas (por padrão, a primeira foto e a mais recente), um divisor que desliza sobre as duas fotos (também pelo teclado), a opção **Lado a lado**, **Frente | Lado** e os dias entre as fotos.
-- **As fotos ficam no aparelho.** São fotos do corpo, e o banco do app é aberto: por isso elas não vão para o Firebase e não entram no registro do dia, nos ajustes, no backup em JSON nem no CSV. Ficam no IndexedDB do navegador (banco `diet-photos`), reduzidas para até 1600 px no maior lado (JPEG), com uma miniatura de 320 px. No app Android, as fotos ficam fora do backup automático do Google na nuvem, que tem limite de 25 MB por app (veja [Backup automático do Android](#backup-automático-do-android)). Um teste unitário e os testes de ponta a ponta conferem que o código das fotos não fala com a rede e que nenhuma requisição leva dados de foto. Para guardá-las em outro lugar, como o seu Google Drive, exporte o backup (abaixo).
-- **Backup das fotos:** em **Ajustes → Fotos de progresso** ficam a quantidade de fotos, o espaço usado, **Exportar fotos (.zip)** e **Importar fotos (.zip)**. O zip tem um JPEG por foto (`AAAA-MM-DD_frente.jpg`, `AAAA-MM-DD_lado.jpg`) e abre em qualquer descompactador; no app Android ele sai pela folha de compartilhamento (Salvar em Arquivos, Drive…). A importação **só acrescenta** as fotos que faltam: nunca apaga nem substitui. **Se o app for desinstalado ou os dados dele forem limpos, as fotos se perdem**: exporte o zip de vez em quando e guarde-o em outro lugar, como o seu Google Drive.
+- **As fotos ficam no aparelho.** São fotos do corpo, e o banco do app é aberto: por isso elas não vão para o Firebase e não entram no registro do dia, nos ajustes, no backup em JSON nem no CSV. Ficam no IndexedDB do navegador (banco `diet-photos`), reduzidas para até 1600 px no maior lado (JPEG), com uma miniatura de 320 px. No app Android, as fotos ficam fora do backup automático do Google na nuvem, que tem limite de 25 MB por app (veja [Backup automático do Android](#backup-automático-do-android)). Um teste unitário e os testes de ponta a ponta conferem que o código das fotos não fala com a rede e que nenhuma requisição leva dados de foto. Para guardá-las em outro lugar, como o seu Google Drive, faça o [backup completo](#-backup-completo).
+- **Backup das fotos:** as fotos vão no **backup completo** de **Ajustes → Dados**, junto de todo o resto. **Se o app for desinstalado ou os dados dele forem limpos, as fotos se perdem**: faça o backup de vez em quando e guarde o arquivo em outro lugar, como o seu Google Drive. Em **Ajustes → Fotos de progresso** ficam a quantidade de fotos e o espaço usado. Quem quiser só as fotos tem **Exportar fotos (.zip)** em **Outras exportações**: um JPEG por foto (`AAAA-MM-DD_frente.jpg`, `AAAA-MM-DD_lado.jpg`), que abre em qualquer descompactador. A importação **só acrescenta** as fotos que faltam: nunca apaga nem substitui.
 
 ### 🔒 Registro privado
 
@@ -120,7 +120,27 @@ Um registro à parte, com o nome e o ícone que você escolhe (padrão: "Privado
 - **Relatório:** o cartão "{nome} em {ano}" mostra os dias marcados no ano inteiro (não segue o período escolhido), as barras por mês, a média por mês e o último dia, e abre o **Histórico privado**: a grade do ano (toque num dia para marcar ou desmarcar, com Desfazer), os dias por mês e por dia da semana, o ritmo (médias, maior sequência de semanas seguidas, maior intervalo), a comparação com o ano anterior e os totais desde o início.
 - **Calendário:** uma marca pequena nos dias marcados e uma linha no detalhe do dia.
 - **Ajustes → Privado:** liga ou desliga o registro (desligado, ele some das telas e os dias continuam guardados), muda o nome e o ícone e tem a opção **Ocultar números no relatório** (os números só aparecem ao tocar em **Mostrar**).
-- **Backup:** o arquivo JSON leva o registro numa seção própria (`privateLog`), com um registro por data (`{ "on": true, "at": "…" }`, inclusive os dias desmarcados) e o nome e o ícone com a hora da escolha. Ao importar, vale o mais novo de cada dia e de cada escolha; nada é apagado, e os backups antigos, sem a seção, continuam valendo.
+- **Backup:** o backup completo (e o backup só em JSON) leva o registro numa seção própria do `backup.json` (`privateLog`), com um registro por data (`{ "on": true, "at": "…" }`, inclusive os dias desmarcados) e o nome e o ícone com a hora da escolha. Ao importar, vale o mais novo de cada dia e de cada escolha; nada é apagado, e os backups antigos, sem a seção, continuam valendo.
+
+### 💾 Backup completo
+
+Um arquivo só com tudo o que o app guarda, para trocar de celular ou reinstalar o app sem perder nada. Os registros, os passos e as metas também ficam na nuvem; **as fotos e o registro privado só existem no aparelho**, e é este arquivo que os leva.
+
+- **Fazer o backup:** **Ajustes → Dados → Fazer backup completo (.zip)**. No navegador, o arquivo é baixado. No app Android, ele é gravado na pasta de cache do app e entregue à folha de compartilhamento do sistema: escolha **Salvar no Drive** (ou Arquivos, ou outro destino). O app não envia o arquivo a lugar nenhum por conta própria.
+- **O arquivo** se chama `diet-tracker-backup-AAAA-MM-DD.zip` e abre em qualquer descompactador:
+
+  | Item                                                        | O que é                                                          |
+  | ----------------------------------------------------------- | ---------------------------------------------------------------- |
+  | `backup.json`                                               | Registros, passos, metas e registro privado (o backup em JSON)   |
+  | `fotos/AAAA-MM-DD_frente.jpg` e `fotos/AAAA-MM-DD_lado.jpg` | As fotos de progresso, um JPEG por foto                          |
+  | `fotos/manifest.json`                                       | O índice das fotos (data, pose, hora em que foi tirada, tamanho) |
+  | `LEIA-ME.txt`                                               | Como restaurar                                                   |
+
+- **Restaurar:** **Ajustes → Dados → Importar backup**. Uma importação só aceita o backup completo, o backup em JSON de versões anteriores e o zip só das fotos. Antes de gravar, o app mostra em um diálogo tudo o que vai mudar (registros novos, atualizados e iguais; fotos novas e fotos que já estão no aparelho; o que muda no registro privado) e só aplica depois da confirmação. As regras de sempre continuam: importar **nunca exclui** fotos nem registros, e o registro privado é mesclado dia a dia, valendo o mais novo.
+- **Arquivo quebrado ou adulterado:** o arquivo vem de fora, então é conferido inteiro antes de qualquer mudança. Só entram os nomes que o app escreve (nada de `..`, caminho absoluto, outra pasta ou outro tipo de arquivo), há limite para a quantidade de itens (20.000) e para o tamanho de cada um (40 MB por foto, 5 MB para o `backup.json`), o CRC de cada item é verificado e cada foto precisa ser um JPEG. Qualquer problema recusa o arquivo inteiro, com uma mensagem que diz o motivo, e **nada é alterado no aparelho**. Se uma foto falhar no meio da gravação, as que já tinham entrado são desfeitas. Por isso, um zip de fotos remontado à mão, com outros nomes ou pastas, não é aceito: use o arquivo como o app exportou.
+- **Memória:** um ano de fotos pode passar de 200 MB. O zip é montado em partes, lendo uma foto por vez, e a importação lê um item por vez; o arquivo nunca é carregado inteiro.
+- **Lembrete de backup** (só dentro do app, sem notificação do sistema): o aparelho guarda quando foi o último backup completo. Quando há fotos ou registro privado mais novos do que ele e o intervalo escolhido já passou, aparece um aviso no alto do **Registrar**, com **Fazer backup agora** e **Depois** (volta em 3 dias). Em **Ajustes → Dados**, a linha "Último backup completo: há 9 dias" mostra a situação, e **Lembrete de backup** escolhe o intervalo: toda semana (padrão), a cada 15 dias, todo mês ou nunca. Sem nada novo no aparelho, o aviso não aparece.
+- **No código:** [`src/lib/full-backup.js`](src/lib/full-backup.js) grava, confere e restaura o arquivo; [`src/lib/backup-reminder.js`](src/lib/backup-reminder.js) tem a regra do lembrete em uma função pura, `shouldRemindBackup({ now, lastBackupAt, interval, snoozedUntil, deviceData, cloudCovered })`. O `cloudCovered` existe para uma sincronização futura: quando ela informar que tudo está salvo, o aviso fica quieto. Os testes de privacidade conferem que esses módulos não falam com a rede.
 
 ### Outros detalhes
 
@@ -205,6 +225,12 @@ diet-tracker/
     │   ├── AppVersionRows.jsx # Ajustes → Sobre: versão instalada e "Procurar atualização"
     │   ├── app-update.js      # Estado do aviso de atualização para os componentes (useAppUpdate)
     │   ├── SettingsView.jsx   # Tela de Ajustes (carregada sob demanda)
+    │   ├── BackupSection.jsx  # Seção "Dados" dos Ajustes: backup completo, importação com prévia, lembrete e outras exportações
+    │   ├── BackupReminder.jsx # Aviso "Hora de fazer um backup" no alto do Registrar
+    │   ├── backup-export.js   # Exporta o backup completo e o zip das fotos (download ou compartilhamento)
+    │   ├── export-sink.js     # Escolhe o destino do arquivo exportado: download na web, folha de compartilhamento no app
+    │   ├── use-backup.js      # Estado das exportações para os componentes (progresso, erro)
+    │   ├── use-backup-reminder.js # Situação do lembrete de backup para os componentes (useBackupReminder)
     │   ├── WalkSettings.jsx   # Seção "Passos e caminhada" dos Ajustes
     │   ├── WeighInSettings.jsx # Seção "Peso" dos Ajustes (dia da pesagem)
     │   ├── SecuritySettings.jsx # Seção "Segurança" dos Ajustes (bloqueio do app; só no app Android)
@@ -217,7 +243,7 @@ diet-tracker/
     │   ├── use-today.js       # Data de hoje que acompanha a virada do dia (useToday)
     │   ├── ErrorBoundary.jsx  # Tela de erro com "Recarregar" e exportação dos dados do aparelho
     │   ├── Skeleton.jsx       # Silhueta da tela enquanto os dados ou uma aba carregam
-    │   ├── photos/            # Fotos de progresso: cartão do Registrar, câmera, visualizador, linha do tempo, antes e depois, backup
+    │   ├── photos/            # Fotos de progresso: cartão do Registrar, câmera, visualizador, linha do tempo, antes e depois
     │   ├── ui.jsx             # Componentes visuais reutilizáveis (cartões, botões, anéis…)
     │   ├── theme.js           # Cores da marca, dos gráficos e de cada hábito, e ícones
     │   └── theme.test.js      # Contraste e distinção das cores (inclusive para daltonismo)
@@ -233,12 +259,14 @@ diet-tracker/
         ├── steps.js           # Passos: Firebase + cópia local, leitura do Health Connect, resumos
         ├── walk.js            # Plano de caminhada: dias da semana e próximo lembrete
         ├── backup.js          # Backup em JSON: exportação, validação e plano de mesclagem
+        ├── full-backup.js     # Backup completo em .zip: gravação, conferência do arquivo e restauração
+        ├── backup-reminder.js # Lembrete de backup: último backup, intervalo e a regra de quando avisar
         ├── haptics.js         # Vibração ao tocar (preferência do aparelho)
         ├── app-lock.js        # Bloqueio do app: preferências do aparelho e regras de quando bloquear
         ├── photos.js          # Fotos de progresso: acervo no IndexedDB do aparelho, índice por dia e pose, comparação
         ├── photo-image.js     # Redução, JPEG e miniatura das fotos (canvas)
-        ├── photo-archive.js   # Backup das fotos em .zip: exportação e importação que só acrescenta
-        ├── zip.js             # Leitor e gravador de ZIP sem compressão, com CRC-32
+        ├── photo-archive.js   # Fotos dentro de um .zip: exportação, manifesto e importação que só acrescenta
+        ├── zip.js             # Gravador de ZIP sem compressão e leitor com limites, com CRC-32
         ├── file-sink.js       # Destino de um arquivo gerado: download no navegador, compartilhamento no app Android
         ├── stats.js           # Filtros por período, médias, semanas, sequência, dados dos gráficos
         ├── weight.js          # Peso e anotação: validação, formatação, média móvel, tendência, resumo
@@ -356,7 +384,7 @@ Como funciona:
 - Os ajustes seguem a mesma ideia: cópia no `localStorage` (`diet-settings`) e envio por `PATCH` só dos campos alterados, para não desfazer uma meta alterada em outro aparelho. Os campos ainda não confirmados ficam pendentes (`diet-settings-pending`, também offline) e são reenviados na próxima sincronização.
 - O lembrete de pesagem atrasada dispensado fica só no aparelho (`diet-weighin-dismissed`, com a data da pesagem perdida) e não vai para a nuvem.
 - Os passos ficam em `/users/{id}/steps/{AAAA-MM-DD}`, um nó por dia, com cópia no `localStorage` (`diet-steps`). Quem grava é o app Android: ao abrir e ao voltar para a tela, ele lê os últimos 30 dias do Health Connect (que manda no total) e grava só os dias que mudaram, com uma fila própria para o que não foi enviado (`diet-steps-unsent`). O site só lê da nuvem, ao abrir e ao sincronizar.
-- As **fotos de progresso não sincronizam**: ficam no IndexedDB do aparelho (banco `diet-photos`) e não vão para o Firebase. O backup delas é o zip de **Ajustes → Fotos de progresso**. O acervo já está pronto para uma sincronização opcional (por exemplo, com o Google Drive da própria pessoa): cada foto tem um nome de arquivo estável e um `updatedAt`, uma exclusão deixa uma lápide, `subscribeChanges` avisa cada mudança, `put` e `remove` aceitam mudanças vindas de outro aparelho (`{ origin: 'remote', updatedAt }`, a última gravação vence) e `list()` enumera tudo sem ler as imagens. Veja o comentário no topo de [`src/lib/photos.js`](src/lib/photos.js).
+- As **fotos de progresso não sincronizam**: ficam no IndexedDB do aparelho (banco `diet-photos`) e não vão para o Firebase. O backup delas é o [backup completo](#-backup-completo) de **Ajustes → Dados**. O acervo já está pronto para uma sincronização opcional (por exemplo, com o Google Drive da própria pessoa): cada foto tem um nome de arquivo estável e um `updatedAt`, uma exclusão deixa uma lápide, `subscribeChanges` avisa cada mudança, `put` e `remove` aceitam mudanças vindas de outro aparelho (`{ origin: 'remote', updatedAt }`, a última gravação vence) e `list()` enumera tudo sem ler as imagens. Veja o comentário no topo de [`src/lib/photos.js`](src/lib/photos.js).
 - O próprio app (HTML, JS, CSS, fonte) fica no cache do _service worker_, então ele também abre sem internet. As requisições ao Firebase nunca passam por esse cache.
 
 ## Modelo de dados
@@ -505,7 +533,7 @@ O release precisa de três coisas para o aviso funcionar, todas geradas pelo wor
 - `mode` diz de onde veio a chave: `release` é a chave fixa dos _secrets_; `temporary` é a chave criada só para aquele build.
 - A linha é um comentário HTML: não aparece na página do release, só no texto que o app lê. Rascunhos, pré-releases e releases com outra tag ou sem o APK são ignorados.
 
-O app compara essa impressão digital com a do certificado do app instalado. Se as duas são conhecidas e diferentes, o cartão avisa **antes** do download que é preciso **desinstalar o app atual** (o Android não instala por cima e só diria "App não instalado"), lembra que os registros sincronizados ficam na nuvem e voltam ao abrir o app, e que o que fica só no aparelho (as fotos e o registro privado) precisa ser exportado antes: o backup em JSON de **Ajustes → Dados** e o zip de **Ajustes → Fotos de progresso**. Se uma das duas não é conhecida (um release antigo, sem a linha), vale o fluxo normal.
+O app compara essa impressão digital com a do certificado do app instalado. Se as duas são conhecidas e diferentes, o cartão avisa **antes** do download que é preciso **desinstalar o app atual** (o Android não instala por cima e só diria "App não instalado"), lembra que os registros sincronizados ficam na nuvem e voltam ao abrir o app, e que o que fica só no aparelho (as fotos e o registro privado) precisa ser guardado antes: o backup completo de **Ajustes → Dados**, em um arquivo fora do aparelho. Se uma das duas não é conhecida (um release antigo, sem a linha), vale o fluxo normal.
 
 A seção `## O que mudou` das notas também é escrita pelo workflow, com o assunto do commit publicado (num merge, o título do pull request); o app mostra esse texto sem formatação e com até 160 caracteres.
 
@@ -576,7 +604,7 @@ O bloqueio protege contra quem pega o celular já desbloqueado; ele não criptog
 
 ### Backup automático do Android
 
-Os dados do app entram no backup automático do Google, na conta de quem usa o aparelho: o cache dos registros, os ajustes, o que é só do aparelho e a sessão. As **fotos de progresso ficam fora desse backup em nuvem** (`data_extraction_rules.xml` e `backup_rules.xml`), porque o Android limita cada app a 25 MB e, acima disso, não copia nada; para elas vale o backup em .zip dos Ajustes, que pode ser salvo direto no Google Drive pela folha de compartilhamento. No Android 12 ou superior, a transferência direta de um aparelho para outro, na troca de celular, leva tudo, fotos inclusive.
+Os dados do app entram no backup automático do Google, na conta de quem usa o aparelho: o cache dos registros, os ajustes, o que é só do aparelho e a sessão. As **fotos de progresso ficam fora desse backup em nuvem** (`data_extraction_rules.xml` e `backup_rules.xml`), porque o Android limita cada app a 25 MB e, acima disso, não copia nada; para elas vale o [backup completo](#-backup-completo) dos Ajustes, que pode ser salvo direto no Google Drive pela folha de compartilhamento. No Android 12 ou superior, a transferência direta de um aparelho para outro, na troca de celular, leva tudo, fotos inclusive.
 
 ### Limitações
 
@@ -663,6 +691,7 @@ Sem os dois primeiros _secrets_, cada build é assinado com uma chave temporári
 - [x] Compartilhar o resumo do relatório com o(a) nutricionista: imagem, texto para o WhatsApp e versão para imprimir ou salvar em PDF.
 - [x] Login com e-mail e senha (Firebase Authentication) e regras do banco restritas à conta, com o passo a passo dentro do app.
 - [x] Fotos de progresso (frente e lado) com guia de poses, câmera com temporizador, antes e depois e backup em zip, guardadas no aparelho.
+- [x] Backup completo em um arquivo .zip (registros, passos, metas, fotos e registro privado), restauração com prévia e lembrete de backup dentro do app.
 - [x] Bloqueio do app Android com a digital, o rosto ou o bloqueio de tela do celular, com o conteúdo oculto nos apps recentes.
 - [x] Aviso de atualização dentro do app Android, com download pelo navegador e alerta quando a assinatura do APK novo é diferente da instalada.
 
