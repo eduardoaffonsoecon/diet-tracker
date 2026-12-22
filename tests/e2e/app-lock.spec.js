@@ -447,6 +447,50 @@ test.describe('ao voltar para o app', () => {
     expect(await page.evaluate(() => Boolean(document.activeElement.closest('[data-photo-screen]')))).toBe(true);
   });
 
+  test('o registro privado some atrás do bloqueio, inclusive a tela cheia do histórico dele', async ({ page }) => {
+    // Um nome que não aparece em nenhum outro lugar do app: se vazar, é fácil de achar.
+    const label = 'Zarabatana';
+    await lockEnabled(page);
+    await fakeAndroid(page, { auth: ['success', 'hold'] });
+    await page.clock.install();
+    await page.addInitScript((name) => {
+      const day = new Date().toLocaleDateString('en-CA');
+      localStorage.setItem(
+        'diet-private-log',
+        JSON.stringify({ v: 2, days: { [day]: { on: true, at: `${day}T12:00:00.000Z` } } }),
+      );
+      localStorage.setItem(
+        'diet-private-prefs',
+        JSON.stringify({ enabled: true, hideNumbers: false, label: name, icon: 'star', named: true }),
+      );
+    }, label);
+    await page.goto('/');
+    await expect(syncButton(page)).toBeVisible();
+
+    await page.getByRole('button', { name: 'Relatório', exact: true }).click();
+    await page.locator('[data-private-report]').getByRole('button', { name: 'Ver histórico' }).click();
+    const history = page.getByRole('dialog', { name: 'Histórico privado' });
+    await expect(history).toBeVisible();
+    expect(await page.locator('body').innerText()).toContain(label);
+
+    // Fora da tela, já coberto; de volta depois do tempo, bloqueado. O nome não aparece em lugar nenhum.
+    await pauseApp(page);
+    await expect(history).toBeHidden();
+    expect(await page.locator('body').innerText()).not.toContain(label);
+    await page.clock.fastForward(2 * MINUTE);
+    await resumeApp(page);
+    await expect(lockScreen(page)).toBeVisible();
+    await expect(history).toBeHidden();
+    expect(await page.locator('body').innerText()).not.toContain(label);
+    expect(await page.locator('body').ariaSnapshot()).not.toContain(label);
+    await expectOnlyTheLockScreen(page);
+
+    await answerAuth(page);
+    await expect(cover(page)).toHaveCount(0);
+    await expect(history).toBeVisible();
+    expect(await history.evaluate((element) => element.contains(document.activeElement))).toBe(true);
+  });
+
   test('escolher um arquivo com o bloqueio ligado: a volta do seletor não atrapalha a importação', async ({ page }) => {
     await lockEnabled(page);
     await fakeAndroid(page);
