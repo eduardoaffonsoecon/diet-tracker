@@ -1,16 +1,4 @@
-import {
-  BookOpen,
-  Dumbbell,
-  Footprints,
-  HandHeart,
-  HeartPulse,
-  Moon,
-  PersonStanding,
-  Pizza,
-  Salad,
-  StretchHorizontal,
-  Weight,
-} from 'lucide-react';
+import { BookOpen, Dumbbell, Footprints, HandHeart, Moon, PersonStanding, Pizza, Salad, Weight } from 'lucide-react';
 
 // Tema preto e dourado. Os tokens do Tailwind (gold-*, coral-*, ink, surface, btn-primary…) ficam
 // em src/theme.css; aqui estão os mesmos valores em hexadecimal, para gráficos e SVGs.
