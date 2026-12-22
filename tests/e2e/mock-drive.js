@@ -65,7 +65,10 @@ function parseMultipart(body, contentType) {
         .subarray(0, split)
         .toString()
         .split('\r\n')
-        .map((line) => [line.slice(0, line.indexOf(':')).trim().toLowerCase(), line.slice(line.indexOf(':') + 1).trim()]),
+        .map((line) => [
+          line.slice(0, line.indexOf(':')).trim().toLowerCase(),
+          line.slice(line.indexOf(':') + 1).trim(),
+        ]),
     );
     parts.push({ headers, body: part.subarray(split + 4) });
     at = next;
@@ -100,7 +103,8 @@ export function createDriveMock({ now = () => new Date() } = {}) {
     if (!existing && !(Array.isArray(metadata.parents) && metadata.parents[0] === APP_DATA_FOLDER)) {
       return error(403, 'insufficientPermissions', 'The granted scopes do not give access to this location.');
     }
-    if (options.quotaFull) return error(403, 'storageQuotaExceeded', "The user's Drive storage quota has been exceeded.");
+    if (options.quotaFull)
+      return error(403, 'storageQuotaExceeded', "The user's Drive storage quota has been exceeded.");
     const file = existing ?? {
       id: `file-${++serial}`,
       name: String(metadata.name ?? 'Untitled'),
@@ -177,7 +181,11 @@ export function createDriveMock({ now = () => new Date() } = {}) {
 
     if (path === '/drive/v3/files' && method === 'GET') {
       if (query.get('spaces') !== APP_DATA_FOLDER) {
-        return error(403, 'insufficientPermissions', 'The granted scopes do not give access to all of the requested spaces.');
+        return error(
+          403,
+          'insufficientPermissions',
+          'The granted scopes do not give access to all of the requested spaces.',
+        );
       }
       const all = [...files.values()].map(describe);
       const size = Math.max(1, Math.min(Number(query.get('pageSize')) || 100, options.pageSize ?? 1000));

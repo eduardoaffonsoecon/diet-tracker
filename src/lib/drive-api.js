@@ -48,7 +48,9 @@ export const isQuotaError = (error) =>
   error instanceof DriveApiError && error.status === 403 && /storageQuota|teamDriveFileLimit/i.test(error.reason ?? '');
 // A API do Drive não está ativada no projeto do Google Cloud.
 export const isApiDisabledError = (error) =>
-  error instanceof DriveApiError && error.status === 403 && /accessNotConfigured|SERVICE_DISABLED/i.test(error.reason ?? '');
+  error instanceof DriveApiError &&
+  error.status === 403 &&
+  /accessNotConfigured|SERVICE_DISABLED/i.test(error.reason ?? '');
 // Vale tentar de novo sozinho: rede, tempo limite, servidor ocupado ou limite de requisições.
 export const isRetryableError = (error) =>
   error instanceof DriveNetworkError ||
@@ -84,7 +86,8 @@ function multipartBody(metadata, content, contentType) {
   };
 }
 
-const sizeOf = (content) => (typeof content === 'string' ? new Blob([content]).size : (content.size ?? content.byteLength));
+const sizeOf = (content) =>
+  typeof content === 'string' ? new Blob([content]).size : (content.size ?? content.byteLength);
 
 export function createDriveApi({
   baseUrl = DEFAULT_DRIVE_API_URL,
