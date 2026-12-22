@@ -46,14 +46,14 @@ A navegação fica na parte de baixo da tela, com três abas. A engrenagem no to
 - **Um registro por dia.** Ao abrir um dia já registrado, o formulário carrega os dados salvos para edição.
 - **Campos:**
 
-  | Hábito           | Opções                                             |
-  | ---------------- | -------------------------------------------------- |
-  | Dieta            | Segui / Escapei                                    |
-  | Atividade física | Caminhada ou Musculação · 30 min, 45 min ou 60 min |
-  | Sono             | < 6 h, 6–8 h ou > 8 h                              |
-  | Estudo           | Sim/não · < 2 h, 2–4 h ou > 4 h                    |
-  | Refeição livre   | Sim/não · o que foi comido                         |
-  | Corpo e notas    | Peso em kg · anotação do dia (opcionais)           |
+  | Hábito           | Opções                                                                    |
+  | ---------------- | ------------------------------------------------------------------------- |
+  | Dieta            | Segui / Escapei                                                           |
+  | Atividade física | Caminhada, Musculação, Pilates ou Fisioterapia · 30 min, 45 min ou 60 min |
+  | Sono             | < 6 h, 6–8 h ou > 8 h                                                     |
+  | Estudo           | Sim/não · < 2 h, 2–4 h ou > 4 h                                           |
+  | Refeição livre   | Sim/não · o que foi comido                                                |
+  | Corpo e notas    | Peso em kg · anotação do dia (opcionais)                                  |
 
 - **Validação:** o app avisa quando falta a duração do exercício ou o tempo de estudo.
 - **Peso e anotação** são opcionais. O peso aceita vírgula ou ponto, com uma casa decimal, de 30 a 300 kg, e o campo mostra o último peso registrado antes daquele dia. A anotação tem até 280 caracteres, com contador.
@@ -275,7 +275,7 @@ Exemplo de registro:
 | `id`              | string         | A data nos registros novos (nos antigos, `{data}-{timestamp}`); é a chave no Firebase |
 | `date`            | string         | Data local no formato `AAAA-MM-DD`                                                    |
 | `diet`            | boolean        | Seguiu a dieta                                                                        |
-| `exercise`        | string \| null | `Caminhada`, `Musculação` ou `null`                                                   |
+| `exercise`        | string \| null | `Caminhada`, `Musculação`, `Pilates`, `Fisioterapia` ou `null`                        |
 | `exerciseMinutes` | number         | `0`, `30`, `45` ou `60`; minutos > 0 contam como exercício, mesmo sem tipo            |
 | `sleepCategory`   | string         | `<6h`, `6-8h`, `>8h` ou vazio                                                         |
 | `sleepOk`         | boolean        | `true` se o sono foi `6-8h` ou `>8h`                                                  |
@@ -411,7 +411,7 @@ O Health Connect exige uma política de privacidade: ela aparece numa tela do pr
 Regras para o dia D (no fuso de cada registro), em `health/HealthDay.kt`:
 
 - **Sono:** a noite que termina em D, ou seja, as sessões que terminam entre 00:00 e 18:00 de D (um cochilo à tarde soma; o sono que começa à noite fica para o dia seguinte). Conta o tempo da sessão menos as fases acordado (acordado, fora da cama, acordado na cama), e sessões sobrepostas (celular e relógio) contam uma vez. A faixa do app vem dos minutos: menos de 6 h, de 6 h a 8 h (inclusive) ou mais de 8 h.
-- **Exercício:** as sessões que começam em D, somadas por tipo. Caminhada e trilha viram **Caminhada**; musculação, levantamento de peso e calistenia, **Musculação**; os outros (corrida, bicicleta, natação, ioga…) entram como **Outro**, com os minutos. Com vários tipos, vale o que tem mais minutos, com o total do dia.
+- **Exercício:** as sessões que começam em D, somadas por tipo. Caminhada e trilha viram **Caminhada**; musculação, levantamento de peso e calistenia, **Musculação**; pilates, **Pilates**; os outros (corrida, bicicleta, natação, ioga…) entram como **Outro**, com os minutos. Com vários tipos, vale o que tem mais minutos, com o total do dia.
 - **Peso:** a última pesagem de D, com uma casa decimal.
 
 ### Lembrete de registro
