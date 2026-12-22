@@ -1,4 +1,5 @@
-// Ajustes do app (metas, plano de caminhada e lembrete de registro), sincronizados entre aparelhos.
+// Ajustes do app (metas, plano de caminhada, lembrete de registro e meta de peso), sincronizados
+// entre aparelhos.
 //
 // Ficam em /users/{userId}/settings.json no Firebase, fora de /entries: o app antigo só escreve
 // em /entries.json e não apaga este nó. Uma cópia fica no localStorage ('diet-settings'), então
@@ -7,8 +8,9 @@
 // O envio é um PATCH só com os campos alterados neste aparelho: mudar uma meta aqui não desfaz
 // a outra, alterada em outro aparelho. O plano de caminhada vai parte por parte ('walkPlan/time',
 // 'walkPlan/days'…, a atualização em vários caminhos do Firebase): mudar o horário num aparelho
-// não desfaz os dias escolhidos em outro. O lembrete de registro segue o mesmo caminho
-// ('logReminder/enabled', 'logReminder/time'). Os campos ainda não confirmados pela nuvem ficam em
+// não desfaz os dias escolhidos em outro. O lembrete de registro e a meta de peso seguem o mesmo
+// caminho ('logReminder/enabled', 'weightGoal/target'…); na meta de peso, uma parte null apaga
+// aquele caminho na nuvem (é assim que a meta é removida). Os campos ainda não confirmados pela nuvem ficam em
 // 'diet-settings-pending' (também offline) e são reenviados na próxima sincronização; enquanto
 // estiverem pendentes, o valor local prevalece sobre o da nuvem. Com o login ligado, um 401/403
 // (o banco negou o acesso à conta) também deixa os campos pendentes, com `denied: true` no resultado.
@@ -18,6 +20,7 @@ import { normalizeTime } from '../native/plan.js';
 import { CHEAT_LIMIT_PER_WEEK } from './constants.js';
 import { createDatabase, isAccessDenied } from './database.js';
 import { isRetryable } from './http.js';
+import { EMPTY_WEIGHT_GOAL, hasWeightGoal, normalizeWeightGoal } from './weight-goal.js';
 
 export const SETTINGS_KEY = 'diet-settings';
 export const SETTINGS_PENDING_KEY = 'diet-settings-pending'; // lista dos campos pendentes (JSON)
@@ -48,11 +51,12 @@ export const DEFAULT_WALK_PLAN = Object.freeze({
 // Lembrete diário para registrar o dia (no app Android), no horário escolhido. Desligado por padrão.
 export const DEFAULT_LOG_REMINDER = Object.freeze({ enabled: false, time: '21:00' });
 
-// Todos os ajustes guardados na nuvem: os numéricos, o plano de caminhada e o lembrete de registro.
-export const SETTINGS_KEYS = [...Object.keys(SETTINGS_FIELDS), 'walkPlan', 'logReminder'];
+// Todos os ajustes guardados na nuvem: os numéricos, o plano de caminhada, o lembrete de registro
+// e a meta de peso (lib/weight-goal.js; sem meta, todas as partes são null).
+export const SETTINGS_KEYS = [...Object.keys(SETTINGS_FIELDS), 'walkPlan', 'logReminder', 'weightGoal'];
 
 // Ajustes com partes (objetos), cada parte sincronizada pelo seu caminho no Firebase ('walkPlan/time').
-const GROUPS = { walkPlan: DEFAULT_WALK_PLAN, logReminder: DEFAULT_LOG_REMINDER };
+const GROUPS = { walkPlan: DEFAULT_WALK_PLAN, logReminder: DEFAULT_LOG_REMINDER, weightGoal: EMPTY_WEIGHT_GOAL };
 
 // Campos sincronizados um a um: cada ajuste numérico e cada parte dos ajustes com partes.
 const WALK_PREFIX = 'walkPlan/';
@@ -113,15 +117,20 @@ export function normalizeSettings(raw) {
   }
   settings.walkPlan = normalizeWalkPlan(source.walkPlan);
   settings.logReminder = normalizeLogReminder(source.logReminder);
+  settings.weightGoal = normalizeWeightGoal(source.weightGoal);
   return settings;
 }
 
 // Só os ajustes presentes em `raw`, já validados (ou null se não houver nenhum). Serve para o
-// backup: um arquivo de antes de um ajuste existir não traz de volta o valor padrão dele.
+// backup: um arquivo de antes de um ajuste existir não traz de volta o valor padrão dele. Pelo
+// mesmo motivo, um arquivo sem meta de peso (de antes dela, ou exportado sem meta definida) não
+// apaga a meta atual: importar nunca exclui nada.
 export function pickSettings(raw) {
   if (!isPlainObject(raw)) return null;
   const settings = normalizeSettings(raw);
-  const keys = SETTINGS_KEYS.filter((key) => raw[key] !== undefined && raw[key] !== null);
+  const present = (key) =>
+    key === 'weightGoal' ? hasWeightGoal(settings.weightGoal) : raw[key] !== undefined && raw[key] !== null;
+  const keys = SETTINGS_KEYS.filter(present);
   return keys.length ? Object.fromEntries(keys.map((key) => [key, settings[key]])) : null;
 }
 

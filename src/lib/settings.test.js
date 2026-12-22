@@ -95,6 +95,7 @@ test('normalizeSettings completa com os padrões e limita os valores', () => {
     weighInDay: 0,
     walkPlan: { enabled: false, days: [1, 3, 5], time: '18:00', onlyIfBelowGoal: true },
     logReminder: { enabled: false, time: '21:00' },
+    weightGoal: { target: null, date: null, startWeight: null, startDate: null },
   });
   assert.deepEqual(normalizeSettings('lixo'), DEFAULT_SETTINGS);
   assert.deepEqual(normalizeSettings([3]), DEFAULT_SETTINGS);
@@ -623,4 +624,124 @@ test('lembrete de registro alterado offline fica pendente e vale sobre o da nuve
   assert.deepEqual(settings.logReminder, { enabled: true, time: '20:00' });
   assert.deepEqual(firebase.value.logReminder, { enabled: true, time: '20:00' });
   assert.equal(storage.getItem(SETTINGS_PENDING_KEY), null);
+});
+
+// ---- Meta de peso (lib/weight-goal.js) ----------------------------------------------------------
+
+const GOAL = { target: 78, date: '2026-06-30', startWeight: 86.2, startDate: '2026-03-01' };
+const NO_GOAL = { target: null, date: null, startWeight: null, startDate: null };
+
+test('meta de peso: validada com os outros ajustes; sem peso desejado, não há meta', () => {
+  assert.deepEqual(DEFAULT_SETTINGS.weightGoal, NO_GOAL);
+  assert.deepEqual(normalizeSettings({ weightGoal: GOAL }).weightGoal, GOAL);
+  assert.deepEqual(normalizeSettings({ weightGoal: { target: '78.46' } }).weightGoal, { ...NO_GOAL, target: 78.5 });
+  assert.deepEqual(normalizeSettings({ weightGoal: { date: '2026-06-30' } }).weightGoal, NO_GOAL);
+  assert.deepEqual(normalizeSettings({ weightGoal: 'lixo' }).weightGoal, NO_GOAL);
+  assert.equal(sameSettings(normalizeSettings({ weightGoal: GOAL }), normalizeSettings({ weightGoal: GOAL })), true);
+  assert.equal(sameSettings(normalizeSettings({ weightGoal: GOAL }), DEFAULT_SETTINGS), false);
+});
+
+test('meta de peso no backup: entra só quando o arquivo traz uma meta', () => {
+  assert.deepEqual(pickSettings({ weightGoal: GOAL }), { weightGoal: GOAL });
+  // Arquivo de antes da meta existir, ou exportado sem meta: não devolve "sem meta" (não apaga a atual).
+  assert.deepEqual(pickSettings({ stepGoal: 9000 }), { stepGoal: 9000 });
+  assert.deepEqual(pickSettings({ stepGoal: 9000, weightGoal: NO_GOAL }), { stepGoal: 9000 });
+  assert.equal(pickSettings({ weightGoal: NO_GOAL }), null);
+  assert.equal(pickSettings({ weightGoal: { date: '2026-06-30' } }), null);
+});
+
+test('meta de peso: PATCH parte por parte; remover a meta apaga os caminhos na nuvem', async () => {
+  firebase.value = { cheatLimitPerWeek: 3 };
+  const store = open();
+  await store.load();
+
+  const { settings, synced } = await store.save({ weightGoal: GOAL });
+  assert.equal(synced, true);
+  assert.deepEqual(settings.weightGoal, GOAL);
+  assert.deepEqual(firebase.bodies.at(-1), {
+    'weightGoal/target': 78,
+    'weightGoal/date': '2026-06-30',
+    'weightGoal/startWeight': 86.2,
+    'weightGoal/startDate': '2026-03-01',
+    updatedAt: NOW.toISOString(),
+  });
+  assert.deepEqual(firebase.value.weightGoal, GOAL);
+  assert.equal(firebase.value.cheatLimitPerWeek, 3);
+
+  // Só o peso desejado muda: a data e o ponto de partida não são reenviados.
+  await store.save({ weightGoal: { ...GOAL, target: 77.5 } });
+  assert.deepEqual(firebase.bodies.at(-1), { 'weightGoal/target': 77.5, updatedAt: NOW.toISOString() });
+
+  // Tirar a data desejada manda null só nesse caminho (o Firebase apaga o que recebe null).
+  await store.save({ weightGoal: { ...GOAL, target: 77.5, date: null } });
+  assert.deepEqual(firebase.bodies.at(-1), { 'weightGoal/date': null, updatedAt: NOW.toISOString() });
+  assert.deepEqual(firebase.value.weightGoal, { target: 77.5, startWeight: 86.2, startDate: '2026-03-01' });
+
+  // Remover a meta: os caminhos que restavam vão como null.
+  await store.save({ weightGoal: null });
+  assert.deepEqual(store.get().weightGoal, NO_GOAL);
+  assert.deepEqual(firebase.bodies.at(-1), {
+    'weightGoal/target': null,
+    'weightGoal/startWeight': null,
+    'weightGoal/startDate': null,
+    updatedAt: NOW.toISOString(),
+  });
+  assert.deepEqual(firebase.value.weightGoal, {});
+  // Ao reabrir (e em outro aparelho), continua sem meta.
+  assert.deepEqual((await open().load()).settings.weightGoal, NO_GOAL);
+  assert.equal(storage.getItem(SETTINGS_PENDING_KEY), null);
+});
+
+test('meta de peso definida offline fica pendente, sobrevive a reabrir e vale sobre a nuvem', async () => {
+  const store = open();
+  await store.load();
+  firebase.online = false;
+  const { synced } = await store.save({ weightGoal: GOAL });
+  assert.equal(synced, false);
+  assert.equal(store.pendingCount(), 1);
+  assert.deepEqual(JSON.parse(storage.getItem(SETTINGS_PENDING_KEY)), [
+    'weightGoal/target',
+    'weightGoal/date',
+    'weightGoal/startWeight',
+    'weightGoal/startDate',
+  ]);
+
+  // O app fecha e abre de novo ainda sem conexão: a meta está na cópia local.
+  const reopened = open();
+  assert.deepEqual(reopened.get().weightGoal, GOAL);
+  assert.equal((await reopened.load()).status, 'offline');
+
+  // Outro aparelho definiu outra meta nesse meio-tempo; a daqui é mais nova e vale.
+  firebase.value = { weightGoal: { target: 80, date: '2026-12-31' }, stepGoal: 9000 };
+  firebase.online = true;
+  const { settings, status } = await reopened.load();
+  assert.equal(status, 'synced');
+  assert.deepEqual(settings.weightGoal, GOAL);
+  assert.equal(settings.stepGoal, 9000);
+  assert.deepEqual(firebase.value.weightGoal, GOAL);
+  assert.equal(storage.getItem(SETTINGS_PENDING_KEY), null);
+});
+
+test('meta de peso: cada aparelho junta a parte alterada no outro; ajustes antigos seguem sem meta', async () => {
+  firebase.value = { weightGoal: GOAL };
+  const phoneStorage = memoryStorage();
+  const webStorage = memoryStorage();
+  storage = phoneStorage;
+  const phone = open();
+  await phone.load();
+  storage = webStorage;
+  const web = open();
+  await web.load();
+
+  await phone.save({ weightGoal: { ...phone.get().weightGoal, target: 76 } });
+  await web.save({ weightGoal: { ...web.get().weightGoal, date: '2026-09-30' } });
+  assert.deepEqual(firebase.value.weightGoal, { ...GOAL, target: 76, date: '2026-09-30' });
+  assert.deepEqual((await phone.load()).settings.weightGoal, { ...GOAL, target: 76, date: '2026-09-30' });
+
+  // Uma nuvem de antes da meta (só as metas antigas) carrega sem meta e sem gravar nada.
+  firebase = fakeFirebase({ cheatLimitPerWeek: 1, exerciseDaysPerWeek: 3 });
+  storage = memoryStorage();
+  const old = open();
+  assert.deepEqual((await old.load()).settings.weightGoal, NO_GOAL);
+  assert.deepEqual(firebase.calls, [`GET ${PATH}`]);
 });

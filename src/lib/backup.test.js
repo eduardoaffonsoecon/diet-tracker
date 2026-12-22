@@ -88,7 +88,9 @@ test('parseBackup aceita o que o próprio app exporta', () => {
     ['2026-01-01', '2026-01-02'],
   );
   assert.equal(result.backup.entries[0].notes, 'campo de versão mais nova'); // campos desconhecidos são mantidos
-  assert.deepEqual(result.backup.settings, { ...DEFAULT_SETTINGS, exerciseDaysPerWeek: 4 });
+  // Sem meta de peso definida, o arquivo não traz "sem meta" de volta (não apagaria a atual).
+  const withoutGoal = Object.fromEntries(Object.entries(DEFAULT_SETTINGS).filter(([key]) => key !== 'weightGoal'));
+  assert.deepEqual(result.backup.settings, { ...withoutGoal, exerciseDaysPerWeek: 4 });
   assert.match(result.backup.exportedAt, /^\d{4}-\d{2}-\d{2}T/);
 });
 
