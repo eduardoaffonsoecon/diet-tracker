@@ -96,6 +96,7 @@ Tela própria, aberta pela engrenagem do cabeçalho (com botão de voltar).
 - **Passos e caminhada:** meta diária de passos (1.000 a 30.000, de 500 em 500, padrão 8.000) e o plano de caminhada: dias da semana (botões D S T Q Q S S; padrão segunda, quarta e sexta), horário (padrão 18:00), **Lembrete de caminhada** (desligado por padrão) e **Só se eu ainda não bati a meta** (ligado por padrão), com a linha "Próximo lembrete: quarta, 18:00". Meta e plano ficam no Firebase, como as outras metas, e o app Android reagenda os lembretes sempre que eles mudam. No app, ligar o lembrete pede antes a permissão de notificações, e a seção mostra a situação do Health Connect e das notificações, com os botões para conceder ou abrir os ajustes. No site, um cartão convida a instalar o app Android (os passos e os lembretes só funcionam nele). No app, a linha **Sono e exercício** mostra quais dados do Samsung Health estão conectados (sono, exercício e, opcional, peso) e o botão **Conectar**, que pede só o que falta; a linha do Samsung Health lista os tipos conectados ("Conectado · passos, sono e exercício").
 - **Lembrete de registro:** **Lembrar de registrar o dia** (desligado por padrão) e o horário (padrão 21:00), com a linha "Próximo lembrete: hoje, 21:00" (ou "amanhã… · hoje já está registrado"; no dia da pesagem, "· dia de pesagem"). Fica no Firebase, sincronizado campo a campo como o plano de caminhada. No app, ligar pede antes a permissão de notificações.
 - **Preferências:** vibração ao tocar (ligada por padrão), ao salvar, excluir e alternar opções. Vale só para o aparelho e só funciona em navegadores com suporte (Android).
+- **Segurança** (só no app Android): **Bloquear o app** com a digital, o rosto ou o bloqueio de tela do celular, o tempo para **bloquear de novo** (imediatamente, 1 minuto ou 5 minutos) e **Ocultar nos apps recentes**, que também bloqueia capturas de tela. Vale só para o aparelho. Veja [Bloqueio do app](#bloqueio-do-app).
 - **Dados:** exportar backup em JSON (registros, passos e metas), importar backup e exportar CSV de todo o histórico. A importação valida o arquivo (tipos, faixas, peso de 30 a 300 kg, anotação de até 280 caracteres e nomes de campo aceitos pelo Firebase), mostra uma prévia (novos, que vão substituir e iguais), pede confirmação e grava registro a registro, **sem nunca excluir** o que não está no arquivo. Como há um registro por dia, a correspondência é pela data: um registro do backup substitui o do mesmo dia (que mantém o seu `id`) e nunca move um registro para outro dia. Se o arquivo tiver dois registros no mesmo dia, entra só o mais recente, e a prévia avisa. Os passos do backup também voltam pela data: entram só os dias novos ou com outro total.
 - **Sobre:** estado da sincronização, alterações pendentes, ID de usuário e versão do app.
 
@@ -157,14 +158,16 @@ diet-tracker/
     ├── App.jsx                # Layout, navegação, sincronização e avisos
     ├── config.js              # URL do Firebase, ID do usuário e chave de API do login
     ├── cloud.js               # O login e o cliente do banco usados pelo app inteiro
+    ├── app-lock.js            # O bloqueio do app deste aparelho, ligado ao app Android
     ├── index.css              # Estilos globais: fundo preto com brilho dourado, foco e animações
     ├── theme.css              # Tema preto e dourado: escala gold, coral, superfícies e botões
     ├── palette.css            # Paleta de cores do Tailwind 3, mantida no Tailwind 4
-    ├── native/                # Ponte com o app Android (index.js) e validação dos dados (plan.js)
+    ├── native/                # Ponte com o app Android (index.js), validação dos dados (plan.js) e respostas do bloqueio (lock.js)
     ├── components/
+    │   ├── AppLock.jsx        # Tela de bloqueio do app Android: fica acima de tudo, inclusive do login
     │   ├── AuthGate.jsx       # Com o login ligado, mostra a tela de login até alguém entrar
     │   ├── LoginScreen.jsx    # Tela de login: entrar, criar conta e pedir nova senha
-    │   ├── AppMark.jsx        # Marca do app (a folha dourada) da tela de login
+    │   ├── AppMark.jsx        # Marca do app (a folha dourada) das telas de login e de bloqueio
     │   ├── AccountSection.jsx # Seção "Conta" dos Ajustes: sair e proteção do banco
     │   ├── AccessBanner.jsx   # Aviso de que o banco recusou o acesso da conta
     │   ├── EntryForm.jsx      # Aba Registrar
@@ -191,6 +194,7 @@ diet-tracker/
     │   ├── SettingsView.jsx   # Tela de Ajustes (carregada sob demanda)
     │   ├── WalkSettings.jsx   # Seção "Passos e caminhada" dos Ajustes
     │   ├── WeighInSettings.jsx # Seção "Peso" dos Ajustes (dia da pesagem)
+    │   ├── SecuritySettings.jsx # Seção "Segurança" dos Ajustes (bloqueio do app; só no app Android)
     │   ├── settings-ui.jsx    # Seções e linhas da tela de Ajustes
     │   ├── ConfirmDialog.jsx  # Diálogo de confirmação acessível do app
     │   ├── Stepper.jsx        # Seletor numérico −/+
@@ -216,6 +220,7 @@ diet-tracker/
         ├── walk.js            # Plano de caminhada: dias da semana e próximo lembrete
         ├── backup.js          # Backup em JSON: exportação, validação e plano de mesclagem
         ├── haptics.js         # Vibração ao tocar (preferência do aparelho)
+        ├── app-lock.js        # Bloqueio do app: preferências do aparelho e regras de quando bloquear
         ├── photos.js          # Fotos de progresso: acervo no IndexedDB do aparelho, índice por dia e pose, comparação
         ├── photo-image.js     # Redução, JPEG e miniatura das fotos (canvas)
         ├── photo-archive.js   # Backup das fotos em .zip: exportação e importação que só acrescenta
@@ -452,7 +457,8 @@ O Diet Tracker também é um app Android (APK), feito com [Capacitor 9](https://
 - lê os **passos diários** do Samsung Health por meio do [Health Connect](https://developer.android.com/health-and-fitness/guides/health-connect);
 - lê **sono, exercício e peso** do dia, para preencher o Registrar (só se você conectar esses dados);
 - agenda **lembretes de caminhada** nos dias da semana e no horário escolhidos, que podem tocar só quando a meta de passos do dia ainda não foi batida;
-- agenda o **lembrete de registro**, que só toca nos dias ainda sem registro.
+- agenda o **lembrete de registro**, que só toca nos dias ainda sem registro;
+- **bloqueia o app** com a digital, o rosto ou o bloqueio de tela do celular (opcional).
 
 O site na Vercel continua igual. Dentro do app, o _service worker_ do PWA não é registrado (os arquivos já vêm no APK) e o aviso de "Pronto para usar offline" não aparece.
 
@@ -487,6 +493,7 @@ O total de cada dia é somado pelo próprio Health Connect, sem contar duas veze
 | Alarmes e lembretes (opcional, nos ajustes do app) | Tocar no minuto exato; sem ela, o horário é aproximado (alguns minutos depois)               |
 | Inicialização do aparelho                          | Reagendar os lembretes depois de reiniciar o celular                                         |
 | Câmera                                             | Tirar as fotos de progresso dentro do app; as fotos ficam no aparelho                        |
+| Biometria (concedida na instalação, sem pedido)    | Abrir o aviso do Android que confere a digital, o rosto ou o bloqueio de tela                |
 
 Sono, exercício e peso são pedidos só quando você toca em **Conectar** (Ajustes → Passos e caminhada), e dá para permitir só alguns: os passos continuam funcionando sozinhos. O app só precisa de sono e exercício (o que o Galaxy Watch registra); o peso aparece quando o Samsung Health tem uma pesagem no dia (medição de composição corporal ou registro manual), e a falta dele nunca faz o app pedir de novo.
 
@@ -513,6 +520,19 @@ Regras para o dia D (no fuso de cada registro), em `health/HealthDay.kt`:
 - A notificação "**Como foi seu dia? 📝**" diz "Registre seu dia e tire as fotos de hoje."; no dia da pesagem (`weighInDay`, domingo por padrão), "Hoje é dia de pesagem ⚖️ Registre seu dia, o peso e as fotos.". Tocar nela abre o Registrar no dia do lembrete.
 - **Não toca se o dia já tem registro.** A interface manda ao app os dias registrados das últimas duas semanas depois de cada carga e de cada gravação; na hora do lembrete, o app também consulta a nuvem (`GET` dos registros do dia no Firebase, com limite de 5 s). Se qualquer um disser que o dia tem registro, o aviso não aparece; sem internet, vale só a lista do aparelho.
 
+### Bloqueio do app
+
+Em **Ajustes → Segurança**, **Bloquear o app** faz o Diet Tracker pedir a digital, o rosto ou o bloqueio de tela do celular (PIN, padrão ou senha) antes de mostrar qualquer coisa. Quem confere é o Android, no aviso do próprio sistema ([`BiometricPrompt`](https://developer.android.com/reference/androidx/biometric/BiometricPrompt)): o app só recebe "confirmado" ou "não confirmado" e nunca vê nem guarda a digital. Ligar e desligar pedem, cada um, uma confirmação.
+
+- **Ao abrir**, o app começa bloqueado e o aviso do sistema aparece sozinho. Enquanto isso, nada do app existe na tela: nem os registros, nem as fotos, nem a tela de login. Se a pessoa cancelar, fica a tela de bloqueio com o botão **Desbloquear** e o motivo em uma linha.
+- **Ao voltar** para o app, ele bloqueia de novo se ficou fora da tela pelo tempo escolhido: **imediatamente**, **1 minuto** (padrão) ou **5 minutos**. Idas rápidas à câmera, ao seletor de arquivos, à folha de compartilhamento ou ao Health Connect cabem nesse tempo e não pedem nada; com "imediatamente", cada saída pede a confirmação uma vez. O que estava sendo preenchido continua lá depois de desbloquear, e o toque no lembrete de registro ainda abre o dia certo.
+- **Ocultar nos apps recentes** (ligado por padrão, e só vale com o bloqueio ligado) esconde o conteúdo na lista de apps recentes e **bloqueia capturas e gravações de tela** (`FLAG_SECURE`). Além disso, com o bloqueio ligado, o conteúdo é coberto assim que o app sai da tela.
+- **Sem digital cadastrada**, o mesmo aviso aceita o PIN, o padrão ou a senha: remover a digital não tranca ninguém do lado de fora.
+- **Sem bloqueio de tela no celular** não há com o que confirmar: o interruptor fica desligado, com a explicação. Se o bloqueio de tela for removido depois, o app desliga o bloqueio sozinho e avisa uma vez, em vez de ficar trancado.
+- As opções ficam **só no aparelho** (não vão para o Firebase) e não dependem de nenhuma chave guardada: depois de trocar de celular, o bloqueio passa a usar a digital ou o PIN do aparelho novo.
+
+O bloqueio protege contra quem pega o celular já desbloqueado; ele não criptografa os dados guardados no aparelho. No site, a seção não aparece. As regras ficam em [`src/lib/app-lock.js`](src/lib/app-lock.js), a tela em [`src/components/AppLock.jsx`](src/components/AppLock.jsx) e a parte nativa em `lock/AppLock.kt`.
+
 ### Backup automático do Android
 
 Os dados do app entram no backup automático do Google, na conta de quem usa o aparelho: o cache dos registros, os ajustes, o que é só do aparelho e a sessão. As **fotos de progresso ficam fora desse backup em nuvem** (`data_extraction_rules.xml` e `backup_rules.xml`), porque o Android limita cada app a 25 MB e, acima disso, não copia nada; para elas vale o backup em .zip dos Ajustes, que pode ser salvo direto no Google Drive pela folha de compartilhamento. No Android 12 ou superior, a transferência direta de um aparelho para outro, na troca de celular, leva tudo, fotos inclusive.
@@ -537,7 +557,7 @@ npm run android:sync           # build do site e cópia para o projeto Android (
 npm run android:build          # sync + APK de debug em android/app/build/outputs/apk/debug/
 npm run android:build:release  # sync + APK de release (assinado só com as variáveis abaixo)
 npx cap open android           # abre o projeto no Android Studio
-(cd android && ./gradlew :app:testDebugUnitTest)  # testes JVM dos lembretes e das regras de sono/exercício
+(cd android && ./gradlew :app:testDebugUnitTest)  # testes JVM dos lembretes, das regras de sono/exercício e do bloqueio
 node scripts/generate-android-assets.js           # refaz ícones e splash a partir de assets/icon.svg
 ```
 
@@ -555,6 +575,7 @@ A interface fala com o Android só por [`src/native/index.js`](src/native/index.
 | `log/LogReminder.kt`              | Lembrete de registro: plano, dias registrados, consulta à nuvem e textos  |
 | `log/LogReminders.kt`             | Alarme diário, canal e notificação do lembrete de registro                |
 | `log/LogReceivers.kt`             | Disparo (confere se o dia já tem registro) e reagendamento                |
+| `lock/AppLock.kt`                 | Bloqueio do app: situação do aparelho, aviso do sistema e tela protegida  |
 
 ### Assinatura do APK
 
@@ -600,6 +621,7 @@ Sem os dois primeiros _secrets_, cada build é assinado com uma chave temporári
 - [x] Compartilhar o resumo do relatório com o(a) nutricionista: imagem, texto para o WhatsApp e versão para imprimir ou salvar em PDF.
 - [x] Login com e-mail e senha (Firebase Authentication) e regras do banco restritas à conta, com o passo a passo dentro do app.
 - [x] Fotos de progresso (frente e lado) com guia de poses, câmera com temporizador, antes e depois e backup em zip, guardadas no aparelho.
+- [x] Bloqueio do app Android com a digital, o rosto ou o bloqueio de tela do celular, com o conteúdo oculto nos apps recentes.
 
 ### A fazer
 
