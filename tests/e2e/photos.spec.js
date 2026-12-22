@@ -665,7 +665,7 @@ test('antes e depois: datas padrão, divisor pelo teclado e pelo arrasto, lado a
   await expect(compare.getByRole('slider')).toBeVisible();
 });
 
-test('Ajustes: exporta as fotos em .zip e importa de volta, mesclando sem apagar nada', async ({ page }) => {
+test('Ajustes: exporta só as fotos em .zip e importa de volta, mesclando sem apagar nada', async ({ page }) => {
   await denyCamera(page);
   await openApp(page);
   const today = await todayIn(page);
@@ -679,18 +679,20 @@ test('Ajustes: exporta as fotos em .zip e importa de volta, mesclando sem apagar
 
   await page.getByRole('button', { name: 'Ajustes' }).click();
   const block = page.locator('[data-photos-settings]');
+  const exports = page.locator('[data-other-exports]');
   await expect(page.getByRole('heading', { name: 'Fotos de progresso' })).toBeVisible();
   await expect(block.getByText(/^3 fotos em 2 dias · \d+(,\d)? (kB|MB)$/)).toBeVisible();
   await expect(page.getByText('As fotos ficam neste aparelho.')).toBeVisible();
   await expect(
-    page.getByText(/Exporte o backup para guardá-las em outro lugar, como o seu Google Drive\./),
+    page.getByText(/O backup completo, em Dados, leva todas elas em um arquivo para guardar em outro lugar/),
   ).toBeVisible();
   await expect(page.getByText(/se perdem se o app for desinstalado ou os dados dele forem limpos/)).toBeVisible();
 
-  // Exportar: um download com todas as fotos, o manifesto e um leia-me.
+  // Exportar só as fotos (em Dados > Outras exportações): um download com todas elas, o manifesto
+  // e um leia-me.
   const [download] = await Promise.all([
     page.waitForEvent('download'),
-    block.getByRole('button', { name: /Exportar fotos \(\.zip\)/ }).click(),
+    exports.getByRole('button', { name: /Exportar fotos \(\.zip\)/ }).click(),
   ]);
   expect(download.suggestedFilename()).toBe(`diet-tracker-fotos-${today}.zip`);
   await expect(page.getByText(/^3 fotos exportadas \(/).first()).toBeVisible();
@@ -744,15 +746,19 @@ test('Ajustes: exporta as fotos em .zip e importa de volta, mesclando sem apagar
   // Importar: mostra o que entra e o que fica; nada é apagado nem substituído.
   await page.getByRole('button', { name: 'Ajustes' }).click();
   await expect(block.getByText(/^2 fotos em 1 dia · /)).toBeVisible();
-  await page.locator('input[data-photos-import]').setInputFiles(zipPath);
-  const dialog = page.getByRole('dialog', { name: 'Importar fotos' });
+  await page.locator('input[data-backup-import]').setInputFiles(zipPath);
+  const dialog = page.getByRole('dialog', { name: 'Importar backup' });
   await expect(dialog.getByText(/^3 fotos · exportado em \d{2}\/\d{2}\/\d{4}$/)).toBeVisible();
-  await expect(dialog.getByRole('listitem').filter({ hasText: 'Novas, que serão adicionadas' })).toContainText('1');
-  await expect(dialog.getByRole('listitem').filter({ hasText: 'Já estão no aparelho' })).toContainText('2');
+  await expect(dialog.getByRole('listitem').filter({ hasText: 'Fotos novas, que serão adicionadas' })).toContainText(
+    '1',
+  );
+  await expect(dialog.getByRole('listitem').filter({ hasText: 'Fotos que já estão no aparelho' })).toContainText('2');
   await expect(dialog.getByText('Nenhuma foto do aparelho é apagada ou substituída.')).toBeVisible();
-  await dialog.getByRole('button', { name: 'Importar 1 foto', exact: true }).click();
+  // Um zip só de fotos não fala de registros.
+  await expect(dialog.getByRole('list', { name: 'Registros do arquivo' })).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Importar', exact: true }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByText('1 foto importada', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('Backup importado: 1 foto', { exact: true }).first()).toBeVisible();
   await expect(block.getByText(/^3 fotos em 2 dias · /)).toBeVisible();
 
   // A que voltou é idêntica à original (mesmos bytes); as do aparelho ficaram como estavam.
@@ -769,15 +775,15 @@ test('Ajustes: exporta as fotos em .zip e importa de volta, mesclando sem apagar
   expect(await storedTombstones(page)).toEqual({});
 
   // Importar o mesmo arquivo de novo: nada a fazer.
-  await page.locator('input[data-photos-import]').setInputFiles(zipPath);
+  await page.locator('input[data-backup-import]').setInputFiles(zipPath);
   await expect(dialog.getByRole('button', { name: 'Nada a importar' })).toBeDisabled();
   await dialog.getByRole('button', { name: 'Cancelar' }).click();
 
-  // Arquivo que não é um zip de fotos: aviso, sem mexer em nada.
+  // Arquivo que não é um backup do app: aviso, sem mexer em nada.
   await page
-    .locator('input[data-photos-import]')
-    .setInputFiles({ name: 'backup.json', mimeType: 'application/json', buffer: Buffer.from('{"entries":[]}') });
-  await expect(page.locator('#photos-error')).toBeVisible();
+    .locator('input[data-backup-import]')
+    .setInputFiles({ name: 'fotos.zip', mimeType: 'application/zip', buffer: Buffer.from('{"entries":[]}') });
+  await expect(page.locator('#import-error')).toContainText('Este arquivo não é um backup do Diet Tracker.');
   await expect(dialog).toBeHidden();
   expect(Object.keys(await storedPhotos(page)).length).toBe(3);
 
@@ -830,7 +836,9 @@ test('em um dia passado as fotos são daquele dia; o Histórico ganha "Fotos" ao
 
 // ---- App Android (simulado: tests/e2e/native-fake.js mais os plugins de arquivo e compartilhamento) ----
 
-test('app Android: o .zip é gravado no cache do app e entregue pela folha de compartilhamento', async ({ page }) => {
+test('app Android: o .zip das fotos é gravado no cache do app e entregue pela folha de compartilhamento', async ({
+  page,
+}) => {
   await fakeAndroid(page);
   await fakeNativeFiles(page);
   await openApp(page);
@@ -841,8 +849,8 @@ test('app Android: o .zip é gravado no cache do app e entregue pela folha de co
   ]);
 
   await page.getByRole('button', { name: 'Ajustes' }).click();
-  const block = page.locator('[data-photos-settings]');
-  await expect(block.getByText(/^2 fotos em 2 dias · /)).toBeVisible();
+  const block = page.locator('[data-other-exports]');
+  await expect(page.locator('[data-photos-settings]').getByText(/^2 fotos em 2 dias · /)).toBeVisible();
   let downloads = 0;
   page.on('download', () => (downloads += 1));
   await block.getByRole('button', { name: /Exportar fotos \(\.zip\)/ }).click();
@@ -876,7 +884,7 @@ test('app Android: o .zip é gravado no cache do app e entregue pela folha de co
   await expect(page.getByText(/^2 fotos exportadas \(/)).toHaveCount(0, { timeout: 10_000 });
   await block.getByRole('button', { name: /Exportar fotos \(\.zip\)/ }).click();
   await expect.poll(async () => (await nativeFiles(page)).shares.length).toBe(2);
-  await expect(block.getByText('Todas as fotos em um arquivo, para guardar fora do app')).toBeVisible();
+  await expect(block.getByText('Só as fotos de progresso, sem os registros')).toBeVisible();
   await expect(page.locator('#photos-error')).toHaveCount(0);
   await expect(page.getByText(/fotos exportadas/)).toHaveCount(0);
   // A exportação anterior foi apagada antes de gravar a nova: continua um arquivo só.
