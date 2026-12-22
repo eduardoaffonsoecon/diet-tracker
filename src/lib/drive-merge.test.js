@@ -125,6 +125,12 @@ test('manifesto: ida e volta, com fotos, lápides e o registro privado', () => {
   assert.equal(countPhotos(parsed.manifest.photos), 1);
 });
 
+test('carimbo absurdo é ignorado: não apaga a foto daqui nem vence as mudanças seguintes', () => {
+  const absurd = '+275760-09-12T00:00:00.000Z';
+  assert.equal(cleanPhotoRecord({ date: '2026-12-22', pose: 'front', deleted: true, updatedAt: absurd }), null);
+  assert.notEqual(cleanPhotoRecord({ date: '2026-12-22', pose: 'front', deleted: true, updatedAt: T3 }), null);
+});
+
 test('manifesto ausente ou ilegível vale como vazio, e nunca manda apagar nada daqui', () => {
   const missing = parseManifest(null);
   assert.deepEqual({ ok: missing.ok, damaged: missing.damaged }, { ok: true, damaged: false });

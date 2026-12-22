@@ -519,6 +519,10 @@ test('manifesto ilegível ou ausente: vale como vazio, é refeito, e nada daqui 
     assert.equal(parseManifest(JSON.stringify(manifest)).damaged, false);
     assert.equal(manifest.photos.length, 3);
     assert.equal(photoFiles(w.drive).length, 2);
+    // O arquivo ilegível fica guardado com outro nome, uma vez só.
+    await a.sync.syncNow();
+    const kept = w.drive.files().filter((file) => file.name.startsWith('manifest-ilegivel-'));
+    assert.equal(kept.length, content === null ? 0 : 1);
   }
 });
 

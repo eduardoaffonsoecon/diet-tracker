@@ -52,13 +52,16 @@ export function parsePhotoFileName(name) {
 
 const iso = (stamp) => new Date(stamp).toISOString();
 const time = (stamp) => Date.parse(stamp);
+// Um carimbo absurdo (arquivo estragado) venceria para sempre qualquer mudança feita depois dele.
+const LAST_STAMP = Date.parse('2100-01-01T00:00:00.000Z');
+const isSaneStamp = (stamp) => isTimestamp(stamp) && time(stamp) < LAST_STAMP;
 const positive = (value) => (Number.isFinite(value) && value > 0 ? Math.round(value) : undefined);
 
 // Um registro do índice de fotos, validado: a foto ou a lápide. O que não serve vira null.
 export function cleanPhotoRecord(value) {
   if (value === null || typeof value !== 'object') return null;
   const { date, pose } = value;
-  if (!isISODate(date) || !POSES.includes(pose) || !isTimestamp(value.updatedAt)) return null;
+  if (!isISODate(date) || !POSES.includes(pose) || !isSaneStamp(value.updatedAt)) return null;
   const updatedAt = iso(value.updatedAt);
   if (value.deleted === true) return { date, pose, deleted: true, updatedAt };
   const record = { date, pose, updatedAt };
@@ -99,8 +102,8 @@ export const emptyManifest = () => ({ photos: new Map(), privateLog: EMPTY_PRIVA
 //   { ok: true, manifest: { photos: Map, privateLog: { records, label, icon } }, damaged }
 //   { ok: false, reason: 'newer', version }  um formato mais novo do que este app conhece
 // Sem arquivo (null) ou com um arquivo ilegível, o manifesto vale como vazio (`damaged` diz que
-// havia um arquivo e ele não serviu): nada deste aparelho é apagado por isso, e a rodada grava um
-// manifesto novo no lugar.
+// havia um arquivo e ele não serviu): nada deste aparelho é apagado por isso, e a rodada guarda o
+// arquivo ilegível com outro nome e grava um manifesto novo no lugar.
 export function parseManifest(text) {
   if (text === null || text === undefined) return { ok: true, manifest: emptyManifest(), damaged: false };
   const damaged = { ok: true, manifest: emptyManifest(), damaged: true };
@@ -194,7 +197,7 @@ export function indexFiles(files) {
       id: file.id,
       name: file.name,
       bytes: positive(Number(file.size)),
-      updatedAt: isTimestamp(properties.updatedAt) ? iso(properties.updatedAt) : null,
+      updatedAt: isSaneStamp(properties.updatedAt) ? iso(properties.updatedAt) : null,
       takenAt: isTimestamp(properties.takenAt) ? iso(properties.takenAt) : undefined,
       width: positive(Number(properties.width)),
       height: positive(Number(properties.height)),

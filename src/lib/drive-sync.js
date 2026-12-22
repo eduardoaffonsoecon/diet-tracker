@@ -208,11 +208,12 @@ export function createDriveSync({
     // 1. O que há no Drive.
     const files = indexFiles(await api.listFiles());
     let manifest = emptyManifest();
-    let damaged = false;
+    const unreadableManifests = [];
     for (const file of files.manifests) {
-      const parsed = parseManifest(await api.download(file.id, { as: 'text' }));
+      const text = await api.download(file.id, { as: 'text' });
+      const parsed = parseManifest(text);
       if (!parsed.ok) throw new DriveSyncError('newer_format');
-      damaged ||= parsed.damaged;
+      if (parsed.damaged) unreadableManifests.push(text);
       manifest = mergeManifests(manifest, parsed.manifest);
     }
     check();
@@ -247,7 +248,7 @@ export function createDriveSync({
     // 4. Manifesto. Só é regravado quando o conteúdo muda.
     let manifestId = files.manifests[0]?.id ?? null;
     let written =
-      damaged || files.manifests.length !== 1
+      unreadableManifests.length || files.manifests.length !== 1
         ? null
         : manifestFingerprint(manifest.photos, privateSectionOf(manifest.privateLog));
     let section = null;
@@ -266,6 +267,14 @@ export function createDriveSync({
       written = fingerprint;
     };
     check();
+    // Um manifesto ilegível ainda pode ter algo a recuperar: fica guardado com outro nome.
+    for (const text of unreadableManifests.filter((content) => content?.trim())) {
+      await api.upload({
+        name: `manifest-ilegivel-${now().toISOString()}.txt`,
+        content: text,
+        contentType: 'text/plain',
+      });
+    }
     await writeManifest();
 
     // 5. Fotos mais novas no Drive (num aparelho novo, todas).
