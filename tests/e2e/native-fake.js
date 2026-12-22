@@ -13,6 +13,8 @@
 //   logPlans: lembretes de registro agendados; loggedDays: última lista de dias registrados;
 //   syncTarget: onde conferir os registros na nuvem.
 //   cloudAuth: o que setCloudAuth recebeu a cada chamada (a sessão do login, ou null).
+//   info: { version, build } do app instalado; signingDigest: SHA-256 do certificado dele (ou null);
+//   openedUrls: endereços abertos no navegador do sistema; openUrlFails: o navegador não abre.
 // Bloqueio do app:
 //   deviceLock: o que getDeviceLockStatus devolve ({ available, reason });
 //   auth: respostas das próximas confirmações, em ordem: 'success', 'cancelled', 'hold' (fica
@@ -35,6 +37,9 @@ function install(options) {
     summaries: {},
     deviceLock: { available: true, reason: null },
     auth: [],
+    info: { version: '1.0.0', build: '1' },
+    signingDigest: null,
+    openUrlFails: false,
     ...options,
     authPrompts: [],
     heldAuth: [],
@@ -46,6 +51,7 @@ function install(options) {
     loggedDays: null,
     syncTarget: null,
     cloudAuth: [],
+    openedUrls: [],
     listeners: [],
     openListeners: [],
     openQueue: [],
@@ -131,7 +137,13 @@ function install(options) {
       state.secureScreen = enabled;
       return {};
     },
-    getInfo: () => ({ version: '1.0.0', build: '1' }),
+    getSigningDigest: () => (state.signingDigest ? { sha256: state.signingDigest } : {}),
+    openUrl: ({ url }) => {
+      if (state.openUrlFails) throw new Error('Não foi possível abrir o navegador.');
+      state.openedUrls.push(url);
+      return {};
+    },
+    getInfo: () => state.info,
     removeListener: () => ({}),
   };
   const promise = (name) => ({ name, rtype: 'promise' });
@@ -158,6 +170,8 @@ function install(options) {
           'getDeviceLockStatus',
           'authenticateWithDevice',
           'setSecureScreen',
+          'getSigningDigest',
+          'openUrl',
           'removeListener',
         ]
           .map(promise)
