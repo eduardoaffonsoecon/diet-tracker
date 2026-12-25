@@ -9,6 +9,7 @@ import {
   normalizeTime,
   sanitizeDailyHeart,
   sanitizeDailySteps,
+  sanitizeDietDays,
   sanitizeHealthTypes,
   sanitizeLoggedDays,
   toDateRange,
@@ -96,6 +97,20 @@ test('sanitizeLoggedDays mantém datas válidas, sem repetição, em ordem e no 
   assert.equal(sanitizeLoggedDays(many).length, 30);
   const longer = Array.from({ length: 40 }, (_, i) => new Date(Date.UTC(2026, 0, i + 1)).toISOString().slice(0, 10));
   assert.deepEqual(sanitizeLoggedDays(longer), longer.slice(-31));
+});
+
+test('sanitizeDietDays mantém só datas válidas com valor booleano, em ordem e no máximo 31', () => {
+  const days = { '2026-12-21': false, '2026-12-20': true, x: true, '2026-02-30': true, '2026-12-19': 'sim' };
+  assert.deepEqual(sanitizeDietDays(days), { '2026-12-20': true, '2026-12-21': false });
+  assert.deepEqual(Object.keys(sanitizeDietDays(days)), ['2026-12-20', '2026-12-21']);
+  for (const invalid of [null, undefined, 'x', 5, ['2026-12-20']]) assert.deepEqual(sanitizeDietDays(invalid), {});
+  const many = Object.fromEntries(
+    Array.from({ length: 40 }, (_, i) => [new Date(Date.UTC(2026, 0, i + 1)).toISOString().slice(0, 10), i % 2 === 0]),
+  );
+  const kept = Object.keys(sanitizeDietDays(many));
+  assert.equal(kept.length, 31);
+  assert.equal(kept[0], '2026-01-10');
+  assert.equal(kept.at(-1), '2026-02-09');
 });
 
 test('normalizeHealthPermissions e sanitizeHealthTypes aceitam só os tipos conhecidos', () => {

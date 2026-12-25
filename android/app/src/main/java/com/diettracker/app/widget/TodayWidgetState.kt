@@ -7,15 +7,26 @@ import java.util.Locale
 
 /**
  * O que o app mandou por setWidgetData (contrato em src/native/index.js): a sequência na dieta e a
- * meta de passos, com o dia em que foram calculadas.
+ * meta de passos, com o dia em que foram calculadas, e, para o widget Semana, os dias recentes com
+ * registro (true quando a dieta foi cumprida).
  */
-data class WidgetData(val date: LocalDate, val streak: Int, val stepGoal: Int) {
+data class WidgetData(
+    val date: LocalDate,
+    val streak: Int,
+    val stepGoal: Int,
+    val dietDays: Map<LocalDate, Boolean> = emptyMap(),
+) {
     companion object {
         /** Os dados que o app mandou, ou null se algum não servir (data fora de AAAA-MM-DD, número ausente). */
-        fun of(date: String?, streak: Int?, stepGoal: Int?): WidgetData? {
+        fun of(
+            date: String?,
+            streak: Int?,
+            stepGoal: Int?,
+            dietDays: Map<LocalDate, Boolean> = emptyMap(),
+        ): WidgetData? {
             val day = date?.let(TodayWidgetLogic::parseDay) ?: return null
             if (streak == null || stepGoal == null) return null
-            return WidgetData(day, streak.coerceAtLeast(0), stepGoal.coerceAtLeast(0))
+            return WidgetData(day, streak.coerceAtLeast(0), stepGoal.coerceAtLeast(0), dietDays)
         }
     }
 }

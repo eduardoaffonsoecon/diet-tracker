@@ -35,9 +35,9 @@ import java.time.LocalDate
 import java.time.ZonedDateTime
 
 /**
- * Widget da tela inicial: os passos de hoje em um anel, se o dia já tem registro, a sequência na
+ * Widget "Hoje" da tela inicial: os passos de hoje em um anel, se o dia já tem registro, a sequência na
  * dieta (no tamanho largo) e o toque que abre o Registrar. As regras e os textos estão em
- * TodayWidgetState.kt.
+ * TodayWidgetState.kt. O widget "Semana" (WeekWidget.kt) usa os mesmos dados e é redesenhado junto.
  *
  * Só mostra passos, registro e sequência: peso, fotos, anotações e o registro privado nunca chegam
  * aqui. Não consulta a internet: usa o que o app mandou por último e o Health Connect.
@@ -52,8 +52,8 @@ class TodayWidgetProvider : AppWidgetProvider() {
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) =
         refresh(context)
 
-    /** O último widget saiu da tela inicial. */
-    override fun onDisabled(context: Context) = TodayWidget.cancelNewDay(context)
+    /** O último widget Hoje saiu da tela inicial. */
+    override fun onDisabled(context: Context) = TodayWidget.onLastRemoved(context)
 
     private fun refresh(context: Context) {
         val pending = goAsync()
@@ -69,17 +69,20 @@ object TodayWidgetStore {
     private const val KEY_GOAL = "step_goal"
     private const val KEY_STEPS_DATE = "steps_date"
     private const val KEY_STEPS = "steps"
+    private const val KEY_DIET_DAYS = "diet_days"
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     fun data(context: Context): WidgetData? = prefs(context).run {
-        WidgetData.of(getString(KEY_DATE, null), getInt(KEY_STREAK, 0), getInt(KEY_GOAL, 0))
+        val dietDays = WeekWidgetLogic.decodeDietDays(getString(KEY_DIET_DAYS, null))
+        WidgetData.of(getString(KEY_DATE, null), getInt(KEY_STREAK, 0), getInt(KEY_GOAL, 0), dietDays)
     }
 
     fun saveData(context: Context, data: WidgetData) = prefs(context).edit {
         putString(KEY_DATE, data.date.toString())
         putInt(KEY_STREAK, data.streak)
         putInt(KEY_GOAL, data.stepGoal)
+        putString(KEY_DIET_DAYS, WeekWidgetLogic.encodeDietDays(data.dietDays))
     }
 
     fun steps(context: Context): DaySteps? = prefs(context).run {
@@ -109,15 +112,25 @@ object TodayWidget {
         AppWidgetManager.getInstance(context)?.getAppWidgetIds(ComponentName(context, TodayWidgetProvider::class.java))
             ?: IntArray(0)
 
-    /** Redesenha os widgets que estiverem na tela inicial; sem nenhum, não faz nada. Nunca lança. */
+    /**
+     * Redesenha os widgets que estiverem na tela inicial, o Hoje e o Semana (WeekWidget.kt), com uma só
+     * leitura dos dados; sem nenhum, não faz nada. Nunca lança.
+     */
     fun update(context: Context, done: () -> Unit = {}) {
         scope.launch {
             try {
                 turn.withLock {
                     val ids = ids(context)
-                    if (ids.isNotEmpty()) {
+                    val weekIds = WeekWidget.ids(context)
+                    if (ids.isNotEmpty() || weekIds.isNotEmpty()) {
                         val now = ZonedDateTime.now()
-                        render(context, ids, readState(context, now.toLocalDate()))
+                        val today = now.toLocalDate()
+                        val state = readState(context, today)
+                        if (ids.isNotEmpty()) render(context, ids, state)
+                        if (weekIds.isNotEmpty()) {
+                            val week = WeekWidgetLogic.state(today, state, TodayWidgetStore.data(context))
+                            WeekWidget.render(context, weekIds, week)
+                        }
                         scheduleNewDay(context, now)
                     }
                 }
@@ -229,7 +242,7 @@ object TodayWidget {
      * O mesmo caminho do lembrete de registro: abre o app no Registrar (DietNativePlugin). O dia é o do toque, e
      * não o do desenho: logo depois da meia-noite o widget ainda pode mostrar a véspera.
      */
-    private fun openRegister(context: Context): PendingIntent? {
+    internal fun openRegister(context: Context): PendingIntent? {
         val launch = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return null
         launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         launch.putExtra(LogReminders.EXTRA_OPEN_REGISTER, LogReminders.OPEN_TODAY)
@@ -246,7 +259,12 @@ object TodayWidget {
         alarm.set(AlarmManager.RTC, TodayWidgetLogic.nextDayStart(now).toInstant().toEpochMilli(), intent)
     }
 
-    fun cancelNewDay(context: Context) {
+    /** O último widget de um tipo saiu da tela inicial: sem nenhum dos dois, a virada do dia não precisa mais avisar. */
+    fun onLastRemoved(context: Context) {
+        if (ids(context).isEmpty() && WeekWidget.ids(context).isEmpty()) cancelNewDay(context)
+    }
+
+    private fun cancelNewDay(context: Context) {
         val intent = newDayIntent(context, PendingIntent.FLAG_NO_CREATE) ?: return
         context.getSystemService(AlarmManager::class.java)?.cancel(intent)
         intent.cancel()

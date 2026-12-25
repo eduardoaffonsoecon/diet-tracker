@@ -14,7 +14,7 @@ import { useState } from 'react';
 import { auth } from '../cloud.js';
 import { cx } from '../lib/cx.js';
 import { describeDriveStatus } from '../lib/drive-status.js';
-import { hapticsEnabled, setHapticsEnabled } from '../lib/haptics.js';
+import { hapticsEnabled, hapticsHint, setHapticsEnabled } from '../lib/haptics.js';
 import { SETTINGS_FIELDS } from '../lib/settings.js';
 import { themeMode } from '../lib/theme-mode.js';
 import { themeControl } from '../theme-mode.js';
@@ -110,7 +110,6 @@ function GoalsSection({ settings, onSettingsChange }) {
 function AppearanceSection() {
   const [haptics, setHaptics] = useState(() => hapticsEnabled());
   const [theme, setTheme] = useState(() => themeMode());
-  const canVibrate = typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
 
   const toggleHaptics = (on) => {
     setHapticsEnabled(on);
@@ -142,10 +141,7 @@ function AppearanceSection() {
       {/* O rótulo cobre a linha inteira: tocar em qualquer ponto alterna o switch. */}
       <label className={cx(rowClass, 'cursor-pointer')}>
         <RowIcon Icon={Vibrate} className={GOLD_ICON} />
-        <RowText
-          title="Vibração ao tocar"
-          hint={canVibrate ? 'Ao salvar, excluir e alternar opções' : 'Este navegador não oferece vibração'}
-        />
+        <RowText title="Vibração ao tocar" hint={hapticsHint()} />
         <Switch label="Vibração ao tocar" checked={haptics} onChange={toggleHaptics} />
       </label>
     </Card>

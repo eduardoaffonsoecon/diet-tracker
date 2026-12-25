@@ -338,6 +338,31 @@ test.describe('ao abrir o app', () => {
     await expect(lockScreen(page)).toBeHidden();
     await expect(page.locator('form h2')).toHaveText('Hoje');
   });
+
+  test('um atalho do ícone também espera a confirmação, com o app fechado ou aberto', async ({ page }) => {
+    const reportPanel = page.getByRole('tabpanel', { name: 'Resumo', exact: true });
+    await lockEnabled(page);
+    await fakeAndroid(page, { auth: ['hold', 'hold'], launchShortcut: 'report' });
+    await page.clock.install();
+    await page.goto('/');
+    // O app foi aberto pelo atalho Relatório, e está bloqueado: nada do Relatório aparece.
+    await expect(lockScreen(page)).toBeVisible();
+    await expectOnlyTheLockScreen(page);
+    await answerAuth(page);
+    await expect(lockScreen(page)).toBeHidden();
+    await expect(reportPanel).toBeVisible();
+
+    // Fora da tela há um tempo, a pessoa volta pelo atalho Registrar hoje.
+    await pauseApp(page);
+    await page.clock.fastForward(5 * MINUTE);
+    await page.evaluate(() => window.__native.shortcut('register'));
+    await resumeApp(page);
+    await expect(lockScreen(page)).toBeVisible();
+    await expectOnlyTheLockScreen(page);
+    await answerAuth(page);
+    await expect(lockScreen(page)).toBeHidden();
+    await expect(page.locator('form h2')).toHaveText('Hoje');
+  });
 });
 
 test.describe('ao voltar para o app', () => {

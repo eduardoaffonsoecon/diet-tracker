@@ -8,4 +8,8 @@
     <color name="text_secondary">#A8A29E</color>
     <!-- Trilha do anel do widget: branco a 16%. -->
     <color name="widget_track">#29FFFFFF</color>
+    <!-- Widget Semana: dieta não cumprida (o rosa do app) e os dias sem registro e futuros (branco a 30% e a 20%). -->
+    <color name="widget_missed">#FB7185</color>
+    <color name="widget_day_empty">#4DFFFFFF</color>
+    <color name="widget_day_future">#33FFFFFF</color>
 </resources>
