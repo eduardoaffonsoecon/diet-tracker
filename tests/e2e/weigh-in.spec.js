@@ -1,4 +1,17 @@
-import { MOCK, expect, leaveSettings, mock, openApp, openSettingsPage, setWeekday, test } from './fixtures.js';
+import {
+  expect,
+  leaveSettings,
+  mock,
+  MOCK,
+  noteAction,
+  noteArea,
+  noteField,
+  openApp,
+  openSettingsPage,
+  setWeekday,
+  showNoteField,
+  test,
+} from './fixtures.js';
 
 // Pesagem semanal: o peso aparece em destaque no dia da pesagem (domingo, por padrão), fica
 // atrás de um link nos outros dias, e o relatório se adapta a pesagens espaçadas.
@@ -10,8 +23,9 @@ const TUESDAY = 2;
 const WEDNESDAY = 3;
 
 const weightField = (page) => page.getByLabel('Peso (kg)');
-const noteField = (page) => page.getByLabel('Anotação do dia');
 const weighInCard = (page) => page.locator('[data-weigh-in-card]');
+// "Corpo e notas" sem nenhum campo aberto: só as ações.
+const bodyActions = (page) => page.locator('[data-body-actions]');
 const hint = (page) => page.locator('[data-weigh-in-hint]');
 const revealLink = (page) => page.getByRole('button', { name: 'Registrar peso hoje' });
 const formStatus = (page) => page.locator('form').getByText(/^(Novo registro|Alterações não salvas|Registro salvo)$/);
@@ -87,9 +101,9 @@ test('no dia de pesagem, o peso aparece em destaque no topo do formulário', asy
   expect(cardBox.y + cardBox.height).toBeLessThanOrEqual(dietBox.y);
   // Só há um campo de peso: o cartão do fim do formulário cuida só da anotação.
   await expect(weightField(page)).toHaveCount(1);
-  await expect(page.getByRole('heading', { name: 'Anotação do dia' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Corpo e notas' })).toHaveCount(0);
-  await expect(noteField(page)).toBeVisible();
+  await expect(bodyActions(page)).toHaveAccessibleName('Anotação do dia');
+  await expect(bodyActions(page).getByRole('button')).toHaveCount(1);
+  await expect(noteAction(page)).toBeVisible();
 
   await weightField(page).fill('82.35');
   await expect(weightField(page)).toHaveValue('82,3');
@@ -111,15 +125,20 @@ test('fora do dia de pesagem, o campo fica atrás do link "Registrar peso hoje"'
   await clearWeightsSince(addDays(today, -3));
   await openApp(page);
 
-  await expect(noteField(page)).toBeVisible();
+  // Sem peso nem anotação, são só as duas ações, lado a lado; nenhum campo aberto.
+  await expect(bodyActions(page)).toHaveAccessibleName('Corpo e notas');
+  await expect(noteField(page)).toHaveCount(0);
   await expect(weightField(page)).toHaveCount(0);
   await expect(weighInCard(page)).toHaveCount(0);
   await expect(hint(page)).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'Corpo e notas' })).toBeVisible();
-  await expect(page.locator('[data-weigh-in-row]')).toHaveText(/^Próxima pesagem: domingo/);
+  await expect(revealLink(page)).toHaveAccessibleDescription('Próxima pesagem: domingo');
+  const [weightBox, noteBox] = [await revealLink(page).boundingBox(), await noteAction(page).boundingBox()];
+  expect(Math.abs(weightBox.y - noteBox.y)).toBeLessThan(5); // na mesma linha (o formulário entra com uma animação)
+  expect(Math.min(weightBox.height, noteBox.height)).toBeGreaterThanOrEqual(44);
 
-  // A anotação funciona todos os dias, sem passar pelo peso.
-  await noteField(page).fill('Dia sem pesagem');
+  // A anotação funciona todos os dias, sem passar pelo peso. Aberta, o peso continua à mão no cartão.
+  await (await showNoteField(page)).fill('Dia sem pesagem');
+  await expect(page.getByRole('heading', { name: 'Corpo e notas' })).toBeVisible();
   await page.getByRole('button', { name: 'Salvar registro' }).click();
   await expect(page.getByRole('status')).toContainText('Registro salvo');
   let saved = Object.values(await mock.entries()).find((e) => e.date === today);
@@ -177,7 +196,7 @@ test('um dia que já tem peso mostra o campo, editável, em qualquer dia da sema
   // Um dia passado sem peso: o link fala "neste dia" e não há lembrete (ele é só para hoje).
   await page.getByRole('button', { name: 'Histórico', exact: true }).click();
   await page.getByRole('button', { name: editName(without.date) }).click();
-  await expect(noteField(page)).toBeVisible();
+  await expect(noteArea(page)).toBeVisible();
   await expect(weightField(page)).toHaveCount(0);
   await expect(hint(page)).toHaveCount(0);
   await page.getByRole('button', { name: 'Registrar peso neste dia' }).click();
@@ -196,7 +215,7 @@ test('o dia da pesagem dos Ajustes fica salvo na nuvem e muda o dia em que o cam
   const today = await setWeekday(page, WEDNESDAY);
   await clearWeightsSince(addDays(today, -3));
   await openApp(page);
-  await expect(noteField(page)).toBeVisible();
+  await expect(noteArea(page)).toBeVisible();
   await expect(weighInCard(page)).toHaveCount(0);
   expect(await mock.settings()).toBeUndefined();
 
@@ -248,7 +267,7 @@ test('o dia da pesagem dos Ajustes fica salvo na nuvem e muda o dia em que o cam
   await expect.poll(async () => (await mock.settings())?.weighInDay).toBe(0);
   await leaveSettings(page);
   await page.getByRole('button', { name: 'Registrar', exact: true }).click();
-  await expect(noteField(page)).toBeVisible();
+  await expect(noteArea(page)).toBeVisible();
   await expect(weighInCard(page)).toHaveCount(0);
   await expect(revealLink(page)).toBeVisible();
 });
@@ -277,7 +296,7 @@ test('pesagem atrasada: o lembrete aparece no dia seguinte e pode ser dispensado
   expect(await page.evaluate(() => localStorage.getItem('diet-weighin-dismissed'))).toBe(sunday);
   expect((await mock.log()).slice(requests).filter((line) => !line.startsWith('GET'))).toEqual([]);
   await openApp(page);
-  await expect(noteField(page)).toBeVisible();
+  await expect(noteArea(page)).toBeVisible();
   await expect(hint(page)).toHaveCount(0);
   // O link discreto continua lá, e leva à mesma pesagem da semana.
   await revealLink(page).click();
@@ -330,7 +349,7 @@ test('pesagem atrasada: vale por 2 dias, some com a pesagem feita e segue o dia 
   else withMonday[`${monday}-1`] = entry(monday, { weight: 82.4 });
   await putEntries(withMonday);
   await openApp(page);
-  await expect(noteField(page)).toBeVisible();
+  await expect(noteArea(page)).toBeVisible();
   await expect(hint(page)).toHaveCount(0);
   await expect(revealLink(page)).toBeVisible();
 
@@ -345,7 +364,7 @@ test('pesagem atrasada: vale por 2 dias, some com a pesagem feita e segue o dia 
   for (const e of Object.values(entries)) delete e.weight;
   await putEntries(entries);
   await openApp(page);
-  await expect(noteField(page)).toBeVisible();
+  await expect(noteArea(page)).toBeVisible();
   await expect(hint(page)).toHaveCount(0);
 });
 
@@ -420,7 +439,7 @@ test('relatório com pesagens só semanais: pontos ligados, tendência, ritmo e 
 
   // O formulário de hoje (quarta) mostra a mesma "próxima pesagem".
   await page.getByRole('button', { name: 'Registrar', exact: true }).click();
-  await expect(page.locator('[data-weigh-in-row]')).toHaveText(/^Próxima pesagem: domingo/);
+  await expect(revealLink(page)).toHaveAccessibleDescription('Próxima pesagem: domingo');
 });
 
 test('relatório: o histórico diário que virou semanal troca a média móvel pela tendência', async ({ page }) => {

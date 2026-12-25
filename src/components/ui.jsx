@@ -33,10 +33,10 @@ export function IconBadge({ habit, Icon = habit.Icon, size = 'md' }) {
   );
 }
 
-// Cabeçalho padrão dos cartões de hábito: ícone, título, resumo e um controle à direita.
-export function HabitCard({ habit, title = habit.label, summary, summaryClass, right, children, className }) {
+// Cabeçalho padrão dos hábitos: ícone, título, resumo e um controle à direita; embaixo, o conteúdo.
+export function HabitRow({ habit, title = habit.label, summary, summaryClass, right, children }) {
   return (
-    <Card className={className}>
+    <>
       <div className="flex items-center gap-3">
         <IconBadge habit={habit} />
         <div className="min-w-0 flex-1">
@@ -46,6 +46,14 @@ export function HabitCard({ habit, title = habit.label, summary, summaryClass, r
         {right}
       </div>
       {children && <div className="mt-4 space-y-3">{children}</div>}
+    </>
+  );
+}
+
+export function HabitCard({ className, ...row }) {
+  return (
+    <Card className={className}>
+      <HabitRow {...row} />
     </Card>
   );
 }

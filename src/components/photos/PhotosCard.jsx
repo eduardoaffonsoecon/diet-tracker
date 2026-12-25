@@ -14,10 +14,30 @@ const timeOf = (iso) => {
   return Number.isNaN(date.getTime()) ? null : date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 };
 
-// Um quadro 3:4 por pose. Vazio: a silhueta da pose e "Tirar foto". Com foto: a miniatura, que
-// abre o visualizador (refazer e excluir ficam lá). O botão é o mesmo nos dois estados, então o
-// foco volta para ele depois da câmera.
-function Slot({ pose, meta, date, today, disabled, loading }) {
+// O convite de uma pose num dia sem nenhuma foto: a silhueta pequena, a pose e "Tirar foto", em uma
+// linha baixa. Em telas estreitas o desenho da câmera sai, para o texto caber.
+function CompactInvite({ pose }) {
+  return (
+    <span aria-hidden className="flex h-full items-center gap-3 px-3.5">
+      <span className="h-11 shrink-0">
+        <PoseFigure pose={pose} fill={0.28} rim={5} />
+      </span>
+      <span className="min-w-0">
+        <span className="block text-sm font-semibold leading-tight text-zinc-100">{POSE_LABELS[pose]}</span>
+        <span className="mt-0.5 flex items-center gap-1.5 whitespace-nowrap text-[13px] font-bold leading-tight text-gold-300">
+          <Camera size={14} strokeWidth={2.4} className="max-[359px]:hidden" />
+          Tirar foto
+        </span>
+      </span>
+    </span>
+  );
+}
+
+// Um quadro por pose. Sem nenhuma foto no dia (`compact`), uma linha baixa com o convite; com foto, a
+// miniatura 3:4, que abre o visualizador (refazer e excluir ficam lá), e a silhueta grande na pose
+// que falta. O botão é o mesmo em todos os estados, então o foco volta para ele depois da câmera.
+function Slot({ pose, meta, date, today, compact, disabled, loading }) {
+  const shape = compact ? 'h-16' : 'aspect-[3/4]';
   const url = usePhotoURL(meta, 'thumb');
   // Texto e hora só existem para um quadro com foto.
   const alt = meta ? photoAlt(pose, date, today) : '';
@@ -26,7 +46,7 @@ function Slot({ pose, meta, date, today, disabled, loading }) {
   // Enquanto o acervo é lido (um instante ao abrir o app), o quadro fica neutro: sem oferecer
   // "Tirar foto" para um dia que talvez já tenha a foto.
   if (loading) {
-    return <div aria-hidden className="aspect-[3/4] w-full rounded-2xl bg-white/4 motion-safe:animate-pulse" />;
+    return <div aria-hidden className={cx('w-full rounded-2xl bg-white/4 motion-safe:animate-pulse', shape)} />;
   }
 
   const open = () => {
@@ -43,7 +63,8 @@ function Slot({ pose, meta, date, today, disabled, loading }) {
       onClick={open}
       aria-label={meta ? undefined : `Tirar foto ${POSE_PHRASES[pose]}`}
       className={cx(
-        'group relative flex aspect-[3/4] w-full flex-col overflow-hidden rounded-2xl text-left transition duration-150 motion-reduce:transition-none',
+        'group relative flex w-full flex-col overflow-hidden rounded-2xl text-left transition duration-150 motion-reduce:transition-none',
+        shape,
         meta
           ? 'bg-black ring-1 ring-inset ring-gold-400/25 hover:ring-gold-300/50'
           : 'border border-dashed border-gold-400/30 bg-white/3 hover:border-gold-300/60 hover:bg-white/5',
@@ -77,6 +98,8 @@ function Slot({ pose, meta, date, today, disabled, loading }) {
             <Check size={14} strokeWidth={3.2} />
           </span>
         </>
+      ) : compact ? (
+        <CompactInvite pose={pose} />
       ) : (
         <span aria-hidden className="flex min-h-0 flex-1 flex-col items-center p-3">
           <span className="self-start text-[11px] font-bold uppercase tracking-widest text-zinc-400">
@@ -107,17 +130,14 @@ export default function PhotosCard({ date, today = todayISO() }) {
   const future = date > today;
   const blocked = future || !photos.available;
 
+  // Sem foto, os dois quadros já dizem tudo: o resumo só aparece quando tem o que contar.
   const summary = !photos.ready
-    ? 'Carregando…'
+    ? null
     : !photos.available
       ? 'Indisponível neste navegador'
       : future
-        ? 'Só até hoje'
-        : taken === 2
-          ? 'Frente e lado prontas'
-          : taken === 1
-            ? '1 de 2 fotos'
-            : 'Frente e lado';
+        ? 'Só de hoje ou de dias que já passaram'
+        : [null, '1 de 2 fotos', 'Frente e lado prontas'][taken];
 
   return (
     <Card highlight aria-labelledby={titleId} data-photos-card>
@@ -129,7 +149,11 @@ export default function PhotosCard({ date, today = todayISO() }) {
           <h3 id={titleId} className="font-bold leading-tight text-zinc-100">
             Fotos do dia
           </h3>
-          <p className={cx('truncate text-sm', taken > 0 && !blocked ? 'text-gold-400' : 'text-zinc-400')}>{summary}</p>
+          {summary && (
+            <p className={cx('text-sm leading-snug', taken > 0 && !blocked ? 'text-gold-400' : 'text-zinc-400')}>
+              {summary}
+            </p>
+          )}
         </div>
         <button
           type="button"
@@ -141,7 +165,7 @@ export default function PhotosCard({ date, today = todayISO() }) {
         </button>
       </div>
 
-      <div className="mt-4 grid grid-cols-2 gap-3">
+      <div className={cx('grid grid-cols-2', taken > 0 ? 'mt-4 gap-3' : 'mt-3 gap-2')}>
         {POSES.map((pose) => (
           <Slot
             key={pose}
@@ -149,25 +173,27 @@ export default function PhotosCard({ date, today = todayISO() }) {
             meta={day?.[pose] ?? null}
             date={date}
             today={today}
+            compact={taken === 0}
             disabled={blocked}
             loading={!photos.ready}
           />
         ))}
       </div>
 
-      <p className="mt-3 flex items-start gap-1.5 text-xs leading-snug text-zinc-400">
-        <Lock size={13} strokeWidth={2.4} className="mt-px shrink-0 text-gold-300" aria-hidden />
-        {!photos.available ? (
-          'Este navegador não deixa o app guardar fotos (janela anônima?).'
-        ) : future ? (
-          'Fotos só de hoje ou de dias que já passaram.'
-        ) : (
-          <DrivePlace
-            off="Ficam neste aparelho. Para guardá-las em outro lugar, exporte o backup em Ajustes."
-            on="Ficam neste aparelho e no seu Google Drive."
-          />
-        )}
-      </p>
+      {/* Onde as fotos ficam: só para quem nunca tirou uma (depois disso, Ajustes explica). */}
+      {photos.ready && (!photos.available || photos.count === 0) && (
+        <p className="mt-2.5 flex items-start gap-1.5 text-xs leading-snug text-zinc-400">
+          <Lock size={13} strokeWidth={2.4} className="mt-px shrink-0 text-gold-300" aria-hidden />
+          {photos.available ? (
+            <DrivePlace
+              off="Ficam neste aparelho. O backup leva junto."
+              on="Ficam neste aparelho e no seu Google Drive."
+            />
+          ) : (
+            'Este navegador não deixa o app guardar fotos (janela anônima?).'
+          )}
+        </p>
+      )}
     </Card>
   );
 }

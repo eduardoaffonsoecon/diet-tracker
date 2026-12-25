@@ -49,8 +49,8 @@ test('Registrar mostra os passos do dia, com o progresso até a meta e a fonte',
   await expect(card).toContainText(
     `${Math.round((count / GOAL) * 100)}% da meta · faltam ${formatSteps(GOAL - count)}`,
   );
-  await expect(card).toContainText('Samsung Health · Health Connect');
-  await expect(card).toContainText(/Atualizado às \d\d:\d\d/);
+  // A fonte e a hora da atualização, em uma linha só.
+  await expect(card.getByText(/^Samsung Health · atualizado às \d\d:\d\d$/)).toBeVisible();
   await expect(card).not.toContainText('Meta atingida');
   // No site não há botão de ler de novo (só o app Android lê o Health Connect).
   await expect(card.getByRole('button')).toHaveCount(0);

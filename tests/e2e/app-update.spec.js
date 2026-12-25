@@ -1,4 +1,4 @@
-import { UPDATE_API, expect, openApp, openSettingsPage, test } from './fixtures.js';
+import { expect, noteArea, openApp, openSettingsPage, test, UPDATE_API } from './fixtures.js';
 import { fakeAndroid } from './native-fake.js';
 
 // Aviso de atualização do app Android (src/lib/app-update.js). O app de teste consulta UPDATE_API
@@ -60,7 +60,7 @@ async function openSettings(page) {
 
 async function openRegister(page) {
   await page.getByRole('button', { name: 'Registrar', exact: true }).click();
-  await expect(page.getByLabel('Anotação do dia')).toBeVisible();
+  await expect(noteArea(page)).toBeVisible();
 }
 
 const savedUpdate = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('diet-app-update')));
@@ -131,7 +131,7 @@ test.describe('aviso de atualização no app Android', () => {
     // Reabrir o app: o aviso continua dispensado, e a consulta nem se repete (uma a cada 12 horas).
     await page.reload();
     await expect(page.getByRole('button', { name: /Sincronizar agora/ })).toBeVisible();
-    await expect(page.getByLabel('Anotação do dia')).toBeVisible();
+    await expect(noteArea(page)).toBeVisible();
     await expect(card(page)).toHaveCount(0);
     expect(requests).toHaveLength(1);
 

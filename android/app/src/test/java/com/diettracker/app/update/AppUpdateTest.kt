@@ -25,6 +25,9 @@ class AppUpdateTest {
         assertEquals(apk, ExternalLinks.httpsUrl(apk))
         assertEquals(apk, ExternalLinks.httpsUrl("  $apk "))
         assertEquals("HTTPS://github.com/a", ExternalLinks.httpsUrl("HTTPS://github.com/a"))
+        // As páginas do Firebase que Ajustes → Conta abre.
+        val rules = "https://console.firebase.google.com/project/projeto-teste/database/projeto-teste-default-rtdb/rules"
+        assertEquals(rules, ExternalLinks.httpsUrl(rules))
 
         assertNull(ExternalLinks.httpsUrl(null))
         assertNull(ExternalLinks.httpsUrl(""))

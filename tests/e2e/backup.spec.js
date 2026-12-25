@@ -3,7 +3,15 @@ import { readFileSync } from 'node:fs';
 import { devices } from '@playwright/test';
 import { openBackupFile } from '../../src/lib/full-backup.js';
 import { bytesSource, openZip, zipSync } from '../../src/lib/zip.js';
-import { MOCK, openApp, openOtherExports, openSettingsPage, showWeightField } from './fixtures.js';
+import {
+  MOCK,
+  noteField,
+  openApp,
+  openOtherExports,
+  openSettingsPage,
+  showNoteField,
+  showWeightField,
+} from './fixtures.js';
 import { fakeAndroid } from './native-fake.js';
 import {
   addDays,
@@ -446,7 +454,7 @@ test('trocar de celular: o backup completo devolve registros, fotos e registro p
   // Um registro de hoje, com peso e anotação, para reconhecer depois.
   const note = 'Último dia com o celular antigo';
   await (await showWeightField(page)).fill('81,3');
-  await page.getByLabel('Anotação do dia').fill(note);
+  await (await showNoteField(page)).fill(note);
   await page.getByRole('button', { name: 'Salvar registro' }).click();
   await expect(toast(page, 'Registro salvo')).toBeVisible();
 
@@ -546,7 +554,7 @@ test('trocar de celular: o backup completo devolve registros, fotos e registro p
   await tab(other, 'Registrar').click();
   await expect(reminder(other)).toHaveCount(0);
   await expect(other.getByLabel('Peso (kg)')).toHaveValue('81,3');
-  await expect(other.getByLabel('Anotação do dia')).toHaveValue(note);
+  await expect(noteField(other)).toHaveValue(note);
   await expect(other.locator('[data-photo-slot="front"]').getByRole('img')).toBeVisible();
   await expect(other.locator('[data-photo-slot="side"]').getByRole('img')).toBeVisible();
   await expect(other.locator('[data-private-card]').getByRole('switch', { name: LABEL })).toBeVisible();

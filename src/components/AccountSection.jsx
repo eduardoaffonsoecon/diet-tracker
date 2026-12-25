@@ -1,5 +1,6 @@
 import {
   Check,
+  ChevronDown,
   Copy,
   ExternalLink,
   KeyRound,
@@ -21,9 +22,10 @@ import { cx } from '../lib/cx.js';
 import { buildRules } from '../lib/database.js';
 import { consoleLinks } from '../lib/firebase-console.js';
 import ConfirmDialog from './ConfirmDialog.jsx';
-import { GOLD_ICON, RowIcon, RowText, Section, rowClass } from './settings-ui.jsx';
+import { GOLD_ICON, RowIcon, RowText, Section, pressableRow, rowClass } from './settings-ui.jsx';
 import { BUTTON } from './theme.js';
 import { Card, Spinner } from './ui.jsx';
+import WebLink from './WebLink.jsx';
 
 const README_URL = 'https://github.com/eduardoaffonsoecon/diet-tracker#login-e-proteção-dos-dados';
 // Marca, só deste aparelho, de que a pessoa já desativou os novos cadastros no Firebase.
@@ -92,52 +94,123 @@ function RowButton({ onClick, busy = false, children, label }) {
   );
 }
 
-function Step({ number, children }) {
+const Strong = ({ children }) => <strong className="font-semibold text-zinc-50">{children}</strong>;
+
+// Um passo: o número, a ação em um botão grande e, se preciso, uma linha de apoio.
+function Step({ number, hint, children }) {
   return (
     <li className="flex items-start gap-3">
       <span
         aria-hidden
-        className="mt-px grid h-6 w-6 shrink-0 place-items-center rounded-full bg-gold-400/15 text-xs font-bold tabular-nums text-gold-300 ring-1 ring-inset ring-gold-400/20"
+        className="mt-3 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-gold-400/15 text-xs font-bold tabular-nums text-gold-300 ring-1 ring-inset ring-gold-400/20"
       >
         {number}
       </span>
-      <span className="min-w-0 flex-1 text-sm leading-snug text-zinc-300">{children}</span>
+      <div className="min-w-0 flex-1">
+        {children}
+        {hint && <p className="mt-1.5 px-1 text-xs leading-snug text-zinc-400">{hint}</p>}
+      </div>
     </li>
   );
 }
 
-const Strong = ({ children }) => <strong className="font-semibold text-zinc-50">{children}</strong>;
+// O passo da vez fica em dourado; os outros, discretos.
+const stepButton = (current) =>
+  cx(
+    current ? BUTTON.primary : BUTTON.secondary,
+    'flex h-12 w-full items-center justify-center gap-2 rounded-2xl px-4 font-bold transition active:scale-[0.98] motion-reduce:transition-none',
+  );
 
-// As regras prontas para colar (com o id do usuário e o UID da conta) e os botões de copiar e de
-// abrir o console.
-function RulesBlock({ rules, notify }) {
-  const [copied, setCopied] = useState(false);
+// Publicar as regras (com o id do usuário e o UID da conta já preenchidos): copiar, abrir o Firebase
+// na página das regras e, com `onRecheck`, conferir se deu certo. O texto das regras fica recolhido.
+function RulesSteps({ rules, notify, onRecheck, rechecking }) {
+  const [step, setStep] = useState(1);
+  const [shown, setShown] = useState(false);
+  const rulesId = useId();
   const preRef = useRef(null);
-  const timer = useRef(null);
-
-  useEffect(() => () => clearTimeout(timer.current), []);
 
   const copy = async () => {
     if (await copyText(rules)) {
-      setCopied(true);
-      clearTimeout(timer.current);
-      timer.current = setTimeout(() => setCopied(false), 2500);
+      setStep(2);
       notify('Regras copiadas: agora é só colar no Firebase');
       return;
     }
-    // Não deu para copiar: deixa o texto selecionado, pronto para copiar à mão.
-    const selection = window.getSelection?.();
-    if (selection && preRef.current) selection.selectAllChildren(preRef.current);
+    // Não deu para copiar: mostra o texto já selecionado, pronto para copiar à mão.
+    setShown(true);
+    requestAnimationFrame(() => {
+      const selection = window.getSelection?.();
+      if (selection && preRef.current) selection.selectAllChildren(preRef.current);
+    });
     notify('Não foi possível copiar: o texto ficou selecionado, copie à mão', 'warning');
   };
 
   return (
     <>
-      <div data-dark className="mt-4 overflow-hidden rounded-2xl border border-white/8 bg-zinc-950">
-        <p className="flex items-center justify-between gap-2 border-b border-white/6 px-3.5 py-2 text-[11px] font-bold uppercase tracking-widest text-zinc-400">
-          Regras do banco
-          <span className="font-mono font-medium normal-case tracking-normal">JSON</span>
-        </p>
+      <ol className="mt-4 space-y-3">
+        <Step number={1}>
+          <button type="button" onClick={copy} className={stepButton(step === 1)}>
+            {step > 1 ? (
+              <Check size={18} strokeWidth={2.6} aria-hidden className="motion-safe:animate-pop" />
+            ) : (
+              <Copy size={17} strokeWidth={2.3} aria-hidden />
+            )}
+            {step > 1 ? 'Regras copiadas' : 'Copiar regras'}
+          </button>
+        </Step>
+        <Step
+          number={2}
+          hint={
+            <>
+              Apague o que estiver lá, cole e toque em <Strong>Publicar</Strong>.
+            </>
+          }
+        >
+          <WebLink
+            href={LINKS.rules}
+            notify={notify}
+            onOpen={() => onRecheck && setStep(3)}
+            className={stepButton(step === 2)}
+          >
+            Abrir o Firebase
+            <ExternalLink size={16} strokeWidth={2.2} aria-hidden />
+          </WebLink>
+        </Step>
+        {onRecheck && (
+          <Step number={3} hint="Ao voltar para cá, o app também confere sozinho.">
+            <button
+              type="button"
+              onClick={rechecking ? undefined : onRecheck}
+              aria-disabled={rechecking}
+              className={stepButton(step === 3)}
+            >
+              {rechecking ? <Spinner size={17} /> : <RefreshCw size={17} strokeWidth={2.4} aria-hidden />}
+              Conferir
+            </button>
+          </Step>
+        )}
+      </ol>
+
+      <button
+        type="button"
+        onClick={() => setShown((open) => !open)}
+        aria-expanded={shown}
+        aria-controls={rulesId}
+        className="-mb-2 mt-2 flex min-h-11 items-center gap-1.5 rounded-xl px-1 text-sm font-semibold text-gold-300 transition-colors hover:text-gold-200 motion-reduce:transition-none"
+      >
+        {shown ? 'Esconder regras' : 'Ver regras'}
+        <ChevronDown
+          size={16}
+          strokeWidth={2.4}
+          aria-hidden
+          className={cx('transition-transform motion-reduce:transition-none', shown && 'rotate-180')}
+        />
+      </button>
+      <div
+        id={rulesId}
+        hidden={!shown}
+        data-dark
+        className="mt-3 overflow-hidden rounded-2xl border border-white/8 bg-zinc-950"
+      >
         {/* Região rolável também pelo teclado (as linhas das regras são longas). */}
         <pre
           ref={preRef}
@@ -150,58 +223,11 @@ function RulesBlock({ rules, notify }) {
           {rules}
         </pre>
       </div>
-      <div className="mt-3 flex flex-wrap gap-2">
-        <button
-          type="button"
-          onClick={copy}
-          className={cx(
-            BUTTON.primary,
-            'flex h-12 min-w-fit flex-1 items-center justify-center gap-2 rounded-2xl px-4 font-bold transition active:scale-[0.98] motion-reduce:transition-none',
-          )}
-        >
-          {copied ? (
-            <Check size={18} strokeWidth={2.6} aria-hidden className="motion-safe:animate-pop" />
-          ) : (
-            <Copy size={17} strokeWidth={2.3} aria-hidden />
-          )}
-          {copied ? 'Copiadas' : 'Copiar regras'}
-        </button>
-        <a
-          href={LINKS.rules}
-          target="_blank"
-          rel="noreferrer"
-          className={cx(
-            BUTTON.secondary,
-            'flex h-12 min-w-fit flex-1 items-center justify-center gap-2 rounded-2xl px-4 font-semibold transition-colors motion-reduce:transition-none',
-          )}
-        >
-          Abrir o Firebase
-          <ExternalLink size={16} strokeWidth={2.2} aria-hidden />
-          <span className="sr-only">(abre em outra janela)</span>
-        </a>
-      </div>
     </>
   );
 }
 
-// Último passo, recomendado: sem novos cadastros, ninguém mais cria conta no projeto.
-const SIGNUP_TIP = (
-  <>
-    desative novos cadastros em <Strong>Authentication → Configurações → Ações do usuário</Strong> (Settings → User
-    actions), desmarcando <Strong>Ativar criação (inscrição)</Strong>. Assim ninguém mais cria conta no seu projeto.{' '}
-    <a
-      href={LINKS.settings}
-      target="_blank"
-      rel="noreferrer"
-      className="whitespace-nowrap font-semibold text-gold-300 underline decoration-gold-300/40 underline-offset-2 hover:text-gold-200"
-    >
-      Abrir no Firebase
-      <span className="sr-only"> (abre em outra janela)</span>
-    </a>
-  </>
-);
-
-// O banco responde sem login: aviso e passo a passo para publicar as regras.
+// O banco responde sem login: três passos para publicar as regras.
 function OpenDatabaseCard({ rules, notify, onRecheck, rechecking }) {
   const titleId = useId();
   return (
@@ -210,7 +236,7 @@ function OpenDatabaseCard({ rules, notify, onRecheck, rechecking }) {
       aria-labelledby={titleId}
       className="relative overflow-hidden border-orange-400/30! bg-linear-to-b from-orange-400/8 to-transparent to-45%"
     >
-      <div className="flex items-start gap-3">
+      <div className="flex items-center gap-3">
         <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-orange-400/15 text-orange-400 ring-1 ring-inset ring-orange-400/25">
           <ShieldAlert size={22} strokeWidth={2.1} aria-hidden />
         </span>
@@ -218,49 +244,39 @@ function OpenDatabaseCard({ rules, notify, onRecheck, rechecking }) {
           <h4 id={titleId} className="font-bold leading-tight text-zinc-50">
             Seu banco ainda está aberto
           </h4>
-          <p className="mt-1 text-sm leading-snug text-zinc-300">
-            Quem tiver o endereço do banco consegue ler e alterar os seus registros, mesmo sem login. Para fechar,
-            publique as regras abaixo no Firebase.
+          <p className="mt-0.5 text-sm leading-snug text-zinc-300">
+            Feche em três passos: aí só você vê os seus dados.
           </p>
         </div>
       </div>
+      <RulesSteps rules={rules} notify={notify} onRecheck={onRecheck} rechecking={rechecking} />
+    </Card>
+  );
+}
 
-      <h5 className="mt-5 text-[11px] font-bold uppercase tracking-widest text-zinc-400">Proteger meus dados</h5>
-      <ol className="mt-2.5 space-y-2.5">
-        <Step number={1}>
-          Abra o <Strong>console do Firebase</Strong> e entre no seu projeto.
-        </Step>
-        <Step number={2}>
-          No menu, vá em <Strong>Realtime Database</Strong> e abra a aba <Strong>Regras</Strong>.
-        </Step>
-        <Step number={3}>
-          Apague o que estiver lá e <Strong>cole as regras abaixo</Strong>. Elas já trazem o seu usuário e o código
-          (UID) desta conta.
-        </Step>
-        <Step number={4}>
-          Toque em <Strong>Publicar</Strong> e volte para cá: o app confere sozinho.
-        </Step>
-      </ol>
-
-      <RulesBlock rules={rules} notify={notify} />
-
+// Com o banco protegido, o que ainda dá para fazer: sem novos cadastros, ninguém mais cria conta no
+// projeto. Uma linha com o link para a página certa do Firebase, que some quando a pessoa diz que já fez.
+function SignupTip({ notify, onDone }) {
+  return (
+    <div data-signup-tip className="flex items-center">
+      <WebLink href={LINKS.settings} notify={notify} className={cx(pressableRow, 'min-w-0 flex-1 pr-1!')}>
+        <RowIcon Icon={UserRoundX} className="bg-white/6 text-zinc-300" />
+        <RowText
+          title="Desligar novos cadastros"
+          hint="Opcional: no Firebase, em Ações do usuário, desmarque Ativar criação"
+        />
+        <ExternalLink size={16} strokeWidth={2.2} className="shrink-0 text-gold-300" aria-hidden />
+      </WebLink>
       <button
         type="button"
-        onClick={rechecking ? undefined : onRecheck}
-        aria-disabled={rechecking}
-        className="mx-auto mt-2 flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-gold-300 transition-colors motion-reduce:transition-none hover:text-gold-200"
+        onClick={onDone}
+        aria-label="Já desliguei os novos cadastros: esconder esta dica"
+        title="Já fiz"
+        className="mr-1 grid h-11 w-11 shrink-0 place-items-center rounded-full text-zinc-400 transition-colors motion-reduce:transition-none hover:bg-white/6 hover:text-zinc-100"
       >
-        {rechecking ? <Spinner size={15} /> : <RefreshCw size={15} strokeWidth={2.4} aria-hidden />}
-        Já publiquei: conferir de novo
+        <X size={17} strokeWidth={2.4} aria-hidden />
       </button>
-
-      <p className="mt-2 flex items-start gap-2.5 rounded-2xl bg-white/4 px-3.5 py-3 text-xs leading-relaxed text-zinc-400">
-        <UserRoundX size={16} className="mt-0.5 shrink-0 text-zinc-300" aria-hidden />
-        <span>
-          <Strong>Por último (recomendado):</Strong> {SIGNUP_TIP}
-        </span>
-      </p>
-    </Card>
+    </div>
   );
 }
 
@@ -295,12 +311,11 @@ function DeniedCard({ rules, notify, open }) {
         <li className="flex gap-2.5">
           <span aria-hidden className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-rose-300" />
           <span>
-            <Strong>A conta é esta?</Strong> Publique de novo as regras abaixo em Realtime Database → Regras: elas já
-            trazem o código (UID) desta conta.
+            <Strong>A conta é esta?</Strong> Publique de novo as regras, que já trazem o código (UID) dela.
           </span>
         </li>
       </ul>
-      <RulesBlock rules={rules} notify={notify} />
+      <RulesSteps rules={rules} notify={notify} />
     </Card>
   );
 }
@@ -320,16 +335,13 @@ function LoginOffCard() {
             O app já sabe pedir e-mail e senha, mas o login está desligado: falta a chave de API do Firebase. Até lá,
             quem tiver o endereço do banco consegue ler e alterar os dados.
           </p>
-          <a
+          <WebLink
             href={README_URL}
-            target="_blank"
-            rel="noreferrer"
             className="mt-1 inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-gold-300 transition-colors motion-reduce:transition-none hover:text-gold-200"
           >
             Ver o passo a passo
             <ExternalLink size={14} strokeWidth={2.4} aria-hidden />
-            <span className="sr-only">(abre em outra janela)</span>
-          </a>
+          </WebLink>
         </div>
       </Card>
     </Section>
@@ -350,9 +362,11 @@ function SignedInAccount({ user, pendingCount, notify, protection: { status, che
   }, [status, notify]);
 
   const recheck = async () => {
-    if ((await check()) === 'open') {
-      notify('O banco continua aberto: confira se as regras foram publicadas', 'warning');
-    }
+    const answer = await check();
+    if (answer === 'open') notify('O banco continua aberto: confira se as regras foram publicadas', 'warning');
+    else if (answer === 'unknown') notify('Sem conexão com o banco: não deu para conferir agora', 'warning');
+    // O cartão dos passos some, e o botão tocado com ele: o foco vai para o título da página.
+    else document.querySelector('main [data-page-title]')?.focus({ preventScroll: true });
   };
 
   const dismissTip = () => {
@@ -414,31 +428,12 @@ function SignedInAccount({ user, pendingCount, notify, protection: { status, che
               {protection.action}
             </div>
           )}
+          {!denied && status === 'locked' && !tipDone && <SignupTip notify={notify} onDone={dismissTip} />}
         </Card>
 
         {denied && <DeniedCard rules={rules} notify={notify} open={status === 'open'} />}
         {!denied && status === 'open' && (
           <OpenDatabaseCard rules={rules} notify={notify} onRecheck={recheck} rechecking={checking} />
-        )}
-        {!denied && status === 'locked' && !tipDone && (
-          <div
-            data-signup-tip
-            className="flex items-start gap-2.5 rounded-3xl border border-white/6 bg-surface px-3.5 py-3 text-xs leading-relaxed text-zinc-400"
-          >
-            <UserRoundX size={16} className="mt-0.5 shrink-0 text-zinc-300" aria-hidden />
-            <p className="min-w-0 flex-1">
-              <Strong>Último passo (recomendado):</Strong> {SIGNUP_TIP}
-            </p>
-            <button
-              type="button"
-              onClick={dismissTip}
-              aria-label="Já desativei os novos cadastros: esconder esta dica"
-              title="Já fiz"
-              className="-mr-2 -mt-2 grid h-11 w-11 shrink-0 place-items-center rounded-full text-zinc-400 transition-colors motion-reduce:transition-none hover:bg-white/6 hover:text-zinc-100"
-            >
-              <X size={17} strokeWidth={2.4} aria-hidden />
-            </button>
-          </div>
         )}
       </div>
 

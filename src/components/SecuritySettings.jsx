@@ -1,9 +1,10 @@
 import { CircleAlert, EyeOff, Fingerprint, ShieldCheck, TimerReset, TriangleAlert } from 'lucide-react';
 import { useEffect, useId, useState, useSyncExternalStore } from 'react';
 import { appLock } from '../app-lock.js';
-import { RELOCK_DELAYS, describeLockFailure } from '../lib/app-lock.js';
+import { RELOCK_DELAYS } from '../lib/app-lock.js';
 import { cx } from '../lib/cx.js';
 import { onAppResume } from '../native/index.js';
+import { toggleAppLock } from './lock-toggle.js';
 import { GOLD_ICON, RowIcon, RowText, rowClass } from './settings-ui.jsx';
 import { Card, Switch } from './ui.jsx';
 
@@ -34,17 +35,12 @@ export default function SecuritySettings({ notify, lock = appLock }) {
   const unsupported = state.device?.available === false && state.device.reason === 'unsupported';
   const blocked = !state.enabled && (noScreenLock || unsupported);
 
-  // Ligar e desligar pedem, cada um, uma confirmação no aviso do sistema.
+  // Ligar e desligar pedem, cada um, uma confirmação no aviso do sistema. Sem bloqueio de tela, a
+  // explicação já aparece embaixo do interruptor.
   const toggle = async (on) => {
     setProblem(null);
-    const result = await lock.setEnabled(on);
-    if (result.ok) {
-      notify?.(on ? 'Bloqueio ativado: o app pede a confirmação ao abrir' : 'Bloqueio do app desativado');
-      return;
-    }
-    // Cancelar não é erro: o interruptor só continua como estava.
-    if (result.result === 'cancelled' || result.reason === 'no_screen_lock') return;
-    setProblem(`Não foi possível ${on ? 'ativar' : 'desativar'} o bloqueio. ${describeLockFailure(result)}`);
+    const { reason, problem } = await toggleAppLock({ lock, on, notify });
+    setProblem(reason === 'no_screen_lock' ? null : problem);
   };
 
   return (

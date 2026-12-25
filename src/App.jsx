@@ -37,7 +37,9 @@ import BackupReminder from './components/BackupReminder.jsx';
 import BrandGlyph from './components/BrandGlyph.jsx';
 import { useDriveCovered } from './components/use-drive-backup.js';
 import EntryForm from './components/EntryForm.jsx';
+import FirstStepsCard from './components/FirstStepsCard.jsx';
 import HistoryTab from './components/HistoryTab.jsx';
+import LockOffer from './components/LockOffer.jsx';
 import Skeleton from './components/Skeleton.jsx';
 import UpdatePrompt from './components/UpdatePrompt.jsx';
 import WeekStrip from './components/WeekStrip.jsx';
@@ -49,6 +51,7 @@ import { StepsContext, useStepsSync } from './components/steps-context.js';
 import { useToday } from './components/use-today.js';
 import { useWidgetSync } from './components/widget-sync.js';
 import { Card, EmptyState, PageTitle, Spinner } from './components/ui.jsx';
+import { useFirstStepsCheck } from './first-steps.js';
 import { APP_NAME } from './lib/brand.js';
 import { cx } from './lib/cx.js';
 import { formatDayMonth, formatFull, todayISO } from './lib/dates.js';
@@ -423,6 +426,7 @@ export default function App() {
   // Passos e app Android: lê ao abrir e ao voltar para a tela; agenda os lembretes de caminhada.
   const stepsState = useStepsSync({ store: stepsStore, heartStore, native, settings, today });
   const refreshSteps = stepsState.refresh;
+  useFirstStepsCheck();
   const [toast, setToast] = useState(null);
   const toastTimer = useRef(null);
   const toastDeadline = useRef(0);
@@ -433,6 +437,7 @@ export default function App() {
   const [settingsPage, setSettingsPage] = useState(null);
   const returnView = useRef('input');
   const menuScroll = useRef(0);
+  const directPage = useRef(false);
   const settingsButtonRef = useRef(null);
   // Para onde o foco vai depois de trocar de tela: { view, page, target: 'title' | elemento | função
   // que o encontra, scroll: a rolagem da tela }.
@@ -817,14 +822,21 @@ export default function App() {
   // openSettings('conta') vai direto a uma página, de qualquer tela (os ids estão em
   // components/settings-pages.js); sem nada, abre o menu.
   const openSettings = (page = null) => {
+    // Página aberta de outra tela (o aviso de acesso negado, os primeiros passos): "Voltar" devolve
+    // a pessoa para lá, sem passar pelo menu.
+    directPage.current = Boolean(page) && view !== 'settings';
     if (view !== 'settings') returnView.current = view;
     menuScroll.current = view === 'settings' && !settingsPage ? window.scrollY : 0;
     goTo('settings', 'title', { page });
   };
   // "Voltar" (o botão da tela, a engrenagem e o voltar do Android) sai da página para o menu, na
-  // linha de onde a pessoa veio, e do menu para a aba de origem, com o foco na engrenagem.
+  // linha de onde a pessoa veio, e do menu para a aba de origem, com o foco na engrenagem. A página
+  // aberta por um atalho de outra tela volta direto para essa tela.
   const closeSettings = () => goTo(returnView.current, settingsButtonRef.current);
-  const closeSettingsPage = () => goTo('settings', () => settingsRow(settingsPage), { scroll: menuScroll.current });
+  const closeSettingsPage = () =>
+    directPage.current
+      ? goTo(returnView.current)
+      : goTo('settings', () => settingsRow(settingsPage), { scroll: menuScroll.current });
   const leaveSettings = () => (settingsPage ? closeSettingsPage() : closeSettings());
 
   const inSettings = view === 'settings';
@@ -945,7 +957,13 @@ export default function App() {
             {/* onClick na bolha: vibra ao alternar switches e botões de escolha (lib/haptics.js). */}
             <main
               onClick={tapOnToggle}
-              className="mx-auto max-w-md px-4 pb-[calc(7rem+var(--prompt-space,0rem)+env(safe-area-inset-bottom))] pt-5"
+              className={cx(
+                'mx-auto max-w-md px-4 pt-5',
+                // No Registrar, a barra de salvar já traz o seu respiro: no fim da página ela para onde estava.
+                view === 'input'
+                  ? 'pb-[calc(4rem+var(--prompt-space,0rem)+env(safe-area-inset-bottom))]'
+                  : 'pb-[calc(7rem+var(--prompt-space,0rem)+env(safe-area-inset-bottom))]',
+              )}
             >
               {accessDenied && view !== 'settings' && <AccessBanner onOpenAccount={() => openSettings('conta')} />}
               {held > 0 && view !== 'settings' && (
@@ -958,6 +976,13 @@ export default function App() {
                 <div className="space-y-3">
                   {/* App Android: aviso de versão nova (no site, não aparece). */}
                   <AppUpdateCard />
+                  {/* O que falta para o app ficar pronto neste aparelho, um passo por vez. */}
+                  <FirstStepsCard
+                    settings={settings}
+                    onSettingsChange={changeSettings}
+                    onOpenSettings={openSettings}
+                    notify={showToast}
+                  />
                   {/* Há algo só neste aparelho mais novo do que o último backup completo. */}
                   <BackupReminder
                     entries={entries}
@@ -1062,6 +1087,9 @@ export default function App() {
         ) : (
           <LoadingScreen />
         )}
+
+        {/* Logo depois do login, no app Android: "Abrir com a digital?". */}
+        {loaded && <LockOffer notify={showToast} />}
 
         {/* Avisos flutuantes. Ficam fora do layout para que o UpdatePrompt seja montado uma única vez. */}
         <div

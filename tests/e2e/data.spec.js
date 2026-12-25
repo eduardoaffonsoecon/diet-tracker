@@ -1,5 +1,15 @@
 import { readFile } from 'node:fs/promises';
-import { MOCK, expect, mock, openApp, openSettingsPage, showWeightField, test } from './fixtures.js';
+import {
+  expect,
+  mock,
+  MOCK,
+  noteField,
+  openApp,
+  openSettingsPage,
+  showNoteField,
+  showWeightField,
+  test,
+} from './fixtures.js';
 
 // Integridade dos dados: registros malformados, duplicados e regras únicas entre as telas.
 
@@ -38,7 +48,8 @@ test('dados malformados na nuvem não derrubam o app', async ({ page }) => {
   // O dia com a anotação e o peso inválidos abre normalmente, com os campos vazios.
   await page.getByRole('button', { name: editName(last.date) }).click();
   await expect(formStatus(page)).toHaveText('Registro salvo');
-  await expect(page.getByLabel('Anotação do dia')).toHaveValue('');
+  await expect(noteField(page)).toHaveCount(0);
+  await expect(await showNoteField(page)).toHaveValue('');
   await expect(await showWeightField(page)).toHaveValue('');
   await expect(page.getByLabel('O que você comeu')).toHaveValue('');
 
@@ -51,7 +62,7 @@ test('dados malformados na nuvem não derrubam o app', async ({ page }) => {
   // Salvar o dia regrava o registro já com tipos seguros.
   await page.getByRole('button', { name: 'Lista', exact: true }).click();
   await page.getByRole('button', { name: editName(last.date) }).click();
-  await page.getByLabel('Anotação do dia').fill('Agora sim');
+  await (await showNoteField(page)).fill('Agora sim');
   await page.getByRole('button', { name: 'Atualizar registro' }).click();
   await expect(page.getByRole('status')).toContainText('Registro atualizado');
   const saved = (await mock.entries())[last.id];
@@ -119,7 +130,7 @@ test('dois registros no mesmo dia aparecem como um só, e salvar o dia exclui o 
     'aria-pressed',
     String(copy.diet),
   );
-  await page.getByLabel('Anotação do dia').fill('Revisado');
+  await (await showNoteField(page)).fill('Revisado');
   await page.getByRole('button', { name: 'Atualizar registro' }).click();
   await expect(page.getByRole('status')).toContainText('Registro atualizado');
 

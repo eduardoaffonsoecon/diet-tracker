@@ -1,5 +1,16 @@
 import { readFile } from 'node:fs/promises';
-import { MOCK, expect, mock, openApp, setWeekday, showWeightField, test } from './fixtures.js';
+import {
+  MOCK,
+  expect,
+  mock,
+  noteAction,
+  noteField,
+  openApp,
+  setWeekday,
+  showNoteField,
+  showWeightField,
+  test,
+} from './fixtures.js';
 
 // A pesagem é semanal (domingo, por padrão): os testes do formulário rodam numa quarta-feira,
 // em que o campo de peso fica atrás do link "Registrar peso hoje". O dia de pesagem, o lembrete
@@ -8,7 +19,6 @@ const WEDNESDAY = 3;
 
 const formStatus = (page) => page.locator('form').getByText(/^(Novo registro|Alterações não salvas|Registro salvo)$/);
 const weightField = (page) => page.getByLabel('Peso (kg)');
-const noteField = (page) => page.getByLabel('Anotação do dia');
 const weightSection = (page) => page.getByRole('region', { name: 'Peso', exact: true });
 
 // Mesmos formatos do app (pt-BR).
@@ -62,8 +72,9 @@ test('registra peso e anotação e grava os campos novos no registro', async ({ 
     .filter((e) => e.date < today)
     .at(-1);
 
-  // Fora do dia de pesagem o campo só aparece depois do toque em "Registrar peso hoje".
-  await expect(noteField(page)).toBeVisible();
+  // Sem nada preenchido, só as duas ações; cada campo aparece depois do toque na sua.
+  await expect(noteAction(page)).toBeVisible();
+  await expect(noteField(page)).toHaveCount(0);
   await expect(weightField(page)).toHaveCount(0);
   await showWeightField(page);
   await expect(weightField(page)).toHaveAttribute('placeholder', `último: ${kg(last.weight)} kg`);
@@ -75,7 +86,7 @@ test('registra peso e anotação e grava os campos novos no registro', async ({ 
   await expect(page.getByText(`${change(81.7 - last.weight)} kg`)).toBeVisible();
 
   const note = 'Treino "leve", caminhada no parque.\nAmanhã: pernas';
-  await noteField(page).fill(note);
+  await (await showNoteField(page)).fill(note);
   await expect(page.getByText(`${note.length}/280`)).toBeVisible();
   await expect(page.getByText('81,7 kg · com anotação')).toBeVisible();
 
@@ -121,7 +132,7 @@ test('valida o peso e limita a anotação a 280 caracteres', async ({ page }) =>
   await expect(weightField(page)).toHaveValue('');
   await expect(save).toBeEnabled();
 
-  await noteField(page).fill('x'.repeat(300));
+  await (await showNoteField(page)).fill('x'.repeat(300));
   await expect(noteField(page)).toHaveValue('x'.repeat(280));
   await expect(page.getByText('280/280')).toBeVisible();
 

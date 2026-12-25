@@ -91,10 +91,26 @@ export async function setWeekday(page, weekday, time = '10:00') {
   return date;
 }
 
+// Anotação do dia: o campo e, enquanto ela está vazia, a ação que o abre. O formulário sempre tem um
+// dos dois (noteArea), o que também serve para saber que ele está na tela.
+export const noteField = (page) => page.getByRole('textbox', { name: 'Anotação do dia' });
+export const noteAction = (page) => page.getByRole('button', { name: 'Escrever anotação do dia' });
+export const noteArea = (page) => noteField(page).or(noteAction(page));
+
+// Campo da anotação aberto: com texto ele já aparece; vazio, abre com um toque, já com o foco.
+export async function showNoteField(page) {
+  await expect(noteArea(page)).toBeVisible();
+  if (await noteAction(page).count()) {
+    await noteAction(page).click();
+    await expect(noteField(page)).toBeFocused();
+  }
+  return noteField(page);
+}
+
 // Campo de peso do formulário aberto. A pesagem é semanal: fora do dia de pesagem, e se o dia
 // ainda não tem peso, o campo fica atrás do link "Registrar peso hoje" (ou "… neste dia").
 export async function showWeightField(page) {
-  await expect(page.getByLabel('Anotação do dia')).toBeVisible();
+  await expect(noteArea(page)).toBeVisible();
   const reveal = page.getByRole('button', { name: /^Registrar peso (hoje|neste dia)$/ });
   if (await reveal.count()) await reveal.click();
   const field = page.getByLabel('Peso (kg)');
