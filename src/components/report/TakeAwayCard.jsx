@@ -7,6 +7,7 @@ import { exerciseName, hasExercise } from '../../lib/entries.js';
 import { isNativeApp } from '../../native/index.js';
 import { exportCSV, exportFailure } from '../data-export.js';
 import DoctorSummaryCard from '../DoctorSummaryCard.jsx';
+import { useSettings } from '../settings-context.js';
 import { useHeart, useSteps } from '../steps-context.js';
 import { BUTTON } from '../theme.js';
 import { Card } from '../ui.jsx';
@@ -67,13 +68,14 @@ export default function TakeAwayCard({ entries, periodEntries, today, userId, no
   const titleId = useId();
   const { steps } = useSteps();
   const heart = useHeart();
+  const { habits } = useSettings();
   const [csvOpen, setCsvOpen] = useState(false);
   const count = periodEntries.length;
 
   // No navegador, um download; no app Android, a folha de compartilhamento (a WebView não baixa).
   const sendCSV = async () => {
     try {
-      await exportCSV(`dieta_${userId}_${todayISO()}.csv`, entriesToCSV(periodEntries, steps, heart));
+      await exportCSV(`dieta_${userId}_${todayISO()}.csv`, entriesToCSV(periodEntries, steps, heart, habits));
     } catch (error) {
       notify?.(exportFailure(error), 'error');
     }

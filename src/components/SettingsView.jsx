@@ -23,6 +23,7 @@ import AppUpdateCard from './AppUpdateCard.jsx';
 import AppVersionRows from './AppVersionRows.jsx';
 import BackupSection from './BackupSection.jsx';
 import DriveBackupSection, { DrivePhotosHint } from './DriveBackupSection.jsx';
+import HabitsSettings from './habits/HabitsSettings.jsx';
 import LogReminderSettings from './LogReminderSettings.jsx';
 import PhotosSettings from './photos/PhotosSettings.jsx';
 import PrivateSettings from './PrivateSettings.jsx';
@@ -222,6 +223,7 @@ export default function SettingsView({
     metas: () => (
       <>
         <GoalsSection settings={settings} onSettingsChange={onSettingsChange} />
+        <HabitsSettings settings={settings} onSettingsChange={onSettingsChange} notify={notify} />
         <WeighInSettings settings={settings} entries={entries} onSettingsChange={onSettingsChange} />
       </>
     ),

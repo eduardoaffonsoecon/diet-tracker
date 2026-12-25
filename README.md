@@ -75,7 +75,7 @@ A navegação fica na parte de baixo da tela, com três abas. A engrenagem no to
 
 Registros do mais recente para o mais antigo, em um cartão por mês, com o ícone de cada hábito na cor dele. Tocar em um registro abre o dia para edição. **Editar**, no alto, mostra uma lixeira por dia; ela exclui o registro na hora e mostra um aviso com **Desfazer** por cerca de 9 segundos (o tempo pausa com o ponteiro ou o foco no aviso), que restaura o registro exatamente como era (também offline).
 
-Os passos do dia aparecem logo depois da dieta (com ✓ quando a meta foi batida). O peso vem por último, e a anotação do dia fica embaixo do registro, em até duas linhas; quando não cabe, um toque nela mostra o texto inteiro.
+Os passos do dia aparecem logo depois da dieta (com ✓ quando a meta foi batida), e os [hábitos personalizados](#hábitos-personalizados) do dia, depois dos fixos. O peso vem por último, e a anotação do dia fica embaixo do registro, em até duas linhas; quando não cabe, um toque nela mostra o texto inteiro.
 
 O seletor **Lista | Calendário** troca a lista por um **calendário do mês**: dourado quando seguiu a dieta, rosa com ✕ quando não, ponto coral nos dias com refeição livre e anel no dia de hoje. Tocar num dia mostra os hábitos registrados e os passos (também nos dias sem registro), com os botões **Editar** ou **Registrar este dia**. Abaixo da grade fica o resumo do mês (ex.: "Dieta cumprida em 18 de 25 dias", com as refeições livres e os dias sem registro). A grade também funciona pelo teclado (setas, Home/End e Page Up/Page Down).
 
@@ -120,7 +120,7 @@ Quatro abas, que também trocam pelo teclado (setas, Home e End) e ficam à vist
 A engrenagem do cabeçalho abre um **menu curto**, com sete linhas. Cada linha mostra a situação atual em uma frase (em laranja ou vermelho quando algo pede atenção) e abre a sua própria página. **Voltar**, na tela ou no botão e gesto do Android, vai da página para o menu, na linha de onde você saiu, e do menu para a aba de origem.
 
 - **Conta:** com o login ligado, mostra o e-mail conectado, o botão **Sair** (com confirmação; os dados continuam no aparelho) e a proteção do banco: "Seus dados estão protegidos" ou, se o banco ainda aceitar acesso sem login, o aviso "Seu banco ainda está aberto", com três botões em ordem (**Copiar regras**, **Abrir o Firebase** e **Conferir**) e o texto das regras recolhido em **Ver regras**. Sem a chave de API, um cartão curto explica o que falta. Veja [Login e proteção dos dados](#login-e-proteção-dos-dados).
-- **Metas e peso:** refeições livres por semana (0 a 7, padrão 2), usada no relatório, e dias de exercício por semana (0 a 7, padrão sem meta). Com uma meta de exercício, a faixa da semana mostra o progresso da semana. As metas ficam no Firebase, valem em todos os aparelhos e também funcionam offline. Na mesma página fica o **dia da pesagem**, escolhido nos botões D S T Q Q S S (um só; padrão domingo). É o dia em que o peso aparece em destaque em Registrar e o que o relatório mostra como próxima pesagem. Fica no Firebase, como as metas. A linha **Meta de peso** mostra a meta atual e abre a mesma folha de Registrar e do Relatório para definir, editar ou remover.
+- **Metas e peso:** refeições livres por semana (0 a 7, padrão 2), usada no relatório, e dias de exercício por semana (0 a 7, padrão sem meta). Com uma meta de exercício, a faixa da semana mostra o progresso da semana. As metas ficam no Firebase, valem em todos os aparelhos e também funcionam offline. Na mesma página fica o **dia da pesagem**, escolhido nos botões D S T Q Q S S (um só; padrão domingo). É o dia em que o peso aparece em destaque em Registrar e o que o relatório mostra como próxima pesagem. Fica no Firebase, como as metas. A linha **Meta de peso** mostra a meta atual e abre a mesma folha de Registrar e do Relatório para definir, editar ou remover. A seção **Meus hábitos** cria, edita e arquiva os [hábitos personalizados](#hábitos-personalizados).
 - **Passos e lembretes:** meta diária de passos (1.000 a 30.000, de 500 em 500, padrão 8.000) e o **Lembrete de caminhada** (desligado por padrão). Ligado, ele mostra o plano: dias da semana (botões D S T Q Q S S; padrão segunda, quarta e sexta), horário (padrão 18:00) e **Só se eu ainda não bati a meta** (ligado por padrão), com a linha "Próximo lembrete: quarta, 18:00". Meta e plano ficam no Firebase, como as outras metas, e o app Android reagenda os lembretes sempre que eles mudam. No app, ligar o lembrete pede antes a permissão de notificações, e a página mostra a situação do Health Connect e das notificações, com os botões para conceder ou abrir os ajustes. No site, um cartão convida a instalar o app Android (os passos e os lembretes só funcionam nele). No app, a linha **Dados do relógio** mostra quais dados do Samsung Health estão conectados (sono, exercício, batimentos e, opcional, peso) e o botão **Conectar**, que pede só o que falta; a linha do Samsung Health lista os tipos conectados ("Conectado · passos, sono, exercício e batimentos").
   - **Lembrar de registrar o dia** (desligado por padrão): ligado, mostra o horário (padrão 21:00) e a linha "Próximo lembrete: hoje, 21:00" (ou "amanhã… · hoje já está registrado"; no dia da pesagem, "· dia de pesagem"). Fica no Firebase, sincronizado campo a campo como o plano de caminhada. No app, ligar pede antes a permissão de notificações.
 - **Aparência:** o **tema** (escuro, preto e dourado, que é o padrão; claro, branco e dourado; ou automático, que acompanha o aparelho) e a **vibração ao tocar** (ligada por padrão), ao salvar, excluir e alternar opções. Os dois valem só para o aparelho. No app Android a vibração é o retorno tátil do sistema, que segue o ajuste de vibração do celular; no site, só funciona em navegadores com suporte (Android).
@@ -151,6 +151,19 @@ Um registro à parte, com o nome e o ícone que você escolhe (padrão: "Privado
 - **Calendário:** uma marca pequena nos dias marcados e uma linha no detalhe do dia.
 - **Ajustes → Segurança e privacidade:** liga ou desliga o registro (desligado, ele some das telas e os dias continuam guardados), muda o nome e o ícone e tem a opção **Ocultar números no relatório** (os números só aparecem ao tocar em **Mostrar**).
 - **Backup:** o backup completo (e o backup só em JSON) leva o registro numa seção própria do `backup.json` (`privateLog`), com um registro por data (`{ "on": true, "at": "…" }`, inclusive os dias desmarcados) e o nome e o ícone com a hora da escolha. Ao importar, vale o mais novo de cada dia e de cada escolha; nada é apagado, e os backups antigos, sem a seção, continuam valendo.
+
+### Hábitos personalizados
+
+Além dos hábitos fixos, dá para acompanhar até **6 hábitos seus**, de dois tipos: **sim ou não** (leitura, meditação) e **contagem**, com meta do dia, unidade e quanto cada toque soma (água: 8 copos, de 1 em 1).
+
+- **Criar:** **Ajustes → Metas e peso → Meus hábitos**. Um toque numa sugestão (Água, Leitura, Meditação, Suplemento) já cria o hábito; **Novo hábito** abre a folha com nome, ícone e tipo. Tocar num hábito edita o nome, o ícone e a meta (o tipo não muda depois de criado). **Arquivar** pede confirmação, tira o hábito do Registrar e não apaga nada: os dias marcados continuam no Histórico, e **Reativar** o traz de volta.
+- **Registrar:** um cartão baixo, depois dos hábitos fixos, com um chip por hábito. Um toque marca o "sim ou não"; na contagem, cada toque soma ("5/8") e o **−** desfaz um toque. Sem nenhum hábito, sobra a linha **Criar um hábito**.
+- **Quando grava:** num dia **já registrado**, cada toque é gravado **na hora**, no próprio registro do dia e pela mesma fila de envio (funciona offline), sem passar pelo botão de salvar nem mexer no que estiver por salvar no formulário. Num dia **ainda sem registro**, os toques ficam guardados no aparelho (`diet-habit-draft`, sobrevivem a fechar o app) e entram no registro quando o dia é salvo, e o cartão avisa: criar o registro sozinho marcaria a dieta e calaria o lembrete do dia. Se o registro desse dia chegar de outro aparelho, o que estava guardado aqui e ele não tem entra nele.
+- **Histórico:** os hábitos do dia aparecem na lista, com o ícone de cada um ("Água 8/8 ✓", "Leitura"), e no detalhe do dia do calendário. Os arquivados continuam aparecendo nos dias em que foram marcados.
+- **Relatório → Dia a dia:** o cartão **Meus hábitos** mostra, para cada hábito ativo, em quantos dias registrados do período ele foi cumprido (numa contagem, os dias com a meta batida, e a média por dia). Os dias de antes da criação do hábito não contam como falta.
+- **CSV e backup:** cada hábito com algum valor nos dias exportados ganha uma coluna no fim do CSV. O backup leva as definições (nas metas) e os valores (nos registros); ao importar, os hábitos que o aparelho não tem entram junto, mesmo sem "usar as metas do backup".
+- **O que não muda:** o anel do dia, a sequência na dieta, o índice de rotina e o resumo para o médico não consideram os hábitos personalizados.
+- **No código:** [`src/lib/habits.js`](src/lib/habits.js) tem as regras (validação, limites, toque, resumos, colunas do CSV) e [`src/components/habits/`](src/components/habits) as telas. As regras do banco não mudam: elas liberam o nó inteiro do usuário para a conta dele, sem validar campo a campo.
 
 ### 💾 Backup completo
 
@@ -317,6 +330,7 @@ diet-tracker/
     │   ├── ErrorBoundary.jsx  # Tela de erro com "Recarregar" e exportação dos dados do aparelho
     │   ├── Skeleton.jsx       # Silhueta da tela enquanto os dados ou uma aba carregam
     │   ├── photos/            # Fotos de progresso: cartão do Registrar, câmera, visualizador, linha do tempo, antes e depois
+    │   ├── habits/            # Hábitos personalizados: chips do Registrar, seção e folha dos Ajustes, cartão do Relatório
     │   ├── ui.jsx             # Componentes visuais reutilizáveis (cartões, botões, anéis…)
     │   ├── theme.js           # Cores da marca, dos gráficos e de cada hábito, e ícones
     │   └── theme.test.js      # Contraste e distinção das cores (inclusive para daltonismo)
@@ -364,6 +378,8 @@ diet-tracker/
         ├── week-summary.js    # Resumo da semana: os 7 dias antes do dia da pesagem e a semana anterior
         ├── weight-goal.js     # Meta de peso: tendência, previsão com faixa provável, prazo, textos e dados do gráfico
         ├── measures.js        # Medidas corporais: as cinco medidas, validação, campos do formulário e histórico
+        ├── habits.js          # Hábitos personalizados: definições, limites, valores do dia, resumos e colunas do CSV
+        ├── habit-draft.js     # Toques nos hábitos de um dia ainda sem registro, guardados no aparelho
         ├── insights.js        # Recorde, dieta por dia da semana e padrões automáticos
         ├── calendar.js        # Grade do mês, navegação e rótulos acessíveis do calendário
         ├── dates.js           # Datas locais (AAAA-MM-DD)
@@ -588,6 +604,7 @@ Os testes nunca falam com o Google: tudo roda contra um Drive e um Google Identi
 - Os dados lidos (nuvem, cópia local e fila) são normalizados: um campo com tipo errado é ignorado na tela, sem mudar o que está na nuvem até o registro ser salvo de novo.
 - Sem conexão, o app mostra a última cópia salva no aparelho.
 - Os ajustes seguem a mesma ideia: cópia no `localStorage` (`diet-settings`) e envio por `PATCH` só dos campos alterados, para não desfazer uma meta alterada em outro aparelho. Os campos ainda não confirmados ficam pendentes (`diet-settings-pending`, também offline) e são reenviados na próxima sincronização.
+- Os [hábitos personalizados](#hábitos-personalizados) ficam nos ajustes, um caminho por hábito (`habits/{id}`, o hábito inteiro em cada `PATCH`): criar ou arquivar um hábito num aparelho não desfaz o que outro criou. Os valores do dia vão dentro do registro, pela fila dos registros.
 - O lembrete de pesagem atrasada dispensado fica só no aparelho (`diet-weighin-dismissed`, com a data da pesagem perdida) e não vai para a nuvem.
 - O resumo da semana dispensado também fica só no aparelho (`diet-week-summary-dismissed`, com a data do dia da pesagem).
 - Os passos ficam em `/users/{id}/steps/{AAAA-MM-DD}`, um nó por dia, com cópia no `localStorage` (`diet-steps`). Quem grava é o app Android: ao abrir e ao voltar para a tela, ele lê os últimos 30 dias do Health Connect (que manda no total) e grava só os dias que mudaram, com uma fila própria para o que não foi enviado (`diet-steps-unsent`). O site só lê da nuvem, ao abrir e ao sincronizar.
@@ -636,6 +653,7 @@ Exemplo de registro:
 | `weight`          | number         | Opcional. Peso em kg, com uma casa decimal, de 30 a 300                               |
 | `note`            | string         | Opcional. Anotação do dia, com até 280 caracteres                                     |
 | `measures`        | object         | Opcional. Medidas em cm: `{ waist, hip, chest, arm, thigh }`, só as preenchidas       |
+| `habits`          | object         | Opcional. Hábitos personalizados do dia: `{ [id]: true }` ou `{ [id]: total }`        |
 | `updatedAt`       | string         | Data e hora (ISO 8601) da última gravação                                             |
 
 Passos de um dia, em `/users/{id}/steps/2026-01-10` (gravados pelo app Android):
@@ -661,7 +679,25 @@ Ajustes, em `/users/{id}/settings` (cada campo é opcional; o que falta usa o pa
 | `logReminder`         | object | `{ enabled, time }`: lembrete de registro e horário `HH:MM` (padrão desligado, 21:00)            |
 | `weighInDay`          | number | Dia da pesagem semanal, de 0 (domingo) a 6 (sábado) (padrão 0); outro valor vale como domingo    |
 | `weightGoal`          | object | `{ target, date, startWeight, startDate }`: meta de peso em kg, data desejada e ponto de partida |
+| `habits`              | object | Hábitos personalizados, por id (veja abaixo); até 6 ativos                                       |
 | `updatedAt`           | string | Data e hora (ISO 8601) da última alteração                                                       |
+
+Um hábito personalizado, em `/users/{id}/settings/habits/{idDoHábito}` (o id é gerado pelo app: `h` e 8 letras ou números):
+
+```json
+{
+  "name": "Água",
+  "icon": "water",
+  "type": "count",
+  "goal": 8,
+  "step": 1,
+  "unit": "copos",
+  "order": 1,
+  "since": "2026-01-10"
+}
+```
+
+`type` é `check` (sim ou não) ou `count` (contagem; só ela tem `goal`, de 1 a 10.000, `step`, de 1 a 1.000, e `unit`). `order` é a ordem de criação, `since`, o dia em que foi criado, e `archived: true` marca o hábito arquivado. No registro do dia, o valor é `true` num "sim ou não" e o total do dia (inteiro, de 1 a 100.000) numa contagem; hábito sem valor não tem chave. Um valor ou uma definição fora disso é ignorado na leitura, sem quebrar a tela.
 
 ## Regras de cálculo dos relatórios
 
@@ -676,6 +712,7 @@ Ajustes, em `/users/{id}/settings` (cada campo é opcional; o que falta usa o pa
 - **Sequência na dieta:** dias seguidos com dieta cumprida até hoje. Se hoje ainda não foi registrado, conta a partir de ontem; um dia sem registro interrompe a sequência.
 - **Recorde:** a maior sequência de dias seguidos com dieta cumprida em todo o histórico (um dia sem registro também interrompe). Em caso de empate, vale a mais recente.
 - **Passos:** a média por dia considera só os dias com passos no período (hoje incluído, mesmo com o dia em andamento); um dia está "na meta" com passos maiores ou iguais à meta.
+- **Hábitos personalizados:** para cada hábito ativo, contam os dias registrados do período a partir do dia em que ele foi criado (e os de antes que tiverem valor). Um "sim ou não" está cumprido no dia marcado; uma contagem, no dia com o total maior ou igual à meta. A média de uma contagem é o total do período dividido por esses dias.
 - **Batimentos:** a média do dia é a que o Health Connect calcula sobre as medidas do relógio, então um dia com treino (quando o relógio mede mais vezes) tende a ter média mais alta. A média do período é a das médias diárias, com o mesmo peso para cada dia com medida.
 - **Padrões automáticos (Destaques):** usam só o período escolhido. Comparam o percentual de dieta cumprida nos dias com e sem exercício, com e sem estudo, com e sem a meta de passos batida (só os dias registrados que têm passos) e depois de noites com e sem sono adequado (o sono registrado num dia é o da noite anterior; dias sem sono informado ficam de fora); o melhor e o pior dia da semana; e as últimas 2 semanas contra as 2 anteriores. Um padrão só aparece com pelo menos 5 dias em cada grupo (4 ocorrências de cada dia da semana) e diferença de pelo menos 10 pontos percentuais. Os mais fortes vêm primeiro, no máximo 4.
 
@@ -683,9 +720,9 @@ Ajustes, em `/users/{id}/settings` (cada campo é opcional; o que falta usa o pa
 
 O botão **Baixar CSV**, em **Relatório → Resumo → Levar daqui → Exportar dados**, baixa os registros do período selecionado no arquivo `dieta_{USER_ID}_{AAAA-MM-DD}.csv` (no app Android, o botão se chama **Exportar CSV** e entrega o arquivo pela folha de compartilhamento), com as colunas:
 
-`Data, Dieta, Exercício, Minutos, Sono, Estudou, Horas Estudo, Cheat Meal, Descrição, Peso (kg), Anotação, Passos[, Batimentos (média)]`
+`Data, Dieta, Exercício, Minutos, Sono, Estudou, Horas Estudo, Cheat Meal, Descrição, Peso (kg), Anotação, Passos[, Batimentos (média)][, uma coluna por hábito personalizado]`
 
-O peso sai com vírgula decimal (`82,4`). `Passos` fica vazio nos dias sem passos sincronizados. `Batimentos (média)`, em bpm, vem depois de todas as outras e só existe quando algum dia exportado tem batimentos: quem já usa o arquivo não vê nenhuma coluna mudar de lugar. Todos os campos vão entre aspas, então vírgulas e quebras de linha das anotações não quebram as colunas.
+O peso sai com vírgula decimal (`82,4`). `Passos` fica vazio nos dias sem passos sincronizados. `Batimentos (média)`, em bpm, vem depois de todas as outras e só existe quando algum dia exportado tem batimentos: quem já usa o arquivo não vê nenhuma coluna mudar de lugar. Os [hábitos personalizados](#hábitos-personalizados) vêm por último, uma coluna para cada hábito que tem algum valor nos dias exportados (primeiro os ativos, depois os arquivados): `Sim` ou `Não` num "sim ou não" e o total do dia numa contagem, com a unidade no título (`Água (copos)`). Todos os campos vão entre aspas, então vírgulas e quebras de linha das anotações não quebram as colunas.
 
 Texto livre (descrição, anotação e os demais campos de texto) que começa com `=`, `+`, `-`, `@`, tab ou quebra de linha ganha um apóstrofo no início (`'=...`), para que o Excel e o Google Planilhas não o executem como fórmula. Números (peso, minutos) não mudam.
 
@@ -973,10 +1010,10 @@ Sem os dois primeiros _secrets_, cada build é assinado com uma chave temporári
 - [x] Aviso de atualização dentro do app Android, com download pelo navegador e alerta quando a assinatura do APK novo é diferente da instalada.
 - [x] Média diária dos batimentos medidos pelo relógio, no Registrar, no relatório, no resumo para o médico e nos backups.
 - [x] App Android: atalhos no ícone (Registrar hoje, Foto do dia e Relatório), widget Semana e vibração pelo retorno tátil do sistema.
+- [x] Hábitos personalizados (sim ou não, ou contagem com meta), marcados com um toque no Registrar.
 
 ### A fazer
 
-- [ ] Hábitos personalizados.
 - [ ] Diário de refeições por foto.
 - [ ] Frequência cardíaca de repouso no resumo para o médico, se o Samsung Health a enviar.
 - [ ] Exames e consultas.

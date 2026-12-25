@@ -1,3 +1,4 @@
+import { habitColumns } from './habits.js';
 import { stepsOf } from './steps.js';
 import { formatWeight, hasWeight } from './weight.js';
 
@@ -23,11 +24,17 @@ export const neutralizeFormula = (value) => {
 const quote = (value) => `"${String(value ?? '').replace(/"/g, '""')}"`;
 
 // `steps`: passos por dia ({ 'AAAA-MM-DD': { count } }); `heart`: batimentos por dia ({ avg }), em bpm.
-// Dia sem o dado fica com a coluna vazia.
-export function entriesToCSV(entries, steps = {}, heart = {}) {
+// Dia sem o dado fica com a coluna vazia. `habits`: os hábitos personalizados dos ajustes
+// (lib/habits.js); cada um que tiver algum valor nos dias exportados ganha uma coluna, no fim.
+export function entriesToCSV(entries, steps = {}, heart = {}, habits = {}) {
   const beats = (e) => heart?.[e.date]?.avg ?? '';
   const withHeart = entries.some((e) => beats(e) !== '');
-  const headers = withHeart ? [...HEADERS, HEART_HEADER] : HEADERS;
+  const custom = habitColumns(habits, entries);
+  const headers = [
+    ...HEADERS,
+    ...(withHeart ? [HEART_HEADER] : []),
+    ...custom.map((column) => neutralizeFormula(column.header)),
+  ];
   const rows = entries.map((e) => [
     e.date,
     yesNo(e.diet),
@@ -42,6 +49,7 @@ export function entriesToCSV(entries, steps = {}, heart = {}) {
     neutralizeFormula(e.note),
     stepsOf(steps, e.date) ?? '',
     ...(withHeart ? [beats(e)] : []),
+    ...custom.map((column) => column.value(e)),
   ]);
   return [headers, ...rows].map((row) => row.map(quote).join(',')).join('\n');
 }

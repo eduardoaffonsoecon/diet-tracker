@@ -14,6 +14,7 @@
 // devolve ao padrão.
 import { isISODate, isNewer } from './dates.js';
 import { dedupeByDate, isValidWeight } from './entries.js';
+import { habitValuesProblem } from './habits.js';
 import { normalizeHeartDay } from './heart.js';
 import { measuresProblem } from './measures.js';
 import { PRIVATE_BACKUP_SECTION, exportPrivateSection, parsePrivateSection } from './private-backup.js';
@@ -66,7 +67,7 @@ const FIELD_TYPES = {
   updatedAt: 'string',
 };
 
-const KNOWN_FIELDS = new Set(['id', 'date', 'weight', 'note', 'measures', ...Object.keys(FIELD_TYPES)]);
+const KNOWN_FIELDS = new Set(['id', 'date', 'weight', 'note', 'measures', 'habits', ...Object.keys(FIELD_TYPES)]);
 
 // Chaves do Firebase (ids e nomes de campo, em qualquer nível): até 768 bytes em UTF-8, sem
 // . $ # [ ] / nem caracteres de controle. Fora disso o servidor recusa a gravação (400).
@@ -119,8 +120,9 @@ function entryProblem(entry) {
   if (entry.note != null && (typeof entry.note !== 'string' || entry.note.length > NOTE_MAX_LENGTH)) {
     return `campo "note" deve ser um texto de até ${NOTE_MAX_LENGTH} caracteres`;
   }
-  // Medidas corporais (cm): um objeto só com números na faixa (lib/measures.js).
-  return measuresProblem(entry.measures);
+  // Medidas corporais (cm): um objeto só com números na faixa (lib/measures.js). Hábitos
+  // personalizados: um valor por hábito, verdadeiro ou um número (lib/habits.js).
+  return measuresProblem(entry.measures) ?? habitValuesProblem(entry.habits);
 }
 
 const isScalar = (value) => ['string', 'number', 'boolean'].includes(typeof value);
