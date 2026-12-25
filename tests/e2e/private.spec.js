@@ -171,18 +171,16 @@ test('marca hoje e um dia passado; o relatório acompanha e continua depois de r
   await countVibrations(page);
   await openAt(page);
 
-  // Cartão do Registrar: título, aviso de onde fica e um interruptor com nome e estado.
+  // Cartão do Registrar: uma linha, com o nome e um interruptor (onde fica, Ajustes explica).
   const card = dayCard(page);
   await expect(card.getByRole('heading', { name: 'Registro privado' })).toBeVisible();
-  await expect(card).toContainText('Fica neste aparelho, fora do banco de dados. O backup leva junto.');
+  expect((await card.boundingBox()).height).toBeLessThanOrEqual(80);
   const toggle = card.getByRole('switch', { name: 'Privado' });
   await expect(toggle).toHaveAttribute('aria-checked', 'false');
-  await expect(card).toContainText('Não marcado');
 
   const requestsBefore = (await mock.log()).length;
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-checked', 'true');
-  await expect(card).toContainText('Marcado neste dia');
   expect(await page.evaluate(() => window.__vibrations)).toBe(1); // uma vibração por toque
   expect(await storedDays(page)).toEqual([TODAY]); // gravou na hora, sem o Salvar
   // Não mexe no formulário do dia: hoje continua sendo um registro novo, ainda por salvar.

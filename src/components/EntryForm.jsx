@@ -29,7 +29,7 @@ import PhotosCard from './photos/PhotosCard.jsx';
 import PrivateDayCard from './PrivateDayCard.jsx';
 import StepsCard from './StepsCard.jsx';
 import { BUTTON, EXERCISE_ICONS, HABITS, MISSED, SLEEP_TONES } from './theme.js';
-import { Card, ChoiceGroup, HabitCard, IconBadge, Spinner, Switch } from './ui.jsx';
+import { Card, ChoiceGroup, HabitCard, HabitRow, IconBadge, Spinner, Switch } from './ui.jsx';
 import { useWeighIn } from './use-weigh-in.js';
 import WeighInCard from './WeighInCard.jsx';
 
@@ -340,66 +340,72 @@ export default function EntryForm({
         />
       </HabitCard>
 
-      {/* Estudo */}
-      <HabitCard
-        habit={HABITS.study}
-        title="Estudo"
-        summary={fields.studied ? (studyOption ? `Estudou ${studyOption.label}` : 'Quanto tempo?') : 'Não estudou'}
-        summaryClass={fields.studied ? HABITS.study.text : undefined}
-        right={
-          <Switch
-            label="Estudou hoje"
-            checked={fields.studied}
-            onChange={(studied) => set({ studied, studyHours: studied ? fields.studyHours : '' })}
-            activeClass={HABITS.study.solid}
-          />
-        }
-      >
-        {fields.studied && (
-          <div className={cx('motion-safe:animate-fade-up', studyMissing && invalidGroup)}>
-            <p id={`${id}-study`} className={cx(eyebrow, 'mb-2', studyMissing ? 'text-rose-300' : 'text-zinc-400')}>
-              Tempo de estudo{studyMissing && ' · obrigatório'}
-            </p>
-            <ChoiceGroup
-              label="Horas de estudo"
-              value={fields.studyHours}
-              activeClass={HABITS.study.solid}
-              onChange={(studyHours) => set({ studyHours })}
-              options={STUDY_OPTIONS}
-              invalid={studyMissing}
-              describedBy={studyMissing ? `${id}-study` : undefined}
-            />
-          </div>
-        )}
-      </HabitCard>
+      {/* Estudo e refeição livre: um interruptor cada; ligado, o resumo e o detalhe aparecem. */}
+      <Card className="divide-y divide-white/6 py-1!">
+        <div className={cx('pt-2.5', fields.studied ? 'pb-4' : 'pb-2.5')}>
+          <HabitRow
+            habit={HABITS.study}
+            title="Estudo"
+            summary={fields.studied && (studyOption ? `Estudou ${studyOption.label}` : 'Quanto tempo?')}
+            summaryClass={HABITS.study.text}
+            right={
+              <Switch
+                label="Estudou hoje"
+                checked={fields.studied}
+                onChange={(studied) => set({ studied, studyHours: studied ? fields.studyHours : '' })}
+                activeClass={HABITS.study.solid}
+              />
+            }
+          >
+            {fields.studied && (
+              <div className={cx('motion-safe:animate-fade-up', studyMissing && invalidGroup)}>
+                <p id={`${id}-study`} className={cx(eyebrow, 'mb-2', studyMissing ? 'text-rose-300' : 'text-zinc-400')}>
+                  Tempo de estudo{studyMissing && ' · obrigatório'}
+                </p>
+                <ChoiceGroup
+                  label="Horas de estudo"
+                  value={fields.studyHours}
+                  activeClass={HABITS.study.solid}
+                  onChange={(studyHours) => set({ studyHours })}
+                  options={STUDY_OPTIONS}
+                  invalid={studyMissing}
+                  describedBy={studyMissing ? `${id}-study` : undefined}
+                />
+              </div>
+            )}
+          </HabitRow>
+        </div>
 
-      {/* Refeição livre: cores sempre dos tokens de HABITS.cheat */}
-      <HabitCard
-        habit={HABITS.cheat}
-        summary={fields.cheatMeal ? fields.cheatMealDesc || 'O que você comeu?' : 'Nenhuma hoje'}
-        summaryClass={fields.cheatMeal ? HABITS.cheat.text : undefined}
-        right={
-          <Switch
-            label="Teve refeição livre"
-            checked={fields.cheatMeal}
-            onChange={(cheatMeal) => set({ cheatMeal })}
-            activeClass={HABITS.cheat.solid}
-          />
-        }
-      >
-        {fields.cheatMeal && (
-          <input
-            type="text"
-            value={fields.cheatMealDesc}
-            onChange={(e) => set({ cheatMealDesc: e.target.value })}
-            placeholder="Ex.: pizza, hambúrguer, sobremesa…"
-            aria-label="O que você comeu"
-            maxLength={120}
-            style={{ '--accent': HABITS.cheat.hex }}
-            className="w-full rounded-2xl border border-white/6 bg-white/5 px-4 py-3 text-base text-zinc-100 placeholder:text-zinc-400 focus:border-(--accent) focus:outline-hidden motion-safe:animate-fade-up"
-          />
-        )}
-      </HabitCard>
+        {/* Refeição livre: cores sempre dos tokens de HABITS.cheat */}
+        <div className="py-2.5">
+          <HabitRow
+            habit={HABITS.cheat}
+            summary={fields.cheatMeal && (fields.cheatMealDesc || 'O que você comeu?')}
+            summaryClass={HABITS.cheat.text}
+            right={
+              <Switch
+                label="Teve refeição livre"
+                checked={fields.cheatMeal}
+                onChange={(cheatMeal) => set({ cheatMeal })}
+                activeClass={HABITS.cheat.solid}
+              />
+            }
+          >
+            {fields.cheatMeal && (
+              <input
+                type="text"
+                value={fields.cheatMealDesc}
+                onChange={(e) => set({ cheatMealDesc: e.target.value })}
+                placeholder="Ex.: pizza, hambúrguer, sobremesa…"
+                aria-label="O que você comeu"
+                maxLength={120}
+                style={{ '--accent': HABITS.cheat.hex }}
+                className="w-full rounded-2xl border border-white/6 bg-white/5 px-4 py-3 text-base text-zinc-100 placeholder:text-zinc-400 focus:border-(--accent) focus:outline-hidden motion-safe:animate-fade-up"
+              />
+            )}
+          </HabitRow>
+        </div>
+      </Card>
 
       {/* Peso e anotação (opcionais) */}
       <BodyNotesCard

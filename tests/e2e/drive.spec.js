@@ -115,7 +115,9 @@ test('conectar: a primeira cópia leva as fotos e o registro privado, e a tela d
   ).toBeVisible();
   await expect(page.locator('[data-last-backup]')).toContainText('já estão no seu Google Drive');
   await goTo(page, 'Registrar');
-  await expect(page.locator('[data-photos-card]')).toContainText('Ficam neste aparelho e no seu Google Drive.');
+  // No Registrar, quem já tirou fotos não lê mais onde elas ficam (só nos Ajustes, conferido acima).
+  await expect(page.locator('[data-photos-card]')).toBeVisible();
+  await expect(page.locator('[data-photos-card]')).not.toContainText('Ficam neste aparelho');
   // Com tudo salvo no Drive, o lembrete de backup não aparece.
   await expect(page.locator('[data-backup-reminder]')).toHaveCount(0);
 

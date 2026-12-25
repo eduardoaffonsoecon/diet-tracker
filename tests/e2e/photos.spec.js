@@ -116,9 +116,16 @@ test('câmera do app: guia, contagem de 3 s, foto guardada na hora e espelhada c
   // Cartão vazio: as duas silhuetas e um botão por pose.
   await expect(card(page).getByRole('heading', { name: 'Fotos do dia' })).toBeVisible();
   await expect(card(page).locator('[data-pose-figure]')).toHaveCount(2);
-  await expect(card(page).getByText('Ficam neste aparelho')).toBeVisible();
+  await expect(card(page).getByText('Ficam neste aparelho. O backup leva junto.')).toBeVisible();
   const frontSlot = page.getByRole('button', { name: 'Tirar foto de frente' });
   await expect(page.getByRole('button', { name: 'Tirar foto de lado' })).toBeVisible();
+  // Sem foto, os dois convites ficam em uma linha baixa, com alvos de toque confortáveis.
+  const [frontBox, sideBox] = [await slot(page, 'front').boundingBox(), await slot(page, 'side').boundingBox()];
+  expect(Math.abs(frontBox.y - sideBox.y)).toBeLessThan(5); // (o formulário entra com uma animação)
+  for (const box of [frontBox, sideBox]) {
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeLessThanOrEqual(80);
+  }
 
   // Primeira vez: as poses e as dicas antes da câmera, que ainda não foi ligada.
   await frontSlot.click();
@@ -310,6 +317,9 @@ test('sem permissão para a câmera: câmera do celular e galeria pelo seletor d
   await expect(slot(page, 'front').getByRole('img')).toBeVisible();
   await expect(slot(page, 'side').getByRole('img')).toBeVisible();
   await expect(card(page).getByText('Frente e lado prontas')).toBeVisible();
+  // Com foto, o quadro é a miniatura grande, e onde elas ficam passa a ser assunto dos Ajustes.
+  expect((await slot(page, 'front').boundingBox()).height).toBeGreaterThan(150);
+  await expect(card(page)).not.toContainText('Ficam neste aparelho');
 });
 
 test('navegador sem câmera no app: só as opções do sistema', async ({ page }) => {
