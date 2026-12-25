@@ -17,10 +17,10 @@ const putEntries = (entries) =>
 const formHeading = (page) => page.locator('form h2');
 // Campo de data nativo da faixa da semana (o botão "Escolher data, …" abre o seletor dele).
 const pickedDate = (page) => page.locator('input[type="date"]');
-// Sequência no cabeçalho: "N dias na dieta".
-const headerStreak = (page) => page.locator('header').getByText(/^\d+ dias? na dieta$/);
+// Sequência no cabeçalho do dia: "N dias na dieta".
+const headerStreak = (page) => page.locator('[data-day-header]').getByText(/^\d+ dias? na dieta$/);
 
-// Abre o app às 23:58 de hoje, com ontem na dieta (sequência de pelo menos 1 dia no cabeçalho).
+// Abre o app às 23:58 de hoje, com ontem na dieta (sequência de pelo menos 1 dia no cabeçalho do dia).
 async function openBeforeMidnight(page) {
   const today = todaySP();
   const entries = await mock.entries();
@@ -41,9 +41,9 @@ test('na virada do dia, o formulário sem alterações passa para o novo dia', a
   await expect(pickedDate(page)).toHaveValue(shift(today, 1));
   await expect(formHeading(page)).toHaveText('Hoje');
   await expect(page.locator('form').getByText('Novo registro')).toBeVisible();
-  // A sequência do cabeçalho também acompanha: o dia que acabou ficou sem registro.
+  // A sequência do cabeçalho do dia também acompanha: o dia que acabou ficou sem registro.
   await expect(headerStreak(page)).toHaveCount(0);
-  await expect(page.getByText('Seus hábitos, dia a dia')).toBeVisible();
+  await expect(page.locator('[data-day-progress]')).toHaveText('1 de 4 hábitos hoje');
 });
 
 test('na virada do dia, alterações não salvas continuam no dia em que foram feitas', async ({ page }) => {

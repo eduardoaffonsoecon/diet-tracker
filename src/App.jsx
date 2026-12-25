@@ -7,7 +7,6 @@ import {
   CloudCheck,
   CloudOff,
   CloudUpload,
-  Flame,
   History,
   Info,
   PlusCircle,
@@ -22,6 +21,7 @@ import {
   useCallback,
   useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -32,6 +32,7 @@ import { FIREBASE_DATABASE_URL, USER_ID } from './config.js';
 import AccessBanner from './components/AccessBanner.jsx';
 import HeldBanner from './components/HeldBanner.jsx';
 import AppUpdateCard from './components/AppUpdateCard.jsx';
+import { arrive } from './components/arrive.js';
 import { pushBackHandler } from './components/back-stack.js';
 import BackupReminder from './components/BackupReminder.jsx';
 import BrandGlyph from './components/BrandGlyph.jsx';
@@ -52,6 +53,7 @@ import { useToday } from './components/use-today.js';
 import { useWidgetSync } from './components/widget-sync.js';
 import { Card, EmptyState, PageTitle, Spinner } from './components/ui.jsx';
 import { useFirstStepsCheck } from './first-steps.js';
+import { arrivalSide } from './lib/arrival.js';
 import { APP_NAME } from './lib/brand.js';
 import { cx } from './lib/cx.js';
 import { formatDayMonth, formatFull, todayISO } from './lib/dates.js';
@@ -108,6 +110,10 @@ const TABS = [
 ];
 
 const PAGE_TITLES = { input: 'Registrar', history: 'Histórico', report: 'Relatório', settings: 'Ajustes' };
+
+// Depois de salvar, o formulário é montado de novo: por este tempo, nada dentro dele repete a
+// animação de entrada (data-settling, em index.css).
+const SETTLE_MS = 600;
 
 // Marca, só deste aparelho, de que os dados já vieram da nuvem alguma vez. Sem ela (e sem cópia
 // local com registros), abrir offline mostra "Sem conexão" em vez de "Nenhum registro ainda".
@@ -354,7 +360,7 @@ function LoadingScreen() {
         <div className="mx-auto flex min-h-16 max-w-md items-center justify-between gap-3 px-4 py-2">
           <div className="flex min-w-0 items-center gap-3">
             <Logo />
-            <p className="text-base font-extrabold leading-tight tracking-tight">{APP_NAME}</p>
+            <p className="text-lg font-extrabold leading-tight tracking-tight">{APP_NAME}</p>
           </div>
           <div aria-hidden className="flex gap-2">
             <span className="h-11 w-11 rounded-full bg-white/4 motion-safe:animate-pulse" />
@@ -379,7 +385,7 @@ function LoadingScreen() {
 // Primeira abertura sem internet: ainda não há cópia dos registros neste aparelho.
 function OfflineFirstRun({ title, onRetry, retrying }) {
   return (
-    <div className="motion-safe:animate-fade-up">
+    <div>
       <PageTitle title={title} />
       <EmptyState
         Icon={CloudOff}
@@ -448,6 +454,14 @@ export default function App() {
   // Comemoração do último salvamento: check no botão e no anel; chama quando a sequência aumenta.
   const [celebration, setCelebration] = useState(null);
   const celebrationSeq = useRef(0);
+  // De que lado a tela nova entra (lib/arrival.js), e o mesmo para o dia do formulário.
+  const mainRef = useRef(null);
+  const arrival = useRef('rise');
+  const dayArrival = useRef({ day: null, side: null });
+  // A aba em que o indicador da navegação está (em Ajustes, ele some e fica onde estava).
+  const [navIndex, setNavIndex] = useState(0);
+  const [settling, setSettling] = useState(false);
+  const settleTimer = useRef(null);
   const [scrolled, setScrolled] = useState(() => window.scrollY > 8);
   const [firstRun] = useState(() => !loadedBefore());
   // Login ligado e o banco recusando as requisições desta conta (401/403 mesmo com o token renovado).
@@ -584,6 +598,17 @@ export default function App() {
   useEffect(() => {
     if (status === 'synced') markLoaded();
   }, [status]);
+
+  // A tela nova entra do lado para onde a pessoa foi (ao abrir o app, sobe de leve); outro dia na
+  // faixa da semana, só o formulário entra, do lado do dia escolhido.
+  useLayoutEffect(
+    () => (loaded && arrival.current ? arrive(mainRef.current, arrival.current) : undefined),
+    [loaded, view, settingsPage],
+  );
+  useLayoutEffect(() => {
+    const { day, side } = dayArrival.current;
+    return day === date && side ? arrive(mainRef.current?.querySelector('form'), side) : undefined;
+  }, [date]);
 
   // Depois de salvar, o formulário é montado de novo (a key inclui updatedAt) e o botão salvar
   // some com o foco: devolve o foco a ele.
@@ -782,12 +807,18 @@ export default function App() {
   const submitEntry = async (fields) => {
     const before = dietStreak(entriesRef.current, today);
     const after = dietStreak([...entriesRef.current.filter((e) => e.date !== date), { ...fields, date }], today);
-    if (!(await saveEntry(fields))) return;
+    clearTimeout(settleTimer.current);
+    setSettling(true);
+    const saved = await saveEntry(fields);
+    settleTimer.current = setTimeout(() => setSettling(false), SETTLE_MS);
+    if (!saved) return;
     setCelebration({ id: ++celebrationSeq.current, date, streakUp: after > before });
   };
 
-  const changeDate = (day) => {
+  // `side`: de que lado o formulário do novo dia entra; sem ele (vindo de outra tela), não anima.
+  const changeDate = (day, side = day > date ? 'forward' : 'back') => {
     setCelebration(null);
+    dayArrival.current = { day, side };
     setDate(day);
   };
 
@@ -795,6 +826,8 @@ export default function App() {
   // page e scroll: só nos Ajustes (a página, e a rolagem do menu ao voltar para ele).
   const goTo = (tab, focus = 'title', { page = null, scroll = 0 } = {}) => {
     setCelebration(null);
+    arrival.current = arrivalSide({ view, page: settingsPage }, { view: tab, page });
+    if (tab !== 'settings') setNavIndex(TABS.findIndex(({ id }) => id === tab));
     setView(tab);
     setSettingsPage(page);
     window.scrollTo({ top: 0 });
@@ -802,7 +835,7 @@ export default function App() {
   };
 
   const editDate = (day) => {
-    changeDate(day);
+    changeDate(day, null);
     goTo('input');
   };
 
@@ -856,7 +889,6 @@ export default function App() {
   // Primeira abertura offline: no lugar do conteúdo da aba, um aviso (Ajustes continua acessível).
   const offlineFirstRun =
     firstRun && status === 'offline' && !accessDenied && entries.length === 0 && view !== 'settings';
-  const celebrateFlame = Boolean(celebration?.streakUp);
 
   // Fechar o aviso ou usar a ação dele tira o aviso da tela: se o foco estava ali, ele vai para
   // um lugar sensato em vez de cair no <body>.
@@ -897,27 +929,10 @@ export default function App() {
               <div className="mx-auto flex min-h-16 max-w-md flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2">
                 <div className="flex min-w-0 flex-1 basis-40 items-center gap-3">
                   <Logo />
-                  <div className="min-w-0">
-                    <h1 className="text-base font-extrabold leading-tight tracking-tight wrap-break-word">
-                      {APP_NAME}
-                    </h1>
-                    {streak > 0 ? (
-                      <p className="flex min-w-0 items-center gap-1 text-xs font-semibold text-gold-300">
-                        <Flame
-                          key={celebrateFlame ? celebration.id : 'flame'}
-                          size={13}
-                          strokeWidth={2.4}
-                          aria-hidden
-                          className={cx('shrink-0', celebrateFlame && 'motion-safe:animate-flame')}
-                        />
-                        <span className="truncate">
-                          {streak} {streak === 1 ? 'dia' : 'dias'} na dieta
-                        </span>
-                      </p>
-                    ) : (
-                      <p className="truncate text-xs text-zinc-400">Seus hábitos, dia a dia</p>
-                    )}
-                  </div>
+                  {/* Só a marca: a sequência na dieta fica no cabeçalho do dia (DayHeader.jsx). */}
+                  <h1 className="min-w-0 text-lg font-extrabold leading-tight tracking-tight wrap-break-word">
+                    {APP_NAME}
+                  </h1>
                 </div>
                 <div className="ml-auto flex shrink-0 items-center gap-2">
                   <SyncButton
@@ -948,7 +963,7 @@ export default function App() {
                       strokeWidth={2.2}
                       aria-hidden
                       className={cx(
-                        'transition-transform duration-500 motion-reduce:transition-none',
+                        'transition-transform duration-300 motion-reduce:transition-none',
                         view === 'settings' && 'rotate-90',
                       )}
                     />
@@ -959,6 +974,8 @@ export default function App() {
 
             {/* onClick na bolha: vibra ao alternar switches e botões de escolha (lib/haptics.js). */}
             <main
+              ref={mainRef}
+              data-settling={settling || undefined}
               onClick={tapOnToggle}
               className={cx(
                 'mx-auto max-w-md px-4 pt-5',
@@ -1009,6 +1026,8 @@ export default function App() {
                     onSettingsChange={changeSettings}
                     saving={saving}
                     justSaved={celebration?.date === date}
+                    streak={streak}
+                    streakUp={Boolean(celebration?.streakUp)}
                   />
                 </div>
               )}
@@ -1058,7 +1077,22 @@ export default function App() {
               aria-label="Navegação principal"
               className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-white/6 bg-ink/90 backdrop-blur-xl"
             >
-              <div className="mx-auto grid min-h-16 max-w-md grid-cols-3">
+              <div className="relative mx-auto grid min-h-16 max-w-md grid-cols-3">
+                {/* Indicador da aba ativa: uma pílula só, que desliza até a aba tocada. Tem o mesmo
+                    desenho de um botão (pílula e rótulo, este invisível), para cair no lugar certo com
+                    qualquer tamanho de texto. Em Ajustes nenhuma aba está ativa: ele some onde estava. */}
+                <span
+                  aria-hidden
+                  data-nav-indicator
+                  style={{ translate: `${navIndex * 100}% 0` }}
+                  className={cx(
+                    'pointer-events-none absolute inset-y-0 left-0 flex w-1/3 flex-col items-center justify-center gap-1 py-1.5 text-[11px] font-semibold transition-[translate,opacity] duration-300 ease-spring motion-reduce:transition-none',
+                    view === 'settings' && 'opacity-0',
+                  )}
+                >
+                  <span className="h-7 w-14 rounded-full bg-gold-400/15 ring-1 ring-inset ring-gold-400/20 forced-colors:outline forced-colors:outline-[Highlight]" />
+                  <span className="invisible">{TABS[navIndex].label}</span>
+                </span>
                 {TABS.map(({ id, label, Icon }) => {
                   const active = view === id;
                   return (
@@ -1068,16 +1102,11 @@ export default function App() {
                       onClick={() => goTo(id)}
                       aria-current={active ? 'page' : undefined}
                       className={cx(
-                        'flex flex-col items-center justify-center gap-1 py-1.5 text-[11px] font-semibold transition-colors',
+                        'relative flex flex-col items-center justify-center gap-1 py-1.5 text-[11px] font-semibold transition-colors',
                         active ? 'text-gold-300' : 'text-zinc-400 hover:text-zinc-200',
                       )}
                     >
-                      <span
-                        className={cx(
-                          'grid h-7 w-14 place-items-center rounded-full transition-colors',
-                          active && 'bg-gold-400/15 ring-1 ring-inset ring-gold-400/20',
-                        )}
-                      >
+                      <span className="grid h-7 w-14 place-items-center">
                         <Icon size={20} strokeWidth={active ? 2.4 : 2} aria-hidden />
                       </span>
                       {label}

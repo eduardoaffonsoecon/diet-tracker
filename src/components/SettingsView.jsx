@@ -280,8 +280,8 @@ export default function SettingsView({
   };
 
   return (
-    // A key troca a tela inteira: o título novo recebe o foco e a entrada anima de novo.
-    <div key={page ?? 'menu'} className="space-y-5 motion-safe:animate-fade-up" data-settings-page={page ?? 'menu'}>
+    // A key troca a tela inteira: o título novo recebe o foco. Quem anima a entrada é o App.jsx.
+    <div key={page ?? 'menu'} className="space-y-5" data-settings-page={page ?? 'menu'}>
       <div className="flex items-center gap-3">
         <button
           type="button"

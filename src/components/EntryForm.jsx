@@ -9,7 +9,7 @@ import {
   SLEEP_OPTIONS,
   STUDY_OPTIONS,
 } from '../lib/constants.js';
-import { formatDayMonthLong, formatWeekdayName, relativeDayLabel, todayISO } from '../lib/dates.js';
+import { todayISO } from '../lib/dates.js';
 import { hasExercise } from '../lib/entries.js';
 import {
   hasMeasureInput,
@@ -20,16 +20,17 @@ import {
 } from '../lib/measures.js';
 import { NOTE_MAX_LENGTH, lastWeightBefore, parseWeightInput, weightError, weightToInput } from '../lib/weight.js';
 import BodyNotesCard from './BodyNotesCard.jsx';
-import DayRing from './DayRing.jsx';
+import DayHeader from './DayHeader.jsx';
 import GoalSummary from './GoalSummary.jsx';
 import { HealthNote, HealthTag } from './HealthAutofill.jsx';
 import { useHealthAutofill } from './health-autofill.js';
 import MeasuresSection from './MeasuresSection.jsx';
 import PhotosCard from './photos/PhotosCard.jsx';
 import PrivateDayCard from './PrivateDayCard.jsx';
+import SaveButton from './SaveButton.jsx';
 import StepsCard from './StepsCard.jsx';
-import { BUTTON, EXERCISE_ICONS, HABITS, MISSED, SLEEP_TONES } from './theme.js';
-import { Card, ChoiceGroup, HabitCard, HabitRow, IconBadge, Spinner, Switch } from './ui.jsx';
+import { EXERCISE_ICONS, HABITS, MISSED, SLEEP_TONES } from './theme.js';
+import { Card, ChoiceGroup, HabitCard, HabitRow, IconBadge, Switch } from './ui.jsx';
 import { useWeighIn } from './use-weigh-in.js';
 import WeighInCard from './WeighInCard.jsx';
 
@@ -116,9 +117,6 @@ const footerMessage = (error, fields) => {
 const eyebrow = 'text-[11px] font-bold uppercase tracking-widest';
 const invalidGroup = '-m-2 rounded-2xl p-2 ring-1 ring-rose-400/50 ring-inset';
 
-// Mesmo visual de disabled:bg-none disabled:bg-zinc-800…, mas o botão continua focável (aria-disabled).
-const blockedButton = 'bg-zinc-800 text-zinc-500 shadow-none';
-
 const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
 // A faixa da semana fica fora do formulário (App.jsx): o formulário é montado de novo a cada dia,
@@ -133,6 +131,8 @@ export default function EntryForm({
   onSettingsChange,
   saving,
   justSaved = false,
+  streak = 0,
+  streakUp = false,
 }) {
   const [fields, setFields] = useState(() => fieldsFrom(existing));
   const saved = fieldsFrom(existing);
@@ -152,7 +152,6 @@ export default function EntryForm({
   const unsaved = !sameFields(fields, saved);
   const unsavedByUser = !sameFields(health.userFields, saved);
   const dirty = !existing || unsaved;
-  const dayLabel = relativeDayLabel(date, today);
 
   // O App precisa saber disso na virada do dia (não troca a data de um formulário em edição).
   useEffect(() => {
@@ -199,9 +198,11 @@ export default function EntryForm({
   const blocked = Boolean(error) || !dirty || saving;
   const status = !existing ? 'new' : unsavedByUser ? 'dirty' : unsaved ? 'filled' : 'saved';
 
+  // Os hábitos do dia no anel do cabeçalho (lib/day-progress.js): cumprido, ou respondido sem cumprir.
+  const sleepOk = SLEEP_OK.includes(fields.sleepCategory);
   const ringArcs = [
-    { key: 'diet', hex: HABITS.diet.hex, done: typeof fields.diet === 'boolean' },
-    { key: 'sleep', hex: HABITS.sleep.hex, done: Boolean(fields.sleepCategory) },
+    { key: 'diet', hex: HABITS.diet.hex, done: fields.diet === true, missed: fields.diet === false },
+    { key: 'sleep', hex: HABITS.sleep.hex, done: sleepOk, missed: Boolean(fields.sleepCategory) && !sleepOk },
     { key: 'exercise', hex: HABITS.exercise.hex, done: Boolean(fields.exercise && fields.exerciseMinutes) },
     { key: 'study', hex: HABITS.study.hex, done: Boolean(fields.studied && fields.studyHours) },
   ];
@@ -222,22 +223,16 @@ export default function EntryForm({
   };
 
   return (
-    <form ref={formRef} onSubmit={submit} noValidate className="space-y-3 motion-safe:animate-fade-up">
-      <div className="flex items-center justify-between gap-3 px-1 pt-2">
-        <div className="min-w-0">
-          <h2
-            tabIndex={-1}
-            data-page-title
-            className="text-2xl font-extrabold tracking-tight text-zinc-50 outline-hidden"
-          >
-            {dayLabel ?? formatWeekdayName(date)}
-          </h2>
-          <p className="text-sm text-zinc-400">
-            {dayLabel ? `${formatWeekdayName(date)}, ${formatDayMonthLong(date)}` : formatDayMonthLong(date)}
-          </p>
-        </div>
-        <DayRing arcs={ringArcs} status={status} celebrate={justSaved && status === 'saved'} />
-      </div>
+    <form ref={formRef} onSubmit={submit} noValidate className="space-y-3">
+      <DayHeader
+        date={date}
+        today={today}
+        arcs={ringArcs}
+        status={status}
+        streak={streak}
+        streakUp={streakUp}
+        celebrate={justSaved}
+      />
 
       {/* Dia de pesagem (ou lembrete de pesagem atrasada): o peso em destaque, antes dos hábitos. */}
       <WeighInCard
@@ -442,42 +437,14 @@ export default function EntryForm({
             <CircleAlert size={16} className="shrink-0 text-rose-300" aria-hidden /> {footerMessage(error, fields)}
           </p>
         )}
-        <button
-          type="submit"
-          data-save-button
-          aria-disabled={blocked}
-          aria-describedby={error ? 'entry-form-error' : undefined}
-          className={cx(
-            'flex h-14 w-full items-center justify-center gap-2 rounded-2xl text-base font-bold transition-all duration-150 motion-reduce:transition-none [@media(max-height:700px)]:h-12',
-            !blocked && 'active:scale-[0.98]',
-            error && !saving
-              ? blockedButton
-              : dirty || saving
-                ? BUTTON.primary
-                : 'bg-surface-raised/95 text-gold-300 ring-1 ring-inset ring-gold-400/20 backdrop-blur-sm',
-            justSaved && status === 'saved' && 'motion-safe:animate-bump',
-          )}
-        >
-          {saving ? (
-            <>
-              <Spinner /> Salvando…
-            </>
-          ) : !dirty ? (
-            <>
-              <Check
-                size={20}
-                strokeWidth={2.6}
-                aria-hidden
-                className={cx(justSaved && 'motion-safe:animate-pop motion-safe:[animation-delay:120ms]')}
-              />{' '}
-              Tudo salvo
-            </>
-          ) : existing ? (
-            'Atualizar registro'
-          ) : (
-            'Salvar registro'
-          )}
-        </button>
+        <SaveButton
+          blocked={blocked}
+          error={error}
+          saving={saving}
+          dirty={dirty}
+          updating={Boolean(existing)}
+          justSaved={justSaved}
+        />
       </div>
     </form>
   );

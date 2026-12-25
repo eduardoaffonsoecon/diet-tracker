@@ -26,7 +26,7 @@ export default function ReportView({ entries, today = todayISO(), userId, onRegi
 
   if (entries.length === 0) {
     return (
-      <div className="motion-safe:animate-fade-up">
+      <div>
         <PageTitle title="Relatório" />
         <EmptyReport onRegister={onRegister} />
       </div>
