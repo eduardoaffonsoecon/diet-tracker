@@ -95,6 +95,8 @@ export function Switch({ checked, onChange, label, activeClass = 'bg-gold-400', 
 
 // Botões de escolha única. Tocar de novo na opção marcada desmarca (volta para emptyValue).
 // Com texto grande, os botões quebram de linha (min-w-fit) em vez de cortar o rótulo.
+// Em telas de 320 px, o respiro e a letra encolhem um pouco: quatro opções com ícone continuam
+// dois a dois, em vez de uma, duas e uma.
 // `invalid` e `describedBy` ligam o grupo à mensagem de erro exibida ao lado.
 export function ChoiceGroup({
   options,
@@ -125,8 +127,8 @@ export function ChoiceGroup({
             aria-pressed={selected}
             onClick={() => onChange(selected ? emptyValue : option.value)}
             className={cx(
-              'flex min-w-fit flex-1 items-center justify-center gap-2 rounded-2xl px-3 font-semibold transition-all duration-150 active:scale-[0.97] motion-reduce:transition-none',
-              size === 'lg' ? 'min-h-14 text-[0.95rem]' : 'min-h-11 text-sm',
+              'flex min-w-fit flex-1 items-center justify-center gap-2 rounded-2xl px-3 font-semibold transition-all duration-150 active:scale-[0.97] motion-reduce:transition-none max-[359px]:gap-1.5 max-[359px]:px-2',
+              size === 'lg' ? 'min-h-14 text-[0.95rem] max-[359px]:text-sm' : 'min-h-11 text-sm',
               selected
                 ? cx(option.activeClass ?? activeClass, 'shadow-lg shadow-black/30')
                 : 'bg-white/5 text-zinc-300 hover:bg-white/9',

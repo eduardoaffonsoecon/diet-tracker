@@ -54,11 +54,12 @@ function StatusRow({ name, Icon, title, status }) {
       <RowText
         title={title}
         hint={
-          <span className="inline-flex items-center gap-1.5">
+          <span className="flex items-start gap-1.5">
+            {/* O ponto acompanha a primeira linha, mesmo quando a frase quebra em duas ou três. */}
             {health !== 'checking' && (
               <span
                 aria-hidden
-                className={cx('h-1.5 w-1.5 shrink-0 rounded-full', ok ? 'bg-sky-300' : 'bg-orange-400')}
+                className={cx('mt-[0.42em] h-1.5 w-1.5 shrink-0 rounded-full', ok ? 'bg-sky-300' : 'bg-orange-400')}
               />
             )}
             {hint}

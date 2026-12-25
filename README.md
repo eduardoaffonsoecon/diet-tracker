@@ -123,7 +123,7 @@ A engrenagem do cabeçalho abre um **menu curto**, com sete linhas. Cada linha m
 - **Metas e peso:** refeições livres por semana (0 a 7, padrão 2), usada no relatório, e dias de exercício por semana (0 a 7, padrão sem meta). Com uma meta de exercício, a faixa da semana mostra o progresso da semana. As metas ficam no Firebase, valem em todos os aparelhos e também funcionam offline. Na mesma página fica o **dia da pesagem**, escolhido nos botões D S T Q Q S S (um só; padrão domingo). É o dia em que o peso aparece em destaque em Registrar e o que o relatório mostra como próxima pesagem. Fica no Firebase, como as metas. A linha **Meta de peso** mostra a meta atual e abre a mesma folha de Registrar e do Relatório para definir, editar ou remover.
 - **Passos e lembretes:** meta diária de passos (1.000 a 30.000, de 500 em 500, padrão 8.000) e o **Lembrete de caminhada** (desligado por padrão). Ligado, ele mostra o plano: dias da semana (botões D S T Q Q S S; padrão segunda, quarta e sexta), horário (padrão 18:00) e **Só se eu ainda não bati a meta** (ligado por padrão), com a linha "Próximo lembrete: quarta, 18:00". Meta e plano ficam no Firebase, como as outras metas, e o app Android reagenda os lembretes sempre que eles mudam. No app, ligar o lembrete pede antes a permissão de notificações, e a página mostra a situação do Health Connect e das notificações, com os botões para conceder ou abrir os ajustes. No site, um cartão convida a instalar o app Android (os passos e os lembretes só funcionam nele). No app, a linha **Dados do relógio** mostra quais dados do Samsung Health estão conectados (sono, exercício, batimentos e, opcional, peso) e o botão **Conectar**, que pede só o que falta; a linha do Samsung Health lista os tipos conectados ("Conectado · passos, sono, exercício e batimentos").
   - **Lembrar de registrar o dia** (desligado por padrão): ligado, mostra o horário (padrão 21:00) e a linha "Próximo lembrete: hoje, 21:00" (ou "amanhã… · hoje já está registrado"; no dia da pesagem, "· dia de pesagem"). Fica no Firebase, sincronizado campo a campo como o plano de caminhada. No app, ligar pede antes a permissão de notificações.
-- **Aparência:** o **tema** (escuro, preto e dourado, que é o padrão; claro, branco e dourado; ou automático, que acompanha o aparelho) e a **vibração ao tocar** (ligada por padrão), ao salvar, excluir e alternar opções. Os dois valem só para o aparelho, e a vibração só funciona em navegadores com suporte (Android).
+- **Aparência:** o **tema**, em três cartões com o retrato de cada um (escuro, preto e dourado, que é o padrão; claro, branco e dourado; ou automático, que acompanha o aparelho; tocar escolhe na hora), e a **vibração ao tocar** (ligada por padrão), ao salvar, excluir e alternar opções. Os dois valem só para o aparelho, e a vibração só funciona em navegadores com suporte (Android).
 - **Segurança e privacidade:** no app Android, **Bloquear o app** com a digital, o rosto ou o bloqueio de tela do celular, o tempo para **bloquear de novo** (imediatamente, 1 minuto ou 5 minutos) e **Ocultar nos apps recentes**, que também bloqueia capturas de tela. Vale só para o aparelho. Veja [Bloqueio do app](#bloqueio-do-app). A mesma página, também no site, tem o [registro privado](#-registro-privado).
 - **Backup e fotos:** o **backup completo** em um arquivo .zip (registros, passos, metas, fotos e registro privado), **Importar backup**, o **lembrete de backup** e, recolhidas em **Outras exportações**, o backup só em JSON, o zip só das fotos e o CSV de todo o histórico. Veja [Backup completo](#-backup-completo). A importação valida o arquivo (tipos, faixas, peso de 30 a 300 kg, medidas de 10 a 300 cm, anotação de até 280 caracteres e nomes de campo aceitos pelo Firebase), mostra uma prévia (novos, que vão substituir e iguais), pede confirmação e grava registro a registro, **sem nunca excluir** o que não está no arquivo. Como há um registro por dia, a correspondência é pela data: um registro do backup substitui o do mesmo dia (que mantém o seu `id`), a menos que o daqui tenha sido alterado depois do backup, e nunca move um registro para outro dia. Se o arquivo tiver dois registros no mesmo dia, entra só o mais recente, e a prévia avisa. Os passos do backup também voltam pela data: entram só os dias novos ou com outro total, e um total lido depois do backup fica. Com os batimentos é igual.
   - **Backup no Google Drive:** guarda sozinho uma cópia das fotos de progresso e do registro privado numa pasta oculta do app no seu Google Drive. Tem **Conectar**, a situação em palavras simples ("Tudo salvo no Drive · há 2 min", "Enviando 3 de 12 fotos", "Sem conexão: tento de novo depois", "Toque para reconectar"), **Sincronizar agora** e **Desconectar**, que pergunta se a cópia do Drive fica ou é apagada. Vem desligado: enquanto o projeto no Google Cloud não estiver configurado, a seção mostra só o que falta. Veja [Backup no Google Drive](#backup-no-google-drive).
@@ -179,7 +179,8 @@ Um arquivo só com tudo o que o app guarda, para trocar de celular ou reinstalar
 - Pode ser instalado na tela inicial do celular (ícone e manifesto próprios) e **abre mesmo sem internet**: um _service worker_ guarda o app no aparelho.
 - Quando sai uma versão nova, aparece o aviso **"Nova versão disponível"**; ela só entra ao tocar em **Atualizar**.
 - O indicador no canto superior direito mostra se está tudo sincronizado, se há envio pendente, se o app está offline ou se o banco negou o acesso à conta. Tocar nele sincroniza na hora.
-- O cabeçalho mostra a sequência atual de dias na dieta.
+- **Cabeçalho do dia**, no alto do Registrar: a data, o título ("Hoje"), o progresso em uma frase ("3 de 4 hábitos hoje", "Dia completo"), a sequência atual de dias na dieta e o **anel do dia**, com um arco por hábito, que se preenche a cada hábito marcado.
+- **Movimento curto e com sentido:** a tela nova entra do lado para onde você foi, o indicador da navegação desliza até a aba, as folhas sobem de baixo, os números contam até o valor na primeira vez que aparecem, os anéis e gráficos do Relatório se desenham, e salvar mostra um visto dourado sem travar a tela. Nada passa de 350 ms, e com "reduzir movimento" ligado no aparelho tudo já aparece no lugar.
 - Com o app aberto na virada do dia, "hoje" acompanha a data: o formulário que estava no dia anterior, sem alterações, passa para o novo dia.
 - Um erro inesperado mostra uma tela de erro com **Recarregar** e a opção de exportar os dados do aparelho em JSON (no app Android, pela folha de compartilhamento), em vez de uma tela em branco.
 
@@ -245,7 +246,14 @@ diet-tracker/
     │   ├── HeldBanner.jsx     # Aviso de registros que sumiram da nuvem: enviar de novo ou excluir
     │   ├── EntryForm.jsx      # Aba Registrar
     │   ├── StepsCard.jsx      # Passos do dia no Registrar (ou o convite para conectar o Samsung Health)
-    │   ├── DayRing.jsx        # Anel do dia ao lado do título do formulário
+    │   ├── DayHeader.jsx      # Cabeçalho do dia: data, título, progresso, sequência na dieta e o anel
+    │   ├── DayRing.jsx        # Anel do dia: um arco por hábito, que se preenche ao marcar
+    │   ├── SaveButton.jsx     # Botão de salvar, com o visto dourado logo depois de salvar
+    │   ├── CountUp.jsx        # Número que conta até o valor na primeira vez que aparece
+    │   ├── arrive.js          # Entrada animada de uma tela, do lado para onde a pessoa foi
+    │   ├── sliding.js         # Posição do item escolhido, para um indicador deslizar até ele
+    │   ├── ThemeCards.jsx     # Escolha do tema em três cartões com miniatura (Ajustes → Aparência)
+    │   ├── theme-switch.js    # Troca de tema sem piscar (View Transitions, quando há)
     │   ├── BodyNotesCard.jsx  # Peso e anotação do formulário: dois botões que abrem os campos
     │   ├── WeighInCard.jsx    # Peso em destaque no dia de pesagem e o lembrete de pesagem atrasada
     │   ├── WeekSummaryCard.jsx # Resumo da semana no dia da pesagem
@@ -344,6 +352,9 @@ diet-tracker/
         ├── drive-status.js    # Textos da situação do backup no Drive
         ├── drive-prefs.js     # O que o aparelho lembra do backup no Drive: ligado e a última sincronização
         ├── haptics.js         # Vibração ao tocar (preferência do aparelho)
+        ├── day-progress.js    # Progresso do dia: hábitos cumpridos e a frase do cabeçalho
+        ├── arrival.js         # De que lado a tela nova entra, pela ordem das abas
+        ├── count-up.js        # Conta da animação dos números
         ├── app-lock.js        # Bloqueio do app: preferências do aparelho e regras de quando bloquear
         ├── photos.js          # Fotos de progresso: acervo no IndexedDB do aparelho, índice por dia e pose, comparação
         ├── photo-image.js     # Redução, JPEG e miniatura das fotos (canvas)
@@ -948,6 +959,7 @@ Sem os dois primeiros _secrets_, cada build é assinado com uma chave temporári
 - [x] Bloqueio do app Android com a digital, o rosto ou o bloqueio de tela do celular, com o conteúdo oculto nos apps recentes.
 - [x] Backup automático das fotos de progresso e do registro privado no Google Drive da própria pessoa (opcional; falta só a configuração no Google Cloud para ligar).
 - [x] Registrar mais curto, cartão de primeiros passos (fechar o banco, digital e lembrete) e a pergunta "Abrir com a digital?" depois do login.
+- [x] Cabeçalho do dia com o anel dos hábitos, movimento curto (troca de tela, números, gráficos e o salvar) que respeita "reduzir movimento", e tema escolhido por cartões com miniatura.
 - [x] Aviso de atualização dentro do app Android, com download pelo navegador e alerta quando a assinatura do APK novo é diferente da instalada.
 - [x] Média diária dos batimentos medidos pelo relógio, no Registrar, no relatório, no resumo para o médico e nos backups.
 
