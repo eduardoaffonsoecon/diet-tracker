@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Widget Semana, baixo (a tela inicial deitada): os sete dias e, quando a largura dá, a sequência na dieta
-     e os passos de hoje ao lado (WeekWidget.kt esconde a coluna quando não cabe). -->
+     e os passos de hoje ao lado (WeekWidget.kt esconde a coluna quando não cabe). Cabe em 40 dp de altura. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@android:id/background"
     android:layout_width="match_parent"
@@ -10,7 +10,7 @@
     android:gravity="center_vertical"
     android:orientation="horizontal"
     android:paddingHorizontal="12dp"
-    android:paddingVertical="3dp">
+    android:paddingVertical="1dp">
 
     <LinearLayout
         android:layout_width="0dp"

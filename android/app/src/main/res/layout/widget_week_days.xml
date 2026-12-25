@@ -1,14 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Widget Semana: os sete dias, de domingo a sábado, cada um com a letra e a marca (WeekWidget.kt troca
-     as marcas e destaca hoje). Antes do primeiro desenho, todos aparecem sem registro. -->
-<merge xmlns:android="http://schemas.android.com/apk/res/android">
+     as marcas e destaca hoje). Antes do primeiro desenho, todos aparecem sem registro. A marca é uma
+     imagem à parte, e não um desenho do próprio texto, para ter tamanho fixo e ser trocada sozinha. -->
+<merge xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
         android:gravity="center_horizontal"
-        android:orientation="vertical">
+        android:orientation="vertical"
+        tools:ignore="UseCompoundDrawables">
 
         <TextView
             android:id="@+id/widget_day_0_letter"
@@ -22,9 +25,9 @@
 
         <ImageView
             android:id="@+id/widget_day_0_mark"
-            android:layout_width="24dp"
-            android:layout_height="24dp"
-            android:layout_marginTop="3dp"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_marginTop="2dp"
             android:contentDescription="@null"
             android:src="@drawable/widget_day_empty" />
     </LinearLayout>
@@ -34,7 +37,8 @@
         android:layout_height="wrap_content"
         android:layout_weight="1"
         android:gravity="center_horizontal"
-        android:orientation="vertical">
+        android:orientation="vertical"
+        tools:ignore="UseCompoundDrawables">
 
         <TextView
             android:id="@+id/widget_day_1_letter"
@@ -48,9 +52,9 @@
 
         <ImageView
             android:id="@+id/widget_day_1_mark"
-            android:layout_width="24dp"
-            android:layout_height="24dp"
-            android:layout_marginTop="3dp"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_marginTop="2dp"
             android:contentDescription="@null"
             android:src="@drawable/widget_day_empty" />
     </LinearLayout>
@@ -60,7 +64,8 @@
         android:layout_height="wrap_content"
         android:layout_weight="1"
         android:gravity="center_horizontal"
-        android:orientation="vertical">
+        android:orientation="vertical"
+        tools:ignore="UseCompoundDrawables">
 
         <TextView
             android:id="@+id/widget_day_2_letter"
@@ -74,9 +79,9 @@
 
         <ImageView
             android:id="@+id/widget_day_2_mark"
-            android:layout_width="24dp"
-            android:layout_height="24dp"
-            android:layout_marginTop="3dp"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_marginTop="2dp"
             android:contentDescription="@null"
             android:src="@drawable/widget_day_empty" />
     </LinearLayout>
@@ -86,7 +91,8 @@
         android:layout_height="wrap_content"
         android:layout_weight="1"
         android:gravity="center_horizontal"
-        android:orientation="vertical">
+        android:orientation="vertical"
+        tools:ignore="UseCompoundDrawables">
 
         <TextView
             android:id="@+id/widget_day_3_letter"
@@ -100,9 +106,9 @@
 
         <ImageView
             android:id="@+id/widget_day_3_mark"
-            android:layout_width="24dp"
-            android:layout_height="24dp"
-            android:layout_marginTop="3dp"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_marginTop="2dp"
             android:contentDescription="@null"
             android:src="@drawable/widget_day_empty" />
     </LinearLayout>
@@ -112,7 +118,8 @@
         android:layout_height="wrap_content"
         android:layout_weight="1"
         android:gravity="center_horizontal"
-        android:orientation="vertical">
+        android:orientation="vertical"
+        tools:ignore="UseCompoundDrawables">
 
         <TextView
             android:id="@+id/widget_day_4_letter"
@@ -126,9 +133,9 @@
 
         <ImageView
             android:id="@+id/widget_day_4_mark"
-            android:layout_width="24dp"
-            android:layout_height="24dp"
-            android:layout_marginTop="3dp"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_marginTop="2dp"
             android:contentDescription="@null"
             android:src="@drawable/widget_day_empty" />
     </LinearLayout>
@@ -138,7 +145,8 @@
         android:layout_height="wrap_content"
         android:layout_weight="1"
         android:gravity="center_horizontal"
-        android:orientation="vertical">
+        android:orientation="vertical"
+        tools:ignore="UseCompoundDrawables">
 
         <TextView
             android:id="@+id/widget_day_5_letter"
@@ -152,9 +160,9 @@
 
         <ImageView
             android:id="@+id/widget_day_5_mark"
-            android:layout_width="24dp"
-            android:layout_height="24dp"
-            android:layout_marginTop="3dp"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_marginTop="2dp"
             android:contentDescription="@null"
             android:src="@drawable/widget_day_empty" />
     </LinearLayout>
@@ -164,7 +172,8 @@
         android:layout_height="wrap_content"
         android:layout_weight="1"
         android:gravity="center_horizontal"
-        android:orientation="vertical">
+        android:orientation="vertical"
+        tools:ignore="UseCompoundDrawables">
 
         <TextView
             android:id="@+id/widget_day_6_letter"
@@ -178,9 +187,9 @@
 
         <ImageView
             android:id="@+id/widget_day_6_mark"
-            android:layout_width="24dp"
-            android:layout_height="24dp"
-            android:layout_marginTop="3dp"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_marginTop="2dp"
             android:contentDescription="@null"
             android:src="@drawable/widget_day_empty" />
     </LinearLayout>

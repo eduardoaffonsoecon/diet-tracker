@@ -27,6 +27,9 @@ enum class WeekLayout {
     /** Uma linha de altura ou mais: a sequência e os passos em cima, os dias embaixo. */
     STACKED,
 
+    /** O mesmo, estreito: os textos de cima encurtam ("5 dias" e o número dos passos com o ícone). */
+    STACKED_NARROW,
+
     /** Baixo e largo (a tela inicial deitada): os dias e, ao lado, a sequência e os passos. */
     SIDE,
 
@@ -55,10 +58,26 @@ object WeekWidgetLogic {
     const val MIN_HEIGHT_DP = 40
 
     /** A partir desta altura (em dp) cabem a linha de cima e os dias; abaixo dela, só os dias. */
-    const val STACKED_MIN_HEIGHT_DP = 84
+    const val STACKED_MIN_HEIGHT_DP = 72
+
+    /** A partir desta largura (em dp) a linha de cima cabe por extenso: "128 dias seguidos" e "12.345 passos". */
+    const val FULL_TEXT_MIN_WIDTH_DP = 250
 
     /** A partir desta largura (em dp), no widget baixo, a sequência e os passos cabem ao lado dos dias. */
     const val SIDE_MIN_WIDTH_DP = 320
+
+    /**
+     * Os tamanhos (largura e altura, em dp) para os quais o widget entrega um desenho no Android 12+. O
+     * sistema usa, entre os que cabem no widget, o mais próximo do tamanho dele: por isso há um para
+     * cada faixa de [layout], e o alto e largo existe para um widget assim não ficar com o desenho baixo.
+     */
+    val SIZES_DP: List<Pair<Int, Int>> = listOf(
+        MIN_WIDTH_DP to MIN_HEIGHT_DP,
+        SIDE_MIN_WIDTH_DP to MIN_HEIGHT_DP,
+        MIN_WIDTH_DP to STACKED_MIN_HEIGHT_DP,
+        FULL_TEXT_MIN_WIDTH_DP to STACKED_MIN_HEIGHT_DP,
+        SIDE_MIN_WIDTH_DP to STACKED_MIN_HEIGHT_DP,
+    )
 
     /** O domingo da semana de [day]: as semanas do app começam no domingo (src/lib/dates.js). */
     fun weekStart(day: LocalDate): LocalDate = day.minusDays((day.dayOfWeek.value % DAYS_IN_WEEK).toLong())
@@ -91,7 +110,8 @@ object WeekWidgetLogic {
 
     /** O desenho que cabe em um widget de [widthDp] por [heightDp]. */
     fun layout(widthDp: Int, heightDp: Int): WeekLayout = when {
-        heightDp >= STACKED_MIN_HEIGHT_DP -> WeekLayout.STACKED
+        heightDp >= STACKED_MIN_HEIGHT_DP ->
+            if (widthDp >= FULL_TEXT_MIN_WIDTH_DP) WeekLayout.STACKED else WeekLayout.STACKED_NARROW
         widthDp >= SIDE_MIN_WIDTH_DP -> WeekLayout.SIDE
         else -> WeekLayout.COMPACT
     }
@@ -133,6 +153,9 @@ object WeekWidgetText {
     /** Título no lugar da sequência, quando não há sequência para mostrar. */
     const val TITLE = "Esta semana"
 
+    /** O mesmo, no widget estreito. */
+    const val TITLE_SHORT = "Semana"
+
     /** Cabe ao lado da sequência: o convite inteiro fica na descrição para o leitor de tela. */
     const val STEPS_UNKNOWN = "Passos: abra o app"
 
@@ -144,6 +167,16 @@ object WeekWidgetText {
 
     /** "5 dias seguidos"; sem sequência, o título. */
     fun streak(streak: Int?): String = TodayWidgetText.streak(streak) ?: TITLE
+
+    /** No widget estreito: "5 dias"; sem sequência, o título curto. */
+    fun streakShort(streak: Int?): String = when {
+        streak == null || streak <= 0 -> TITLE_SHORT
+        streak == 1 -> "1 dia"
+        else -> "${TodayWidgetText.number(streak)} dias"
+    }
+
+    /** No widget estreito: só o número ("8.240"), ao lado do ícone dos passos; sem leitura, null (nada aparece). */
+    fun stepsShort(state: StepsState): String? = (state as? StepsState.Count)?.let { TodayWidgetText.number(it.steps) }
 
     /** "8.240 passos"; sem leitura, o convite curto para abrir o app. */
     fun steps(state: StepsState): String = when (state) {

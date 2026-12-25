@@ -107,7 +107,9 @@ class WidgetResourcesTest {
             )
             assertTrue(ids(name).containsAll(listOf("widget_week_streak", "widget_week_steps")))
         }
+        assertTrue("widget_week_steps_icon" in ids("widget_week"))
         assertTrue("widget_week_side" in ids("widget_week_row"))
+        assertTrue(AppFiles.hasResource("@drawable/widget_steps_icon"))
     }
 
     @Test

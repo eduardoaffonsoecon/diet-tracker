@@ -2,6 +2,7 @@ package com.diettracker.app.widget
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.DayOfWeek
@@ -83,22 +84,50 @@ class WeekWidgetStateTest {
 
         // Sem nada do app (widget posto antes de abrir o app): a semana vazia, sem sequência.
         val empty = WeekWidgetLogic.state(today, TodayState(StepsState.Disconnected, logged = false, streak = null), null)
-        assertEquals(null, empty.streak)
+        assertNull(empty.streak)
         assertEquals(DayMark.EMPTY, empty.days[1].mark)
     }
 
     @Test
     fun theLayoutFollowsTheSpaceTheLauncherGives() {
-        // 4 x 1 em pé (276 x 102 dp) e 3 x 1 em pé: a linha de cima e os dias.
+        // 4 x 1 em pé (276 x 102 dp na grade de referência do Android): a linha de cima e os dias.
         assertEquals(WeekLayout.STACKED, WeekWidgetLogic.layout(276, 102))
-        assertEquals(WeekLayout.STACKED, WeekWidgetLogic.layout(203, 102))
-        assertEquals(WeekLayout.STACKED, WeekWidgetLogic.layout(180, 84))
+        assertEquals(WeekLayout.STACKED, WeekWidgetLogic.layout(250, 72))
+        assertEquals(WeekLayout.STACKED, WeekWidgetLogic.layout(554, 102))
+        // 3 x 1 em pé (203 x 102 dp): o mesmo, com os textos de cima encurtados.
+        assertEquals(WeekLayout.STACKED_NARROW, WeekWidgetLogic.layout(203, 102))
+        assertEquals(WeekLayout.STACKED_NARROW, WeekWidgetLogic.layout(249, 102))
+        assertEquals(WeekLayout.STACKED_NARROW, WeekWidgetLogic.layout(180, 72))
         // Tela deitada (4 x 1 = 554 x 51 dp): os dias com a sequência e os passos ao lado.
         assertEquals(WeekLayout.SIDE, WeekWidgetLogic.layout(554, 51))
-        assertEquals(WeekLayout.SIDE, WeekWidgetLogic.layout(320, 83))
+        assertEquals(WeekLayout.SIDE, WeekWidgetLogic.layout(320, 71))
         // Baixo e estreito: só os dias.
         assertEquals(WeekLayout.COMPACT, WeekWidgetLogic.layout(319, 51))
         assertEquals(WeekLayout.COMPACT, WeekWidgetLogic.layout(0, 0))
+    }
+
+    /**
+     * A escolha que o Android 12+ faz entre os desenhos entregues (RemoteViews com um mapa de tamanhos):
+     * dos que cabem no widget, o de menor distância até o tamanho dele; sem nenhum que caiba, o menor.
+     */
+    private fun systemChoice(widthDp: Int, heightDp: Int): Pair<Int, Int> {
+        val sizes = WeekWidgetLogic.SIZES_DP
+        val fitting = sizes.filter { (w, h) -> w <= widthDp && h <= heightDp }
+        fun distance(size: Pair<Int, Int>) = (widthDp - size.first).let { it * it } + (heightDp - size.second).let { it * it }
+        return fitting.minByOrNull(::distance) ?: sizes.minBy { it.first * it.second }
+    }
+
+    @Test
+    fun whateverTheSizeTheSystemPicksTheDrawingThatTheRulesWouldPick() {
+        assertEquals(WeekWidgetLogic.SIZES_DP.size, WeekWidgetLogic.SIZES_DP.toSet().size)
+        for (width in WeekWidgetLogic.MIN_WIDTH_DP..700) {
+            for (height in WeekWidgetLogic.MIN_HEIGHT_DP..400) {
+                val (w, h) = systemChoice(width, height)
+                assertEquals("$width x $height dp", WeekWidgetLogic.layout(width, height), WeekWidgetLogic.layout(w, h))
+            }
+        }
+        // Menor que o mínimo declarado (uma grade muito apertada): fica o menor desenho, só os dias.
+        assertEquals(WeekLayout.COMPACT, systemChoice(150, 36).let { (w, h) -> WeekWidgetLogic.layout(w, h) })
     }
 
     @Test
@@ -167,6 +196,20 @@ class WeekWidgetStateTest {
         assertEquals("0 passos", WeekWidgetText.steps(StepsState.Count(0, 10_000)))
         assertEquals("Passos: abra o app", WeekWidgetText.steps(StepsState.Pending))
         assertEquals("Passos: abra o app", WeekWidgetText.steps(StepsState.Disconnected))
+    }
+
+    @Test
+    fun theNarrowWidgetShortensTheHeader() {
+        assertEquals("5 dias", WeekWidgetText.streakShort(5))
+        assertEquals("1 dia", WeekWidgetText.streakShort(1))
+        assertEquals("1.200 dias", WeekWidgetText.streakShort(1_200))
+        assertEquals("Semana", WeekWidgetText.streakShort(0))
+        assertEquals("Semana", WeekWidgetText.streakShort(null))
+        // Só o número: o ícone dos passos fica ao lado. Sem leitura, nada aparece.
+        assertEquals("8.240", WeekWidgetText.stepsShort(StepsState.Count(8_240, 10_000)))
+        assertEquals("0", WeekWidgetText.stepsShort(StepsState.Count(0, 10_000)))
+        assertNull(WeekWidgetText.stepsShort(StepsState.Pending))
+        assertNull(WeekWidgetText.stepsShort(StepsState.Disconnected))
     }
 
     @Test
