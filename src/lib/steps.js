@@ -96,9 +96,9 @@ export const createStepsStore = (options) =>
     partial: (day, current) => day.count < current.count,
   });
 
-// Lê os passos dos últimos dias no Health Connect (e os dias em que o app ficou fechado) e grava os que mudaram. `native` traz as funções
-// de src/native/index.js (injetadas, para os testes). Fora do app Android, ou sem permissão, não
-// lê nada. Devolve { health, changed, synced?, error? }.
+// Lê os passos dos últimos dias no Health Connect (e dos dias em que o app ficou fechado: syncStart, em
+// day-store.js) e grava os que mudaram. `native` traz as funções de src/native/index.js (injetadas, para
+// os testes). Fora do app Android, ou sem permissão, não lê nada. Devolve { health, changed, synced?, error? }.
 export async function syncHealthSteps({ store, native, today = todayISO(), days = STEPS_SYNC_DAYS }) {
   if (!native.isNativeApp()) return { health: 'unavailable', changed: [] };
   const health = await native.getHealthStatus();
