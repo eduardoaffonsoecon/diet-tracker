@@ -11,8 +11,9 @@ import { CLIENT_ID, DRIVE_PATH, GSI_PATH } from './tests/e2e/drive-constants.js'
 // pasta, usado só pelos testes de login (auth*.spec.js).
 //
 // E um terceiro, com o backup no Google Drive ligado (um ID de cliente de teste), usado só por
-// drive.spec.js. Nos três, os endereços do Google apontam para o mock; nos dois primeiros o ID
-// de cliente fica vazio, e o backup, desligado (drive-off.spec.js confere, no build de sempre).
+// drive.spec.js e switch-phone-drive.spec.js. Nos três, os endereços do Google apontam para o
+// mock; nos dois primeiros o ID de cliente fica vazio, e o backup, desligado (drive-off.spec.js
+// confere, no build de sempre).
 const MOCK_PORT = Number(process.env.E2E_MOCK_PORT || 9400);
 const APP_PORT = Number(process.env.E2E_APP_PORT || 4173);
 const AUTH_PORT = Number(process.env.E2E_AUTH_PORT || 4174);
@@ -20,7 +21,7 @@ const DRIVE_PORT = Number(process.env.E2E_DRIVE_PORT || 4175);
 
 const MOCK = `http://localhost:${MOCK_PORT}`;
 const AUTH_SPECS = /auth[^/]*\.spec\.js$/;
-const DRIVE_SPECS = /[\\/]drive\.spec\.js$/;
+const DRIVE_SPECS = /[\\/](drive|switch-phone-drive)\.spec\.js$/;
 
 // Compila o app na pasta e o serve na porta. `previewFlags`: opções a mais do `vite preview`.
 const appServer = (port, outDir, env, previewFlags = '') => ({

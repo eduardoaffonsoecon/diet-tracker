@@ -13,6 +13,14 @@ export const useDriveBackup = () => useSyncExternalStore(driveBackup.subscribe, 
 // lá, e o lembrete de backup não precisa aparecer (cloudCovered, em lib/backup-reminder.js).
 export const useDriveCovered = () => driveCovers(useDriveBackup());
 
+// O que o painel "Seus dados" e a troca de celular (components/safety) pedem ao backup. Eles não
+// importam este módulo: recebem estas funções dos Ajustes, por props.
+export const driveActions = {
+  status: () => driveBackup.getStatus(),
+  connect: () => driveBackup.connect(),
+  syncNow: () => driveBackup.syncNow(),
+};
+
 // A hora atual, renovada de tempos em tempos enquanto `active` ("há 2 min" não fica parado).
 export function useNow(active, everyMs = 30_000) {
   const [now, setNow] = useState(() => new Date());

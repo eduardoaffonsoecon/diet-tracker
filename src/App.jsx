@@ -40,6 +40,7 @@ import EntryForm from './components/EntryForm.jsx';
 import FirstStepsCard from './components/FirstStepsCard.jsx';
 import HistoryTab from './components/HistoryTab.jsx';
 import LockOffer from './components/LockOffer.jsx';
+import WelcomeBack from './components/safety/WelcomeBack.jsx';
 import Skeleton from './components/Skeleton.jsx';
 import UpdatePrompt from './components/UpdatePrompt.jsx';
 import WeekStrip from './components/WeekStrip.jsx';
@@ -1049,6 +1050,7 @@ export default function App() {
                     onImport={importBackup}
                     status={shownStatus}
                     pendingCount={pendingCount}
+                    held={held}
                     onSync={sync}
                     syncDisabled={status === 'syncing' || saving}
                     userId={USER_ID}
@@ -1097,6 +1099,14 @@ export default function App() {
 
         {/* Logo depois do login, no app Android: "Abrir com a digital?". */}
         {loaded && <LockOffer notify={showToast} />}
+        {/* Depois dela, num aparelho novo em que a conta trouxe registros: "Seus dados voltaram". */}
+        <WelcomeBack
+          firstRun={firstRun}
+          loaded={loaded}
+          status={status}
+          entries={entries}
+          onOpenSettings={openSettings}
+        />
 
         {/* Avisos flutuantes. Ficam fora do layout para que o UpdatePrompt seja montado uma única vez. */}
         <div

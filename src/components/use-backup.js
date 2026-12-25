@@ -40,6 +40,22 @@ export function useFullBackupExport({ entries, settings, notify }) {
   });
 }
 
+// O backup completo como uma função, para quem mostra o próprio andamento (o painel "Seus dados" e
+// "Preparar a troca", em components/safety, que a recebem dos Ajustes). Não lança: devolve
+// { ok: true, shared, photos, size } ou { ok: false, message }.
+export function useFullBackupRun({ entries, settings }) {
+  const { steps, loadHeart } = useSteps();
+  return async (onProgress) => {
+    try {
+      const heart = await loadHeart();
+      const { shared, photos, bytes } = await exportFullBackup({ entries, settings, steps, heart, onProgress });
+      return { ok: true, shared, photos, size: formatBytes(bytes) };
+    } catch (error) {
+      return { ok: false, message: isSinkBusy(error) ? error.message : FULL_BACKUP_FAILURE };
+    }
+  };
+}
+
 // Só as fotos (.zip).
 export function usePhotosExport({ notify }) {
   return useExport({

@@ -173,6 +173,15 @@ Um arquivo só com tudo o que o app guarda, para trocar de celular ou reinstalar
 - **No app Android, toda exportação sai pela folha de compartilhamento:** a WebView do Android não baixa arquivos, então o backup completo, o zip só das fotos, o backup em JSON, o CSV (dos Ajustes e do Relatório) e os dados exportados pela tela de erro vão para a pasta de cache do app e, dali, para a folha de compartilhamento do sistema. No navegador, todos são um download. Como as exportações do app usam a mesma pasta, esvaziada no começo de cada uma, vale uma por vez: uma segunda, no meio da primeira, é recusada com um aviso.
 - **No código:** [`src/lib/full-backup.js`](src/lib/full-backup.js) grava, confere e restaura o arquivo; [`src/lib/backup-reminder.js`](src/lib/backup-reminder.js) tem a regra do lembrete em uma função pura, `shouldRemindBackup({ now, lastBackupAt, interval, snoozedUntil, deviceData, cloudCovered })`. O `cloudCovered` vem do [backup no Google Drive](#backup-no-google-drive): com ele ligado e em dia, o aviso fica quieto. Os testes de privacidade conferem que esses módulos não falam com a rede.
 
+### Trocar de celular
+
+**Ajustes → Backup e fotos** abre com o quadro **Seus dados**, que diz em duas linhas onde cada coisa está: os registros, passos, batimentos e metas ("Na nuvem, na sua conta", com "Tudo enviado" ou "3 alterações esperando internet") e as fotos com o registro privado ("No Google Drive, atualizado há 5 min", "Backup em arquivo há 12 dias" ou "Só neste aparelho: sem cópia"). Quando falta algo, a linha fica em tom de aviso e traz o botão que resolve. A linha **Backup e fotos** do menu de Ajustes repete o resumo.
+
+- **No celular antigo:** no mesmo quadro, **Trocar de celular → Preparar a troca**. Um toque envia o que estava na fila, confere se a nuvem recebeu e, se houver fotos ou registro privado fora do Google Drive, gera o [backup completo](#-backup-completo) para guardar (folha de compartilhamento no app, download no site). Com o Drive conectado e em dia, nenhum arquivo é pedido. O resultado mostra um item por linha, com o que ficou pronto e o que falta; sem internet, o backup gerado leva também o que ainda não subiu.
+- **No celular novo:** instale o Áureo, entre com a mesma conta (a folha mostra o e-mail) e traga as fotos, importando o arquivo ou conectando o Google Drive. **Enviar para mim** (no site, **Copiar estas instruções**) manda os três passos para onde você quiser.
+- **Boas-vindas:** ao entrar num aparelho sem nada guardado, se a nuvem trouxer registros, uma folha aparece uma única vez: "Seus dados voltaram: 44 dias registrados, desde novembro de 2026", com **Trazer fotos e registro privado** e **Agora não**. Conta nova e vazia não vê a folha, e ela espera a pergunta "Abrir com a digital?" terminar.
+- **No código:** as regras ficam em funções puras de [`src/lib/data-safety.js`](src/lib/data-safety.js); a tela, em [`src/components/safety/`](src/components/safety). O formato do backup e a sincronização com o Drive não mudam.
+
 ### Outros detalhes
 
 - Visual **preto e dourado**. Cada hábito tem uma cor própria (dieta em dourado, exercício em azul, sono em violeta, estudo em verde-água, refeição livre em coral, peso em platina), com textos em contraste de pelo menos 4,5:1 e cores que continuam distintas para quem tem daltonismo vermelho-verde.
@@ -303,6 +312,7 @@ diet-tracker/
     │   ├── DriveBackupSection.jsx # Seção "Backup no Google Drive" dos Ajustes: conectar, situação, sincronizar e desconectar
     │   ├── DrivePlace.jsx     # Texto de onde as fotos e o registro privado ficam (só no aparelho ou também no Drive)
     │   ├── use-drive-backup.js # Estado do backup no Drive para os componentes (useDriveBackup, useDriveCovered)
+    │   ├── safety/            # Quadro "Seus dados", folha "Trocar de celular" e boas-vindas no aparelho novo
     │   ├── WalkSettings.jsx   # Passos, Samsung Health, notificações e lembrete de caminhada nos Ajustes
     │   ├── WeighInSettings.jsx # Seção "Peso" dos Ajustes (dia da pesagem e meta de peso)
     │   ├── SecuritySettings.jsx # Bloqueio do app nos Ajustes (só no app Android)
@@ -344,6 +354,7 @@ diet-tracker/
         ├── drive-sync.js      # Sincronização com o Drive: quando roda, o que baixa, envia e apaga, e o estado para a tela
         ├── drive-status.js    # Textos da situação do backup no Drive
         ├── drive-prefs.js     # O que o aparelho lembra do backup no Drive: ligado e a última sincronização
+        ├── data-safety.js     # Onde cada dado está, o roteiro da troca de celular e a regra das boas-vindas
         ├── haptics.js         # Vibração ao tocar (preferência do aparelho): retorno tátil do Android no app, navigator.vibrate no site
         ├── widget-data.js     # Dias recentes da dieta que o app manda ao widget Semana
         ├── app-lock.js        # Bloqueio do app: preferências do aparelho e regras de quando bloquear

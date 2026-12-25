@@ -13,7 +13,6 @@ import {
 import { useState } from 'react';
 import { auth } from '../cloud.js';
 import { cx } from '../lib/cx.js';
-import { describeDriveStatus } from '../lib/drive-status.js';
 import { hapticsEnabled, hapticsHint, setHapticsEnabled } from '../lib/haptics.js';
 import { SETTINGS_FIELDS } from '../lib/settings.js';
 import { themeMode } from '../lib/theme-mode.js';
@@ -26,6 +25,8 @@ import DriveBackupSection, { DrivePhotosHint } from './DriveBackupSection.jsx';
 import LogReminderSettings from './LogReminderSettings.jsx';
 import PhotosSettings from './photos/PhotosSettings.jsx';
 import PrivateSettings from './PrivateSettings.jsx';
+import DataSafety from './safety/DataSafety.jsx';
+import { useDataSafety } from './safety/use-data-safety.js';
 import SecuritySettings from './SecuritySettings.jsx';
 import { SETTINGS_PAGES, SettingsPageContext } from './settings-pages.js';
 import { GOLD_ICON, RowIcon, RowText, Section, pressableRow, rowClass } from './settings-ui.jsx';
@@ -33,7 +34,8 @@ import SettingsMenu from './SettingsMenu.jsx';
 import Stepper from './Stepper.jsx';
 import { HABITS } from './theme.js';
 import { Card, Segmented, Spinner, Switch } from './ui.jsx';
-import { useDriveBackup, useDriveCovered, useNow } from './use-drive-backup.js';
+import { useFullBackupRun } from './use-backup.js';
+import { driveActions, useDriveBackup, useDriveCovered } from './use-drive-backup.js';
 import { useProtection } from './use-protection.js';
 import WalkSettings, { NotificationStatus, StepsSettings } from './WalkSettings.jsx';
 import WeighInSettings from './WeighInSettings.jsx';
@@ -204,6 +206,7 @@ export default function SettingsView({
   onImport,
   status,
   pendingCount,
+  held = 0,
   onSync,
   syncDisabled,
   userId,
@@ -211,7 +214,9 @@ export default function SettingsView({
 }) {
   const protection = useProtection(auth.enabled);
   const drive = useDriveBackup();
-  const now = useNow(drive.connected);
+  // Onde está cada grupo de dados: o painel "Seus dados" e a linha "Backup e fotos" do menu.
+  const safety = useDataSafety({ loginOn: auth.enabled, status, pendingCount, held, drive });
+  const runBackup = useFullBackupRun({ entries, settings });
   // O backup no Drive está ligado e em dia: nada alerta sobre o que só está aqui.
   const driveCovered = useDriveCovered();
   const sync = SYNC_STATES[status] ?? SYNC_STATES.synced;
@@ -251,6 +256,21 @@ export default function SettingsView({
     ),
     backup: () => (
       <>
+        <DataSafety
+          safety={safety}
+          status={status}
+          pendingCount={pendingCount}
+          held={held}
+          days={entries.length}
+          onSync={onSync}
+          onOpenPage={onOpenPage}
+          notify={notify}
+          drive={drive}
+          driveActions={drive.available ? driveActions : null}
+          runBackup={runBackup}
+          loginOn={auth.enabled}
+          email={auth.user()?.email || null}
+        />
         <BackupSection
           settings={settings}
           entries={entries}
@@ -304,8 +324,7 @@ export default function SettingsView({
         <SettingsMenu
           settings={settings}
           protection={protection}
-          drive={drive.connected ? describeDriveStatus(drive, now) : null}
-          driveCovered={driveCovered}
+          backup={safety.summary}
           sync={sync}
           pendingCount={pendingCount}
           version={APP_VERSION}
