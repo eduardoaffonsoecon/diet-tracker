@@ -1,6 +1,7 @@
 import { LoaderCircle } from 'lucide-react';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { cx } from '../lib/cx.js';
+import { boxStyle, useSelectedBox } from './sliding.js';
 import { tone } from './theme.js';
 
 // Cartão grafite sobre o fundo preto. `highlight`: cartão de destaque, com um fio dourado fino.
@@ -141,10 +142,29 @@ export function ChoiceGroup({
 }
 
 // Controle segmentado. Os botões têm 36px de altura visual; o ::before cobre o respiro do
-// contêiner e completa a área de toque de 44px.
+// contêiner e completa a área de toque de 44px. O fundo claro da opção marcada é um indicador só,
+// que desliza até a opção tocada (enquanto ele não foi medido, o fundo fica no próprio botão).
 export function Segmented({ options, value, onChange, label }) {
+  const ref = useRef(null);
+  const box = useSelectedBox(ref, '[aria-pressed="true"]', `${value}|${options.length}`);
+  const thumb = 'bg-gold-100 shadow-sm shadow-black/40';
   return (
-    <div role="group" aria-label={label} className="flex flex-wrap gap-y-2 rounded-2xl bg-white/5 p-1">
+    <div
+      ref={ref}
+      role="group"
+      aria-label={label}
+      className="relative flex flex-wrap gap-y-2 rounded-2xl bg-white/5 p-1"
+    >
+      {box && (
+        <span
+          aria-hidden
+          style={boxStyle(box)}
+          className={cx(
+            thumb,
+            'pointer-events-none absolute left-0 top-0 rounded-xl transition-[translate,width] duration-250 ease-out motion-reduce:transition-none',
+          )}
+        />
+      )}
       {options.map((option) => {
         const selected = value === option.value;
         return (
@@ -156,7 +176,7 @@ export function Segmented({ options, value, onChange, label }) {
             className={cx(
               'relative min-h-9 flex-1 rounded-xl px-1 py-2 text-sm font-semibold transition-all duration-150 motion-reduce:transition-none',
               "before:absolute before:inset-x-0 before:-inset-y-1 before:content-['']",
-              selected ? 'bg-gold-100 text-zinc-950 shadow-sm shadow-black/40' : 'text-zinc-400 hover:text-zinc-200',
+              selected ? cx('text-zinc-950', !box && thumb) : 'text-zinc-400 hover:text-zinc-200',
             )}
           >
             {option.label}
@@ -212,6 +232,9 @@ export function PageTitle({ title, subtitle, right }) {
 
 const prefersReducedMotion = () =>
   typeof window !== 'undefined' && (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
+// Logo depois de salvar, o formulário é montado de novo (data-settling, App.jsx): os anéis que já
+// estavam na tela não se desenham outra vez.
+const settling = () => typeof document !== 'undefined' && document.querySelector('[data-settling]') !== null;
 
 // Anéis concêntricos de progresso (0 a 1), do mais externo para o mais interno, cada um com
 // um degradê (ring.gradient = [claro, escuro]; sem ele, a cor sólida ring.color).
@@ -220,7 +243,7 @@ const prefersReducedMotion = () =>
 export function ActivityRings({ rings, size = 156, stroke = 10, gap = 3, className, children }) {
   const center = size / 2;
   const id = useId().replace(/[^a-zA-Z0-9_-]/g, '');
-  const [drawn, setDrawn] = useState(prefersReducedMotion);
+  const [drawn, setDrawn] = useState(() => prefersReducedMotion() || settling());
 
   useEffect(() => {
     if (drawn) return;
@@ -266,7 +289,7 @@ export function ActivityRings({ rings, size = 156, stroke = 10, gap = 3, classNa
                 strokeLinecap="round"
                 strokeDasharray={circumference}
                 strokeDashoffset={circumference * (1 - value)}
-                className="transition-[stroke-dashoffset,opacity] duration-[900ms] ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none"
+                className="transition-[stroke-dashoffset,opacity] duration-[350ms] ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none"
                 opacity={value > 0 ? 1 : 0}
               />
             </g>
@@ -281,21 +304,24 @@ export function ActivityRings({ rings, size = 156, stroke = 10, gap = 3, classNa
   );
 }
 
-// Barra horizontal dividida em segmentos proporcionais.
+// Barra horizontal dividida em segmentos proporcionais, que cresce da esquerda ao entrar na tela.
 export function StackedBar({ segments, label }) {
   const total = segments.reduce((sum, s) => sum + s.value, 0);
   return (
-    <div className="flex h-3 w-full overflow-hidden rounded-full bg-white/6" role="img" aria-label={label}>
-      {total > 0 &&
-        segments.map((s) =>
-          s.value > 0 ? (
-            <div
-              key={s.key}
-              className="h-full transition-all duration-500"
-              style={{ width: `${(s.value / total) * 100}%`, backgroundColor: tone(s.color) }}
-            />
-          ) : null,
-        )}
+    <div className="h-3 w-full overflow-hidden rounded-full bg-white/6" role="img" aria-label={label}>
+      {total > 0 && (
+        <div className="flex h-full origin-left motion-safe:animate-grow-x">
+          {segments.map((s) =>
+            s.value > 0 ? (
+              <div
+                key={s.key}
+                className="h-full transition-[width] duration-300 motion-reduce:transition-none"
+                style={{ width: `${(s.value / total) * 100}%`, backgroundColor: tone(s.color) }}
+              />
+            ) : null,
+          )}
+        </div>
+      )}
     </div>
   );
 }

@@ -116,7 +116,7 @@ export default function DailyBarChart({
           scroll.scrollable && !scroll.atStart && '[mask-image:linear-gradient(to_right,transparent,black_24px)]',
         )}
       >
-        <div style={{ width, minWidth: '100%' }} aria-hidden>
+        <div style={{ width, minWidth: '100%' }} aria-hidden className="motion-safe:animate-draw-up">
           <BarChart
             responsive
             accessibilityLayer={false}

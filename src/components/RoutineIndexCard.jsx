@@ -22,6 +22,7 @@ import {
 import { useSettings } from './settings-context.js';
 import { useSteps } from './steps-context.js';
 import { BRAND, CHART, tone } from './theme.js';
+import CountUp from './CountUp.jsx';
 import { Card } from './ui.jsx';
 
 const AXIS_TICK = { fill: CHART.axis, fontSize: 11 };
@@ -125,7 +126,7 @@ export default function RoutineIndexCard({ entries, today }) {
       </div>
 
       <p className="text-3xl font-extrabold tabular-nums tracking-tight text-zinc-50">
-        {formatOneDecimal(latest.index)}
+        <CountUp value={latest.index} decimals={1} fixed id="routine-index" />
       </p>
       <p className="text-xs text-zinc-400">
         Base 100 = {baseLabel}
@@ -138,7 +139,7 @@ export default function RoutineIndexCard({ entries, today }) {
           aria-label={`Índice por mês: ${points
             .map((point) => `${monthShortLabel(point.key)}, ${formatOneDecimal(point.index)}`)
             .join('; ')}`}
-          className="mt-3"
+          className="mt-3 motion-safe:animate-draw-right"
         >
           <LineChart
             responsive

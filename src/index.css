@@ -46,22 +46,19 @@
   --animate-fade-up: fade-up 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
   --animate-fade-in: fade-in 0.2s ease-out both;
   --animate-toast-in: toast-in 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  /* Troca de aba dentro de uma tela (as do Relatório): a nova entra do lado para onde a pessoa foi.
-     A troca de tela inteira é do components/arrive.js. */
-  --animate-view-forward: view-forward 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
-  --animate-view-back: view-back 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
   /* Folha que sobe de baixo, desacelerando como uma mola sem quique (ConfirmDialog.jsx). */
-  --animate-sheet-in: sheet-in 0.34s cubic-bezier(0.32, 0.72, 0, 1) both;
+  --animate-sheet-in: sheet-in 0.34s cubic-bezier(0.32, 0.72, 0, 1) backwards;
   /* O mesmo diálogo em telas largas, onde fica no centro. */
-  --animate-dialog-in: dialog-in 0.24s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-dialog-in: dialog-in 0.24s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
   /* Ícone que "estala" ao aparecer (check do anel do dia, do botão salvar e chama da sequência). */
   --animate-pop: pop 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
   /* Chama da sequência quando ela aumenta: pop, e o brilho dourado fica um instante e se apaga. */
   --animate-flame: pop 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both, flame-glow 0.35s ease-out 0.6s both;
   /* Barras que crescem da esquerda e gráficos que se revelam de baixo ou da esquerda (Relatório). */
-  --animate-grow-x: grow-x 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  --animate-draw-up: draw-up 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  --animate-draw-right: draw-right 0.35s cubic-bezier(0.3, 0.6, 0.2, 1) both;
+  --animate-grow-x: grow-x 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  --animate-grow-y: grow-y 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  --animate-draw-up: draw-up 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  --animate-draw-right: draw-right 0.35s cubic-bezier(0.3, 0.6, 0.2, 1) backwards;
   /* Salvar (SaveButton.jsx): o visto se desenha no botão dourado, que depois dá lugar a "Tudo salvo". */
   --animate-check-draw: check-draw 0.3s cubic-bezier(0.3, 0.7, 0.2, 1) 0.05s both;
   --animate-seal-out: fade-out 0.3s ease-in 0.85s both;
@@ -134,28 +131,6 @@
     }
   }
 
-  @keyframes view-forward {
-    from {
-      opacity: 0;
-      transform: translateX(18px);
-    }
-    to {
-      opacity: 1;
-      transform: none;
-    }
-  }
-
-  @keyframes view-back {
-    from {
-      opacity: 0;
-      transform: translateX(-18px);
-    }
-    to {
-      opacity: 1;
-      transform: none;
-    }
-  }
-
   @keyframes sheet-in {
     from {
       transform: translateY(100%);
@@ -179,6 +154,15 @@
   @keyframes grow-x {
     from {
       transform: scaleX(0);
+    }
+    to {
+      transform: none;
+    }
+  }
+
+  @keyframes grow-y {
+    from {
+      transform: scaleY(0);
     }
     to {
       transform: none;
@@ -344,9 +328,45 @@
   /* Logo depois de salvar (App.jsx), o formulário é montado de novo: o que já estava na tela não
      repete a animação de entrada. Com a duração zerada, a entrada termina na hora; quando o atributo
      sai, ela já acabou e não recomeça. */
-  [data-settling] [class*='animate-fade-up'] {
+  [data-settling] :is([class*='animate-fade-up'], [class*='animate-pop']):not([data-day-header] *) {
     animation-duration: 0s !important;
     animation-delay: 0s !important;
+  }
+
+  /* Número que conta até o valor (components/CountUp.jsx). O texto de verdade é sempre o valor
+     final; enquanto conta (data-count), ele fica transparente, guardando o lugar, e o número em
+     movimento é desenhado por cima. */
+  .count-up[data-count] {
+    position: relative;
+    display: inline-block;
+
+    & > span {
+      color: transparent;
+    }
+
+    &::after {
+      content: attr(data-count);
+      position: absolute;
+      top: 0;
+      left: 0;
+      white-space: nowrap;
+    }
+
+    &[data-align='end']::after {
+      right: 0;
+      left: auto;
+    }
+
+    /* No papel, vale o valor final. */
+    @media print {
+      & > span {
+        color: inherit;
+      }
+
+      &::after {
+        content: none;
+      }
+    }
   }
 
   /* O Tailwind 4 deixou de usar o cursor de "mãozinha" nos botões; mantém o comportamento anterior. */

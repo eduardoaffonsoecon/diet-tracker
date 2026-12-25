@@ -140,7 +140,7 @@ function GoalChart({ chart, projection }) {
         {eta && `, com a faixa provável de chegada destacada sobre a linha da meta`}.
       </figcaption>
       {/* O gráfico é uma imagem nomeada pela legenda; os valores estão na tabela logo abaixo. */}
-      <div className="-mx-1" role="img" aria-labelledby={captionId}>
+      <div className="-mx-1 motion-safe:animate-draw-right" role="img" aria-labelledby={captionId}>
         <ComposedChart
           responsive
           accessibilityLayer={false}

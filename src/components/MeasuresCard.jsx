@@ -38,7 +38,7 @@ function MeasureChart({ measure }) {
         {formatDayMonth(latest.date)}, de {cm(first.value)} a {cm(latest.value)}.
       </figcaption>
       {/* O gráfico é uma imagem nomeada pela legenda; os valores estão na tabela logo abaixo. */}
-      <div className="-mx-1" role="img" aria-labelledby={captionId}>
+      <div className="-mx-1 motion-safe:animate-draw-right" role="img" aria-labelledby={captionId}>
         <LineChart
           responsive
           accessibilityLayer={false}
