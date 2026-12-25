@@ -1,4 +1,4 @@
-import { MOCK, expect, mock, openApp, test } from './fixtures.js';
+import { MOCK, expect, leaveSettings, mock, openApp, openSettingsPage, test } from './fixtures.js';
 import { fakeAndroid, nativeState } from './native-fake.js';
 
 // Sono, exercício e peso do Samsung Health no Registrar (preenchidos sozinhos nos campos vazios) e
@@ -29,8 +29,7 @@ const formStatus = (page) =>
   );
 
 async function openSettings(page) {
-  await page.getByRole('button', { name: 'Ajustes' }).click();
-  await expect(page.getByRole('heading', { name: 'Ajustes' })).toBeVisible();
+  await openSettingsPage(page, 'passos');
 }
 
 test.describe('Samsung Health no Registrar', () => {
@@ -192,7 +191,7 @@ test.describe('Conectar sono, exercício e peso', () => {
     await expect.poll(async () => (await nativeState(page)).calls).toContain('openHealthSettings');
 
     // No Registrar, o que foi permitido já preenche (sono e peso; o exercício fica para a pessoa).
-    await page.getByRole('button', { name: 'Voltar' }).click();
+    await leaveSettings(page);
     await expect(note(page)).toContainText('Sono e peso preenchidos pelo Samsung Health');
     await expect(pressed(page, 'Tipo de exercício', 'Caminhada')).toHaveAttribute('aria-pressed', 'false');
   });
@@ -227,10 +226,12 @@ test.describe('Lembrete de registro', () => {
     expect(days).not.toContain(todaySP());
 
     await openSettings(page);
-    const section = page.getByRole('region', { name: 'Lembrete de registro' });
+    const section = page.getByRole('group', { name: 'Lembrete de registro' });
     const toggle = section.getByRole('switch', { name: 'Lembrar de registrar o dia' });
     await expect(toggle).toHaveAttribute('aria-checked', 'false');
-    await expect(section.locator('[data-next-log-reminder]')).toHaveText('Lembrete desligado');
+    // Desligado, só a linha que liga: o horário e o próximo aviso aparecem depois.
+    await expect(section.locator('[data-next-log-reminder]')).toHaveCount(0);
+    await expect(section.getByLabel('Horário', { exact: true })).toHaveCount(0);
 
     await toggle.click();
     await expect(toggle).toHaveAttribute('aria-checked', 'true');
@@ -249,6 +250,7 @@ test.describe('Lembrete de registro', () => {
     expect(patches.length).toBeGreaterThan(0);
 
     // Trocar o dia da pesagem nos Ajustes chega ao lembrete (o texto do aviso muda nesse dia).
+    await openSettingsPage(page, 'metas');
     const weighInDays = page.getByRole('radiogroup', { name: 'Dia da pesagem' });
     await weighInDays.locator('label').filter({ hasText: 'quarta-feira' }).click();
     await expect(weighInDays.getByRole('radio', { name: 'quarta-feira' })).toBeChecked();
@@ -298,7 +300,7 @@ test.describe('Lembrete de registro', () => {
     await fakeAndroid(page, { health: 'granted', notifications: 'prompt', grantNotifications: 'denied' });
     await openApp(page);
     await openSettings(page);
-    const section = page.getByRole('region', { name: 'Lembrete de registro' });
+    const section = page.getByRole('group', { name: 'Lembrete de registro' });
     await section.getByRole('switch', { name: 'Lembrar de registrar o dia' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Permita as notificações' })).toBeVisible();
     await expect(section.getByRole('switch', { name: 'Lembrar de registrar o dia' })).toHaveAttribute(
@@ -315,7 +317,7 @@ test.describe('Lembrete de registro', () => {
     await openApp(page);
     await openSettings(page);
     const toggle = page
-      .getByRole('region', { name: 'Lembrete de registro' })
+      .getByRole('group', { name: 'Lembrete de registro' })
       .getByRole('switch', { name: 'Lembrar de registrar o dia' });
     await toggle.click();
     await expect(page.getByRole('status').filter({ hasText: 'Permita as notificações' })).toBeVisible();
@@ -341,7 +343,7 @@ test.describe('Lembrete de registro', () => {
   test('no site, a seção explica que o lembrete é do app Android', async ({ page }) => {
     await openApp(page);
     await openSettings(page);
-    const section = page.getByRole('region', { name: 'Lembrete de registro' });
+    const section = page.getByRole('group', { name: 'Lembrete de registro' });
     await section.getByRole('switch', { name: 'Lembrar de registrar o dia' }).click();
     await expect(section.locator('[data-next-log-reminder]')).toContainText('no app Android');
     await expect.poll(async () => (await mock.settings())?.logReminder?.enabled).toBe(true);

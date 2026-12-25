@@ -1,9 +1,9 @@
-// Aparência (Ajustes → Preferências): escuro por padrão, claro ou automático, guardada no aparelho.
-import { expect, openApp } from './fixtures.js';
+// Tema (Ajustes → Aparência): escuro por padrão, claro ou automático, guardada no aparelho.
+import { expect, openApp, openSettingsPage } from './fixtures.js';
 import { seedPhotos, test, todayIn } from './photos-helpers.js';
 
-const openSettings = (page) => page.getByRole('button', { name: 'Ajustes' }).click();
-const choose = (page, name) => page.getByRole('group', { name: 'Aparência' }).getByRole('button', { name }).click();
+const openSettings = (page) => openSettingsPage(page, 'aparencia');
+const choose = (page, name) => page.getByRole('group', { name: 'Tema' }).getByRole('button', { name }).click();
 const background = (page) => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
 const DARK = 'rgb(0, 0, 0)';
 const LIGHT = 'rgb(248, 246, 241)';

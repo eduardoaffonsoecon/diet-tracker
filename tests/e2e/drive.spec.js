@@ -18,7 +18,7 @@ import {
   test,
   watchRequests,
 } from './drive-helpers.js';
-import { openApp } from './fixtures.js';
+import { openApp, openSettingsPage } from './fixtures.js';
 import { fakeAndroid, nativeState } from './native-fake.js';
 import { addDays, longDate, seedPhotos, storedPhotos, storedTombstones } from './photos-helpers.js';
 
@@ -110,10 +110,9 @@ test('conectar: a primeira cópia leva as fotos e o registro privado, e a tela d
   // As telas passam a dizer onde os dados ficam.
   await expect(page.locator('[data-photos-drive-hint]')).toContainText('Tudo salvo no Drive');
   await expect(page.getByText('As fotos ficam neste aparelho e no seu Google Drive.')).toBeVisible();
-  await expect(
-    page.getByText('Os dias marcados, o nome e o ícone ficam neste aparelho e na cópia do seu Google Drive.'),
-  ).toBeVisible();
   await expect(page.locator('[data-last-backup]')).toContainText('já estão no seu Google Drive');
+  await openSettingsPage(page, 'seguranca');
+  await expect(page.getByText('Fica neste aparelho e na cópia do seu Google Drive.')).toBeVisible();
   await goTo(page, 'Registrar');
   await expect(page.locator('[data-photos-card]')).toContainText('Ficam neste aparelho e no seu Google Drive.');
   // Com tudo salvo no Drive, o lembrete de backup não aparece.
@@ -419,7 +418,9 @@ test('desconectar mantendo a cópia: o Drive fica como está e o aparelho para d
   await expect(page.getByText('Backup no Drive desligado neste aparelho').first()).toBeVisible();
   await expect(connectButton(page)).toBeVisible();
   await expect(page.locator('[data-drive-status], [data-photos-drive-hint]')).toHaveCount(0);
-  await expect(page.getByText('As fotos ficam neste aparelho.', { exact: true })).toBeVisible();
+  await expect(
+    page.getByText('As fotos ficam só neste aparelho e se perdem sem backup.', { exact: true }),
+  ).toBeVisible();
 
   // A cópia do Drive continua igual, e o aparelho não guarda mais nada do backup.
   expect((await drive.files()).map((file) => `${file.name} ${sha(file.content)}`).sort()).toEqual(filesBefore);

@@ -1,7 +1,7 @@
 // Apoio dos testes de login (auth*.spec.js), que rodam no build com chave de API e com o banco
 // do Firebase falso trancado: só a conta ACCOUNT lê e grava em /users/teste.
 import { ACCOUNT, TOKEN_PATH } from './auth-constants.js';
-import { MOCK, test as base, expect, mock } from './fixtures.js';
+import { MOCK, expect, mock, openSettingsPage, test as base } from './fixtures.js';
 
 export { ACCOUNT, MOCK, expect, mock };
 export const TOKEN_URL = `${MOCK}${TOKEN_PATH}`;
@@ -63,7 +63,7 @@ export async function signIn(page, credentials) {
 }
 
 export async function openSettings(page) {
-  await page.getByRole('button', { name: 'Ajustes' }).click();
+  await openSettingsPage(page, 'conta');
   await expect(page.locator('[data-account]')).toBeVisible();
 }
 

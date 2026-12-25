@@ -53,7 +53,7 @@ function GoalRow({ entries, onSettingsChange }) {
   );
 }
 
-// Seção "Peso" dos Ajustes: o dia da semana da pesagem (ajuste weighInDay, 0 = domingo) e a meta
+// Seção "Peso" da página Metas e peso dos Ajustes: o dia da semana da pesagem (ajuste weighInDay, 0 = domingo) e a meta
 // de peso (ajuste weightGoal). Os dias são botões de rádio nativos (um só marcado, setas do teclado
 // trocam o dia) com a cara dos botões de dia do plano de caminhada; a letra é só visual, e o leitor
 // de tela ouve o nome do dia por extenso.
@@ -127,8 +127,7 @@ export default function WeighInSettings({ settings, entries = [], onSettingsChan
             })}
           </div>
           <p id={hintId} className="mt-3 text-xs leading-snug text-zinc-400">
-            Nesse dia, o peso aparece em destaque em Registrar. Nos outros, ele continua opcional: basta tocar em
-            “Registrar peso hoje”.
+            Nesse dia, o peso ganha destaque em Registrar. Nos outros, é opcional.
           </p>
         </div>
         <GoalRow entries={entries} onSettingsChange={onSettingsChange} />

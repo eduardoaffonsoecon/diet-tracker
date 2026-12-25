@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { bytesSource, openZip } from '../../src/lib/zip.js';
-import { openApp } from './fixtures.js';
+import { openApp, openOtherExports, openSettingsPage } from './fixtures.js';
 import { fakeAndroid } from './native-fake.js';
 import {
   addDays,
@@ -363,7 +363,7 @@ test('as fotos não entram no registro nem em requisição alguma, mesmo salvand
   // Passa pelas telas que leem e mostram as fotos.
   await openPhotosTab(page);
   await expect(page.locator('[data-photo-day]')).toHaveCount(1);
-  await page.getByRole('button', { name: 'Ajustes' }).click();
+  await openSettingsPage(page, 'backup');
   await expect(page.locator('[data-photos-settings]').getByText(/^2 fotos em 1 dia · /)).toBeVisible();
 
   // O registro gravado tem só os campos de sempre.
@@ -677,18 +677,21 @@ test('Ajustes: exporta só as fotos em .zip e importa de volta, mesclando sem ap
   ]);
   const original = await storedPhotos(page);
 
-  await page.getByRole('button', { name: 'Ajustes' }).click();
+  await openSettingsPage(page, 'backup');
   const block = page.locator('[data-photos-settings]');
-  const exports = page.locator('[data-other-exports]');
   await expect(page.getByRole('heading', { name: 'Fotos de progresso' })).toBeVisible();
   await expect(block.getByText(/^3 fotos em 2 dias · \d+(,\d)? (kB|MB)$/)).toBeVisible();
-  await expect(page.getByText('As fotos ficam neste aparelho.')).toBeVisible();
-  await expect(
-    page.getByText(/O backup completo, em Dados, leva todas elas em um arquivo para guardar em outro lugar/),
-  ).toBeVisible();
-  await expect(page.getByText(/se perdem se o app for desinstalado ou os dados dele forem limpos/)).toBeVisible();
+  // O aviso de que elas se perdem sem backup fica à vista; o detalhe, em "Saiba mais".
+  const warning = page.getByText('As fotos ficam só neste aparelho e se perdem sem backup.');
+  await expect(warning).toBeVisible();
+  const detail = page.getByText(/Se o app for desinstalado ou os dados dele forem limpos, elas somem\./);
+  await expect(detail).toBeHidden();
+  await warning.click();
+  await expect(detail).toBeVisible();
+  await expect(detail).toContainText('O backup completo leva todas em um arquivo, para guardar em outro lugar');
 
-  // Exportar só as fotos (em Dados > Outras exportações): um download com todas elas, o manifesto
+  const exports = await openOtherExports(page);
+  // Exportar só as fotos (em Outras exportações): um download com todas elas, o manifesto
   // e um leia-me.
   const [download] = await Promise.all([
     page.waitForEvent('download'),
@@ -744,7 +747,7 @@ test('Ajustes: exporta só as fotos em .zip e importa de volta, mesclando sem ap
   expect(edited[`${today}|side`].sha).not.toBe(original[`${today}|side`].sha);
 
   // Importar: mostra o que entra e o que fica; nada é apagado nem substituído.
-  await page.getByRole('button', { name: 'Ajustes' }).click();
+  await openSettingsPage(page, 'backup');
   await expect(block.getByText(/^2 fotos em 1 dia · /)).toBeVisible();
   await page.locator('input[data-backup-import]').setInputFiles(zipPath);
   const dialog = page.getByRole('dialog', { name: 'Importar backup' });
@@ -848,8 +851,8 @@ test('app Android: o .zip das fotos é gravado no cache do app e entregue pela f
     { date: today, pose: 'front' },
   ]);
 
-  await page.getByRole('button', { name: 'Ajustes' }).click();
-  const block = page.locator('[data-other-exports]');
+  await openSettingsPage(page, 'backup');
+  const block = await openOtherExports(page);
   await expect(page.locator('[data-photos-settings]').getByText(/^2 fotos em 2 dias · /)).toBeVisible();
   let downloads = 0;
   page.on('download', () => (downloads += 1));

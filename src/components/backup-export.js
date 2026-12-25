@@ -2,7 +2,7 @@
 // no destino certo (download no navegador; no app Android, cache e folha de compartilhamento, ver
 // export-sink.js) e diz se o arquivo de fato saiu.
 //
-// Quem chama: a seção Dados dos Ajustes (pelos hooks de use-backup.js) e o aviso de backup do
+// Quem chama: a página Backup e fotos dos Ajustes (pelos hooks de use-backup.js) e o aviso de backup do
 // Registrar (BackupReminder.jsx), que carrega este módulo só quando a pessoa toca em "Fazer backup
 // agora".
 import { createBackup } from '../lib/backup.js';

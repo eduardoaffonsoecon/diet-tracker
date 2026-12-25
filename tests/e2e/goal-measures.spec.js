@@ -1,7 +1,17 @@
 import { readFile } from 'node:fs/promises';
 import { openBackupFile } from '../../src/lib/full-backup.js';
 import { bytesSource } from '../../src/lib/zip.js';
-import { MOCK, expect, mock, openApp, setWeekday, showWeightField, test } from './fixtures.js';
+import {
+  MOCK,
+  expect,
+  mock,
+  openApp,
+  openOtherExports,
+  openSettingsPage,
+  setWeekday,
+  showWeightField,
+  test,
+} from './fixtures.js';
 
 // Meta de peso com previsão e medidas corporais.
 // O dia da semana vem do relógio do navegador (setWeekday), e os registros de cada teste são
@@ -70,10 +80,6 @@ const measuresFields = (page) => page.locator('[data-measures]');
 const measuresCard = (page) => page.locator('[data-measures-card]');
 const measure = (page, label) => measuresFields(page).getByLabel(label, { exact: true });
 const tab = (page, name) => page.getByRole('button', { name, exact: true });
-const openSettings = async (page) => {
-  await page.getByRole('button', { name: 'Ajustes' }).click();
-  await expect(page.getByRole('heading', { name: 'Ajustes' })).toBeVisible();
-};
 const openReport = async (page) => {
   await tab(page, 'Relatório').click();
   await expect(page.getByRole('heading', { name: 'Relatório' })).toBeVisible();
@@ -255,7 +261,7 @@ test('meta de peso nos Ajustes: editar a data, recomeçar e remover', async ({ p
   await putEntries(weekly(today, FALLING));
   await putSettings({ weightGoal: goal, cheatLimitPerWeek: 3 });
   await openApp(page);
-  await openSettings(page);
+  await openSettingsPage(page, 'metas');
 
   const row = goalRow(page);
   await expect(row).toContainText('Meta de peso');
@@ -583,7 +589,8 @@ test('backup: a meta e as medidas vão no JSON e no backup completo; um backup a
   await putEntries(weekly(today, [86, 85.6, 85.1], { 2: { measures } }));
   await putSettings({ weightGoal: goal });
   await openApp(page);
-  await openSettings(page);
+  await openSettingsPage(page, 'backup');
+  await openOtherExports(page);
 
   // Backup em JSON.
   const [json] = await Promise.all([
@@ -610,8 +617,9 @@ test('backup: a meta e as medidas vão no JSON e no backup completo; um backup a
   await putEntries(bare);
   await putSettings({});
   await openApp(page);
-  await openSettings(page);
+  await openSettingsPage(page, 'metas');
   await expect(goalRow(page)).toContainText('Definir');
+  await openSettingsPage(page, 'backup');
   const importInput = page.getByLabel(/^Importar backup/);
   await importInput.setInputFiles({
     name: zip.suggestedFilename(),
@@ -631,7 +639,9 @@ test('backup: a meta e as medidas vão no JSON e no backup completo; um backup a
   await expect(dialog).toBeHidden();
   await expect.poll(async () => (await mock.settings())?.weightGoal).toEqual(goal);
   expect((await entryOf(measured)).measures).toEqual(measures);
+  await openSettingsPage(page, 'metas');
   await expect(goalRow(page)).toContainText(`80,0 kg até ${fullDate(goal.date)}`);
+  await openSettingsPage(page, 'backup');
 
   // Backup antigo, de antes da meta e das medidas existirem: importa, e não apaga nenhuma das duas.
   const day = addDays(today, -400);
@@ -655,5 +665,6 @@ test('backup: a meta e as medidas vão no JSON e no backup completo; um backup a
   expect((await mock.settings()).weightGoal).toEqual(goal);
   expect(await entryOf(day)).toMatchObject({ weight: 90.2 });
   expect((await entryOf(measured)).measures).toEqual(measures);
+  await openSettingsPage(page, 'metas');
   await expect(goalRow(page)).toContainText(`80,0 kg até ${fullDate(goal.date)}`);
 });
