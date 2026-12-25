@@ -100,7 +100,8 @@ export default function WeekStrip({ date, today = todayISO(), onChange, entriesB
 
   return (
     <div>
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-x-2">
+      {/* Os botões têm 44 px de toque e ícones pequenos: a margem negativa tira a sobra de cima. */}
+      <div className="-mt-2 mb-1 flex flex-wrap items-center justify-between gap-x-2">
         <button
           type="button"
           onClick={openPicker}

@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { cx } from '../lib/cx.js';
+import { pushBackHandler } from './back-stack.js';
 import { Spinner } from './ui.jsx';
 
 const FOCUSABLE =
@@ -8,9 +9,11 @@ const FOCUSABLE =
 
 // Diálogo de confirmação do próprio app (no lugar de window.confirm).
 // No celular aparece como uma folha que sobe da parte de baixo; em telas maiores, centralizado.
+// (As duas entradas estão em index.css; com "reduzir movimento", o diálogo já aparece no lugar.)
 // Acessível: role="dialog", aria-modal, título e descrição ligados por id, foco preso dentro
-// do diálogo (o resto da página fica inert), Esc fecha e o foco volta para onde estava.
-// Enquanto `busy`, não fecha (nem por Esc, nem tocando fora) e o botão principal mostra progresso.
+// do diálogo (o resto da página fica inert), Esc e o "voltar" do Android fecham e o foco volta para
+// onde estava. Enquanto `busy`, não fecha (nem por Esc, nem tocando fora) e o botão principal mostra
+// progresso.
 export default function ConfirmDialog({
   open,
   title,
@@ -33,6 +36,8 @@ export default function ConfirmDialog({
   const cancel = () => {
     if (!busy) onCancel();
   };
+
+  const onBack = useEffectEvent(cancel);
 
   // Prende o Tab dentro do diálogo e fecha com Esc.
   const onKeyDown = useEffectEvent((event) => {
@@ -69,11 +74,13 @@ export default function ConfirmDialog({
 
     // Foco inicial no botão principal (ou no próprio painel, se ele estiver desativado).
     const panel = panelRef.current;
-    (panel.querySelector('[data-autofocus]:not([disabled])') ?? panel).focus();
+    (panel.querySelector('[data-autofocus]:not([disabled])') ?? panel).focus({ preventScroll: true });
 
     const handleKeyDown = (event) => onKeyDown(event);
     document.addEventListener('keydown', handleKeyDown);
+    const releaseBack = pushBackHandler(() => onBack());
     return () => {
+      releaseBack();
       document.removeEventListener('keydown', handleKeyDown);
       root?.removeAttribute('inert');
       document.body.style.overflow = overflow;
@@ -88,7 +95,7 @@ export default function ConfirmDialog({
       <div
         aria-hidden
         onClick={cancel}
-        className="absolute inset-0 bg-black/65 backdrop-blur-[2px] transition-opacity duration-200 starting:opacity-0 motion-reduce:transition-none"
+        className="absolute inset-0 bg-black/65 backdrop-blur-[2px] motion-safe:animate-fade-in"
       />
       <div
         ref={panelRef}
@@ -101,7 +108,8 @@ export default function ConfirmDialog({
         className={cx(
           'relative max-h-dvh w-full max-w-md overflow-y-auto overscroll-contain rounded-t-[2rem] border border-b-0 border-gold-400/15 bg-surface-raised px-5 pt-3 shadow-2xl shadow-black/70 outline-hidden',
           'pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:rounded-[2rem] sm:border-b sm:pb-5 sm:pt-5',
-          'transition duration-300 ease-out starting:translate-y-8 starting:opacity-0 motion-reduce:transition-none',
+          // No celular, a folha sobe de baixo e assenta como uma mola; em telas largas, surge no centro.
+          'motion-safe:max-sm:animate-sheet-in motion-safe:sm:animate-dialog-in',
         )}
       >
         <span aria-hidden className="mx-auto mb-4 block h-1 w-10 rounded-full bg-white/15 sm:hidden" />

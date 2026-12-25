@@ -1,31 +1,51 @@
-import { Clock3 } from 'lucide-react';
-import { useId, useState } from 'react';
+import { ChevronDown, Clock3 } from 'lucide-react';
+import { useContext, useId, useState } from 'react';
 import { cx } from '../lib/cx.js';
 import { normalizeTime } from '../native/plan.js';
+import { SettingsPageContext } from './settings-pages.js';
 import { BUTTON } from './theme.js';
 import { Spinner } from './ui.jsx';
 
-// Peças das listas da tela de Ajustes (SettingsView, WalkSettings e LogReminderSettings).
+// Peças das páginas de Ajustes: as seções, as linhas das listas e o "Saiba mais".
 
 export const rowClass = 'flex min-h-16 w-full items-center gap-2.5 px-3.5 py-3 text-left';
 // Ícones das linhas que não são de um hábito: grafite com o desenho em dourado.
 export const GOLD_ICON = 'bg-white/6 text-gold-300 ring-1 ring-inset ring-gold-400/15';
 export const pressableRow = `${rowClass} transition-colors hover:bg-white/4 active:bg-white/6 focus-visible:outline-offset-[-2px] motion-reduce:transition-none`;
 
-// `titleProps`: atributos a mais para o título (ex.: tabIndex, para ele receber o foco).
-export function Section({ title, children, titleProps }) {
+// Seção de uma página de Ajustes. Com o mesmo nome da página, não repete o título.
+export function Section({ title, children }) {
   const id = useId();
+  if (useContext(SettingsPageContext) === title) return <div>{children}</div>;
   return (
     <section aria-labelledby={id}>
-      <h3
-        id={id}
-        {...titleProps}
-        className={cx('mb-2 px-1 text-[11px] font-bold uppercase tracking-widest text-zinc-400', titleProps?.className)}
-      >
+      <h3 id={id} className="mb-2 px-1 text-[11px] font-bold uppercase tracking-widest text-zinc-400">
         {title}
       </h3>
       {children}
     </section>
+  );
+}
+
+// Uma frase com o resto recolhido: para o que a pessoa precisa saber, mas não toda vez que passa.
+export function LearnMore({ Icon, summary, children, className }) {
+  return (
+    <details className={cx('group px-1 text-xs leading-snug text-zinc-400', className)}>
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-xl [&::-webkit-details-marker]:hidden">
+        <Icon size={14} strokeWidth={2.2} className="shrink-0 text-gold-300" aria-hidden />
+        <span className="min-w-0 flex-1">{summary}</span>
+        <span className="flex shrink-0 items-center gap-1 font-semibold text-gold-300">
+          Saiba mais
+          <ChevronDown
+            size={14}
+            strokeWidth={2.4}
+            className="transition-transform group-open:rotate-180 motion-reduce:transition-none"
+            aria-hidden
+          />
+        </span>
+      </summary>
+      <p className="pt-1 pb-1.5 pl-5.5">{children}</p>
+    </details>
   );
 }
 

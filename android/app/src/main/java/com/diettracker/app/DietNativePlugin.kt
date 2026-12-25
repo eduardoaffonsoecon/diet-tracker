@@ -20,7 +20,10 @@ import com.diettracker.app.auth.CloudAuth
 import com.diettracker.app.auth.CloudSession
 import com.diettracker.app.drive.DriveAuth
 import com.diettracker.app.drive.DriveAuthLogic
+import com.diettracker.app.haptics.HapticKind
+import com.diettracker.app.haptics.Haptics
 import com.diettracker.app.health.HealthDay
+import com.diettracker.app.health.HealthHeart
 import com.diettracker.app.health.HealthSteps
 import com.diettracker.app.lock.AppLock
 import com.diettracker.app.log.LogNotifier
@@ -28,10 +31,12 @@ import com.diettracker.app.log.LogPlan
 import com.diettracker.app.log.LogReminderStore
 import com.diettracker.app.log.LogReminders
 import com.diettracker.app.log.SyncTarget
+import com.diettracker.app.shortcuts.AppShortcuts
 import com.diettracker.app.update.AppSignature
 import com.diettracker.app.update.ExternalLinks
 import com.diettracker.app.widget.TodayWidget
 import com.diettracker.app.widget.TodayWidgetStore
+import com.diettracker.app.widget.WeekWidgetLogic
 import com.diettracker.app.widget.WidgetData
 import com.diettracker.app.walk.WalkNotifier
 import com.diettracker.app.walk.WalkPlan
@@ -58,11 +63,13 @@ import java.time.format.DateTimeParseException
 
 /**
  * Ponte nativa do Áureo, usada por src/native/index.js (registerPlugin('DietNative')):
- * passos, sono, exercício e peso do Health Connect, permissão de notificações, lembretes de
+ * passos, sono, exercício, peso e batimentos do Health Connect, permissão de notificações, lembretes de
  * caminhada, o lembrete de registro (com o evento "openRegister" ao tocar nele), o bloqueio do app
  * (digital, rosto ou bloqueio de tela do celular, em lock/AppLock.kt), o apoio ao aviso de
  * atualização (assinatura do app instalado e abertura do download no navegador), a autorização do
- * Google Drive para o backup (drive/DriveAuth.kt) e os dados do widget (widget/TodayWidget.kt).
+ * Google Drive para o backup (drive/DriveAuth.kt), os dados dos widgets (widget/TodayWidget.kt e
+ * widget/WeekWidget.kt), os atalhos do ícone do app (o evento "appShortcut", shortcuts/AppShortcuts.kt)
+ * e o retorno tátil (haptics/Haptics.kt).
  */
 @CapacitorPlugin(
     name = "DietNative",
@@ -79,8 +86,9 @@ class DietNativePlugin : Plugin() {
         WalkReminders.apply(context, WalkPlanStore.load(context), catchUp = true)
         LogNotifier.ensureChannel(context)
         LogReminders.apply(context, LogReminderStore.loadPlan(context), catchUp = true)
-        // O app foi aberto pelo lembrete de registro: o JavaScript recebe o evento quando começar a ouvir.
-        activity?.intent?.let(::forwardOpenRegister)
+        // O app foi aberto pelo lembrete de registro, pelo widget ou por um atalho do ícone: o JavaScript
+        // recebe o evento quando começar a ouvir.
+        activity?.intent?.let(::forwardLaunch)
         // Bloqueio do app com "ocultar nos apps recentes": a janela já nasce protegida.
         activity?.let { screen -> screen.runOnUiThread { AppLock.restoreSecureScreen(screen) } }
         // A tela de permissão do Google (backup no Drive) devolve o resultado por aqui. O registro precisa
@@ -93,14 +101,23 @@ class DietNativePlugin : Plugin() {
 
     override fun handleOnNewIntent(intent: Intent) {
         super.handleOnNewIntent(intent)
-        forwardOpenRegister(intent)
+        forwardLaunch(intent)
     }
 
-    private fun forwardOpenRegister(intent: Intent) {
-        val date = intent.getStringExtra(LogReminders.EXTRA_OPEN_REGISTER) ?: return
-        // Tirado do intent para não repetir quando a tela for recriada (rotação, tema).
+    /**
+     * O que o toque que abriu o app (ou o trouxe de volta) pede: o dia do lembrete de registro ou do widget
+     * ("openRegister") e o destino de um atalho do ícone ("appShortcut", shortcuts/AppShortcuts.kt).
+     */
+    private fun forwardLaunch(intent: Intent) {
+        val date = intent.getStringExtra(LogReminders.EXTRA_OPEN_REGISTER)
+        val shortcut = AppShortcuts.Target.of(intent.getStringExtra(AppShortcuts.EXTRA_TARGET))
+        // Tirados do intent para não repetir quando a tela for recriada (rotação, tema).
         intent.removeExtra(LogReminders.EXTRA_OPEN_REGISTER)
-        notifyListeners(OPEN_REGISTER, JSObject().put("date", date), true)
+        intent.removeExtra(AppShortcuts.EXTRA_TARGET)
+        // Reaberto pela lista de apps recentes: o sistema devolve o intent de um toque que já foi atendido.
+        if (AppShortcuts.isFromRecents(intent.flags)) return
+        if (date != null) notifyListeners(OPEN_REGISTER, JSObject().put("date", date), true)
+        if (shortcut != null) notifyListeners(AppShortcuts.EVENT, JSObject().put("target", shortcut.js), true)
     }
 
     override fun handleOnDestroy() {
@@ -150,7 +167,7 @@ class DietNativePlugin : Plugin() {
         }
     }
 
-    // ---- Sono, exercício e peso (pedido incremental, só quando a pessoa pede) --------------------
+    // ---- Sono, exercício, peso e batimentos (pedido incremental, só quando a pessoa pede) --------
 
     @PluginMethod
     fun getHealthPermissions(call: PluginCall) {
@@ -272,6 +289,25 @@ class DietNativePlugin : Plugin() {
         }
     }
 
+    @PluginMethod
+    fun readDailyHeartRate(call: PluginCall) {
+        val start = parseDate(call.getString("start"))
+        val end = parseDate(call.getString("end"))
+        if (start == null || end == null || end.isBefore(start)) {
+            call.reject("Período inválido: use datas AAAA-MM-DD, com o início antes do fim.", "INVALID_RANGE")
+            return
+        }
+        launch(call) {
+            val days = JSObject()
+            // Permissão opcional: sem ela (ou sem o Health Connect), devolve vazio, sem erro.
+            val client = HealthSteps.clientOrNull(context)
+            if (client != null && HealthHeart.READ_HEART_RATE in client.permissionController.getGrantedPermissions()) {
+                HealthHeart.readDaily(client, start, end).forEach { (date, day) -> days.put(date, day.toJs()) }
+            }
+            call.resolve(JSObject().put("days", days))
+        }
+    }
+
     // ---- Notificações ---------------------------------------------------------------------------
 
     @PluginMethod
@@ -387,11 +423,14 @@ class DietNativePlugin : Plugin() {
         call.resolve()
     }
 
-    // ---- Widget da tela inicial (widget/TodayWidget.kt) -------------------------------------------
+    // ---- Widgets da tela inicial (widget/TodayWidget.kt e widget/WeekWidget.kt) ---------------------
 
     @PluginMethod
     fun setWidgetData(call: PluginCall) {
-        val data = WidgetData.of(call.getString("date"), call.getInt("streak"), call.getInt("stepGoal"))
+        // Os dias da semana do widget Semana: um app antigo não manda, e o widget mostra a semana vazia.
+        val days = call.getObject("dietDays")
+        val dietDays = WeekWidgetLogic.dietDays(days?.keys()?.asSequence()?.associateWith { days.opt(it) })
+        val data = WidgetData.of(call.getString("date"), call.getInt("streak"), call.getInt("stepGoal"), dietDays)
         if (data == null) {
             call.reject("Dados do widget inválidos.", "INVALID_WIDGET_DATA")
             return
@@ -566,6 +605,26 @@ class DietNativePlugin : Plugin() {
             DriveAuth.client(screen).clearToken(DriveAuth.clearRequest(token)).addOnCompleteListener { call.resolve() }
         } catch (_: RuntimeException) {
             call.resolve()
+        }
+    }
+
+    // ---- Retorno tátil (haptics/Haptics.kt) -------------------------------------------------------
+
+    /**
+     * `{ kind }` → `{ performed }`. O retorno tátil do toque, pela própria tela: sem a permissão VIBRATE e
+     * de acordo com o ajuste de vibração do sistema. `performed` diz só que o pedido chegou ao sistema.
+     */
+    @PluginMethod
+    fun haptic(call: PluginCall) {
+        val kind = HapticKind.of(call.getString("kind"))
+        if (kind == null) {
+            call.reject("Tipo de retorno tátil inválido.", "INVALID_HAPTIC")
+            return
+        }
+        // A tela só responde na thread principal.
+        activity.runOnUiThread {
+            val view = bridge?.webView ?: activity?.window?.decorView
+            call.resolve(JSObject().put("performed", view != null && Haptics.perform(view, kind)))
         }
     }
 

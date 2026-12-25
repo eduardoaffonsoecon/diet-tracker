@@ -98,7 +98,7 @@ export default function DailyBarChart({
 
   return (
     <figure>
-      <figcaption id={captionId} className="mb-3 flex items-center justify-between gap-3">
+      <figcaption id={captionId} className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <h3 className="font-bold text-zinc-100">{title}</h3>
         {aside}
       </figcaption>
@@ -116,7 +116,7 @@ export default function DailyBarChart({
           scroll.scrollable && !scroll.atStart && '[mask-image:linear-gradient(to_right,transparent,black_24px)]',
         )}
       >
-        <div style={{ width, minWidth: '100%' }} aria-hidden>
+        <div style={{ width, minWidth: '100%' }} aria-hidden className="motion-safe:animate-draw-up">
           <BarChart
             responsive
             accessibilityLayer={false}

@@ -9,8 +9,9 @@ import {
   SLEEP_OPTIONS,
   STUDY_OPTIONS,
 } from '../lib/constants.js';
-import { formatDayMonthLong, formatWeekdayName, relativeDayLabel, todayISO } from '../lib/dates.js';
+import { todayISO } from '../lib/dates.js';
 import { hasExercise } from '../lib/entries.js';
+import { habitDone } from '../lib/habits.js';
 import {
   hasMeasureInput,
   inputsToMeasures,
@@ -20,16 +21,20 @@ import {
 } from '../lib/measures.js';
 import { NOTE_MAX_LENGTH, lastWeightBefore, parseWeightInput, weightError, weightToInput } from '../lib/weight.js';
 import BodyNotesCard from './BodyNotesCard.jsx';
-import DayRing from './DayRing.jsx';
+import DayHeader from './DayHeader.jsx';
 import GoalSummary from './GoalSummary.jsx';
+import HabitsCard from './habits/HabitsCard.jsx';
+import { useHabitDay } from './habits/use-habit-day.js';
 import { HealthNote, HealthTag } from './HealthAutofill.jsx';
 import { useHealthAutofill } from './health-autofill.js';
+import MealsRow from './meals/MealsRow.jsx';
 import MeasuresSection from './MeasuresSection.jsx';
 import PhotosCard from './photos/PhotosCard.jsx';
 import PrivateDayCard from './PrivateDayCard.jsx';
+import SaveButton from './SaveButton.jsx';
 import StepsCard from './StepsCard.jsx';
-import { BUTTON, EXERCISE_ICONS, HABITS, MISSED, SLEEP_TONES } from './theme.js';
-import { Card, ChoiceGroup, HabitCard, IconBadge, Spinner, Switch } from './ui.jsx';
+import { BRAND, EXERCISE_ICONS, HABITS, MISSED, SLEEP_TONES } from './theme.js';
+import { Card, ChoiceGroup, HabitCard, HabitRow, IconBadge, Switch } from './ui.jsx';
 import { useWeighIn } from './use-weigh-in.js';
 import WeighInCard from './WeighInCard.jsx';
 
@@ -116,9 +121,6 @@ const footerMessage = (error, fields) => {
 const eyebrow = 'text-[11px] font-bold uppercase tracking-widest';
 const invalidGroup = '-m-2 rounded-2xl p-2 ring-1 ring-rose-400/50 ring-inset';
 
-// Mesmo visual de disabled:bg-none disabled:bg-zinc-800…, mas o botão continua focável (aria-disabled).
-const blockedButton = 'bg-zinc-800 text-zinc-500 shadow-none';
-
 const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
 // A faixa da semana fica fora do formulário (App.jsx): o formulário é montado de novo a cada dia,
@@ -129,12 +131,18 @@ export default function EntryForm({
   existing,
   entriesByDate,
   onSave,
+  onSaveHabits,
   onUnsavedChange,
   onSettingsChange,
+  onOpenSettings,
   saving,
   justSaved = false,
+  streak = 0,
+  streakUp = false,
 }) {
   const [fields, setFields] = useState(() => fieldsFrom(existing));
+  // Hábitos personalizados: gravam na hora num dia já salvo; num dia novo, sobem com o registro.
+  const habitDay = useHabitDay({ date, existing, onSaveHabits });
   const saved = fieldsFrom(existing);
   // No app Android, sono, exercício e peso do Samsung Health entram sozinhos nos campos vazios.
   const health = useHealthAutofill({ date, today, fields, setFields, saved });
@@ -152,7 +160,6 @@ export default function EntryForm({
   const unsaved = !sameFields(fields, saved);
   const unsavedByUser = !sameFields(health.userFields, saved);
   const dirty = !existing || unsaved;
-  const dayLabel = relativeDayLabel(date, today);
 
   // O App precisa saber disso na virada do dia (não troca a data de um formulário em edição).
   useEffect(() => {
@@ -199,11 +206,19 @@ export default function EntryForm({
   const blocked = Boolean(error) || !dirty || saving;
   const status = !existing ? 'new' : unsavedByUser ? 'dirty' : unsaved ? 'filled' : 'saved';
 
+  // Os hábitos do dia no anel do cabeçalho (lib/day-progress.js): cumprido, ou respondido sem cumprir.
+  const sleepOk = SLEEP_OK.includes(fields.sleepCategory);
   const ringArcs = [
-    { key: 'diet', hex: HABITS.diet.hex, done: typeof fields.diet === 'boolean' },
-    { key: 'sleep', hex: HABITS.sleep.hex, done: Boolean(fields.sleepCategory) },
+    { key: 'diet', hex: HABITS.diet.hex, done: fields.diet === true, missed: fields.diet === false },
+    { key: 'sleep', hex: HABITS.sleep.hex, done: sleepOk, missed: Boolean(fields.sleepCategory) && !sleepOk },
     { key: 'exercise', hex: HABITS.exercise.hex, done: Boolean(fields.exercise && fields.exerciseMinutes) },
     { key: 'study', hex: HABITS.study.hex, done: Boolean(fields.studied && fields.studyHours) },
+    // Os hábitos personalizados ativos fecham o anel, no dourado claro da marca.
+    ...habitDay.habits.map((habit) => ({
+      key: `habit-${habit.id}`,
+      hex: BRAND.goldLight,
+      done: habitDone(habit, habitDay.values[habit.id]),
+    })),
   ];
 
   // Leva o foco (e a rolagem) ao primeiro grupo ou campo que impede o salvamento.
@@ -218,26 +233,20 @@ export default function EntryForm({
     event.preventDefault();
     if (saving) return;
     if (error) focusFirstInvalid();
-    else if (dirty) onSave(toEntryFields(fields));
+    else if (dirty) onSave({ ...toEntryFields(fields), ...habitDay.forSave() });
   };
 
   return (
-    <form ref={formRef} onSubmit={submit} noValidate className="space-y-3 motion-safe:animate-fade-up">
-      <div className="flex items-center justify-between gap-3 px-1 pt-2">
-        <div className="min-w-0">
-          <h2
-            tabIndex={-1}
-            data-page-title
-            className="text-2xl font-extrabold tracking-tight text-zinc-50 outline-hidden"
-          >
-            {dayLabel ?? formatWeekdayName(date)}
-          </h2>
-          <p className="text-sm text-zinc-400">
-            {dayLabel ? `${formatWeekdayName(date)}, ${formatDayMonthLong(date)}` : formatDayMonthLong(date)}
-          </p>
-        </div>
-        <DayRing arcs={ringArcs} status={status} celebrate={justSaved && status === 'saved'} />
-      </div>
+    <form ref={formRef} onSubmit={submit} noValidate className="space-y-3">
+      <DayHeader
+        date={date}
+        today={today}
+        arcs={ringArcs}
+        status={status}
+        streak={streak}
+        streakUp={streakUp}
+        celebrate={justSaved}
+      />
 
       {/* Dia de pesagem (ou lembrete de pesagem atrasada): o peso em destaque, antes dos hábitos. */}
       <WeighInCard
@@ -281,6 +290,9 @@ export default function EntryForm({
           />
         </div>
       </Card>
+
+      {/* Diário de refeições: a foto é gravada na hora e só neste aparelho, fora do registro do dia. */}
+      <MealsRow date={date} today={today} />
 
       {/* Exercício */}
       <HabitCard
@@ -340,66 +352,75 @@ export default function EntryForm({
         />
       </HabitCard>
 
-      {/* Estudo */}
-      <HabitCard
-        habit={HABITS.study}
-        title="Estudo"
-        summary={fields.studied ? (studyOption ? `Estudou ${studyOption.label}` : 'Quanto tempo?') : 'Não estudou'}
-        summaryClass={fields.studied ? HABITS.study.text : undefined}
-        right={
-          <Switch
-            label="Estudou hoje"
-            checked={fields.studied}
-            onChange={(studied) => set({ studied, studyHours: studied ? fields.studyHours : '' })}
-            activeClass={HABITS.study.solid}
-          />
-        }
-      >
-        {fields.studied && (
-          <div className={cx('motion-safe:animate-fade-up', studyMissing && invalidGroup)}>
-            <p id={`${id}-study`} className={cx(eyebrow, 'mb-2', studyMissing ? 'text-rose-300' : 'text-zinc-400')}>
-              Tempo de estudo{studyMissing && ' · obrigatório'}
-            </p>
-            <ChoiceGroup
-              label="Horas de estudo"
-              value={fields.studyHours}
-              activeClass={HABITS.study.solid}
-              onChange={(studyHours) => set({ studyHours })}
-              options={STUDY_OPTIONS}
-              invalid={studyMissing}
-              describedBy={studyMissing ? `${id}-study` : undefined}
-            />
-          </div>
-        )}
-      </HabitCard>
+      {/* Estudo e refeição livre: um interruptor cada; ligado, o resumo e o detalhe aparecem. */}
+      <Card className="divide-y divide-white/6 py-1!">
+        <div className={cx('pt-2.5', fields.studied ? 'pb-4' : 'pb-2.5')}>
+          <HabitRow
+            habit={HABITS.study}
+            title="Estudo"
+            summary={fields.studied && (studyOption ? `Estudou ${studyOption.label}` : 'Quanto tempo?')}
+            summaryClass={HABITS.study.text}
+            right={
+              <Switch
+                label="Estudou hoje"
+                checked={fields.studied}
+                onChange={(studied) => set({ studied, studyHours: studied ? fields.studyHours : '' })}
+                activeClass={HABITS.study.solid}
+              />
+            }
+          >
+            {fields.studied && (
+              <div className={cx('motion-safe:animate-fade-up', studyMissing && invalidGroup)}>
+                <p id={`${id}-study`} className={cx(eyebrow, 'mb-2', studyMissing ? 'text-rose-300' : 'text-zinc-400')}>
+                  Tempo de estudo{studyMissing && ' · obrigatório'}
+                </p>
+                <ChoiceGroup
+                  label="Horas de estudo"
+                  value={fields.studyHours}
+                  activeClass={HABITS.study.solid}
+                  onChange={(studyHours) => set({ studyHours })}
+                  options={STUDY_OPTIONS}
+                  invalid={studyMissing}
+                  describedBy={studyMissing ? `${id}-study` : undefined}
+                />
+              </div>
+            )}
+          </HabitRow>
+        </div>
 
-      {/* Refeição livre: cores sempre dos tokens de HABITS.cheat */}
-      <HabitCard
-        habit={HABITS.cheat}
-        summary={fields.cheatMeal ? fields.cheatMealDesc || 'O que você comeu?' : 'Nenhuma hoje'}
-        summaryClass={fields.cheatMeal ? HABITS.cheat.text : undefined}
-        right={
-          <Switch
-            label="Teve refeição livre"
-            checked={fields.cheatMeal}
-            onChange={(cheatMeal) => set({ cheatMeal })}
-            activeClass={HABITS.cheat.solid}
-          />
-        }
-      >
-        {fields.cheatMeal && (
-          <input
-            type="text"
-            value={fields.cheatMealDesc}
-            onChange={(e) => set({ cheatMealDesc: e.target.value })}
-            placeholder="Ex.: pizza, hambúrguer, sobremesa…"
-            aria-label="O que você comeu"
-            maxLength={120}
-            style={{ '--accent': HABITS.cheat.hex }}
-            className="w-full rounded-2xl border border-white/6 bg-white/5 px-4 py-3 text-base text-zinc-100 placeholder:text-zinc-400 focus:border-(--accent) focus:outline-hidden motion-safe:animate-fade-up"
-          />
-        )}
-      </HabitCard>
+        {/* Refeição livre: cores sempre dos tokens de HABITS.cheat */}
+        <div className="py-2.5">
+          <HabitRow
+            habit={HABITS.cheat}
+            summary={fields.cheatMeal && (fields.cheatMealDesc || 'O que você comeu?')}
+            summaryClass={HABITS.cheat.text}
+            right={
+              <Switch
+                label="Teve refeição livre"
+                checked={fields.cheatMeal}
+                onChange={(cheatMeal) => set({ cheatMeal })}
+                activeClass={HABITS.cheat.solid}
+              />
+            }
+          >
+            {fields.cheatMeal && (
+              <input
+                type="text"
+                value={fields.cheatMealDesc}
+                onChange={(e) => set({ cheatMealDesc: e.target.value })}
+                placeholder="Ex.: pizza, hambúrguer, sobremesa…"
+                aria-label="O que você comeu"
+                maxLength={120}
+                style={{ '--accent': HABITS.cheat.hex }}
+                className="w-full rounded-2xl border border-white/6 bg-white/5 px-4 py-3 text-base text-zinc-100 placeholder:text-zinc-400 focus:border-(--accent) focus:outline-hidden motion-safe:animate-fade-up"
+              />
+            )}
+          </HabitRow>
+        </div>
+      </Card>
+
+      {/* Hábitos personalizados: um chip por hábito (ou o convite para criar o primeiro). */}
+      <HabitsCard day={habitDay} onOpenSettings={onOpenSettings} />
 
       {/* Peso e anotação (opcionais) */}
       <BodyNotesCard
@@ -436,42 +457,14 @@ export default function EntryForm({
             <CircleAlert size={16} className="shrink-0 text-rose-300" aria-hidden /> {footerMessage(error, fields)}
           </p>
         )}
-        <button
-          type="submit"
-          data-save-button
-          aria-disabled={blocked}
-          aria-describedby={error ? 'entry-form-error' : undefined}
-          className={cx(
-            'flex h-14 w-full items-center justify-center gap-2 rounded-2xl text-base font-bold transition-all duration-150 motion-reduce:transition-none [@media(max-height:700px)]:h-12',
-            !blocked && 'active:scale-[0.98]',
-            error && !saving
-              ? blockedButton
-              : dirty || saving
-                ? BUTTON.primary
-                : 'bg-surface-raised/95 text-gold-300 ring-1 ring-inset ring-gold-400/20 backdrop-blur-sm',
-            justSaved && status === 'saved' && 'motion-safe:animate-bump',
-          )}
-        >
-          {saving ? (
-            <>
-              <Spinner /> Salvando…
-            </>
-          ) : !dirty ? (
-            <>
-              <Check
-                size={20}
-                strokeWidth={2.6}
-                aria-hidden
-                className={cx(justSaved && 'motion-safe:animate-pop motion-safe:[animation-delay:120ms]')}
-              />{' '}
-              Tudo salvo
-            </>
-          ) : existing ? (
-            'Atualizar registro'
-          ) : (
-            'Salvar registro'
-          )}
-        </button>
+        <SaveButton
+          blocked={blocked}
+          error={error}
+          saving={saving}
+          dirty={dirty}
+          updating={Boolean(existing)}
+          justSaved={justSaved}
+        />
       </div>
     </form>
   );

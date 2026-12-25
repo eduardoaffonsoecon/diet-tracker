@@ -313,6 +313,27 @@ test('a sessão guardada volta ao recarregar, e o token é renovado no primeiro 
   assert.equal(refreshCalls(), 1);
 });
 
+test('signedInNow: só quem criou a conta ou entrou agora, não quem reabriu o app', async () => {
+  const auth = create();
+  assert.equal(auth.signedInNow(), false);
+  await assert.rejects(auth.signIn('eu@exemplo.com', 'errada'));
+  assert.equal(auth.signedInNow(), false);
+  await auth.signIn('eu@exemplo.com', 'senha-forte-1');
+  assert.equal(auth.signedInNow(), true);
+  assert.equal(create().signedInNow(), false); // sessão restaurada
+
+  auth.signOut();
+  assert.equal(auth.signedInNow(), false);
+  await auth.signUp('nova@exemplo.com', 'outra-senha-9');
+  assert.equal(auth.signedInNow(), true);
+
+  // Outra aba trocou a conta: nesta, ninguém acabou de entrar.
+  storage.setItem(AUTH_KEY, JSON.stringify({ uid: 'uid-1', email: 'eu@exemplo.com', refreshToken: 'refresh-uid-1' }));
+  tabs.dispatchEvent(Object.assign(new Event('storage'), { key: AUTH_KEY }));
+  assert.equal(auth.user().uid, 'uid-1');
+  assert.equal(auth.signedInNow(), false);
+});
+
 test('sessão corrompida no armazenamento é ignorada', () => {
   for (const raw of [
     '{',

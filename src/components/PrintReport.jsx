@@ -120,7 +120,7 @@ export default function PrintReport({ summary, rows, onClose }) {
     };
   }, []);
 
-  const { adherence, streak, cheats, exercise, study, steps, weight, measures, period } = summary;
+  const { adherence, streak, cheats, exercise, study, steps, heart, weight, measures, period } = summary;
   const highlights = [...summary.insights, ...summary.facts];
   const notes = rows.filter((row) => row.note);
   // Complementos das metas: minutos de exercício e horas de estudo.
@@ -221,6 +221,14 @@ export default function PrintReport({ summary, rows, onClose }) {
                 value={formatSteps(steps.average)}
                 unit="/dia"
                 hint={`${steps.atGoal} de ${days(steps.days)} na meta de ${formatSteps(steps.goal)}`}
+              />
+            )}
+            {heart && (
+              <Metric
+                label="Batimentos"
+                value={heart.average}
+                unit="bpm"
+                hint={`média de ${days(heart.days)}, medida pelo relógio`}
               />
             )}
             {weight && (

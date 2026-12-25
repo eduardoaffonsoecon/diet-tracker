@@ -17,8 +17,10 @@ import { SLEEP_OPTIONS, STUDY_OPTIONS } from '../lib/constants.js';
 import { cx } from '../lib/cx.js';
 import { formatDayMonthLong, formatMonth, formatWeekdayName, relativeDayLabel, todayISO } from '../lib/dates.js';
 import { exerciseName, hasExercise } from '../lib/entries.js';
+import { dayHabitItems } from '../lib/habits.js';
 import { formatSteps, stepsOf } from '../lib/steps.js';
 import { formatWeight, hasWeight } from '../lib/weight.js';
+import { HABIT_TONE, habitIcon } from './habits/habit-icons.js';
 import { PrivateDayMark, PrivateDetailRow, PrivateLegendItem } from './PrivateCalendar.jsx';
 import { useSettings } from './settings-context.js';
 import { useSteps } from './steps-context.js';
@@ -121,6 +123,21 @@ function StepsRow({ day }) {
   );
 }
 
+// Os hábitos personalizados que o dia tem (lib/habits.js), uma linha para cada.
+function HabitRows({ entry }) {
+  const { habits } = useSettings();
+  return dayHabitItems(habits, entry).map((item) => (
+    <DetailRow
+      key={item.id}
+      habit={HABIT_TONE}
+      Icon={habitIcon(item.icon)}
+      label={item.name}
+      value={item.reached ? `${item.value} · meta atingida` : item.value}
+      valueClass={HABIT_TONE.icon}
+    />
+  ));
+}
+
 function DayDetail({ id, day, entry, today, onEdit, onClose, ref }) {
   const { steps } = useSteps();
   const relative = relativeDayLabel(day, today);
@@ -201,6 +218,7 @@ function DayDetail({ id, day, entry, today, onEdit, onClose, ref }) {
               muted={!entry.cheatMeal}
             />
             <StepsRow day={day} />
+            <HabitRows entry={entry} />
             {hasWeight(entry) && (
               <DetailRow habit={BODY} label="Peso" value={`${formatWeight(entry.weight)} kg`} valueClass={BODY.light} />
             )}

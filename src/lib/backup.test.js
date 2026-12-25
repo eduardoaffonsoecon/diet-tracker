@@ -47,6 +47,23 @@ test('createBackup monta o arquivo com registros e ajustes validados', () => {
   assert.equal(backupFilename('2026-02-03'), 'diet-tracker-backup-2026-02-03.json');
 });
 
+test('batimentos: vão no backup, voltam validados, e um arquivo antigo sem eles continua valendo', () => {
+  const heart = { '2026-01-01': { avg: 72, min: 50, max: 140, updatedAt: '2026-01-01T23:00:00.000Z' } };
+  const backup = createBackup([], {}, new Date('2026-02-03T10:00:00.000Z'), {}, null, heart);
+  assert.deepEqual(backup.heart, heart);
+  assert.equal(backup.version, 1);
+  assert.equal('heart' in createBackup([], {}, new Date(), {}, null, {}), false);
+  assert.deepEqual(parseBackup(JSON.stringify(backup)).backup.heart, heart);
+  assert.deepEqual(parseBackup(file({})).backup.heart, {});
+
+  assert.equal(errorOf(file({ heart: [1] })), 'Os batimentos do backup não estão no formato esperado.');
+  assert.equal(
+    errorOf(file({ heart: { '2026-01-01': { avg: 20, min: 10, max: 30 } } })),
+    'Batimentos inválidos em "2026-01-01".',
+  );
+  assert.equal(errorOf(file({ heart: { ontem: heart['2026-01-01'] } })), 'Batimentos inválidos em "ontem".');
+});
+
 test('createBackup inclui os passos quando há algum dia com passos', () => {
   const steps = { '2026-01-01': { count: 8240, source: 'health-connect', updatedAt: '2026-01-01T23:00:00.000Z' } };
   const backup = createBackup([], {}, new Date('2026-02-03T10:00:00.000Z'), steps);
@@ -96,8 +113,11 @@ test('parseBackup aceita o que o próprio app exporta', () => {
     ['2026-01-01', '2026-01-02'],
   );
   assert.equal(result.backup.entries[0].notes, 'campo de versão mais nova'); // campos desconhecidos são mantidos
-  // Sem meta de peso definida, o arquivo não traz "sem meta" de volta (não apagaria a atual).
-  const withoutGoal = Object.fromEntries(Object.entries(DEFAULT_SETTINGS).filter(([key]) => key !== 'weightGoal'));
+  // Sem meta de peso definida, o arquivo não traz "sem meta" de volta (não apagaria a atual). Sem
+  // hábito personalizado, também não traz "nenhum hábito".
+  const withoutGoal = Object.fromEntries(
+    Object.entries(DEFAULT_SETTINGS).filter(([key]) => key !== 'weightGoal' && key !== 'habits'),
+  );
   assert.deepEqual(result.backup.settings, { ...withoutGoal, exerciseDaysPerWeek: 4 });
   assert.match(result.backup.exportedAt, /^\d{4}-\d{2}-\d{2}T/);
 });

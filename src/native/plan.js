@@ -33,6 +33,29 @@ export function sanitizeDailySteps(days) {
   return result;
 }
 
+/** Faixa aceita para os batimentos, em batimentos por minuto (a mesma de health/HealthHeart.kt). */
+export const HEART_MIN = 30;
+export const HEART_MAX = 230;
+
+/** Batimentos de um dia ({ avg, min, max }, em bpm inteiros), ou null fora da faixa ou sem min <= avg <= max. */
+export function sanitizeHeartDay(day) {
+  const values = [day?.avg, day?.min, day?.max];
+  if (!values.every((value) => typeof value === 'number' && Number.isFinite(value))) return null;
+  const [avg, min, max] = values.map(Math.round);
+  return min >= HEART_MIN && min <= avg && avg <= max && max <= HEART_MAX ? { avg, min, max } : null;
+}
+
+/** Só as entradas { 'AAAA-MM-DD': { avg, min, max } } com data e batimentos válidos. */
+export function sanitizeDailyHeart(days) {
+  const result = {};
+  if (!days || typeof days !== 'object') return result;
+  for (const [date, value] of Object.entries(days)) {
+    const day = isISODate(date) ? sanitizeHeartDay(value) : null;
+    if (day) result[date] = day;
+  }
+  return result;
+}
+
 /** Horário 'HH:MM' normalizado (aceita '7:05'), ou null. */
 export function normalizeTime(value) {
   const match = typeof value === 'string' ? TIME.exec(value.trim()) : null;
@@ -82,10 +105,25 @@ export function sanitizeLoggedDays(days) {
   return [...new Set(days.filter(isISODate))].sort().slice(-31);
 }
 
-/** Tipos de dado do Health Connect que o app lê. */
-export const HEALTH_TYPES = ['steps', 'sleep', 'exercise', 'weight'];
+/**
+ * Dias com registro mandados ao widget Semana: { 'AAAA-MM-DD': boolean } (true = dieta cumprida), só com
+ * datas válidas e valores booleanos, em ordem e no máximo os 31 mais recentes.
+ */
+export function sanitizeDietDays(days) {
+  if (!days || typeof days !== 'object' || Array.isArray(days)) return {};
+  const valid = Object.keys(days).filter((date) => isISODate(date) && typeof days[date] === 'boolean');
+  return Object.fromEntries(
+    valid
+      .sort()
+      .slice(-31)
+      .map((date) => [date, days[date]]),
+  );
+}
 
-/** Permissões de leitura por tipo ({ steps, sleep, exercise, weight }), todas booleanas. */
+/** Tipos de dado do Health Connect que o app lê. */
+export const HEALTH_TYPES = ['steps', 'sleep', 'exercise', 'weight', 'heart'];
+
+/** Permissões de leitura por tipo ({ steps, sleep, exercise, weight, heart }), todas booleanas. */
 export function normalizeHealthPermissions(raw) {
   return Object.fromEntries(HEALTH_TYPES.map((type) => [type, raw?.[type] === true]));
 }

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Atalhos do ícone do app: tocar e segurar o ícone, na tela inicial. O primeiro fica mais perto do ícone.
+     Cada um abre a ShortcutActivity, que repassa o destino à tela do app (shortcuts/AppShortcuts.kt). As
+     ações e os ids são os de AppShortcuts.Target (o teste AppShortcutsTest confere). -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_register"
+        android:shortcutId="register"
+        android:shortcutLongLabel="@string/shortcut_register_long"
+        android:shortcutShortLabel="@string/shortcut_register_short">
+        <intent
+            android:action="com.diettracker.app.action.SHORTCUT_REGISTER"
+            android:targetClass="com.diettracker.app.shortcuts.ShortcutActivity"
+            android:targetPackage="com.diettracker.app" />
+    </shortcut>
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_photo"
+        android:shortcutId="photo"
+        android:shortcutLongLabel="@string/shortcut_photo_long"
+        android:shortcutShortLabel="@string/shortcut_photo_short">
+        <intent
+            android:action="com.diettracker.app.action.SHORTCUT_PHOTO"
+            android:targetClass="com.diettracker.app.shortcuts.ShortcutActivity"
+            android:targetPackage="com.diettracker.app" />
+    </shortcut>
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_report"
+        android:shortcutId="report"
+        android:shortcutLongLabel="@string/shortcut_report"
+        android:shortcutShortLabel="@string/shortcut_report">
+        <intent
+            android:action="com.diettracker.app.action.SHORTCUT_REPORT"
+            android:targetClass="com.diettracker.app.shortcuts.ShortcutActivity"
+            android:targetPackage="com.diettracker.app" />
+    </shortcut>
+</shortcuts>

@@ -247,6 +247,7 @@ test('describeHealthTypes lista os tipos permitidos na ordem do app', () => {
     describeHealthTypes({ steps: true, sleep: true, exercise: true, weight: true }),
     'passos, sono, exercício e peso',
   );
+  assert.equal(describeHealthTypes({ steps: true, heart: true, sleep: true }), 'passos, sono e batimentos');
   assert.equal(describeHealthTypes({ steps: true, weight: true }), 'passos e peso');
   assert.equal(describeHealthTypes({ sleep: true }), 'sono');
   assert.equal(describeHealthTypes(null), '');

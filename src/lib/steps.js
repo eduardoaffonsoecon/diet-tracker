@@ -5,23 +5,18 @@
 // de /entries: os passos não dependem de haver registro no dia e nunca passam pela fila dos
 // registros (lib/storage.js). Uma cópia fica no localStorage ('diet-steps').
 //
-// Só o app Android grava, e só os dias cuja contagem mudou desde a última leitura. Os dias ainda
-// não confirmados pela nuvem ficam em 'diet-steps-unsent' e são reenviados no próximo load (ou
-// na próxima leitura). Como o Health Connect continua sendo a fonte, perder um envio nunca perde
-// passos: a leitura seguinte manda de novo o que estiver diferente. Com o login ligado, um 401/403
-// (o banco negou o acesso à conta) deixa os dias pendentes, com `denied: true` no resultado.
+// A cópia local, a fila de envio e as regras de sincronização são de day-store.js, dividido com os
+// batimentos (heart.js).
 //
 // Tudo o que é lido (nuvem, cópia local, backup) passa por normalizeSteps: um valor com tipo
 // errado é descartado em vez de derrubar a interface.
 import { sanitizeDailySteps } from '../native/plan.js';
-import { createDatabase, isAccessDenied } from './database.js';
-import { addDays, formatDayMonth, isISODate, isNewer, toISODate, todayISO } from './dates.js';
-import { isRetryable } from './http.js';
+import { addDays, formatDayMonth, isISODate, toISODate, todayISO } from './dates.js';
+import { createDayStore, planDaysImport } from './day-store.js';
 
 export const STEPS_KEY = 'diet-steps';
-export const STEPS_UNSENT_KEY = 'diet-steps-unsent';
-export const STEPS_CHECKED_KEY = 'diet-steps-checked'; // última leitura do Health Connect (ISO)
-export const STEPS_SINCE_KEY = 'diet-steps-since'; // primeira leitura neste aparelho (ISO)
+export const STEPS_UNSENT_KEY = `${STEPS_KEY}-unsent`;
+export const STEPS_CHECKED_KEY = `${STEPS_KEY}-checked`; // última leitura do Health Connect (ISO)
 export const STEPS_SOURCE = 'health-connect';
 // Dias lidos do Health Connect a cada sincronização (hoje e os 29 anteriores).
 export const STEPS_SYNC_DAYS = 30;
@@ -81,175 +76,25 @@ export function updatedLabel(iso, today = todayISO()) {
   return `Atualizado em ${formatDayMonth(day)} às ${time}`;
 }
 
-// `db` é o cliente do banco (lib/database.js), dividido com os outros stores; sem ele, o store
-// cria o seu a partir de baseUrl, userId, fetchImpl, timeoutMs e auth.
-export function createStepsStore({
-  baseUrl,
-  userId,
-  storage = globalThis.localStorage,
-  fetchImpl,
-  now = () => new Date(),
-  timeoutMs,
-  auth,
-  db = createDatabase({ baseUrl, userId, auth, fetchImpl, timeoutMs }),
-}) {
-  const readJSON = (key, fallback) => {
-    try {
-      const raw = storage.getItem(key);
-      return raw ? JSON.parse(raw) : fallback;
-    } catch {
-      return fallback;
-    }
-  };
-  const write = (key, value) => {
-    try {
-      if (value === null) storage.removeItem(key);
-      else storage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value));
-    } catch {
-      // Armazenamento cheio ou bloqueado (modo privado): segue só com a memória.
-    }
-  };
-
-  let days = normalizeSteps(readJSON(STEPS_KEY, {}));
-  const savedUnsent = readJSON(STEPS_UNSENT_KEY, []);
-  const unsent = new Set(Array.isArray(savedUnsent) ? savedUnsent.filter((date) => days[date]) : []);
-  let checkedAt = (() => {
-    try {
-      return storage.getItem(STEPS_CHECKED_KEY);
-    } catch {
-      return null;
-    }
-  })();
-
-  let since = (() => {
-    try {
-      return storage.getItem(STEPS_SINCE_KEY);
-    } catch {
-      return null;
-    }
-  })();
-
-  const persist = () => {
-    write(STEPS_KEY, days);
-    write(STEPS_UNSENT_KEY, unsent.size ? [...unsent] : null);
-  };
-
-  // Uma operação por vez (load, leitura do Health Connect, importação): a comparação com o que
-  // já está gravado nunca usa um retrato antigo.
-  let chain = Promise.resolve();
-  const exclusive = (task) => {
-    const next = chain.then(task, task);
-    chain = next.catch(() => {});
-    return next;
-  };
-
-  // Envia os dias pendentes, um a um. Sem conexão (ou com erro 5xx), para no primeiro erro e os
-  // dias continuam pendentes; um dia recusado pelo servidor (4xx) sai da fila. Com o login ligado,
-  // o banco negar o acesso à conta também para o envio, com `denied: true`, sem tirar nada da fila.
-  async function flush() {
-    let rejected = 0;
-    for (const date of [...unsent].sort()) {
-      try {
-        await db.request(['steps', date], {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(days[date]),
-        });
-        unsent.delete(date);
-      } catch (error) {
-        if (isRetryable(error)) {
-          persist();
-          return { synced: false, rejected, ...(isAccessDenied(error) && { denied: true }) };
-        }
-        unsent.delete(date);
-        rejected++;
-      }
-    }
-    persist();
-    return { synced: true, rejected };
-  }
-
-  // Grava na memória (e na fila) os dias dados e envia. Só entram os que mudaram.
-  async function apply(incoming) {
-    const changed = [];
-    const next = { ...days };
-    for (const [date, day] of Object.entries(incoming)) {
-      const current = days[date];
-      if (current ? current.count === day.count : day.count === 0) continue;
-      next[date] = day;
-      unsent.add(date);
-      changed.push(date);
-    }
-    if (changed.length) {
-      days = next;
-      persist();
-    }
-    const sent = unsent.size ? await flush() : { synced: true, rejected: 0 };
-    return { changed: changed.sort(), ...sent };
-  }
-
-  return {
-    // Passos conhecidos: { 'AAAA-MM-DD': { count, source, updatedAt } }.
-    get: () => days,
-    // Quando o Health Connect foi lido pela última vez neste aparelho (ISO), ou null.
-    checkedAt: () => checkedAt,
-    pendingCount: () => unsent.size,
-
-    // Envia o que ficou pendente e baixa os passos da nuvem. Sem conexão (ou com o acesso negado
-    // pelo banco: `denied: true`), fica com a cópia local.
-    load: () =>
-      exclusive(async () => {
-        const sent = unsent.size ? await flush() : null;
-        const denied = sent?.denied && { denied: true };
-        try {
-          const remote = normalizeSteps(await db.request(['steps'], { json: true }));
-          for (const date of unsent) remote[date] = days[date]; // o que ainda não subiu vale mais
-          // O app nunca exclui passos: um dia que falta na nuvem se perdeu lá (o banco foi apagado).
-          // Fica o daqui, que volta para a nuvem.
-          const lost = Object.keys(days).filter((date) => !remote[date]);
-          for (const date of lost) {
-            remote[date] = days[date];
-            unsent.add(date);
-          }
-          days = remote;
-          persist();
-          const resent = lost.length ? await flush() : null;
-          return {
-            days,
-            status: unsent.size ? 'pending' : 'synced',
-            ...(denied || (resent?.denied && { denied: true })),
-          };
-        } catch (error) {
-          return { days, status: 'offline', ...((denied || isAccessDenied(error)) && { denied: true }) };
-        }
-      }),
-
-    // Totais lidos do Health Connect ({ 'AAAA-MM-DD': passos }): grava só os dias que mudaram.
+// Store dos passos (day-store.js). `options`: db (o cliente do banco, dividido com os outros stores) ou
+// baseUrl, userId, fetchImpl, timeoutMs e auth; storage e now, nos testes.
+export const createStepsStore = (options) =>
+  createDayStore({
+    ...options,
+    node: 'steps',
+    key: STEPS_KEY,
+    normalize: normalizeSteps,
+    fromReadings: (readings) =>
+      Object.fromEntries(
+        Object.entries(sanitizeDailySteps(readings))
+          .filter(([, count]) => count <= MAX_DAILY_STEPS)
+          .map(([date, count]) => [date, { count, source: STEPS_SOURCE }]),
+      ),
     // Um dia com 0 passos que ainda não existe não é gravado.
-    saveReadings: (readings) =>
-      exclusive(async () => {
-        const at = now().toISOString();
-        // Celular novo: ele só conhece parte dos passos dos dias que o antigo já gravou. Um total menor que o
-        // gravado antes da primeira leitura daqui é ignorado; sobre um total daqui, a correção para menos vale.
-        if (!checkedAt) {
-          since = at;
-          write(STEPS_SINCE_KEY, since);
-        }
-        checkedAt = at;
-        write(STEPS_CHECKED_KEY, at);
-        const incoming = Object.fromEntries(
-          Object.entries(sanitizeDailySteps(readings))
-            .filter(([, count]) => count <= MAX_DAILY_STEPS)
-            .filter(([date, count]) => !(count < days[date]?.count && isNewer(since, days[date].updatedAt)))
-            .map(([date, count]) => [date, { count, source: STEPS_SOURCE, updatedAt: at }]),
-        );
-        return apply(incoming);
-      }),
-
-    // Importação de backup: os dias do arquivo (já comparados por planStepsImport).
-    saveMany: (incoming) => exclusive(() => apply(normalizeSteps(incoming))),
-  };
-}
+    unchanged: (day, current) => (current ? current.count === day.count : day.count === 0),
+    // Celular novo: ele só conhece parte dos passos dos dias que o antigo já gravou.
+    partial: (day, current) => day.count < current.count,
+  });
 
 // Lê os passos dos últimos dias no Health Connect e grava os que mudaram. `native` traz as funções
 // de src/native/index.js (injetadas, para os testes). Fora do app Android, ou sem permissão, não
@@ -267,21 +112,9 @@ export async function syncHealthSteps({ store, native, today = todayISO(), days 
   return { health, ...(await store.saveReadings(readings)) };
 }
 
-// Plano de importação dos passos de um backup, pela data: novo, diferente do atual ou igual. Um total
-// lido aqui depois do backup não volta atrás (conta como igual: nada a fazer).
-export function planStepsImport(incoming, current) {
-  const added = [];
-  const replaced = [];
-  const same = [];
-  for (const [date, day] of Object.entries(normalizeSteps(incoming)).sort(([a], [b]) => a.localeCompare(b))) {
-    const existing = current[date];
-    if (!existing) added.push(date);
-    else if (existing.count !== day.count && !isNewer(existing.updatedAt, day.updatedAt)) replaced.push(date);
-    else same.push(date);
-  }
-  const writes = Object.fromEntries([...added, ...replaced].map((date) => [date, normalizeStepDay(incoming[date])]));
-  return { total: added.length + replaced.length + same.length, added, replaced, same, writes };
-}
+// Plano de importação dos passos de um backup (day-store.js).
+export const planStepsImport = (incoming, current) =>
+  planDaysImport(normalizeSteps(incoming), current, (day, existing) => day.count === existing.count);
 
 // Resumo dos passos de um período (de `from` a `to`, inclusivos): dias com dado, média por dia
 // com dado e dias com a meta batida.

@@ -28,7 +28,7 @@ import { useDriveBackup, useNow } from './use-drive-backup.js';
 
 const README_URL = 'https://github.com/eduardoaffonsoecon/diet-tracker#backup-no-google-drive';
 
-const COVERED = 'Fotos de progresso e registro privado';
+const COVERED = 'Fotos (progresso e refeições) e registro privado';
 
 // A cor do texto e o ícone da linha de situação, por tom (lib/drive-status.js).
 const TONES = {
@@ -59,9 +59,7 @@ function DriveOffCard() {
             Backup automático desligado
           </h4>
           <p className="mt-1 text-xs leading-relaxed text-zinc-400">
-            O app já sabe guardar as fotos de progresso e o registro privado no seu Google Drive, mas o backup está
-            desligado: falta configurar o projeto no Google Cloud e pôr o ID de cliente no app. Até lá, nada é enviado
-            ao Google e tudo continua só neste aparelho.
+            Falta configurar o projeto no Google Cloud e pôr o ID de cliente no app. Até lá, nada é enviado ao Google.
           </p>
           <a
             href={README_URL}
@@ -94,7 +92,7 @@ function StatusText({ described, id }) {
   );
 }
 
-// Linha da seção "Fotos de progresso": a situação do backup, para quem olha as fotos.
+// Linha da seção "Fotos": a situação do backup, para quem olha as fotos.
 export function DrivePhotosHint() {
   const status = useDriveBackup();
   const now = useNow(status.connected);
@@ -237,8 +235,7 @@ export default function DriveBackupSection({ notify }) {
         </Card>
         {alert}
         <p className="mt-2 px-1 text-xs leading-snug text-zinc-400">
-          A cópia fica numa pasta oculta do app no seu Google Drive, que só este app enxerga. O app não vê seus outros
-          arquivos. A sincronização acontece com o app aberto.
+          A cópia fica numa pasta oculta que só este app enxerga; ele não vê seus outros arquivos.
         </p>
       </Section>
     );
@@ -303,8 +300,7 @@ export default function DriveBackupSection({ notify }) {
       </Card>
       {alert}
       <p className="mt-2 px-1 text-xs leading-snug text-zinc-400">
-        A cópia fica numa pasta oculta do app no seu Google Drive, que só este app enxerga. A sincronização acontece com
-        o app aberto. Num celular novo, conecte a mesma conta e tudo volta.
+        Sincroniza com o app aberto. Num celular novo, conecte a mesma conta e tudo volta.
       </p>
 
       <ConfirmDialog

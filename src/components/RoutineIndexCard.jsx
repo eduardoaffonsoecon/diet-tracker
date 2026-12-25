@@ -22,6 +22,7 @@ import {
 import { useSettings } from './settings-context.js';
 import { useSteps } from './steps-context.js';
 import { BRAND, CHART, tone } from './theme.js';
+import CountUp from './CountUp.jsx';
 import { Card } from './ui.jsx';
 
 const AXIS_TICK = { fill: CHART.axis, fontSize: 11 };
@@ -73,13 +74,13 @@ function Reading({ label, reading }) {
       ? `a partir de ${monthShortLabel(reading.availableFrom)}`
       : `sem base em ${monthShortLabel(reading.against)}`;
   return (
-    <div className="rounded-2xl bg-white/4 px-3 py-2.5">
+    <div className="rounded-2xl bg-white/4 px-2.5 py-2.5 min-[22.5rem]:px-3">
       <dt className="text-xs font-medium text-zinc-400">{label}</dt>
       <dd className="mt-0.5">
         {reading.value === null ? (
-          <span className="text-xs leading-tight text-zinc-400">{missing}</span>
+          <span className="block text-xs leading-tight text-zinc-400">{missing}</span>
         ) : (
-          <span className="whitespace-nowrap text-lg font-bold tabular-nums text-zinc-100">
+          <span className="whitespace-nowrap text-[0.9375rem] font-bold tabular-nums text-zinc-100 min-[22.5rem]:text-lg">
             {formatChange(reading.value)}
           </span>
         )}
@@ -89,9 +90,8 @@ function Reading({ label, reading }) {
 }
 
 // Índice de rotina no relatório: um número mensal em base 100, com as variações no mês, no ano e
-// em 12 meses, o gráfico e a metodologia aberta. As contas estão em lib/routine-index.js. Não segue
-// o período escolhido no topo (é sempre a série inteira) e não aparece enquanto nenhum mês tem
-// registros suficientes.
+// em 12 meses, o gráfico e a metodologia aberta. As contas estão em lib/routine-index.js. É sempre a
+// série inteira, sem período, e não aparece enquanto nenhum mês tem registros suficientes.
 export default function RoutineIndexCard({ entries, today }) {
   const titleId = useId();
   const settings = useSettings();
@@ -115,7 +115,7 @@ export default function RoutineIndexCard({ entries, today }) {
 
   return (
     <Card aria-labelledby={titleId} data-routine-index>
-      <div className="mb-3 flex items-center justify-between gap-3">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <h3 id={titleId} className="font-bold text-zinc-100">
           Índice de rotina
         </h3>
@@ -126,7 +126,7 @@ export default function RoutineIndexCard({ entries, today }) {
       </div>
 
       <p className="text-3xl font-extrabold tabular-nums tracking-tight text-zinc-50">
-        {formatOneDecimal(latest.index)}
+        <CountUp value={latest.index} decimals={1} fixed id="routine-index" />
       </p>
       <p className="text-xs text-zinc-400">
         Base 100 = {baseLabel}
@@ -139,7 +139,7 @@ export default function RoutineIndexCard({ entries, today }) {
           aria-label={`Índice por mês: ${points
             .map((point) => `${monthShortLabel(point.key)}, ${formatOneDecimal(point.index)}`)
             .join('; ')}`}
-          className="mt-3"
+          className="mt-3 motion-safe:animate-draw-right"
         >
           <LineChart
             responsive
@@ -173,7 +173,7 @@ export default function RoutineIndexCard({ entries, today }) {
         </div>
       )}
 
-      <dl className="mt-3 grid grid-cols-3 gap-2">
+      <dl className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(min(100%,max(4.5rem,28%)),1fr))] gap-2">
         <Reading label="No mês" reading={readings.month} />
         <Reading label="No ano" reading={readings.year} />
         <Reading label="12 meses" reading={readings.twelve} />

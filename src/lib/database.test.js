@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { beforeEach, test } from 'node:test';
 import { AuthError, createAuth } from './auth.js';
 import { AccessDeniedError, buildRules, createDatabase, isAccessDenied } from './database.js';
+import { createHeartStore } from './heart.js';
 import { HttpError, isRetryable } from './http.js';
 import { createSettingsStore } from './settings.js';
 import { createStepsStore } from './steps.js';
@@ -695,6 +696,20 @@ test('passos: sem conseguir o token, os dias ficam pendentes; um 400 ainda é re
   const refused = await store.saveReadings({ '2026-01-05': 6300 });
   assert.deepEqual({ synced: refused.synced, rejected: refused.rejected }, { synced: true, rejected: 1 });
   assert.deepEqual(unsentSteps(), []);
+});
+
+test('batimentos: levam o token, e um 401 que continua deixa o dia pendente', async () => {
+  const store = createHeartStore({ ...withLogin(), now: () => new Date('2026-01-05T15:00:00.000Z') });
+  await store.load();
+  await store.saveReadings({ '2026-01-04': { avg: 72, min: 50, max: 140 } });
+  assert.deepEqual(firebase.calls, ['GET /users/eu/heart.json [tok-1]', 'PUT /users/eu/heart/2026-01-04.json [tok-1]']);
+  assert.equal(firebase.db.heart['2026-01-04'].avg, 72);
+
+  firebase.valid = new Set();
+  const result = await store.saveReadings({ '2026-01-05': { avg: 70, min: 52, max: 120 } });
+  assert.deepEqual({ synced: result.synced, denied: result.denied }, { synced: false, denied: true });
+  assert.equal(store.pendingCount(), 1);
+  assert.equal(store.get()['2026-01-05'].avg, 70);
 });
 
 // ---- Guarda: só lib/database.js monta endereços do banco --------------------------------------

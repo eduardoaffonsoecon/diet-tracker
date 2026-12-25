@@ -1,5 +1,5 @@
 import { DRIVE_PATH, GSI_PATH, GSI_TOKEN_PATH } from './drive-constants.js';
-import { MOCK, expect, openApp, test } from './fixtures.js';
+import { MOCK, expect, openApp, openSettingsPage, test } from './fixtures.js';
 import { fakeAndroid, nativeState } from './native-fake.js';
 
 // Sem ID de cliente do Google (o build de sempre), o backup no Drive não existe: o app funciona
@@ -19,11 +19,11 @@ const googleRequests = (page) => {
 test('sem ID de cliente: Ajustes explica o que falta, e nada fala com o Google', async ({ page }) => {
   const requests = googleRequests(page);
   await openApp(page);
-  await page.getByRole('button', { name: 'Ajustes' }).click();
+  await openSettingsPage(page, 'backup');
 
   const card = page.locator('[data-drive-off]');
   await expect(card).toContainText('Backup automático desligado');
-  await expect(card).toContainText('falta configurar o projeto no Google Cloud e pôr o ID de cliente no app');
+  await expect(card).toContainText('Falta configurar o projeto no Google Cloud e pôr o ID de cliente no app');
   await expect(card).toContainText('nada é enviado ao Google');
   await expect(card.getByRole('link', { name: /Ver o passo a passo/ })).toHaveAttribute(
     'href',
@@ -33,7 +33,9 @@ test('sem ID de cliente: Ajustes explica o que falta, e nada fala com o Google',
   await expect(page.locator('[data-drive-backup], [data-drive-status], [data-photos-drive-hint]')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /Conectar ao Google Drive/ })).toHaveCount(0);
   // Os textos continuam dizendo onde os dados ficam de verdade.
-  await expect(page.getByText('As fotos ficam neste aparelho.', { exact: true })).toBeVisible();
+  await expect(
+    page.getByText('As fotos ficam só neste aparelho e se perdem sem backup.', { exact: true }),
+  ).toBeVisible();
 
   expect(requests).toEqual([]);
   expect(await page.evaluate(() => typeof window.google)).toBe('undefined');
@@ -51,9 +53,11 @@ test('sem ID de cliente: um aparelho que tinha o backup ligado volta a dizer que
   await openApp(page);
   await expect.poll(() => page.evaluate(() => localStorage.getItem('diet-drive'))).toBeNull();
   await expect(page.locator('[data-photos-card]')).toContainText('Ficam neste aparelho.');
-  await page.getByRole('button', { name: 'Ajustes' }).click();
+  await openSettingsPage(page, 'backup');
   await expect(page.locator('[data-drive-off]')).toBeVisible();
-  await expect(page.getByText('As fotos ficam neste aparelho.', { exact: true })).toBeVisible();
+  await expect(
+    page.getByText('As fotos ficam só neste aparelho e se perdem sem backup.', { exact: true }),
+  ).toBeVisible();
   expect(requests).toEqual([]);
 });
 
@@ -61,7 +65,7 @@ test('sem ID de cliente: o app Android não é chamado para autorizar o Drive', 
   const requests = googleRequests(page);
   await fakeAndroid(page);
   await openApp(page);
-  await page.getByRole('button', { name: 'Ajustes' }).click();
+  await openSettingsPage(page, 'backup');
   await expect(page.locator('[data-drive-off]')).toBeVisible();
   const { calls, driveCalls } = await nativeState(page);
   expect(driveCalls).toEqual([]);

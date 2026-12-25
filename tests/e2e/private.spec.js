@@ -1,5 +1,15 @@
 import { readFile } from 'node:fs/promises';
-import { MOCK, expect, mock, openApp, test } from './fixtures.js';
+import {
+  expect,
+  MOCK,
+  mock,
+  openApp,
+  openExport,
+  openOtherExports,
+  openReportTab,
+  openSettingsPage,
+  test,
+} from './fixtures.js';
 
 // Registro privado: dias marcados num registro que fica no aparelho, com o nome e o ícone que a
 // pessoa escolhe. O relógio do navegador fica parado numa segunda-feira, 15 de junho de 2026, e os
@@ -123,7 +133,7 @@ const total = (n, year) =>
 const writes = (lines) => lines.filter((line) => !line.startsWith('GET'));
 
 async function openReport(page) {
-  await tab(page, 'Relatório').click();
+  await openReportTab(page, 'Longo prazo');
   await expect(reportCard(page)).toBeVisible();
   return reportCard(page);
 }
@@ -143,8 +153,7 @@ async function openCalendar(page) {
 }
 
 async function openSettings(page) {
-  await page.getByRole('button', { name: 'Ajustes' }).click();
-  await expect(page.getByRole('heading', { name: 'Ajustes' })).toBeVisible();
+  await openSettingsPage(page, 'seguranca');
   return page.locator('[data-private-settings]');
 }
 
@@ -171,18 +180,16 @@ test('marca hoje e um dia passado; o relatório acompanha e continua depois de r
   await countVibrations(page);
   await openAt(page);
 
-  // Cartão do Registrar: título, aviso de onde fica e um interruptor com nome e estado.
+  // Cartão do Registrar: uma linha, com o nome e um interruptor (onde fica, Ajustes explica).
   const card = dayCard(page);
   await expect(card.getByRole('heading', { name: 'Registro privado' })).toBeVisible();
-  await expect(card).toContainText('Fica neste aparelho, fora do banco de dados. O backup leva junto.');
+  expect((await card.boundingBox()).height).toBeLessThanOrEqual(80);
   const toggle = card.getByRole('switch', { name: 'Privado' });
   await expect(toggle).toHaveAttribute('aria-checked', 'false');
-  await expect(card).toContainText('Não marcado');
 
   const requestsBefore = (await mock.log()).length;
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-checked', 'true');
-  await expect(card).toContainText('Marcado neste dia');
   expect(await page.evaluate(() => window.__vibrations)).toBe(1); // uma vibração por toque
   expect(await storedDays(page)).toEqual([TODAY]); // gravou na hora, sem o Salvar
   // Não mexe no formulário do dia: hoje continua sendo um registro novo, ainda por salvar.
@@ -208,7 +215,7 @@ test('marca hoje e um dia passado; o relatório acompanha e continua depois de r
   // Relatório: total do ano, barras por mês (com texto) e os dois fatos.
   const report = await openReport(page);
   await expect(report.getByRole('heading', { name: `Privado em ${YEAR}` })).toBeVisible();
-  await expect(report).toContainText('Não segue o período acima');
+  await expect(report).toContainText('Dias marcados de janeiro a dezembro');
   await expect(report.locator('[data-year-total]')).toHaveText(total(3, YEAR));
   await expect(report.getByRole('list', { name: `Dias por mês em ${YEAR}` }).getByRole('listitem')).toHaveCount(12);
   await expect(monthBar(report, 5)).toHaveText('maio: nenhum dia');
@@ -221,7 +228,9 @@ test('marca hoje e um dia passado; o relatório acompanha e continua depois de r
   // Um ano só com dados: sem seletor de ano.
   await expect(report.getByRole('button', { name: 'Ano anterior' })).toHaveCount(0);
   // O período do relatório não muda o cartão.
+  await page.getByRole('tab', { name: 'Resumo' }).click();
   await page.getByRole('button', { name: '7d', exact: true }).click();
+  await openReport(page);
   await expect(report.locator('[data-year-total]')).toHaveText(total(3, YEAR));
 
   // Depois de recarregar, continua tudo lá.
@@ -328,7 +337,14 @@ test('primeiro uso: "Agora não" mantém o nome Privado e não pergunta de novo'
 test('Ajustes: muda o nome e o ícone do registro', async ({ page }) => {
   await openAt(page, { days: [QUIET_DAY, TODAY], prefs: NAMED });
   const settings = await openSettings(page);
-  await expect(page.getByText('ficam neste aparelho, fora do banco de dados. O backup leva junto.')).toBeVisible();
+  // O aviso de que ele se perde sem backup fica à vista; o detalhe, em "Saiba mais".
+  const warning = page.getByText('Fica só neste aparelho e se perde sem backup.');
+  await expect(warning).toBeVisible();
+  const detail = page.getByText(/ficam fora do banco de dados e não entram no resumo compartilhado nem no CSV\./);
+  await expect(detail).toBeHidden();
+  await warning.click();
+  await expect(detail).toBeVisible();
+  await expect(detail).toContainText('O backup completo leva junto.');
 
   const name = settings.getByLabel('Nome do registro');
   await expect(name).toHaveValue('Privado');
@@ -404,12 +420,16 @@ test('Ajustes: desligar o registro esconde tudo e mantém os dias', async ({ pag
   );
   await enabled.click();
   await expect(enabled).toHaveAttribute('aria-checked', 'false');
+  // Desligado, só a linha que liga continua, e ela diz que nada foi apagado.
+  await expect(settings).toContainText('Os dias marcados continuam guardados');
+  await expect(settings.getByRole('switch')).toHaveCount(1);
+  await expect(settings.getByLabel('Nome do registro')).toHaveCount(0);
 
   await tab(page, 'Registrar').click();
   await expect(page.getByRole('heading', { name: 'Hoje' })).toBeVisible();
   await expect(dayCard(page)).toHaveCount(0);
-  await tab(page, 'Relatório').click();
-  await expect(page.getByRole('button', { name: 'Baixar CSV' })).toBeVisible();
+  await openReportTab(page, 'Longo prazo');
+  await expect(page.getByRole('region', { name: 'Evolução' })).toBeVisible();
   await expect(reportCard(page)).toHaveCount(0);
   await openCalendar(page);
   await expect(page.locator('[data-private-mark]')).toHaveCount(0);
@@ -791,7 +811,8 @@ test('histórico: troca de ano, inclusive um ano vazio para marcar dias antigos'
 
 test('backup: exporta o registro numa seção própria e restaura num aparelho limpo', async ({ page }) => {
   await openAt(page, { days: HISTORY, prefs: { ...NAMED, label: LABEL, icon: 'heart' } });
-  await openSettings(page);
+  await openSettingsPage(page, 'backup');
+  await openOtherExports(page);
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.getByRole('button', { name: /^Exportar backup/ }).click(),
@@ -822,7 +843,7 @@ test('backup: exporta o registro numa seção própria e restaura num aparelho l
   expect(await storedDays(page)).toEqual([]);
 
   // Importar: a prévia diz o que entra; nada vai para a nuvem (os registros são os mesmos).
-  await openSettings(page);
+  await openSettingsPage(page, 'backup');
   const requestsBefore = (await mock.log()).length;
   await importFile(page, 'backup.json', text);
   const dialog = page.getByRole('dialog', { name: 'Importar backup' });
@@ -839,13 +860,14 @@ test('backup: exporta o registro numa seção própria e restaura num aparelho l
   expect(await storedPrefs(page)).toMatchObject({ label: LABEL, icon: 'heart', named: true });
   expect(writes((await mock.log()).slice(requestsBefore))).toEqual([]);
 
+  await openSettings(page);
   await expect(page.getByLabel('Nome do registro')).toHaveValue(LABEL);
   const report = await openReport(page);
   await expect(report.getByRole('heading', { name: `${LABEL} em ${YEAR}` })).toBeVisible();
   await expect(report.locator('[data-year-total]')).toHaveText(total(12, YEAR));
 
   // Importar o mesmo arquivo de novo: nada a importar, nada apagado.
-  await openSettings(page);
+  await openSettingsPage(page, 'backup');
   await importFile(page, 'backup.json', text);
   await expect(dialog.locator('[data-private-import]')).toHaveText(
     'Registro privado: 16 dias no arquivo; nada muda neste aparelho.',
@@ -873,7 +895,8 @@ test('desmarcar guarda a hora, e o backup leva a desmarcação para outro aparel
   await expect(reportCard(page).locator('[data-year-total]')).toHaveText(total(1, YEAR));
 
   // O backup leva o dia desmarcado.
-  await openSettings(page);
+  await openSettingsPage(page, 'backup');
+  await openOtherExports(page);
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.getByRole('button', { name: /^Exportar backup/ }).click(),
@@ -900,7 +923,7 @@ test('desmarcar guarda a hora, e o backup leva a desmarcação para outro aparel
   expect(await storedDays(page)).toEqual(['2026-06-12', '2026-06-13']);
 
   // Ao importar, vale o mais novo de cada dia: o dia 10 entra, o 12 é desmarcado e o 13 fica.
-  await openSettings(page);
+  await openSettingsPage(page, 'backup');
   await importFile(page, 'backup.json', text);
   const dialog = page.getByRole('dialog', { name: 'Importar backup' });
   await expect(dialog.locator('[data-private-import]')).toHaveText(
@@ -951,7 +974,7 @@ test('backup: junta com o que já está no aparelho e aceita arquivos antigos', 
     days: ['2026-06-01', '2026-06-13'],
     prefs: { ...NAMED, label: 'Daqui', icon: 'flame' },
   });
-  await openSettings(page);
+  await openSettingsPage(page, 'backup');
   const newEntry = { id: '2025-01-05', date: '2025-01-05', diet: true, updatedAt: '2025-01-05T21:00:00.000Z' };
 
   // Arquivo com um registro novo e o registro privado no formato antigo (lista de datas e nome como
@@ -1033,9 +1056,10 @@ test.describe('nada vai para a rede', () => {
     // Usa o app: salva o registro de hoje, muda uma meta, abre o histórico privado e marca mais um dia.
     await page.getByRole('button', { name: 'Salvar registro' }).click();
     await expect.poll(async () => Object.keys(await mock.entries())).toContain(TODAY);
-    const settings = await openSettings(page);
+    await openSettingsPage(page, 'metas');
     await page.getByRole('button', { name: 'Aumentar refeições livres por semana' }).click();
     await expect.poll(async () => JSON.stringify((await mock.settings()) ?? null)).not.toBe('null');
+    const settings = await openSettings(page);
     await settings.getByRole('switch', { name: 'Ocultar números no relatório' }).click();
     await settings.getByRole('switch', { name: 'Ocultar números no relatório' }).click();
     const history = await openHistoryScreen(page);
@@ -1045,6 +1069,8 @@ test.describe('nada vai para a rede', () => {
 
     // Relatório e resumo compartilhado: o texto, a descrição da imagem e a versão para imprimir.
     await expect(reportCard(page).locator('[data-year-total]')).toHaveText(total(2, YEAR));
+    await page.getByRole('tab', { name: 'Resumo' }).click();
+    await expect(reportCard(page)).toHaveCount(0);
     const leak = new RegExp(`${LABEL}|privad|private`, 'i');
     await page.getByRole('button', { name: 'Compartilhar', exact: true }).click();
     const sheet = page.getByRole('dialog', { name: 'Compartilhar resumo' });
@@ -1068,7 +1094,9 @@ test.describe('nada vai para a rede', () => {
     await page.keyboard.press('Escape');
     await expect(print).toHaveCount(0);
 
-    // CSV do relatório.
+    // CSV do relatório: a prévia na tela e o arquivo.
+    await openExport(page);
+    expect(await page.getByRole('region', { name: 'Prévia do CSV' }).innerText()).not.toMatch(leak);
     const [download] = await Promise.all([
       page.waitForEvent('download'),
       page.getByRole('button', { name: 'Baixar CSV' }).click(),

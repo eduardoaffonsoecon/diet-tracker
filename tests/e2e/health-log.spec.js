@@ -1,4 +1,4 @@
-import { MOCK, expect, mock, openApp, test } from './fixtures.js';
+import { MOCK, expect, leaveSettings, mock, openApp, openSettingsPage, test } from './fixtures.js';
 import { fakeAndroid, nativeState } from './native-fake.js';
 
 // Sono, exercício e peso do Samsung Health no Registrar (preenchidos sozinhos nos campos vazios) e
@@ -29,8 +29,7 @@ const formStatus = (page) =>
   );
 
 async function openSettings(page) {
-  await page.getByRole('button', { name: 'Ajustes' }).click();
-  await expect(page.getByRole('heading', { name: 'Ajustes' })).toBeVisible();
+  await openSettingsPage(page, 'passos');
 }
 
 test.describe('Samsung Health no Registrar', () => {
@@ -148,7 +147,7 @@ test.describe('Samsung Health no Registrar', () => {
   });
 });
 
-test.describe('Conectar sono, exercício e peso', () => {
+test.describe('Conectar sono, exercício, peso e batimentos', () => {
   test('pede só os tipos que faltam e lida com a concessão parcial', async ({ page }) => {
     const today = todaySP();
     await fakeAndroid(page, {
@@ -162,11 +161,13 @@ test.describe('Conectar sono, exercício e peso', () => {
     await openSettings(page);
 
     const row = page.locator('[data-status-row="health-data"]');
-    await expect(row).toContainText('Sono e exercício');
+    await expect(row).toContainText('Dados do relógio');
+    await expect(row).toContainText('Sono, exercício e batimentos, pelo Samsung Health');
     await expect(row.getByRole('listitem')).toHaveText([
       'Sono: não conectado',
       'Exercício: não conectado',
       'Peso · opcional: não conectado',
+      'Batimentos: não conectado',
     ]);
     await expect(page.locator('[data-status-row="health"]')).toContainText(
       'Conectado · passos lidos pelo Health Connect',
@@ -175,30 +176,34 @@ test.describe('Conectar sono, exercício e peso', () => {
     await row.getByRole('button', { name: 'Conectar mais dados do Samsung Health' }).click();
     await expect
       .poll(async () => (await nativeState(page)).calls)
-      .toContain('requestHealthPermissions sleep,exercise,weight');
-    // O exercício foi negado: continua o botão; o resto aparece conectado.
+      .toContain('requestHealthPermissions sleep,exercise,weight,heart');
+    // O exercício e os batimentos foram negados: continua o botão; o resto aparece conectado.
     await expect(row.getByRole('listitem')).toHaveText([
       'Sono: conectado',
       'Exercício: não conectado',
       'Peso: conectado',
+      'Batimentos: não conectado',
     ]);
     await expect(page.locator('[data-status-row="health"]')).toContainText('Conectado · passos, sono e peso');
     await expect(row).toContainText('Conecte o que falta');
 
     // Pedir de novo sem mudar nada: o botão passa a abrir o Health Connect.
     await row.getByRole('button', { name: 'Conectar mais dados do Samsung Health' }).click();
-    await expect.poll(async () => (await nativeState(page)).calls).toContain('requestHealthPermissions exercise');
+    await expect.poll(async () => (await nativeState(page)).calls).toContain('requestHealthPermissions exercise,heart');
     await row.getByRole('button', { name: 'Abrir o Health Connect' }).click();
     await expect.poll(async () => (await nativeState(page)).calls).toContain('openHealthSettings');
 
     // No Registrar, o que foi permitido já preenche (sono e peso; o exercício fica para a pessoa).
-    await page.getByRole('button', { name: 'Voltar' }).click();
+    await leaveSettings(page);
     await expect(note(page)).toContainText('Sono e peso preenchidos pelo Samsung Health');
     await expect(pressed(page, 'Tipo de exercício', 'Caminhada')).toHaveAttribute('aria-pressed', 'false');
   });
 
-  test('sem o peso conectado, sono e exercício bastam: o botão some', async ({ page }) => {
-    await fakeAndroid(page, { health: 'granted', permissions: { sleep: true, exercise: true, weight: false } });
+  test('sem o peso conectado, o que o relógio mede basta: o botão some', async ({ page }) => {
+    await fakeAndroid(page, {
+      health: 'granted',
+      permissions: { sleep: true, exercise: true, weight: false, heart: true },
+    });
     await openApp(page);
     await openSettings(page);
     const row = page.locator('[data-status-row="health-data"]');
@@ -206,6 +211,7 @@ test.describe('Conectar sono, exercício e peso', () => {
       'Sono: conectado',
       'Exercício: conectado',
       'Peso · opcional: não conectado',
+      'Batimentos: conectado',
     ]);
     await expect(row.getByRole('button')).toHaveCount(0);
   });
@@ -227,10 +233,12 @@ test.describe('Lembrete de registro', () => {
     expect(days).not.toContain(todaySP());
 
     await openSettings(page);
-    const section = page.getByRole('region', { name: 'Lembrete de registro' });
+    const section = page.getByRole('group', { name: 'Lembrete de registro' });
     const toggle = section.getByRole('switch', { name: 'Lembrar de registrar o dia' });
     await expect(toggle).toHaveAttribute('aria-checked', 'false');
-    await expect(section.locator('[data-next-log-reminder]')).toHaveText('Lembrete desligado');
+    // Desligado, só a linha que liga: o horário e o próximo aviso aparecem depois.
+    await expect(section.locator('[data-next-log-reminder]')).toHaveCount(0);
+    await expect(section.getByLabel('Horário', { exact: true })).toHaveCount(0);
 
     await toggle.click();
     await expect(toggle).toHaveAttribute('aria-checked', 'true');
@@ -249,6 +257,7 @@ test.describe('Lembrete de registro', () => {
     expect(patches.length).toBeGreaterThan(0);
 
     // Trocar o dia da pesagem nos Ajustes chega ao lembrete (o texto do aviso muda nesse dia).
+    await openSettingsPage(page, 'metas');
     const weighInDays = page.getByRole('radiogroup', { name: 'Dia da pesagem' });
     await weighInDays.locator('label').filter({ hasText: 'quarta-feira' }).click();
     await expect(weighInDays.getByRole('radio', { name: 'quarta-feira' })).toBeChecked();
@@ -277,7 +286,7 @@ test.describe('Lembrete de registro', () => {
     await expect.poll(async () => (await nativeState(page)).loggedDays.at(-1)).toBe(today);
   });
 
-  test('widget da tela inicial: recebe a sequência e a meta de passos, e muda quando o dia é salvo', async ({
+  test('widgets da tela inicial: recebem a sequência, a meta de passos e a dieta dos últimos dias, e mudam quando o dia é salvo', async ({
     page,
   }) => {
     const today = todaySP();
@@ -285,20 +294,30 @@ test.describe('Lembrete de registro', () => {
     await openApp(page);
     const widget = async () => (await nativeState(page)).widget;
     await expect.poll(widget).toMatchObject({ date: today, stepGoal: 8000 });
-    // Só a data, a sequência e a meta: nada mais sai do app para a tela inicial.
+    // Só a data, a sequência, a meta e, de cada dia recente com registro, se a dieta foi cumprida:
+    // nada mais sai do app para a tela inicial.
     const before = await widget();
-    expect(Object.keys(before).sort()).toEqual(['date', 'stepGoal', 'streak']);
-    // "Segui" já vem escolhido: salvar hoje soma um dia à sequência.
+    expect(Object.keys(before).sort()).toEqual(['date', 'dietDays', 'stepGoal', 'streak']);
+    const days = Object.entries(before.dietDays);
+    expect(days.length).toBeGreaterThan(0);
+    expect(days.length).toBeLessThanOrEqual(14);
+    for (const [date, met] of days) {
+      expect(date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(date < today).toBe(true);
+      expect(typeof met).toBe('boolean');
+    }
+    // "Segui" já vem escolhido: salvar hoje soma um dia à sequência e marca o dia no widget Semana.
     await page.getByRole('button', { name: 'Salvar registro' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Registro salvo' })).toBeVisible();
     await expect.poll(async () => (await widget()).streak).toBe(before.streak + 1);
+    expect((await widget()).dietDays[today]).toBe(true);
   });
 
   test('com as notificações negadas, não liga e avisa', async ({ page }) => {
     await fakeAndroid(page, { health: 'granted', notifications: 'prompt', grantNotifications: 'denied' });
     await openApp(page);
     await openSettings(page);
-    const section = page.getByRole('region', { name: 'Lembrete de registro' });
+    const section = page.getByRole('group', { name: 'Lembrete de registro' });
     await section.getByRole('switch', { name: 'Lembrar de registrar o dia' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Permita as notificações' })).toBeVisible();
     await expect(section.getByRole('switch', { name: 'Lembrar de registrar o dia' })).toHaveAttribute(
@@ -315,7 +334,7 @@ test.describe('Lembrete de registro', () => {
     await openApp(page);
     await openSettings(page);
     const toggle = page
-      .getByRole('region', { name: 'Lembrete de registro' })
+      .getByRole('group', { name: 'Lembrete de registro' })
       .getByRole('switch', { name: 'Lembrar de registrar o dia' });
     await toggle.click();
     await expect(page.getByRole('status').filter({ hasText: 'Permita as notificações' })).toBeVisible();
@@ -341,7 +360,7 @@ test.describe('Lembrete de registro', () => {
   test('no site, a seção explica que o lembrete é do app Android', async ({ page }) => {
     await openApp(page);
     await openSettings(page);
-    const section = page.getByRole('region', { name: 'Lembrete de registro' });
+    const section = page.getByRole('group', { name: 'Lembrete de registro' });
     await section.getByRole('switch', { name: 'Lembrar de registrar o dia' }).click();
     await expect(section.locator('[data-next-log-reminder]')).toContainText('no app Android');
     await expect.poll(async () => (await mock.settings())?.logReminder?.enabled).toBe(true);

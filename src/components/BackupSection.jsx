@@ -1,6 +1,7 @@
 import {
   ArchiveRestore,
   BellRing,
+  ChevronDown,
   ChevronRight,
   CircleCheck,
   DatabaseBackup,
@@ -9,6 +10,7 @@ import {
   FileUp,
   FolderArchive,
   Footprints,
+  HeartPulse,
   Info,
   ShieldCheck,
   Smartphone,
@@ -20,9 +22,13 @@ import { BACKUP_INTERVALS, backupReminder, describeLastBackup } from '../lib/bac
 import { entriesToCSV } from '../lib/csv.js';
 import { cx } from '../lib/cx.js';
 import { todayISO } from '../lib/dates.js';
+import { planHeartImport } from '../lib/heart.js';
 import { isBackupFileError, openBackupFile, restoreBackup } from '../lib/full-backup.js';
+import { planMealImport } from '../lib/meals-archive.js';
+import { mealFromBytes } from '../lib/meals-image.js';
 import { planPhotoImport } from '../lib/photo-archive.js';
 import { photoFromBytes } from '../lib/photo-image.js';
+import { activeHabits, newHabitsPatch } from '../lib/habits.js';
 import { sameSettings } from '../lib/settings.js';
 import { describeWeightGoal } from '../lib/weight-goal.js';
 import { formatSteps, planStepsImport } from '../lib/steps.js';
@@ -32,9 +38,10 @@ import { blobSource } from '../lib/zip.js';
 import ConfirmDialog from './ConfirmDialog.jsx';
 import { exportBackupJSON, exportCSV as exportCSVFile, exportFailure } from './data-export.js';
 import { clearExportCache } from './export-sink.js';
+import { mealStore, useMeals } from './meals/meal-store.js';
 import { photoStore, usePhotos } from './photos/photo-store.js';
 import { PrivateImportNote } from './PrivateSettings.jsx';
-import { GOLD_ICON, RowIcon, RowText, Section, pressableRow } from './settings-ui.jsx';
+import { GOLD_ICON, RowIcon, RowText, pressableRow } from './settings-ui.jsx';
 import { useSteps } from './steps-context.js';
 import { BUTTON } from './theme.js';
 import { Card, Spinner, Switch } from './ui.jsx';
@@ -73,11 +80,41 @@ function describeBackupSettings(settings) {
     const { enabled, time } = settings.logReminder;
     parts.push(enabled ? `lembrete de registro às ${time}` : 'lembrete de registro desligado');
   }
+  const habits = activeHabits(settings.habits).length;
+  if (habits) parts.push(plural(habits, 'hábito personalizado', 'hábitos personalizados'));
   return parts.join(' · ');
 }
 
-// Registros, passos e metas do arquivo (o backup.json): o que entra, o que muda e o que já é igual.
-function EntriesPreview({ plan, stepsPlan, backup, applySettings, onApplySettingsChange, currentSettings }) {
+// Os passos (ou os batimentos) do arquivo: quantos dias traz e quantos mudam alguma coisa.
+function DaysNote({ Icon, name, plan, className, iconClass }) {
+  if (plan.total === 0) return null;
+  const changes = plan.added.length + plan.replaced.length;
+  return (
+    <p className={cx('flex gap-2 rounded-2xl px-3 py-2.5 text-xs leading-snug', className)}>
+      <Icon size={16} className={cx('mt-px shrink-0', iconClass)} aria-hidden />
+      <span>
+        {name} de {plural(plan.total, 'dia', 'dias')}:{' '}
+        {changes
+          ? `${plural(changes, 'dia novo ou diferente', 'dias novos ou diferentes')} entram no lugar dos atuais.`
+          : 'iguais aos que já estão aqui.'}
+      </span>
+    </p>
+  );
+}
+
+// Registros, passos, batimentos e metas do arquivo (o backup.json): o que entra, o que muda e o que já é igual.
+// `newHabits`: os hábitos personalizados que o arquivo traz e este aparelho não tem ({ habits }, ou
+// null). Entram junto com os registros, que guardam os valores deles; a escolha das metas vale para o resto.
+function EntriesPreview({
+  plan,
+  stepsPlan,
+  heartPlan,
+  backup,
+  applySettings,
+  onApplySettingsChange,
+  currentSettings,
+  newHabits,
+}) {
   const count = (list, one, many) => ({ value: list.length, label: list.length === 1 ? one : many });
   // Mesmos termos do aviso depois da importação.
   const tiles = [
@@ -85,9 +122,11 @@ function EntriesPreview({ plan, stepsPlan, backup, applySettings, onApplySetting
     { key: 'replaced', ...count(plan.replaced, 'atualizado', 'atualizados'), className: 'text-orange-400' },
     { key: 'same', ...count(plan.same, 'sem mudança', 'sem mudança'), className: 'text-zinc-200' },
   ];
-  const settingsDiffer =
-    backup.settings && !sameSettings(backup.settings, currentSettings, Object.keys(backup.settings));
-  const stepChanges = stepsPlan.added.length + stepsPlan.replaced.length;
+  const afterImport = newHabits
+    ? { ...currentSettings, habits: { ...currentSettings.habits, ...newHabits.habits } }
+    : currentSettings;
+  const settingsDiffer = backup.settings && !sameSettings(backup.settings, afterImport, Object.keys(backup.settings));
+  const newHabitNames = Object.values(newHabits?.habits ?? {}).map((habit) => habit.name);
 
   return (
     <div className="space-y-3">
@@ -114,23 +153,36 @@ function EntriesPreview({ plan, stepsPlan, backup, applySettings, onApplySetting
         </p>
       )}
 
-      {stepsPlan.total > 0 && (
-        <p className="flex gap-2 rounded-2xl bg-sky-400/8 px-3 py-2.5 text-xs leading-snug text-sky-100/90">
-          <Footprints size={16} className="mt-px shrink-0 text-sky-300" aria-hidden />
-          <span>
-            Passos de {plural(stepsPlan.total, 'dia', 'dias')}:{' '}
-            {stepChanges
-              ? `${plural(stepChanges, 'dia novo ou diferente', 'dias novos ou diferentes')} entram no lugar dos atuais.`
-              : 'iguais aos que já estão aqui.'}
-          </span>
-        </p>
-      )}
+      <DaysNote
+        Icon={Footprints}
+        name="Passos"
+        plan={stepsPlan}
+        className="bg-sky-400/8 text-sky-100/90"
+        iconClass="text-sky-300"
+      />
+      <DaysNote
+        Icon={HeartPulse}
+        name="Batimentos"
+        plan={heartPlan}
+        className="bg-white/5 text-zinc-300"
+        iconClass="text-zinc-400"
+      />
 
       {backup.duplicates > 0 && (
         <p className="flex gap-2 rounded-2xl bg-orange-400/8 px-3 py-2.5 text-xs leading-snug text-orange-100/90">
           <Info size={16} className="mt-px shrink-0 text-orange-400" aria-hidden />
           {plural(backup.duplicates, 'registro repetido', 'registros repetidos')} no mesmo dia{' '}
           {backup.duplicates === 1 ? 'ficou' : 'ficaram'} de fora: vale só o mais recente de cada dia.
+        </p>
+      )}
+
+      {newHabitNames.length > 0 && (
+        <p className="flex gap-2 rounded-2xl bg-white/5 px-3 py-2.5 text-xs leading-snug text-zinc-300" data-new-habits>
+          <Info size={16} className="mt-px shrink-0 text-gold-300" aria-hidden />
+          <span className="min-w-0 break-words">
+            {newHabitNames.length === 1 ? 'Hábito novo' : 'Hábitos novos'} do arquivo: {newHabitNames.join(', ')}.{' '}
+            {newHabitNames.length === 1 ? 'Entra' : 'Entram'} em Meus hábitos.
+          </span>
         </p>
       )}
 
@@ -169,6 +221,26 @@ function PhotosPreview({ plan }) {
         {plan.future.length > 0 && <PlanLine label="Fotos de datas futuras (ignoradas)" value={plan.future.length} />}
       </ul>
       <p className="mt-2 px-1 text-xs text-zinc-400">Nenhuma foto do aparelho é apagada ou substituída.</p>
+    </div>
+  );
+}
+
+// Fotos do diário de refeições que vêm no arquivo. `note`: a frase de que nada é apagado (ela já
+// aparece junto das fotos de progresso, quando o arquivo traz as duas).
+function MealsPreview({ plan, note }) {
+  return (
+    <div data-meals-import-plan>
+      <ul
+        aria-label="Fotos de refeições do arquivo"
+        className="divide-y divide-white/6 rounded-2xl border border-white/6 bg-white/3"
+      >
+        <PlanLine label="Refeições novas, que serão adicionadas" value={plan.fresh.length} tone="text-gold-300" />
+        <PlanLine label="Refeições que já estão no aparelho (ficam como estão)" value={plan.existing.length} />
+        {plan.future.length > 0 && (
+          <PlanLine label="Refeições de datas futuras (ignoradas)" value={plan.future.length} />
+        )}
+      </ul>
+      {note && <p className="mt-2 px-1 text-xs text-zinc-400">Nenhuma foto do aparelho é apagada ou substituída.</p>}
     </div>
   );
 }
@@ -262,7 +334,7 @@ function BackupStatus({ reminder: state, cloudCovered }) {
 
 // Mensagem de uma restauração que falhou. `applied` diz se alguma parte já tinha entrado.
 function restoreFailure(failure, applied) {
-  if (failure?.name === 'PhotoRollbackError') {
+  if (failure?.name === 'PhotoRollbackError' || failure?.name === 'MealRollbackError') {
     return 'A importação das fotos parou no meio e não foi possível desfazer. As fotos que entraram foram mantidas; importe o arquivo de novo.';
   }
   if (applied) return 'A importação parou no meio. O que já entrou foi mantido; importe o arquivo de novo.';
@@ -271,18 +343,20 @@ function restoreFailure(failure, applied) {
   return `A importação falhou antes de gravar. ${UNCHANGED}`;
 }
 
-// Seção "Dados" dos Ajustes. A ação principal é o backup completo: um .zip com os registros, os
-// passos, as metas, o registro privado e as fotos, para guardar fora do aparelho (no app Android,
-// pela folha de compartilhamento: "Salvar no Drive"). "Importar backup" abre esse arquivo, o
-// backup em JSON antigo e o zip só das fotos, mostra o que vai mudar e só então aplica.
-// As exportações separadas (JSON, fotos, CSV) continuam aqui, em segundo plano.
+// O backup, na página Backup e fotos dos Ajustes. A ação principal é o backup completo: um .zip
+// com os registros, os passos, as metas, o registro privado e as fotos, para guardar fora do
+// aparelho (no app Android, pela folha de compartilhamento: "Salvar no Drive"). "Importar backup"
+// abre esse arquivo, o backup em JSON antigo e o zip só das fotos, mostra o que vai mudar e só
+// então aplica.
+// As exportações separadas (JSON, fotos, CSV) ficam recolhidas em "Outras exportações".
 // `cloudCovered`: true quando o backup no Google Drive está ligado e em dia (vem dos Ajustes).
 export default function BackupSection({ settings, entries, onImport, notify, userId, cloudCovered = false }) {
   const titleId = useId();
   const reminderTitleId = useId();
   const reminderHintId = useId();
-  const { steps } = useSteps();
+  const { steps, heart, loadHeart } = useSteps();
   const photos = usePhotos();
+  const meals = useMeals();
   const reminder = useBackupReminder({ cloudCovered });
   const fullExport = useFullBackupExport({ entries, settings, notify });
   const photosExport = usePhotosExport({ notify });
@@ -300,12 +374,20 @@ export default function BackupSection({ settings, entries, onImport, notify, use
   const backup = preview?.backup ?? null;
   const plan = useMemo(() => backup && planImport(backup.entries, entries), [backup, entries]);
   const stepsPlan = useMemo(() => backup && planStepsImport(backup.steps ?? {}, steps), [backup, steps]);
+  const heartPlan = useMemo(() => backup && planHeartImport(backup.heart ?? {}, heart), [backup, heart]);
   const privateImport = usePrivateImport(backup?.privateLog); // registro privado: fica neste aparelho
   // Sem onde guardar fotos (o navegador bloqueou o armazenamento), as do arquivo ficam de fora.
-  const photosBlocked = Boolean(preview?.photos?.photos.length) && !photos.available;
+  const photosBlocked =
+    (Boolean(preview?.photos?.photos.length) && !photos.available) ||
+    (Boolean(preview?.meals?.meals.length) && !meals.available);
   const photoPlan = useMemo(
     () => (preview?.photos && photos.available ? planPhotoImport(preview.photos, photos, todayISO()) : null),
     [preview, photos],
+  );
+  // As fotos do diário de refeições, que só vêm no backup completo.
+  const mealPlan = useMemo(
+    () => (preview?.meals && meals.available ? planMealImport(preview.meals, meals, todayISO()) : null),
+    [preview, meals],
   );
 
   const busy = fullExport.busy || photosExport.busy || Boolean(reading) || Boolean(progress);
@@ -315,13 +397,16 @@ export default function BackupSection({ settings, entries, onImport, notify, use
   // "exportado" só aparece quando o arquivo de fato saiu (a pessoa pode fechar a folha).
   const exportJSON = async () => {
     try {
-      const { shared } = await exportBackupJSON(createBackup(entries, settings, new Date(), steps));
+      const beats = await loadHeart();
+      const { shared } = await exportBackupJSON(createBackup(entries, settings, new Date(), steps, undefined, beats));
       if (!shared) return;
-      const stepDays = Object.keys(steps).length;
-      notify(
-        `Backup exportado com ${plural(entries.length, 'registro', 'registros')}` +
-          (stepDays ? ` e passos de ${plural(stepDays, 'dia', 'dias')}` : ''),
-      );
+      const [stepDays, heartDays] = [Object.keys(steps).length, Object.keys(beats).length];
+      const parts = [
+        plural(entries.length, 'registro', 'registros'),
+        stepDays > 0 && `passos de ${plural(stepDays, 'dia', 'dias')}`,
+        heartDays > 0 && `batimentos de ${plural(heartDays, 'dia', 'dias')}`,
+      ].filter(Boolean);
+      notify(`Backup exportado com ${parts.length > 1 ? `${parts.slice(0, -1).join(', ')} e ` : ''}${parts.at(-1)}`);
     } catch (error) {
       notify(exportFailure(error), 'error');
     }
@@ -329,7 +414,10 @@ export default function BackupSection({ settings, entries, onImport, notify, use
 
   const exportCSV = async () => {
     try {
-      await exportCSVFile(`dieta_${userId}_${todayISO()}.csv`, entriesToCSV(entries, steps));
+      await exportCSVFile(
+        `dieta_${userId}_${todayISO()}.csv`,
+        entriesToCSV(entries, steps, await loadHeart(), settings.habits),
+      );
     } catch (error) {
       notify(exportFailure(error), 'error');
     }
@@ -344,7 +432,8 @@ export default function BackupSection({ settings, entries, onImport, notify, use
     setImportError(null);
     setReading({ done: 0, total: 0 });
     try {
-      await photoStore.load();
+      // Os batimentos daqui, para a prévia comparar (num aparelho que ainda não os tem, vêm da nuvem).
+      await Promise.all([photoStore.load(), mealStore.load(), loadHeart()]);
       const opened = await openBackupFile(blobSource(file), {
         onProgress: (done, total) => setReading({ done, total }),
       });
@@ -360,8 +449,18 @@ export default function BackupSection({ settings, entries, onImport, notify, use
     }
   };
 
-  const freshPhotos = photoPlan?.fresh.length ?? 0;
-  const cloudWrites = plan ? plan.writes.length + Object.keys(stepsPlan.writes).length : 0;
+  const freshMeals = mealPlan?.fresh.length ?? 0;
+  const freshPhotos = (photoPlan?.fresh.length ?? 0) + freshMeals;
+  const newHabits = useMemo(
+    () => (backup ? newHabitsPatch(backup.settings?.habits, settings.habits) : null),
+    [backup, settings.habits],
+  );
+  const cloudWrites = plan
+    ? plan.writes.length +
+      Object.keys(stepsPlan.writes).length +
+      Object.keys(heartPlan.writes).length +
+      (newHabits ? 1 : 0)
+    : 0;
   const nothingToImport = cloudWrites === 0 && freshPhotos === 0 && !privateImport.pending;
 
   const confirmImport = async () => {
@@ -374,18 +473,23 @@ export default function BackupSection({ settings, entries, onImport, notify, use
         photoStore,
         photoPlan,
         prepare: photoFromBytes,
+        mealStore,
+        mealPlan,
+        prepareMeal: mealFromBytes,
         onPhotoProgress: (done, total) => setProgress({ phase: 'photos', done, total }),
         // O registro privado é mesclado aqui mesmo, no aparelho: não passa pela importação da nuvem.
-        importDevice: (imported) => {
-          applied = imported.added > 0;
+        importDevice: (imported, importedMeals) => {
+          applied = imported.added > 0 || importedMeals.added > 0;
           const changed = privateImport.apply();
           applied ||= changed;
           return changed;
         },
-        importCloud: async (imported, privateChanged) => {
+        importCloud: async (imported, privateChanged, importedMeals) => {
           const also = [
             imported.added > 0 && plural(imported.added, 'foto', 'fotos'),
+            importedMeals.added > 0 && plural(importedMeals.added, 'refeição', 'refeições'),
             privateChanged && 'registro privado atualizado',
+            !applySettings && newHabits && plural(Object.keys(newHabits.habits).length, 'hábito novo', 'hábitos novos'),
           ].filter(Boolean);
           if (cloudWrites === 0 && !applySettings) {
             notify(also.length ? `Backup importado: ${also.join(', ')}` : 'Nada a importar', 'success');
@@ -396,8 +500,9 @@ export default function BackupSection({ settings, entries, onImport, notify, use
           await onImport(
             {
               entries: writes,
-              settings: applySettings ? backup.settings : null,
+              settings: applySettings ? backup.settings : newHabits,
               steps: stepsPlan.writes,
+              heart: heartPlan.writes,
               added: plan.added.length,
               replaced: plan.replaced.length,
               also,
@@ -422,18 +527,22 @@ export default function BackupSection({ settings, entries, onImport, notify, use
   const description =
     preview &&
     [
-      plan && (plan.total > 0 || stepsPlan.total === 0) && plural(plan.total, 'registro', 'registros'),
+      plan &&
+        (plan.total > 0 || stepsPlan.total + heartPlan.total === 0) &&
+        plural(plan.total, 'registro', 'registros'),
       plan && stepsPlan.total > 0 && `passos de ${plural(stepsPlan.total, 'dia', 'dias')}`,
+      plan && heartPlan.total > 0 && `batimentos de ${plural(heartPlan.total, 'dia', 'dias')}`,
       preview.photos &&
         (preview.photos.photos.length > 0 || !plan) &&
         plural(preview.photos.photos.length, 'foto', 'fotos'),
+      preview.meals?.meals.length > 0 && plural(preview.meals.meals.length, 'refeição', 'refeições'),
       exportedOn && `exportado em ${exportedOn}`,
     ]
       .filter(Boolean)
       .join(' · ');
 
   return (
-    <Section title="Dados">
+    <div>
       <Card highlight aria-labelledby={titleId} data-backup-card className="relative overflow-hidden">
         <span
           aria-hidden
@@ -444,9 +553,9 @@ export default function BackupSection({ settings, entries, onImport, notify, use
             <DatabaseBackup size={20} strokeWidth={2.2} aria-hidden />
           </span>
           <div className="min-w-0 flex-1">
-            <h4 id={titleId} className="font-bold leading-tight text-zinc-100">
+            <h3 id={titleId} className="font-bold leading-tight text-zinc-100">
               Backup completo
-            </h4>
+            </h3>
             <p className="mt-0.5 text-sm leading-snug text-zinc-400">
               Tudo em um arquivo .zip: registros, passos, metas, fotos e registro privado.
             </p>
@@ -498,8 +607,7 @@ export default function BackupSection({ settings, entries, onImport, notify, use
           </label>
         </div>
         <p className="relative mt-3 text-xs leading-snug text-zinc-400">
-          Importar junta o arquivo com o que já está aqui, sem apagar nada. Aceita o backup completo, o backup em JSON e
-          o zip só das fotos.
+          Importar aceita .zip e .json e junta com o que já está aqui, sem apagar nada.
         </p>
       </Card>
 
@@ -522,7 +630,7 @@ export default function BackupSection({ settings, entries, onImport, notify, use
               hint={
                 reminder.interval === 'never'
                   ? 'Sem aviso no Registrar'
-                  : 'Aviso no Registrar quando houver fotos ou registro privado novos'
+                  : 'No Registrar, quando houver algo novo só neste aparelho'
               }
             />
           </div>
@@ -542,43 +650,58 @@ export default function BackupSection({ settings, entries, onImport, notify, use
         </div>
       </Card>
 
-      <h4 className="mb-2 mt-5 px-1 text-xs font-semibold text-zinc-400">Outras exportações</h4>
-      <Card className="divide-y divide-white/6 overflow-hidden p-0!" data-other-exports>
-        <button type="button" onClick={exportJSON} className={pressableRow}>
-          <RowIcon Icon={FileDown} className={GOLD_ICON} />
-          <RowText title="Exportar backup (JSON)" hint="Registros, passos, metas e registro privado, sem as fotos" />
-          <ChevronRight size={18} className="shrink-0 text-zinc-600" aria-hidden />
-        </button>
+      <Card className="mt-3 overflow-hidden p-0!" data-other-exports>
+        <details className="group">
+          <summary className={cx(pressableRow, 'cursor-pointer list-none [&::-webkit-details-marker]:hidden')}>
+            <RowIcon Icon={FileDown} className={GOLD_ICON} />
+            <RowText title="Outras exportações" hint="Só os registros (JSON), só as fotos ou planilha (CSV)" />
+            <ChevronDown
+              size={18}
+              className="shrink-0 text-zinc-600 transition-transform group-open:rotate-180 motion-reduce:transition-none"
+              aria-hidden
+            />
+          </summary>
+          <div className="divide-y divide-white/6 border-t border-white/6">
+            <button type="button" onClick={exportJSON} className={pressableRow}>
+              <RowIcon Icon={FileDown} className={GOLD_ICON} />
+              <RowText
+                title="Exportar backup (JSON)"
+                hint="Registros, passos, metas e registro privado, sem as fotos"
+              />
+              <ChevronRight size={18} className="shrink-0 text-zinc-600" aria-hidden />
+            </button>
 
-        <button
-          type="button"
-          onClick={!canExportPhotos || busy ? undefined : photosExport.run}
-          aria-disabled={!canExportPhotos || busy}
-          className={cx(pressableRow, (!canExportPhotos || busy) && 'opacity-60')}
-        >
-          <RowIcon Icon={FolderArchive} className={GOLD_ICON} />
-          <RowText
-            title="Exportar fotos (.zip)"
-            hint={
-              photosExport.busy
-                ? `Preparando ${photosExport.progress.done} de ${photosExport.progress.total}…`
-                : canExportPhotos
-                  ? 'Só as fotos de progresso, sem os registros'
-                  : 'Ainda não há fotos para exportar'
-            }
-          />
-          {photosExport.busy ? (
-            <Spinner size={18} className="shrink-0 text-gold-300" />
-          ) : (
-            <ChevronRight size={18} className="shrink-0 text-zinc-600" aria-hidden />
-          )}
-        </button>
+            <button
+              type="button"
+              onClick={!canExportPhotos || busy ? undefined : photosExport.run}
+              aria-disabled={!canExportPhotos || busy}
+              className={cx(pressableRow, (!canExportPhotos || busy) && 'opacity-60')}
+            >
+              <RowIcon Icon={FolderArchive} className={GOLD_ICON} />
+              <RowText
+                title="Exportar fotos (.zip)"
+                hint={
+                  photosExport.busy
+                    ? `Preparando ${photosExport.progress.done} de ${photosExport.progress.total}…`
+                    : canExportPhotos
+                      ? 'Só as fotos de progresso, sem os registros'
+                      : 'Ainda não há fotos para exportar'
+                }
+              />
+              {photosExport.busy ? (
+                <Spinner size={18} className="shrink-0 text-gold-300" />
+              ) : (
+                <ChevronRight size={18} className="shrink-0 text-zinc-600" aria-hidden />
+              )}
+            </button>
 
-        <button type="button" onClick={exportCSV} className={pressableRow}>
-          <RowIcon Icon={FileSpreadsheet} className={GOLD_ICON} />
-          <RowText title="Exportar CSV" hint="Todo o histórico, para abrir em planilhas" />
-          <ChevronRight size={18} className="shrink-0 text-zinc-600" aria-hidden />
-        </button>
+            <button type="button" onClick={exportCSV} className={pressableRow}>
+              <RowIcon Icon={FileSpreadsheet} className={GOLD_ICON} />
+              <RowText title="Exportar CSV" hint="Todo o histórico, para abrir em planilhas" />
+              <ChevronRight size={18} className="shrink-0 text-zinc-600" aria-hidden />
+            </button>
+          </div>
+        </details>
       </Card>
 
       {photosExport.error && <ErrorNote id="photos-error">{photosExport.error}</ErrorNote>}
@@ -603,13 +726,16 @@ export default function BackupSection({ settings, entries, onImport, notify, use
               <EntriesPreview
                 plan={plan}
                 stepsPlan={stepsPlan}
+                heartPlan={heartPlan}
                 backup={backup}
                 applySettings={applySettings}
                 onApplySettingsChange={setApplySettings}
                 currentSettings={settings}
+                newHabits={newHabits}
               />
             )}
             {photoPlan && photoPlan.total > 0 && <PhotosPreview plan={photoPlan} />}
+            {mealPlan && mealPlan.total > 0 && <MealsPreview plan={mealPlan} note={!photoPlan?.total} />}
             {photosBlocked && (
               <p className="flex gap-2 rounded-2xl bg-orange-400/8 px-3 py-2.5 text-xs leading-snug text-orange-100/90">
                 <Info size={16} className="mt-px shrink-0 text-orange-400" aria-hidden />
@@ -621,6 +747,6 @@ export default function BackupSection({ settings, entries, onImport, notify, use
           </div>
         )}
       </ConfirmDialog>
-    </Section>
+    </div>
   );
 }

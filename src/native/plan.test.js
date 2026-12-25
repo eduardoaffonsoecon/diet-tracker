@@ -7,7 +7,9 @@ import {
   normalizeLogPlan,
   normalizePlan,
   normalizeTime,
+  sanitizeDailyHeart,
   sanitizeDailySteps,
+  sanitizeDietDays,
   sanitizeHealthTypes,
   sanitizeLoggedDays,
   toDateRange,
@@ -97,17 +99,51 @@ test('sanitizeLoggedDays mantém datas válidas, sem repetição, em ordem e no 
   assert.deepEqual(sanitizeLoggedDays(longer), longer.slice(-31));
 });
 
+test('sanitizeDietDays mantém só datas válidas com valor booleano, em ordem e no máximo 31', () => {
+  const days = { '2026-12-21': false, '2026-12-20': true, x: true, '2026-02-30': true, '2026-12-19': 'sim' };
+  assert.deepEqual(sanitizeDietDays(days), { '2026-12-20': true, '2026-12-21': false });
+  assert.deepEqual(Object.keys(sanitizeDietDays(days)), ['2026-12-20', '2026-12-21']);
+  for (const invalid of [null, undefined, 'x', 5, ['2026-12-20']]) assert.deepEqual(sanitizeDietDays(invalid), {});
+  const many = Object.fromEntries(
+    Array.from({ length: 40 }, (_, i) => [new Date(Date.UTC(2026, 0, i + 1)).toISOString().slice(0, 10), i % 2 === 0]),
+  );
+  const kept = Object.keys(sanitizeDietDays(many));
+  assert.equal(kept.length, 31);
+  assert.equal(kept[0], '2026-01-10');
+  assert.equal(kept.at(-1), '2026-02-09');
+});
+
 test('normalizeHealthPermissions e sanitizeHealthTypes aceitam só os tipos conhecidos', () => {
   assert.deepEqual(normalizeHealthPermissions({ steps: true, sleep: 'sim', weight: true, extra: true }), {
     steps: true,
     sleep: false,
     exercise: false,
     weight: true,
+    heart: false,
   });
-  assert.deepEqual(normalizeHealthPermissions(null), { steps: false, sleep: false, exercise: false, weight: false });
-  assert.deepEqual(sanitizeHealthTypes(['weight', 'sleep', 'heart', 'sleep']), ['sleep', 'weight']);
+  assert.deepEqual(normalizeHealthPermissions(null), {
+    steps: false,
+    sleep: false,
+    exercise: false,
+    weight: false,
+    heart: false,
+  });
+  assert.deepEqual(sanitizeHealthTypes(['heart', 'weight', 'sleep', 'outro', 'sleep']), ['sleep', 'weight', 'heart']);
   assert.deepEqual(sanitizeHealthTypes('sleep'), []);
-  assert.deepEqual(HEALTH_TYPES, ['steps', 'sleep', 'exercise', 'weight']);
+  assert.deepEqual(HEALTH_TYPES, ['steps', 'sleep', 'exercise', 'weight', 'heart']);
+});
+
+test('sanitizeDailyHeart só deixa datas e batimentos válidos; dia sem medida não vira zero', () => {
+  assert.deepEqual(
+    sanitizeDailyHeart({
+      '2026-12-18': { avg: 71.6, min: 50, max: 140 },
+      '2026-12-19': { avg: 0, min: 0, max: 0 },
+      '2026-12-20': { avg: 72, min: null, max: 140 },
+      '2026-02-30': { avg: 72, min: 50, max: 140 },
+    }),
+    { '2026-12-18': { avg: 72, min: 50, max: 140 } },
+  );
+  assert.deepEqual(sanitizeDailyHeart(undefined), {});
 });
 
 test('normalizeDaySummary descarta minutos e pesos inválidos', () => {

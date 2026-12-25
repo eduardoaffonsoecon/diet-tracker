@@ -1,5 +1,18 @@
 import { readFile } from 'node:fs/promises';
-import { MOCK, expect, mock, openApp, setWeekday, showWeightField, test } from './fixtures.js';
+import {
+  expect,
+  MOCK,
+  mock,
+  noteAction,
+  noteField,
+  openApp,
+  openExport,
+  openReportTab,
+  setWeekday,
+  showNoteField,
+  showWeightField,
+  test,
+} from './fixtures.js';
 
 // A pesagem é semanal (domingo, por padrão): os testes do formulário rodam numa quarta-feira,
 // em que o campo de peso fica atrás do link "Registrar peso hoje". O dia de pesagem, o lembrete
@@ -8,7 +21,6 @@ const WEDNESDAY = 3;
 
 const formStatus = (page) => page.locator('form').getByText(/^(Novo registro|Alterações não salvas|Registro salvo)$/);
 const weightField = (page) => page.getByLabel('Peso (kg)');
-const noteField = (page) => page.getByLabel('Anotação do dia');
 const weightSection = (page) => page.getByRole('region', { name: 'Peso', exact: true });
 
 // Mesmos formatos do app (pt-BR).
@@ -62,8 +74,9 @@ test('registra peso e anotação e grava os campos novos no registro', async ({ 
     .filter((e) => e.date < today)
     .at(-1);
 
-  // Fora do dia de pesagem o campo só aparece depois do toque em "Registrar peso hoje".
-  await expect(noteField(page)).toBeVisible();
+  // Sem nada preenchido, só as duas ações; cada campo aparece depois do toque na sua.
+  await expect(noteAction(page)).toBeVisible();
+  await expect(noteField(page)).toHaveCount(0);
   await expect(weightField(page)).toHaveCount(0);
   await showWeightField(page);
   await expect(weightField(page)).toHaveAttribute('placeholder', `último: ${kg(last.weight)} kg`);
@@ -75,7 +88,7 @@ test('registra peso e anotação e grava os campos novos no registro', async ({ 
   await expect(page.getByText(`${change(81.7 - last.weight)} kg`)).toBeVisible();
 
   const note = 'Treino "leve", caminhada no parque.\nAmanhã: pernas';
-  await noteField(page).fill(note);
+  await (await showNoteField(page)).fill(note);
   await expect(page.getByText(`${note.length}/280`)).toBeVisible();
   await expect(page.getByText('81,7 kg · com anotação')).toBeVisible();
 
@@ -121,7 +134,7 @@ test('valida o peso e limita a anotação a 280 caracteres', async ({ page }) =>
   await expect(weightField(page)).toHaveValue('');
   await expect(save).toBeEnabled();
 
-  await noteField(page).fill('x'.repeat(300));
+  await (await showNoteField(page)).fill('x'.repeat(300));
   await expect(noteField(page)).toHaveValue('x'.repeat(280));
   await expect(page.getByText('280/280')).toBeVisible();
 
@@ -217,7 +230,7 @@ test('relatório mostra a seção de peso com resumo, média móvel e CSV', asyn
   const min = points.reduce((a, b) => (b.weight <= a.weight ? b : a));
   const max = points.reduce((a, b) => (b.weight >= a.weight ? b : a));
 
-  await page.getByRole('button', { name: 'Relatório', exact: true }).click();
+  await openReportTab(page, 'Corpo');
   const section = weightSection(page);
   // Números do resumo, pelo rótulo: "No período", "Ritmo", "Mínimo" e "Máximo".
   const tile = (label) =>
@@ -269,6 +282,8 @@ test('relatório mostra a seção de peso com resumo, média móvel e CSV', asyn
   await expect(section.getByText('Tendência', { exact: true })).toHaveCount(0);
 
   // CSV: colunas novas no final, com a anotação escapada.
+  await page.getByRole('tab', { name: 'Resumo' }).click();
+  await openExport(page);
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.getByRole('button', { name: 'Baixar CSV' }).click(),
@@ -287,7 +302,7 @@ test('relatório com uma só pesagem mostra os números sem gráfico, e sem pesa
   await putEntries(entries);
 
   await openApp(page);
-  await page.getByRole('button', { name: 'Relatório', exact: true }).click();
+  await openReportTab(page, 'Corpo');
   await page.getByRole('button', { name: '7d', exact: true }).click();
   const section = weightSection(page);
   await expect(section).toContainText('1 pesagem no período');
@@ -302,12 +317,15 @@ test('relatório com uma só pesagem mostra os números sem gráfico, e sem pesa
     /^79,5 kg/,
   ]);
 
-  // Registros antigos, sem nenhum peso: o relatório segue igual, sem a seção.
+  // Registros antigos, sem nenhum peso: o relatório segue igual, sem a seção, e diz o que falta.
   delete sorted.at(-1).weight;
   await putEntries(entries);
   await openApp(page);
-  await page.getByRole('button', { name: 'Relatório', exact: true }).click();
-  await expect(page.getByText('Aderência às metas')).toBeVisible();
-  await expect(page.getByText('Sono por dia')).toBeVisible();
+  await openReportTab(page, 'Corpo');
+  await expect(page.getByText('Registre seu peso ou suas medidas em Registrar')).toBeVisible();
   await expect(weightSection(page)).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Dia a dia' }).click();
+  await expect(page.getByText('Sono por dia')).toBeVisible();
+  await page.getByRole('tab', { name: 'Resumo' }).click();
+  await expect(page.getByText('Aderência às metas')).toBeVisible();
 });

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget Semana: hoje, com a dieta não cumprida. A marca do dia dentro do anel de hoje. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/widget_day_today" />
+    <item android:drawable="@drawable/widget_day_missed" />
+</layer-list>

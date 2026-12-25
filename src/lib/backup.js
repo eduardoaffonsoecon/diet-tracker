@@ -7,11 +7,15 @@
 // Um arquivo com mais de um registro no mesmo dia é aceito: fica o mais recente de cada dia.
 //
 // Os passos (lidos do Samsung Health pelo app Android) vão em `steps`, no mesmo formato do
-// Firebase ({ 'AAAA-MM-DD': { count, source, updatedAt } }), e também se casam pela data.
+// Firebase ({ 'AAAA-MM-DD': { count, source, updatedAt } }), e também se casam pela data. Os
+// batimentos vão em `heart` ({ 'AAAA-MM-DD': { avg, min, max, updatedAt } }), com as mesmas regras; um
+// arquivo de antes deles não tem a seção e continua valendo.
 // Os ajustes do arquivo valem só os que ele traz: um backup de antes da meta de passos não a
 // devolve ao padrão.
 import { isISODate, isNewer } from './dates.js';
 import { dedupeByDate, isValidWeight } from './entries.js';
+import { habitValuesProblem } from './habits.js';
+import { normalizeHeartDay } from './heart.js';
 import { measuresProblem } from './measures.js';
 import { PRIVATE_BACKUP_SECTION, exportPrivateSection, parsePrivateSection } from './private-backup.js';
 import { normalizeSettings, pickSettings } from './settings.js';
@@ -24,7 +28,7 @@ export const MAX_BACKUP_BYTES = 5 * 1024 * 1024;
 
 export const backupFilename = (date) => `diet-tracker-backup-${date}.json`;
 
-// `steps` só entra no arquivo quando há algum dia com passos.
+// `steps` e `heart` só entram no arquivo quando há algum dia com passos ou batimentos.
 // `privateSection` é o registro privado deste aparelho (lib/private-backup.js), que vai junto no
 // arquivo. Ele não faz parte dos registros nem dos ajustes: fica na sua própria seção.
 export function createBackup(
@@ -33,6 +37,7 @@ export function createBackup(
   exportedAt = new Date(),
   steps = {},
   privateSection = exportPrivateSection(),
+  heart = {},
 ) {
   return {
     app: BACKUP_APP,
@@ -41,6 +46,7 @@ export function createBackup(
     entries,
     settings: normalizeSettings(settings),
     ...(steps && Object.keys(steps).length > 0 && { steps }),
+    ...(heart && Object.keys(heart).length > 0 && { heart }),
     ...(privateSection && { [PRIVATE_BACKUP_SECTION]: privateSection }),
   };
 }
@@ -61,7 +67,7 @@ const FIELD_TYPES = {
   updatedAt: 'string',
 };
 
-const KNOWN_FIELDS = new Set(['id', 'date', 'weight', 'note', 'measures', ...Object.keys(FIELD_TYPES)]);
+const KNOWN_FIELDS = new Set(['id', 'date', 'weight', 'note', 'measures', 'habits', ...Object.keys(FIELD_TYPES)]);
 
 // Chaves do Firebase (ids e nomes de campo, em qualquer nível): até 768 bytes em UTF-8, sem
 // . $ # [ ] / nem caracteres de controle. Fora disso o servidor recusa a gravação (400).
@@ -114,8 +120,9 @@ function entryProblem(entry) {
   if (entry.note != null && (typeof entry.note !== 'string' || entry.note.length > NOTE_MAX_LENGTH)) {
     return `campo "note" deve ser um texto de até ${NOTE_MAX_LENGTH} caracteres`;
   }
-  // Medidas corporais (cm): um objeto só com números na faixa (lib/measures.js).
-  return measuresProblem(entry.measures);
+  // Medidas corporais (cm): um objeto só com números na faixa (lib/measures.js). Hábitos
+  // personalizados: um valor por hábito, verdadeiro ou um número (lib/habits.js).
+  return measuresProblem(entry.measures) ?? habitValuesProblem(entry.habits);
 }
 
 const isScalar = (value) => ['string', 'number', 'boolean'].includes(typeof value);
@@ -124,17 +131,18 @@ const withoutUnknownObjects = (entry) =>
 
 const fail = (error) => ({ ok: false, error });
 
-// Passos do arquivo validados, ou { error }. Sem `steps`, nenhum passo.
-function parseSteps(raw) {
-  if (raw === undefined || raw === null) return { steps: {} };
-  if (!isObject(raw)) return { error: 'Os passos do backup não estão no formato esperado.' };
-  const steps = {};
+// Os dias de uma medida do arquivo (passos, batimentos), validados, ou { error }. Sem a seção, nenhum.
+// `name` é o nome da medida no plural: "Passos".
+function parseDays(raw, normalizeDay, name) {
+  if (raw === undefined || raw === null) return { days: {} };
+  if (!isObject(raw)) return { error: `Os ${name.toLowerCase()} do backup não estão no formato esperado.` };
+  const days = {};
   for (const [date, value] of Object.entries(raw)) {
-    const day = isISODate(date) ? normalizeStepDay(value) : null;
-    if (!day) return { error: `Passos inválidos em "${shorten(date)}".` };
-    steps[date] = day;
+    const day = isISODate(date) ? normalizeDay(value) : null;
+    if (!day) return { error: `${name} inválidos em "${shorten(date)}".` };
+    days[date] = day;
   }
-  return { steps };
+  return { days };
 }
 
 // Lê e valida o conteúdo de um arquivo de backup.
@@ -168,8 +176,10 @@ export function parseBackup(text) {
   }
   entries = entries.map(withoutUnknownObjects);
 
-  const { steps, error } = parseSteps(data.steps);
-  if (error) return fail(error);
+  const steps = parseDays(data.steps, normalizeStepDay, 'Passos');
+  if (steps.error) return fail(steps.error);
+  const heart = parseDays(data.heart, normalizeHeartDay, 'Batimentos');
+  if (heart.error) return fail(heart.error);
 
   // Registro privado (só nos backups feitos depois que ele existe): dias a mesclar neste aparelho.
   const privateSection = parsePrivateSection(data[PRIVATE_BACKUP_SECTION]);
@@ -184,7 +194,8 @@ export function parseBackup(text) {
       exportedAt: typeof data.exportedAt === 'string' ? data.exportedAt : null,
       entries: unique,
       settings: pickSettings(data.settings),
-      steps,
+      steps: steps.days,
+      heart: heart.days,
       privateLog: privateSection,
       duplicates: entries.length - unique.length,
     },

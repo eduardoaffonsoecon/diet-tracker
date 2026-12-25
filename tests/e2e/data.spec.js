@@ -1,5 +1,16 @@
 import { readFile } from 'node:fs/promises';
-import { MOCK, expect, mock, openApp, showWeightField, test } from './fixtures.js';
+import {
+  expect,
+  MOCK,
+  mock,
+  noteField,
+  openApp,
+  openExport,
+  openSettingsPage,
+  showNoteField,
+  showWeightField,
+  test,
+} from './fixtures.js';
 
 // Integridade dos dados: registros malformados, duplicados e regras únicas entre as telas.
 
@@ -38,7 +49,8 @@ test('dados malformados na nuvem não derrubam o app', async ({ page }) => {
   // O dia com a anotação e o peso inválidos abre normalmente, com os campos vazios.
   await page.getByRole('button', { name: editName(last.date) }).click();
   await expect(formStatus(page)).toHaveText('Registro salvo');
-  await expect(page.getByLabel('Anotação do dia')).toHaveValue('');
+  await expect(noteField(page)).toHaveCount(0);
+  await expect(await showNoteField(page)).toHaveValue('');
   await expect(await showWeightField(page)).toHaveValue('');
   await expect(page.getByLabel('O que você comeu')).toHaveValue('');
 
@@ -51,7 +63,7 @@ test('dados malformados na nuvem não derrubam o app', async ({ page }) => {
   // Salvar o dia regrava o registro já com tipos seguros.
   await page.getByRole('button', { name: 'Lista', exact: true }).click();
   await page.getByRole('button', { name: editName(last.date) }).click();
-  await page.getByLabel('Anotação do dia').fill('Agora sim');
+  await (await showNoteField(page)).fill('Agora sim');
   await page.getByRole('button', { name: 'Atualizar registro' }).click();
   await expect(page.getByRole('status')).toContainText('Registro atualizado');
   const saved = (await mock.entries())[last.id];
@@ -109,7 +121,7 @@ test('dois registros no mesmo dia aparecem como um só, e salvar o dia exclui o 
   await expect(page.getByRole('button', { name: editName(last.date) })).toHaveCount(1);
   await page.getByRole('button', { name: 'Relatório', exact: true }).click();
   await page.getByRole('button', { name: 'Tudo', exact: true }).click();
-  await expect(page.getByText(`${total} de ${total} registros no período`)).toBeVisible();
+  await expect(page.getByText(`${total} de ${total} registros`)).toBeVisible();
   expect(Object.keys(await mock.entries())).toHaveLength(total + 1); // carregar não exclui nada
 
   // O dia abre com o registro mais recente; ao salvar, a cópia antiga é excluída.
@@ -119,7 +131,7 @@ test('dois registros no mesmo dia aparecem como um só, e salvar o dia exclui o 
     'aria-pressed',
     String(copy.diet),
   );
-  await page.getByLabel('Anotação do dia').fill('Revisado');
+  await (await showNoteField(page)).fill('Revisado');
   await page.getByRole('button', { name: 'Atualizar registro' }).click();
   await expect(page.getByRole('status')).toContainText('Registro atualizado');
 
@@ -137,7 +149,7 @@ test('importa um backup com dois registros no mesmo dia: fica o mais recente', a
   const newer = { id: `${date}-1600000999999`, date, diet: true, updatedAt: `${date}T21:00:00.000Z` };
   const backup = { app: 'diet-tracker', version: 1, entries: [older, newer] };
 
-  await page.getByRole('button', { name: 'Ajustes' }).click();
+  await openSettingsPage(page, 'backup');
   await page.getByLabel(/^Importar backup/).setInputFiles({
     name: 'duplicado.json',
     mimeType: 'application/json',
@@ -171,6 +183,7 @@ test('o CSV exportado protege o texto livre que a planilha leria como fórmula',
   await openApp(page);
   await page.getByRole('button', { name: 'Relatório', exact: true }).click();
   await page.getByRole('button', { name: '7d', exact: true }).click();
+  await openExport(page);
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.getByRole('button', { name: 'Baixar CSV' }).click(),
@@ -264,7 +277,7 @@ test('importar não move um registro para outro dia quando o id do arquivo é de
   const fromFile = { ...yesterday, date, diet: !yesterday.diet, updatedAt: `${date}T21:00:00.000Z` };
   const backup = { app: 'diet-tracker', version: 1, entries: [fromFile] };
 
-  await page.getByRole('button', { name: 'Ajustes' }).click();
+  await openSettingsPage(page, 'backup');
   await page.getByLabel(/^Importar backup/).setInputFiles({
     name: 'ids-trocados.json',
     mimeType: 'application/json',

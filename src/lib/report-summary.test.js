@@ -254,3 +254,19 @@ test('buildPrintRows: um dia por linha, inclusive os sem registro', () => {
     'weight',
   ]);
 });
+
+test('batimentos: uma linha no texto e a média nos números, só com dado no período', () => {
+  const { entries, steps } = fixture();
+  const heart = {
+    [TODAY]: { avg: 74, min: 50, max: 130 },
+    '2025-01-01': { avg: 90, min: 60, max: 150 },
+  };
+  const summary = buildReportSummary({ entries, steps, heart, settings, range: 14, today: TODAY });
+  assert.equal(summary.heart.average, 74);
+  const lines = formatSummaryText(summary).split('\n');
+  assert.ok(lines.includes('Batimentos: média de 74 bpm em 1 dia, medida pelo relógio'));
+
+  const without = buildReportSummary({ entries, steps, settings, range: 14, today: TODAY });
+  assert.equal(without.heart, null);
+  assert.doesNotMatch(formatSummaryText(without), /Batimentos/);
+});

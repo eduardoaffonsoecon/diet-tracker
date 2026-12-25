@@ -7,7 +7,6 @@ import {
   CloudCheck,
   CloudOff,
   CloudUpload,
-  Flame,
   History,
   Info,
   PlusCircle,
@@ -16,31 +15,52 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { cloud } from './cloud.js';
 import { FIREBASE_DATABASE_URL, USER_ID } from './config.js';
 import AccessBanner from './components/AccessBanner.jsx';
 import HeldBanner from './components/HeldBanner.jsx';
 import AppUpdateCard from './components/AppUpdateCard.jsx';
+import { arrive } from './components/arrive.js';
+import { pushBackHandler } from './components/back-stack.js';
 import BackupReminder from './components/BackupReminder.jsx';
 import BrandGlyph from './components/BrandGlyph.jsx';
 import { useDriveCovered } from './components/use-drive-backup.js';
 import EntryForm from './components/EntryForm.jsx';
+import FirstStepsCard from './components/FirstStepsCard.jsx';
 import HistoryTab from './components/HistoryTab.jsx';
+import LockOffer from './components/LockOffer.jsx';
+import WelcomeBack from './components/safety/WelcomeBack.jsx';
 import Skeleton from './components/Skeleton.jsx';
 import UpdatePrompt from './components/UpdatePrompt.jsx';
 import WeekStrip from './components/WeekStrip.jsx';
 import WeekSummaryCard from './components/WeekSummaryCard.jsx';
+import { useAppShortcuts } from './components/app-shortcuts.js';
 import { useLogReminderSync } from './components/log-reminder-sync.js';
 import { SettingsContext } from './components/settings-context.js';
+import { SETTINGS_PAGES } from './components/settings-pages.js';
 import { StepsContext, useStepsSync } from './components/steps-context.js';
 import { useToday } from './components/use-today.js';
 import { useWidgetSync } from './components/widget-sync.js';
 import { Card, EmptyState, PageTitle, Spinner } from './components/ui.jsx';
+import { useFirstStepsCheck } from './first-steps.js';
+import { arrivalSide } from './lib/arrival.js';
 import { APP_NAME } from './lib/brand.js';
 import { cx } from './lib/cx.js';
 import { formatDayMonth, formatFull, todayISO } from './lib/dates.js';
-import { tap, tapOnToggle } from './lib/haptics.js';
+import { haptic, tap, tapOnToggle } from './lib/haptics.js';
+import { createHeartStore, planHeartImport } from './lib/heart.js';
 import { createSettingsStore } from './lib/settings.js';
 import { dietStreak } from './lib/stats.js';
 import { createStepsStore } from './lib/steps.js';
@@ -57,6 +77,7 @@ const store = createEntryStore({ db: cloud });
 const settingsStore = createSettingsStore({ db: cloud });
 // Passos (Samsung Health, pelo app Android): caminho próprio, fora da fila dos registros.
 const stepsStore = createStepsStore({ db: cloud });
+const heartStore = createHeartStore({ db: cloud }); // batimentos do relógio, como os passos
 
 // Aviso com ação (ex.: "Desfazer"): fica mais tempo, com uma barra que mostra o tempo restante.
 const UNDO_TOAST_MS = 9000;
@@ -92,6 +113,10 @@ const TABS = [
 
 const PAGE_TITLES = { input: 'Registrar', history: 'Histórico', report: 'Relatório', settings: 'Ajustes' };
 
+// Depois de salvar, o formulário é montado de novo: por este tempo, nada dentro dele repete a
+// animação de entrada (data-settling, em index.css).
+const SETTLE_MS = 600;
+
 // Marca, só deste aparelho, de que os dados já vieram da nuvem alguma vez. Sem ela (e sem cópia
 // local com registros), abrir offline mostra "Sem conexão" em vez de "Nenhum registro ainda".
 const SYNCED_ONCE_KEY = 'diet-synced-once';
@@ -114,12 +139,15 @@ function markLoaded() {
   }
 }
 
-// Parte da tela livre das barras fixas (cabeçalho, barra de salvar, navegação e avisos).
+// Parte da tela livre das barras fixas (cabeçalho, abas do relatório, barra de salvar, navegação e avisos).
 function unobscuredArea() {
   let top = 0;
   let bottom = window.innerHeight;
   const header = document.querySelector('header');
   if (header && getComputedStyle(header).position !== 'static') top = header.getBoundingClientRect().bottom;
+  // As abas só cobrem alguma coisa quando estão grudadas no cabeçalho.
+  const tabs = document.querySelector('[data-report-tabs]')?.getBoundingClientRect();
+  if (tabs && top > 0 && tabs.top <= top) top = Math.max(top, tabs.bottom);
   for (const el of document.querySelectorAll('nav, [data-save-bar], [data-toast-stack] > *')) {
     const rect = el.getBoundingClientRect();
     const position = getComputedStyle(el).position;
@@ -134,7 +162,7 @@ function unobscuredArea() {
 function revealFocused(event) {
   const el = event.target;
   if (!(el instanceof HTMLElement) || !el.matches(':focus-visible')) return;
-  if (el.closest('header, nav, [data-save-bar], [data-toast-stack], [role="dialog"]')) return;
+  if (el.closest('header, nav, [data-report-tabs], [data-save-bar], [data-toast-stack], [role="dialog"]')) return;
   requestAnimationFrame(() => {
     if (document.activeElement !== el) return;
     // Campo escondido (sr-only) dentro de um rótulo: o que importa é o rótulo.
@@ -147,8 +175,8 @@ function revealFocused(event) {
 
 // Título (h2) da tela atual; recebe o foco ao trocar de aba.
 const pageTitle = () => document.querySelector('main [data-page-title]');
-// Título da seção Conta dos Ajustes (components/AccountSection.jsx).
-const accountTitle = () => document.querySelector('main [data-account-title]');
+// Linha do menu de Ajustes que abre a página (components/SettingsMenu.jsx).
+const settingsRow = (page) => document.querySelector(`main [data-settings-row="${page}"]`);
 
 // Foca o elemento assim que ele existir (as abas carregadas sob demanda mostram a silhueta antes).
 // Devolve a função que cancela a espera.
@@ -157,7 +185,7 @@ function focusWhenReady(find, onFocused, timeout = 4000) {
     const el = find();
     if (!el?.isConnected) return false;
     el.focus({ preventScroll: true });
-    onFocused?.();
+    onFocused?.(el);
     return true;
   };
   if (attempt()) return () => {};
@@ -334,7 +362,7 @@ function LoadingScreen() {
         <div className="mx-auto flex min-h-16 max-w-md items-center justify-between gap-3 px-4 py-2">
           <div className="flex min-w-0 items-center gap-3">
             <Logo />
-            <p className="text-base font-extrabold leading-tight tracking-tight">{APP_NAME}</p>
+            <p className="text-lg font-extrabold leading-tight tracking-tight">{APP_NAME}</p>
           </div>
           <div aria-hidden className="flex gap-2">
             <span className="h-11 w-11 rounded-full bg-white/4 motion-safe:animate-pulse" />
@@ -359,7 +387,7 @@ function LoadingScreen() {
 // Primeira abertura sem internet: ainda não há cópia dos registros neste aparelho.
 function OfflineFirstRun({ title, onRetry, retrying }) {
   return (
-    <div className="motion-safe:animate-fade-up">
+    <div>
       <PageTitle title={title} />
       <EmptyState
         Icon={CloudOff}
@@ -407,21 +435,35 @@ export default function App() {
   const [settings, setSettings] = useState(() => settingsStore.get());
   const [settingsPending, setSettingsPending] = useState(() => settingsStore.pendingCount());
   // Passos e app Android: lê ao abrir e ao voltar para a tela; agenda os lembretes de caminhada.
-  const stepsState = useStepsSync({ store: stepsStore, native, settings, today });
+  const stepsState = useStepsSync({ store: stepsStore, heartStore, native, settings, today });
   const refreshSteps = stepsState.refresh;
+  useFirstStepsCheck();
   const [toast, setToast] = useState(null);
   const toastTimer = useRef(null);
   const toastDeadline = useRef(0);
   const toastRemaining = useRef(0);
   const toastSeq = useRef(0);
   const entriesRef = useRef(entries);
+  // Página de Ajustes aberta (um id de components/settings-pages.js); null é o menu.
+  const [settingsPage, setSettingsPage] = useState(null);
   const returnView = useRef('input');
+  const menuScroll = useRef(0);
+  const directPage = useRef(false);
   const settingsButtonRef = useRef(null);
-  // Para onde o foco vai depois de trocar de tela: { view, target: 'title' | elemento }.
+  // Para onde o foco vai depois de trocar de tela: { view, page, target: 'title' | elemento | função
+  // que o encontra, scroll: a rolagem da tela }.
   const focusRequest = useRef(null);
   // Comemoração do último salvamento: check no botão e no anel; chama quando a sequência aumenta.
   const [celebration, setCelebration] = useState(null);
   const celebrationSeq = useRef(0);
+  // De que lado a tela nova entra (lib/arrival.js), e o mesmo para o dia do formulário.
+  const mainRef = useRef(null);
+  const arrival = useRef('rise');
+  const dayArrival = useRef({ day: null, side: null });
+  // A aba em que o indicador da navegação está (em Ajustes, ele some e fica onde estava).
+  const [navIndex, setNavIndex] = useState(0);
+  const [settling, setSettling] = useState(false);
+  const settleTimer = useRef(null);
   const [scrolled, setScrolled] = useState(() => window.scrollY > 8);
   const [firstRun] = useState(() => !loadedBefore());
   // Login ligado e o banco recusando as requisições desta conta (401/403 mesmo com o token renovado).
@@ -535,26 +577,40 @@ export default function App() {
 
   // Título da aba do navegador e cor do brilho do fundo (index.css) por tela.
   useEffect(() => {
-    document.title = `${PAGE_TITLES[view]} · ${APP_NAME}`;
+    document.title = `${SETTINGS_PAGES[settingsPage] ?? PAGE_TITLES[view]} · ${APP_NAME}`;
     document.documentElement.dataset.tab = view;
-  }, [view]);
+  }, [view, settingsPage]);
 
   // Depois de trocar de tela, o foco vai para o título dela (ou para onde goTo pediu),
   // em vez de cair no <body>.
   useEffect(() => {
     const request = focusRequest.current;
-    if (request?.view !== view) return undefined;
+    if (request?.view !== view || request.page !== settingsPage) return undefined;
+    const { target, scroll } = request;
     return focusWhenReady(
-      () => (request.target === 'title' ? pageTitle() : request.target === 'account' ? accountTitle() : request.target),
-      () => {
+      () => (target === 'title' ? pageTitle() : typeof target === 'function' ? target() : target),
+      (el) => {
         if (focusRequest.current === request) focusRequest.current = null;
+        if (scroll) window.scrollTo({ top: scroll });
+        if (typeof target === 'function') el.scrollIntoView({ block: 'nearest' });
       },
     );
-  }, [view]);
+  }, [view, settingsPage]);
 
   useEffect(() => {
     if (status === 'synced') markLoaded();
   }, [status]);
+
+  // A tela nova entra do lado para onde a pessoa foi (ao abrir o app, sobe de leve); outro dia na
+  // faixa da semana, só o formulário entra, do lado do dia escolhido.
+  useLayoutEffect(
+    () => (loaded && arrival.current ? arrive(mainRef.current, arrival.current) : undefined),
+    [loaded, view, settingsPage],
+  );
+  useLayoutEffect(() => {
+    const { day, side } = dayArrival.current;
+    return day === date && side ? arrive(mainRef.current?.querySelector('form'), side) : undefined;
+  }, [date]);
 
   // Depois de salvar, o formulário é montado de novo (a key inclui updatedAt) e o botão salvar
   // some com o foco: devolve o foco a ele.
@@ -571,7 +627,6 @@ export default function App() {
 
   // Devolve false se o servidor recusou a gravação (a tela volta ao que está na nuvem).
   const saveEntry = async (fields) => {
-    tap();
     setSaving(true);
     const entry = {
       ...existing,
@@ -590,13 +645,40 @@ export default function App() {
     setSaving(false);
     // Recusado: a tela volta a mostrar o que está na nuvem.
     if (reportRejected(result.rejected)) {
+      haptic('reject');
       sync();
       return false;
     }
+    haptic('confirm'); // gravado (na nuvem ou, sem conexão, no aparelho)
     if (result.synced) showToast(existing ? 'Registro atualizado' : 'Registro salvo');
     else if (result.denied) showToast(`Salvo no aparelho: ${DENIED}`, 'warning');
     else showToast('Sem conexão: salvo no aparelho, envio quando a internet voltar', 'warning');
     return true;
+  };
+
+  // Hábitos personalizados (lib/habits.js): num dia já salvo, o toque grava na hora, só o campo
+  // `habits` do registro, pela mesma fila. O formulário aberto não é montado de novo por isso (a key
+  // dele continua a de antes do toque), então o que estiver por salvar nos outros campos não se perde.
+  const [habitSave, setHabitSave] = useState(null);
+  const formStamp = existing?.updatedAt ?? existing?.id ?? 'novo';
+  const formKey = habitSave?.date === date && habitSave.updatedAt === existing?.updatedAt ? habitSave.key : formStamp;
+  const saveHabits = async (habits) => {
+    // O registro como está no store agora: um salvamento em andamento já entrou nele.
+    const current = store.entries().find((e) => e.date === date);
+    if (!current) return;
+    // Sem nenhum valor, o campo some do registro (undefined não vai para o JSON gravado).
+    const entry = {
+      ...current,
+      habits: Object.keys(habits).length ? habits : undefined,
+      updatedAt: new Date().toISOString(),
+    };
+    setHabitSave({ date, updatedAt: entry.updatedAt, key: formKey });
+    const saving = store.save(entry);
+    setEntries(store.entries());
+    const result = await saving;
+    setEntries(store.entries());
+    setStatus(result.status);
+    if (reportRejected(result.rejected)) sync();
   };
 
   // Desfaz uma exclusão: grava de novo o registro exatamente como era (mesmo id e campos).
@@ -661,6 +743,7 @@ export default function App() {
       const { rejected } = await saving;
       setSettingsPending(settingsStore.pendingCount());
       if (rejected) {
+        haptic('reject');
         showToast('Não foi possível salvar os ajustes: o servidor recusou os dados', 'error');
         sync(); // volta aos ajustes da nuvem
       }
@@ -691,10 +774,11 @@ export default function App() {
 
   // Importação de backup (modo mesclar): grava registro a registro pelo store, nunca exclui.
   // Tudo entra na fila antes do primeiro envio, então uma recarga no meio não perde nada.
-  // Os passos do arquivo (só os dias novos ou diferentes) vão pelo store dos passos.
+  // Os passos do arquivo (só os dias novos ou diferentes) vão pelo store dos passos, e os batimentos,
+  // pelo deles.
   // `also`: o que a mesma importação já gravou só no aparelho ("2 fotos"), para o aviso final.
   const importBackup = async (
-    { entries: incoming, settings: imported, steps, added, replaced, also = [] },
+    { entries: incoming, settings: imported, steps, heart = {}, added, replaced, also = [] },
     onProgress,
   ) => {
     const result = await store.saveMany(incoming, onProgress);
@@ -704,10 +788,18 @@ export default function App() {
       setStatus(result.status);
     }
     const stepDays = steps ? Object.keys(steps).length : 0;
-    if (stepDays) {
-      await stepsStore.saveMany(steps);
-      refreshSteps();
+    if (stepDays) await stepsStore.saveMany(steps);
+    const heartDays = Object.keys(heart).length;
+    if (heartDays) {
+      // A cópia local pode estar atrás da nuvem: compara de novo com ela, para nenhum dia voltar no tempo.
+      await heartStore.load();
+      await heartStore.saveMany(planHeartImport(heart, heartStore.get()).writes);
     }
+    if (stepDays || heartDays) refreshSteps();
+    const measured = [
+      stepDays && `passos de ${plural(stepDays, 'dia', 'dias')}`,
+      heartDays && `batimentos de ${plural(heartDays, 'dia', 'dias')}`,
+    ].filter(Boolean);
     if (imported) await changeSettings(imported);
     else tap();
 
@@ -728,14 +820,12 @@ export default function App() {
       const parts = [
         added && plural(added, 'novo', 'novos'),
         replaced && plural(replaced, 'atualizado', 'atualizados'),
-        stepDays && `passos de ${plural(stepDays, 'dia', 'dias')}`,
+        ...measured,
         ...also,
       ].filter(Boolean);
       showToast(`Backup importado: ${parts.join(', ')}`);
-    } else if (stepDays) {
-      showToast(`Backup importado: ${[`passos de ${plural(stepDays, 'dia', 'dias')}`, ...also].join(', ')}`);
-    } else if (also.length) {
-      showToast(`Backup importado: ${also.join(', ')}`);
+    } else if (measured.length || also.length) {
+      showToast(`Backup importado: ${[...measured, ...also].join(', ')}`);
     } else {
       showToast('Metas do backup aplicadas');
     }
@@ -746,25 +836,35 @@ export default function App() {
   const submitEntry = async (fields) => {
     const before = dietStreak(entriesRef.current, today);
     const after = dietStreak([...entriesRef.current.filter((e) => e.date !== date), { ...fields, date }], today);
-    if (!(await saveEntry(fields))) return;
+    clearTimeout(settleTimer.current);
+    setSettling(true);
+    const saved = await saveEntry(fields);
+    settleTimer.current = setTimeout(() => setSettling(false), SETTLE_MS);
+    if (!saved) return;
     setCelebration({ id: ++celebrationSeq.current, date, streakUp: after > before });
   };
 
-  const changeDate = (day) => {
+  // `side`: de que lado o formulário do novo dia entra; sem ele (vindo de outra tela), não anima.
+  const changeDate = (day, side = day > date ? 'forward' : 'back') => {
     setCelebration(null);
+    dayArrival.current = { day, side };
     setDate(day);
   };
 
-  // focus: 'title' (título da nova tela) ou um elemento.
-  const goTo = (tab, focus = 'title') => {
+  // focus: 'title' (título da nova tela), um elemento ou uma função que o encontra.
+  // page e scroll: só nos Ajustes (a página, e a rolagem do menu ao voltar para ele).
+  const goTo = (tab, focus = 'title', { page = null, scroll = 0 } = {}) => {
     setCelebration(null);
+    arrival.current = arrivalSide({ view, page: settingsPage }, { view: tab, page });
+    if (tab !== 'settings') setNavIndex(TABS.findIndex(({ id }) => id === tab));
     setView(tab);
+    setSettingsPage(page);
     window.scrollTo({ top: 0 });
-    focusRequest.current = { view: tab, target: focus };
+    focusRequest.current = { view: tab, page, target: focus, scroll };
   };
 
   const editDate = (day) => {
-    changeDate(day);
+    changeDate(day, null);
     goTo('input');
   };
 
@@ -782,20 +882,34 @@ export default function App() {
     onOpen: (day) => editDate(day && day <= today ? day : today),
   });
   useWidgetSync({ native, entries, today, loaded, stepGoal: settings.stepGoal });
+  useAppShortcuts({ native, onRegister: () => editDate(today), onReport: () => goTo('report') });
 
-  // Ajustes é uma tela própria, aberta pela engrenagem; "Voltar" leva à aba de onde veio
-  // e devolve o foco à engrenagem.
+  // Ajustes é uma tela própria: a engrenagem abre o menu, e cada linha dele abre a sua página.
+  // openSettings('conta') vai direto a uma página, de qualquer tela (os ids estão em
+  // components/settings-pages.js); sem nada, abre o menu.
+  const openSettings = (page = null) => {
+    // Página aberta de outra tela (o aviso de acesso negado, os primeiros passos): "Voltar" devolve
+    // a pessoa para lá, sem passar pelo menu.
+    directPage.current = Boolean(page) && view !== 'settings';
+    if (view !== 'settings') returnView.current = view;
+    menuScroll.current = view === 'settings' && !settingsPage ? window.scrollY : 0;
+    goTo('settings', 'title', { page });
+  };
+  // "Voltar" (o botão da tela, a engrenagem e o voltar do Android) sai da página para o menu, na
+  // linha de onde a pessoa veio, e do menu para a aba de origem, com o foco na engrenagem. A página
+  // aberta por um atalho de outra tela volta direto para essa tela.
   const closeSettings = () => goTo(returnView.current, settingsButtonRef.current);
-  const toggleSettings = () => {
-    if (view === 'settings') return closeSettings();
-    returnView.current = view;
-    goTo('settings');
-  };
-  // Do aviso de acesso negado direto para Ajustes → Conta.
-  const openAccount = () => {
-    returnView.current = view;
-    goTo('settings', 'account');
-  };
+  const closeSettingsPage = () =>
+    directPage.current
+      ? goTo(returnView.current)
+      : goTo('settings', () => settingsRow(settingsPage), { scroll: menuScroll.current });
+  const leaveSettings = () => (settingsPage ? closeSettingsPage() : closeSettings());
+
+  const inSettings = view === 'settings';
+  const onBackFromMenu = useEffectEvent(closeSettings);
+  const onBackFromPage = useEffectEvent(closeSettingsPage);
+  useEffect(() => (inSettings ? pushBackHandler(() => onBackFromMenu()) : undefined), [inSettings]);
+  useEffect(() => (settingsPage ? pushBackHandler(() => onBackFromPage()) : undefined), [settingsPage]);
 
   const pendingCount = store.pendingCount() + settingsPending;
   const shownStatus =
@@ -805,7 +919,6 @@ export default function App() {
   // Primeira abertura offline: no lugar do conteúdo da aba, um aviso (Ajustes continua acessível).
   const offlineFirstRun =
     firstRun && status === 'offline' && !accessDenied && entries.length === 0 && view !== 'settings';
-  const celebrateFlame = Boolean(celebration?.streakUp);
 
   // Fechar o aviso ou usar a ação dele tira o aviso da tela: se o foco estava ali, ele vai para
   // um lugar sensato em vez de cair no <body>.
@@ -846,27 +959,10 @@ export default function App() {
               <div className="mx-auto flex min-h-16 max-w-md flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2">
                 <div className="flex min-w-0 flex-1 basis-40 items-center gap-3">
                   <Logo />
-                  <div className="min-w-0">
-                    <h1 className="text-base font-extrabold leading-tight tracking-tight wrap-break-word">
-                      {APP_NAME}
-                    </h1>
-                    {streak > 0 ? (
-                      <p className="flex min-w-0 items-center gap-1 text-xs font-semibold text-gold-300">
-                        <Flame
-                          key={celebrateFlame ? celebration.id : 'flame'}
-                          size={13}
-                          strokeWidth={2.4}
-                          aria-hidden
-                          className={cx('shrink-0', celebrateFlame && 'motion-safe:animate-flame')}
-                        />
-                        <span className="truncate">
-                          {streak} {streak === 1 ? 'dia' : 'dias'} na dieta
-                        </span>
-                      </p>
-                    ) : (
-                      <p className="truncate text-xs text-zinc-400">Seus hábitos, dia a dia</p>
-                    )}
-                  </div>
+                  {/* Só a marca: a sequência na dieta fica no cabeçalho do dia (DayHeader.jsx). */}
+                  <h1 className="min-w-0 text-lg font-extrabold leading-tight tracking-tight wrap-break-word">
+                    {APP_NAME}
+                  </h1>
                 </div>
                 <div className="ml-auto flex shrink-0 items-center gap-2">
                   <SyncButton
@@ -882,7 +978,7 @@ export default function App() {
                   <button
                     ref={settingsButtonRef}
                     type="button"
-                    onClick={toggleSettings}
+                    onClick={() => (inSettings ? leaveSettings() : openSettings())}
                     aria-label="Ajustes"
                     aria-current={view === 'settings' ? 'page' : undefined}
                     className={cx(
@@ -897,7 +993,7 @@ export default function App() {
                       strokeWidth={2.2}
                       aria-hidden
                       className={cx(
-                        'transition-transform duration-500 motion-reduce:transition-none',
+                        'transition-transform duration-300 motion-reduce:transition-none',
                         view === 'settings' && 'rotate-90',
                       )}
                     />
@@ -908,10 +1004,18 @@ export default function App() {
 
             {/* onClick na bolha: vibra ao alternar switches e botões de escolha (lib/haptics.js). */}
             <main
+              ref={mainRef}
+              data-settling={settling || undefined}
               onClick={tapOnToggle}
-              className="mx-auto max-w-md px-4 pb-[calc(7rem+var(--prompt-space,0rem)+env(safe-area-inset-bottom))] pt-5"
+              className={cx(
+                'mx-auto max-w-md px-4 pt-5',
+                // No Registrar, a barra de salvar já traz o seu respiro: no fim da página ela para onde estava.
+                view === 'input'
+                  ? 'pb-[calc(4rem+var(--prompt-space,0rem)+env(safe-area-inset-bottom))]'
+                  : 'pb-[calc(7rem+var(--prompt-space,0rem)+env(safe-area-inset-bottom))]',
+              )}
             >
-              {accessDenied && view !== 'settings' && <AccessBanner onOpenAccount={openAccount} />}
+              {accessDenied && view !== 'settings' && <AccessBanner onOpenAccount={() => openSettings('conta')} />}
               {held > 0 && view !== 'settings' && (
                 <HeldBanner count={held} onRestore={restoreHeld} onDiscard={discardHeld} />
               )}
@@ -922,6 +1026,13 @@ export default function App() {
                 <div className="space-y-3">
                   {/* App Android: aviso de versão nova (no site, não aparece). */}
                   <AppUpdateCard />
+                  {/* O que falta para o app ficar pronto neste aparelho, um passo por vez. */}
+                  <FirstStepsCard
+                    settings={settings}
+                    onSettingsChange={changeSettings}
+                    onOpenSettings={openSettings}
+                    notify={showToast}
+                  />
                   {/* Há algo só neste aparelho mais novo do que o último backup completo. */}
                   <BackupReminder
                     entries={entries}
@@ -935,16 +1046,20 @@ export default function App() {
                   {/* No dia da pesagem: como foram os 7 dias anteriores. */}
                   {date === today && <WeekSummaryCard entriesByDate={entriesByDate} today={today} />}
                   <EntryForm
-                    key={`${date}|${existing?.updatedAt ?? existing?.id ?? 'novo'}`}
+                    key={`${date}|${formKey}`}
                     date={date}
                     today={today}
                     existing={existing}
                     entriesByDate={entriesByDate}
                     onSave={submitEntry}
+                    onSaveHabits={saveHabits}
                     onUnsavedChange={trackUnsavedForm}
                     onSettingsChange={changeSettings}
+                    onOpenSettings={openSettings}
                     saving={saving}
                     justSaved={celebration?.date === date}
+                    streak={streak}
+                    streakUp={Boolean(celebration?.streakUp)}
                   />
                 </div>
               )}
@@ -972,16 +1087,19 @@ export default function App() {
               {view === 'settings' && (
                 <Suspense fallback={<Skeleton label="Carregando ajustes…" />}>
                   <SettingsView
+                    page={settingsPage}
+                    onOpenPage={openSettings}
+                    onBack={leaveSettings}
                     settings={settings}
                     onSettingsChange={changeSettings}
                     entries={entries}
                     onImport={importBackup}
                     status={shownStatus}
                     pendingCount={pendingCount}
+                    held={held}
                     onSync={sync}
                     syncDisabled={status === 'syncing' || saving}
                     userId={USER_ID}
-                    onBack={closeSettings}
                     notify={showToast}
                   />
                 </Suspense>
@@ -992,7 +1110,22 @@ export default function App() {
               aria-label="Navegação principal"
               className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-white/6 bg-ink/90 backdrop-blur-xl"
             >
-              <div className="mx-auto grid min-h-16 max-w-md grid-cols-3">
+              <div className="relative mx-auto grid min-h-16 max-w-md grid-cols-3">
+                {/* Indicador da aba ativa: uma pílula só, que desliza até a aba tocada. Tem o mesmo
+                    desenho de um botão (pílula e rótulo, este invisível), para cair no lugar certo com
+                    qualquer tamanho de texto. Em Ajustes nenhuma aba está ativa: ele some onde estava. */}
+                <span
+                  aria-hidden
+                  data-nav-indicator
+                  style={{ translate: `${navIndex * 100}% 0` }}
+                  className={cx(
+                    'pointer-events-none absolute inset-y-0 left-0 flex w-1/3 flex-col items-center justify-center gap-1 py-1.5 text-[11px] font-semibold transition-[translate,opacity] duration-300 ease-spring motion-reduce:transition-none',
+                    view === 'settings' && 'opacity-0',
+                  )}
+                >
+                  <span className="h-7 w-14 rounded-full bg-gold-400/15 ring-1 ring-inset ring-gold-400/20 forced-colors:outline forced-colors:outline-[Highlight]" />
+                  <span className="invisible">{TABS[navIndex].label}</span>
+                </span>
                 {TABS.map(({ id, label, Icon }) => {
                   const active = view === id;
                   return (
@@ -1002,16 +1135,11 @@ export default function App() {
                       onClick={() => goTo(id)}
                       aria-current={active ? 'page' : undefined}
                       className={cx(
-                        'flex flex-col items-center justify-center gap-1 py-1.5 text-[11px] font-semibold transition-colors',
+                        'relative flex flex-col items-center justify-center gap-1 py-1.5 text-[11px] font-semibold transition-colors',
                         active ? 'text-gold-300' : 'text-zinc-400 hover:text-zinc-200',
                       )}
                     >
-                      <span
-                        className={cx(
-                          'grid h-7 w-14 place-items-center rounded-full transition-colors',
-                          active && 'bg-gold-400/15 ring-1 ring-inset ring-gold-400/20',
-                        )}
-                      >
+                      <span className="grid h-7 w-14 place-items-center">
                         <Icon size={20} strokeWidth={active ? 2.4 : 2} aria-hidden />
                       </span>
                       {label}
@@ -1024,6 +1152,17 @@ export default function App() {
         ) : (
           <LoadingScreen />
         )}
+
+        {/* Logo depois do login, no app Android: "Abrir com a digital?". */}
+        {loaded && <LockOffer notify={showToast} />}
+        {/* Depois dela, num aparelho novo em que a conta trouxe registros: "Seus dados voltaram". */}
+        <WelcomeBack
+          firstRun={firstRun}
+          loaded={loaded}
+          status={status}
+          entries={entries}
+          onOpenSettings={openSettings}
+        />
 
         {/* Avisos flutuantes. Ficam fora do layout para que o UpdatePrompt seja montado uma única vez. */}
         <div

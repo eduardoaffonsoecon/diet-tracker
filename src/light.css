@@ -118,6 +118,7 @@ html[data-theme='light'] {
   --chart-cursor: rgb(31 26 16 / 0.2);
   --chart-empty: #d4d4d8;
   --tone-cbd5e1: #64748b;
+  --tone-94a3b8: #64748b;
   --tone-ddd6fe: #c4b5fd;
   --tone-99f6e4: #5eead4;
   --tone-bae6fd: #a5dcf7;
@@ -182,6 +183,7 @@ html[data-theme='light'] [data-dark] {
   --chart-cursor: rgb(255 255 255 / 0.15);
   --chart-empty: #3f3f46;
   --tone-cbd5e1: #cbd5e1;
+  --tone-94a3b8: #94a3b8;
   --tone-ddd6fe: #ddd6fe;
   --tone-99f6e4: #99f6e4;
   --tone-bae6fd: #bae6fd;

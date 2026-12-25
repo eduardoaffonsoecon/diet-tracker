@@ -247,7 +247,7 @@ export function describeAutoFill(keys) {
 
 // ---- Permissões -------------------------------------------------------------------------------
 
-const TYPE_NAMES = { steps: 'passos', sleep: 'sono', exercise: 'exercício', weight: 'peso' };
+const TYPE_NAMES = { steps: 'passos', sleep: 'sono', exercise: 'exercício', weight: 'peso', heart: 'batimentos' };
 
 // "passos, sono e peso": os tipos com permissão, na ordem do app ('' se nenhum).
 export function describeHealthTypes(permissions) {

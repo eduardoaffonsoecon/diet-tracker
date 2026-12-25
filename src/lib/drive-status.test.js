@@ -96,8 +96,23 @@ test('o que está no Drive e o que "apagar a cópia" apaga', () => {
   assert.equal(describeRemote({ photos: 0, privateLog: false }), 'nada ainda');
   assert.equal(describeErase({ photos: 12, privateLog: true }), '12 fotos de progresso e o registro privado');
   assert.equal(describeErase({ photos: 1, privateLog: false }), '1 foto de progresso');
-  assert.match(describeErase(null), /todas as fotos de progresso e o registro privado/);
+  // Sem saber o que há lá, a frase cobre tudo o que o backup guarda.
+  assert.match(describeErase(null), /todas as fotos \(de progresso e de refeições\) e o registro privado/);
   assert.match(describeErase({ photos: 0, privateLog: false }), /vazia/);
+  // Com o diário de refeições na cópia.
+  assert.equal(
+    describeRemote({ photos: 12, meals: 30, privateLog: true }),
+    '12 fotos, 30 refeições e o registro privado',
+  );
+  assert.equal(describeRemote({ photos: 0, meals: 1, privateLog: false }), '1 refeição');
+  assert.equal(describeRemote({ photos: 2, meals: 0, privateLog: true }), '2 fotos e o registro privado');
+  assert.equal(describeRemote({ photos: 0, meals: 0, privateLog: false }), 'nada ainda');
+  assert.equal(
+    describeErase({ photos: 12, meals: 30, privateLog: true }),
+    '12 fotos de progresso, 30 fotos de refeições e o registro privado',
+  );
+  assert.equal(describeErase({ photos: 0, meals: 1, privateLog: false }), '1 foto de refeição');
+  assert.equal(describeErase({ photos: 2, meals: 0, privateLog: true }), '2 fotos de progresso e o registro privado');
 });
 
 test('todo motivo de falha ao conectar e ao apagar tem uma frase', () => {

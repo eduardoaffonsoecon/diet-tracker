@@ -22,6 +22,8 @@
     <uses-permission android:name="android.permission.health.READ_SLEEP" />
     <uses-permission android:name="android.permission.health.READ_EXERCISE" />
     <uses-permission android:name="android.permission.health.READ_WEIGHT" />
+    <!-- Batimentos medidos pelo relógio: opcional, no mesmo pedido, só para mostrar a média de cada dia. -->
+    <uses-permission android:name="android.permission.health.READ_HEART_RATE" />
 
     <!-- Lembretes de caminhada e de registro. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -58,7 +60,24 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- Atalhos do ícone do app (tocar e segurar): Registrar hoje, Foto do dia e Relatório. -->
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+
         </activity>
+
+        <!-- Recebe o toque em um atalho do ícone e o repassa à tela do app, sem mostrar nada. Fica em outra
+             tarefa (taskAffinity vazio): um atalho estático limpa a tarefa da activity que abre, e apontado
+             direto para a MainActivity recarregaria o app a cada toque. Só o próprio app a abre: o sistema
+             inicia os atalhos em nome dele. -->
+        <activity
+            android:name=".shortcuts.ShortcutActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay" />
 
         <!-- Política de privacidade exigida pelo Health Connect (Android 13 ou anterior). -->
         <activity
@@ -117,7 +136,7 @@
             </intent-filter>
         </receiver>
 
-        <!-- Widget da tela inicial: passos de hoje, registro do dia e sequência na dieta. -->
+        <!-- Widget "Hoje" da tela inicial: passos de hoje, registro do dia e sequência na dieta. -->
         <receiver
             android:name=".widget.TodayWidgetProvider"
             android:exported="false"
@@ -128,6 +147,19 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/today_widget_info" />
+        </receiver>
+
+        <!-- Widget "Semana" da tela inicial: os sete dias da semana, a sequência na dieta e os passos de hoje. -->
+        <receiver
+            android:name=".widget.WeekWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_week_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/week_widget_info" />
         </receiver>
 
         <provider

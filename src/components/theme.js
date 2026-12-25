@@ -1,4 +1,15 @@
-import { BookOpen, Dumbbell, Footprints, HandHeart, Moon, PersonStanding, Pizza, Salad, Weight } from 'lucide-react';
+import {
+  Activity,
+  BookOpen,
+  Dumbbell,
+  Footprints,
+  HandHeart,
+  Moon,
+  PersonStanding,
+  Pizza,
+  Salad,
+  Weight,
+} from 'lucide-react';
 
 // Tema preto e dourado. Os tokens do Tailwind (gold-*, coral-*, ink, surface, btn-primary…) ficam
 // em src/theme.css; aqui estão os mesmos valores em hexadecimal, para gráficos e SVGs.
@@ -112,6 +123,11 @@ export const BODY = {
   solid: 'bg-slate-300 text-zinc-950',
 };
 
+// Batimentos medidos pelo relógio: da família do corpo (não são meta nem alerta), num prata mais fechado
+// no gráfico. Longe do rosa de "não cumprida", que pareceria um julgamento do valor, e da pérola do
+// registro privado, a que a platina do peso se parece mais.
+export const HEART = { ...BODY, label: 'Batimentos', Icon: Activity, hex: '#94a3b8' };
+
 export const EXERCISE_ICONS = {
   Caminhada: Footprints,
   Musculação: Dumbbell,
@@ -120,7 +136,7 @@ export const EXERCISE_ICONS = {
 };
 
 // Tipos de exercício nos gráficos: tons de azul e, como a cor sozinha não basta (WCAG 1.4.1), uma
-// textura por tipo (ReportView): Caminhada com listras diagonais, Musculação lisa, Pilates com
+// textura por tipo (report/DaysTab): Caminhada com listras diagonais, Musculação lisa, Pilates com
 // pontos e Fisioterapia com linhas horizontais.
 export const EXERCISE_TONES = {
   Caminhada: '#bae6fd',

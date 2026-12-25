@@ -86,9 +86,10 @@ export function shouldRemindBackup({
 //   photoDays       os dias do acervo de fotos (snapshot.days: { front, side }, cada um com updatedAt)
 //   privateRecords  os registros do registro privado: { data: { on, at } }
 //   privatePrefs    as preferências dele: o nome e o ícone escolhidos têm hora (labelAt, iconAt)
+//   mealStamps      as horas da última mudança de cada foto do diário de refeições
 // Só as horas são lidas; o conteúdo não importa aqui.
-export function deviceDataSpan({ photoDays = [], privateRecords = {}, privatePrefs = {} } = {}) {
-  const stamps = [];
+export function deviceDataSpan({ photoDays = [], privateRecords = {}, privatePrefs = {}, mealStamps = [] } = {}) {
+  const stamps = [...mealStamps];
   for (const day of photoDays) {
     for (const meta of [day?.front, day?.side]) {
       if (meta) stamps.push(meta.updatedAt ?? meta.savedAt ?? meta.takenAt);

@@ -1,4 +1,4 @@
-import { expect, mock, openApp, test } from './fixtures.js';
+import { editHistory, expect, mock, openApp, openExport, openReportTab, test } from './fixtures.js';
 
 const formStatus = (page) => page.locator('form').getByText(/^(Novo registro|Alterações não salvas|Registro salvo)$/);
 
@@ -49,7 +49,7 @@ test('pilates e fisioterapia são atividades do formulário, do histórico e do 
   expect(saved).toMatchObject({ exercise: 'Fisioterapia', exerciseMinutes: 60 });
 
   // No relatório, a legenda do gráfico de exercício lista os quatro tipos.
-  await page.getByRole('button', { name: 'Relatório', exact: true }).click();
+  await openReportTab(page, 'Dia a dia');
   const legend = page.getByRole('list', { name: 'Legenda' }).filter({ hasText: 'Caminhada' });
   await expect(legend.getByRole('listitem')).toHaveText(['Caminhada', 'Musculação', 'Pilates', 'Fisioterapia']);
 });
@@ -99,6 +99,7 @@ test('exclui um registro pelo histórico', async ({ page }) => {
   await openApp(page);
   const count = Object.keys(await mock.entries()).length;
   await page.getByRole('button', { name: 'Histórico', exact: true }).click();
+  await editHistory(page);
   await page
     .getByRole('button', { name: /^Excluir registro de/ })
     .first()
@@ -111,12 +112,15 @@ test('relatório mostra metas, gráficos e exporta CSV', async ({ page }) => {
   await openApp(page);
   await page.getByRole('button', { name: 'Relatório', exact: true }).click();
   await expect(page.getByText('Aderência às metas')).toBeVisible();
+  await page.getByRole('tab', { name: 'Dia a dia' }).click();
   await expect(page.getByText('Sono por dia')).toBeVisible();
 
   await page.getByRole('button', { name: 'Tudo', exact: true }).click();
   const total = Object.keys(await mock.entries()).length;
-  await expect(page.getByText(`${total} de ${total} registros no período`)).toBeVisible();
+  await expect(page.getByText(`${total} de ${total} registros`)).toBeVisible();
 
+  await page.getByRole('tab', { name: 'Resumo' }).click();
+  await openExport(page);
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.getByRole('button', { name: 'Baixar CSV' }).click(),

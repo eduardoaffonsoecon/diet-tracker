@@ -6,7 +6,9 @@
 //   photoFromBytes(bytes)              foto de um backup: mantém o JPEG original quando já está
 //                                      no tamanho do app, só gerando a miniatura
 //
-// Todas devolvem { full: Blob, thumb: Blob, width, height }.
+// Todas devolvem { full: Blob, thumb: Blob, width, height }. `maxSide` e `quality` (opcionais)
+// trocam o tamanho e a compressão da imagem inteira: o diário de refeições (lib/meals-image.js)
+// guarda fotos menores com o mesmo preparo.
 import { coverCrop, fitWithin, jpegSize, PHOTO_MIME } from './photos.js';
 
 export const FULL_MAX_SIDE = 1600;
@@ -58,11 +60,16 @@ function thumbOf(canvas) {
   return toJpeg(draw(canvas, { x: 0, y: 0, width: canvas.width, height: canvas.height }, size), THUMB_QUALITY);
 }
 
-async function encode(source, sourceWidth, sourceHeight, { crop, mirror = false } = {}) {
+async function encode(
+  source,
+  sourceWidth,
+  sourceHeight,
+  { crop, mirror = false, maxSide = FULL_MAX_SIDE, quality = FULL_QUALITY } = {},
+) {
   const area = crop ?? { x: 0, y: 0, width: sourceWidth, height: sourceHeight };
-  const size = fitWithin(area.width, area.height, FULL_MAX_SIDE);
+  const size = fitWithin(area.width, area.height, maxSide);
   const canvas = draw(source, area, size, mirror);
-  const [full, thumb] = await Promise.all([toJpeg(canvas, FULL_QUALITY), thumbOf(canvas)]);
+  const [full, thumb] = await Promise.all([toJpeg(canvas, quality), thumbOf(canvas)]);
   return { full, thumb, width: size.width, height: size.height };
 }
 
@@ -97,14 +104,14 @@ const sizeOf = (image) => ({
 
 // Quadro atual do vídeo, recortado no centro em 3:4 (o mesmo recorte da prévia, que usa
 // object-fit: cover) e espelhado quando a prévia está espelhada: a foto sai como foi vista.
-export async function photoFromVideo(video, { mirror = false, aspect = CAPTURE_ASPECT } = {}) {
+export async function photoFromVideo(video, { mirror = false, aspect = CAPTURE_ASPECT, maxSide, quality } = {}) {
   const { videoWidth: width, videoHeight: height } = video;
   if (!width || !height) throw new PhotoImageError('A câmera ainda não está pronta.');
-  return encode(video, width, height, { crop: coverCrop(width, height, aspect), mirror });
+  return encode(video, width, height, { crop: coverCrop(width, height, aspect), mirror, maxSide, quality });
 }
 
 // Foto escolhida pela pessoa: mantém a proporção original (não corta nada do corpo).
-export async function photoFromFile(file) {
+export async function photoFromFile(file, { maxSide, quality } = {}) {
   if (!file || (file.type && !file.type.startsWith('image/'))) {
     throw new PhotoImageError('Escolha um arquivo de imagem.');
   }
@@ -112,7 +119,7 @@ export async function photoFromFile(file) {
   try {
     const { width, height } = sizeOf(image);
     if (!width || !height) throw new PhotoImageError('Não foi possível abrir esta imagem.');
-    return await encode(image, width, height);
+    return await encode(image, width, height, { maxSide, quality });
   } finally {
     image.close?.();
   }
@@ -120,15 +127,15 @@ export async function photoFromFile(file) {
 
 // Foto vinda de um backup (.zip). Um JPEG que já está no tamanho do app e sem rotação EXIF fica
 // byte a byte como está (recomprimir de novo só perderia qualidade); o resto passa pelo preparo.
-export async function photoFromBytes(bytes) {
+export async function photoFromBytes(bytes, { maxSide = FULL_MAX_SIDE, quality } = {}) {
   const blob = new Blob([bytes], { type: PHOTO_MIME });
   const image = await decode(blob);
   try {
     const { width, height } = sizeOf(image);
     if (!width || !height) throw new PhotoImageError('Não foi possível abrir esta imagem.');
     const header = jpegSize(bytes);
-    const asIs = header?.width === width && header?.height === height && Math.max(width, height) <= FULL_MAX_SIDE;
-    if (!asIs) return await encode(image, width, height);
+    const asIs = header?.width === width && header?.height === height && Math.max(width, height) <= maxSide;
+    if (!asIs) return await encode(image, width, height, { maxSide, quality });
     const size = fitWithin(width, height, THUMB_MAX_SIDE);
     const thumb = await toJpeg(draw(image, { x: 0, y: 0, width, height }, size), THUMB_QUALITY);
     return { full: blob, thumb, width, height };

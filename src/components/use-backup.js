@@ -1,4 +1,4 @@
-// As exportações em .zip (backup-export.js) para a seção Dados dos Ajustes, com o estado da tela.
+// As exportações em .zip (backup-export.js) para a página Backup e fotos dos Ajustes, com o estado da tela.
 import { useState } from 'react';
 import { isSinkBusy } from '../lib/file-sink.js';
 import { formatBytes } from '../lib/photos.js';
@@ -32,12 +32,31 @@ function useExport({ start, done, failure }) {
 
 // Backup completo (.zip).
 export function useFullBackupExport({ entries, settings, notify }) {
-  const { steps } = useSteps();
+  const { steps, loadHeart } = useSteps();
   return useExport({
     failure: FULL_BACKUP_FAILURE,
-    start: (onProgress) => exportFullBackup({ entries, settings, steps, onProgress }),
-    done: ({ photos, bytes }) => notify?.(`${fullBackupNotice(entries.length, photos)} (${formatBytes(bytes)})`),
+    start: async (onProgress) => exportFullBackup({ entries, settings, steps, heart: await loadHeart(), onProgress }),
+    done: ({ photos, meals, bytes }) =>
+      notify?.(`${fullBackupNotice(entries.length, photos, meals)} (${formatBytes(bytes)})`),
   });
+}
+
+// O backup completo como uma função, para quem mostra o próprio andamento (o painel "Seus dados" e
+// "Preparar a troca", em components/safety, que a recebem dos Ajustes). Não lança: devolve
+// { ok: true, shared, photos, size } ou { ok: false, message }.
+export function useFullBackupRun({ entries, settings }) {
+  const { steps, loadHeart } = useSteps();
+  return async (onProgress) => {
+    try {
+      const heart = await loadHeart();
+      const result = await exportFullBackup({ entries, settings, steps, heart, onProgress });
+      // "fotos", para quem mostra o resultado: as de progresso e as de refeições que foram no arquivo.
+      const photos = result.photos + (result.meals ?? 0);
+      return { ok: true, shared: result.shared, photos, size: formatBytes(result.bytes) };
+    } catch (error) {
+      return { ok: false, message: isSinkBusy(error) ? error.message : FULL_BACKUP_FAILURE };
+    }
+  };
 }
 
 // Só as fotos (.zip).

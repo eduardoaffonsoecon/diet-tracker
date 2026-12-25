@@ -15,9 +15,12 @@ import {
   isNativeApp,
   onAppPause,
   onAppResume,
+  onAppShortcut,
   onOpenRegister,
   openExternalUrl,
   openHealthSettings,
+  performHaptic,
+  readDailyHeartRate,
   readDailySteps,
   readDaySummary,
   requestHealthPermission,
@@ -63,12 +66,13 @@ test('scheduleWalkReminders não agenda nada', async () => {
 });
 
 test('sem o app, nenhum dado de saúde: permissões false e o dia vazio', async () => {
-  const none = { steps: false, sleep: false, exercise: false, weight: false };
+  const none = { steps: false, sleep: false, exercise: false, weight: false, heart: false };
   assert.deepEqual(await getHealthPermissions(), none);
   assert.deepEqual(await requestHealthPermissions(['sleep', 'exercise', 'weight']), none);
   const empty = { sleepMinutes: null, exercises: [], weightKg: null };
   assert.deepEqual(await readDaySummary('2026-12-21'), empty);
   assert.deepEqual(await readDaySummary('ontem'), empty);
+  assert.deepEqual(await readDailyHeartRate('2026-12-01', '2026-12-21'), {});
 });
 
 test('lembrete de registro: nada é agendado, guardado ou ouvido fora do app', async () => {
@@ -76,12 +80,24 @@ test('lembrete de registro: nada é agendado, guardado ou ouvido fora do app', a
   assert.deepEqual(await scheduleLogReminder({ enabled: true, time: 'x' }), { scheduled: false });
   assert.equal(await setLoggedDays(['2026-12-21']), undefined);
   assert.equal(await setWidgetData({ date: '2026-12-21', streak: 3, stepGoal: 8000 }), undefined);
+  assert.equal(
+    await setWidgetData({ date: '2026-12-21', streak: 3, stepGoal: 8000, dietDays: { '2026-12-21': true } }),
+    undefined,
+  );
   assert.equal(await setWidgetData(), undefined);
   assert.equal(await setSyncTarget({ databaseUrl: 'https://exemplo.firebaseio.com', userId: 'eu' }), undefined);
   assert.equal(await setSyncTarget(), undefined);
   const stop = onOpenRegister(() => assert.fail('não deve ser chamado'));
   assert.doesNotThrow(stop);
   assert.throws(() => onOpenRegister(null), TypeError);
+});
+
+test('atalhos do ícone e retorno tátil: fora do app, nada é ouvido nem pedido', () => {
+  const stop = onAppShortcut(() => assert.fail('não deve ser chamado'));
+  assert.doesNotThrow(stop);
+  assert.throws(() => onAppShortcut(null), TypeError);
+  assert.equal(performHaptic('confirm'), false);
+  assert.equal(performHaptic(), false);
 });
 
 test('openHealthSettings não faz nada e getNativeInfo devolve null', async () => {

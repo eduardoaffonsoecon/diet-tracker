@@ -96,6 +96,7 @@ test('normalizeSettings completa com os padrões e limita os valores', () => {
     walkPlan: { enabled: false, days: [1, 3, 5], time: '18:00', onlyIfBelowGoal: true },
     logReminder: { enabled: false, time: '21:00' },
     weightGoal: { target: null, date: null, startWeight: null, startDate: null },
+    habits: {},
   });
   assert.deepEqual(normalizeSettings('lixo'), DEFAULT_SETTINGS);
   assert.deepEqual(normalizeSettings([3]), DEFAULT_SETTINGS);
@@ -774,4 +775,153 @@ test('ajustes apagados na nuvem voltam deste aparelho, em vez de tudo virar o pa
   firebase.bodies = [];
   assert.equal((await open().load()).settings.stepGoal, 8000);
   assert.deepEqual(firebase.bodies, []);
+});
+
+// ---- Hábitos personalizados (lib/habits.js) -----------------------------------------------------
+
+const WATER = { name: 'Água', icon: 'water', type: 'count', goal: 8, step: 1, unit: 'copos', order: 1 };
+const CALM = { name: 'Meditação', icon: 'lotus', type: 'check', order: 2 };
+
+test('hábitos: validados com os outros ajustes; no backup, só quando o arquivo tem algum', () => {
+  assert.deepEqual(DEFAULT_SETTINGS.habits, {});
+  assert.deepEqual(normalizeSettings({ habits: { hagua0001: WATER, lixo: 3 } }).habits, { hagua0001: WATER });
+  assert.deepEqual(normalizeSettings({ habits: 'lixo' }).habits, {});
+  assert.equal(pickSettings({ habits: {} }), null);
+  assert.deepEqual(pickSettings({ habits: { hagua0001: WATER } }), { habits: { hagua0001: WATER } });
+  // Um backup com parte dos hábitos daqui não muda nada (salvar junta por id); com um diferente, muda.
+  const here = normalizeSettings({ habits: { hagua0001: WATER, hmedita02: CALM } });
+  assert.equal(sameSettings({ habits: { hagua0001: WATER } }, here, ['habits']), true);
+  assert.equal(sameSettings({ habits: { hagua0001: { ...WATER, goal: 9 } } }, here, ['habits']), false);
+  assert.equal(sameSettings({ habits: { hnovo0003: CALM } }, here, ['habits']), false);
+  assert.equal(sameSettings(here, here), true);
+});
+
+test('hábitos: cada um vai pelo seu caminho, e salvar um não remove os outros', async () => {
+  const store = open();
+  await store.load();
+  await store.save({ habits: { hagua0001: WATER } });
+  assert.deepEqual(firebase.bodies.at(-1), { 'habits/hagua0001': WATER, updatedAt: NOW.toISOString() });
+  await store.save({ habits: { hmedita02: CALM } });
+  assert.deepEqual(firebase.bodies.at(-1), { 'habits/hmedita02': CALM, updatedAt: NOW.toISOString() });
+  assert.deepEqual(store.get().habits, { hagua0001: WATER, hmedita02: CALM });
+  assert.deepEqual(firebase.value.habits, { hagua0001: WATER, hmedita02: CALM });
+
+  // Arquivar: só aquele hábito é reenviado, inteiro.
+  await store.save({ habits: { hagua0001: { ...WATER, archived: true } } });
+  assert.deepEqual(firebase.bodies.at(-1), {
+    'habits/hagua0001': { ...WATER, archived: true },
+    updatedAt: NOW.toISOString(),
+  });
+  assert.deepEqual(firebase.value.habits.hmedita02, CALM);
+  // Sem mudança, nenhuma requisição; os outros ajustes não mexem nos hábitos.
+  const calls = firebase.calls.length;
+  await store.save({ habits: { hmedita02: CALM } });
+  assert.equal(firebase.calls.length, calls);
+  await store.save({ stepGoal: 9000 });
+  assert.deepEqual(firebase.bodies.at(-1), { stepGoal: 9000, updatedAt: NOW.toISOString() });
+  assert.equal(Object.keys(store.get().habits).length, 2);
+
+  // Reabrindo o app (cópia local) e em outro aparelho (nuvem), os hábitos estão lá.
+  assert.deepEqual(open().get().habits, store.get().habits);
+  storage = memoryStorage();
+  assert.deepEqual((await open().load()).settings.habits, store.get().habits);
+});
+
+test('hábitos: criar aqui não desfaz o que outro aparelho editou', async () => {
+  firebase.value = { habits: { hagua0001: WATER } };
+  const phoneStorage = memoryStorage();
+  const webStorage = memoryStorage();
+  storage = phoneStorage;
+  const phone = open();
+  await phone.load();
+  storage = webStorage;
+  const web = open();
+  await web.load();
+
+  // No site, a meta da água muda; no celular (com a cópia antiga), nasce outro hábito.
+  await web.save({ habits: { hagua0001: { ...WATER, goal: 10 } } });
+  await phone.save({ habits: { hmedita02: CALM } });
+  assert.deepEqual(firebase.bodies.at(-1), { 'habits/hmedita02': CALM, updatedAt: NOW.toISOString() });
+  assert.deepEqual(firebase.value.habits, { hagua0001: { ...WATER, goal: 10 }, hmedita02: CALM });
+
+  // Na próxima carga, cada aparelho junta as duas alterações.
+  assert.deepEqual((await phone.load()).settings.habits, firebase.value.habits);
+  assert.deepEqual((await web.load()).settings.habits, firebase.value.habits);
+});
+
+test('hábito criado offline fica pendente, sobrevive a reabrir e vale sobre a nuvem', async () => {
+  firebase.value = { habits: { hagua0001: WATER } };
+  const store = open();
+  await store.load();
+  firebase.online = false;
+  const { synced } = await store.save({ habits: { hmedita02: CALM, hagua0001: { ...WATER, goal: 6 } } });
+  assert.equal(synced, false);
+  assert.equal(store.pendingCount(), 1);
+  assert.deepEqual(JSON.parse(storage.getItem(SETTINGS_PENDING_KEY)).sort(), ['habits/hagua0001', 'habits/hmedita02']);
+
+  // Enquanto isso, outro aparelho muda a meta da água e cria um terceiro hábito.
+  firebase.value = { habits: { hagua0001: { ...WATER, goal: 12 }, hler00003: { ...CALM, name: 'Leitura', order: 3 } } };
+  firebase.online = true;
+  const { settings, status } = await open().load();
+  assert.equal(status, 'synced');
+  // O que mudou aqui prevalece nos dois hábitos pendentes; o terceiro vem da nuvem.
+  assert.equal(settings.habits.hagua0001.goal, 6);
+  assert.deepEqual(settings.habits.hmedita02, CALM);
+  assert.equal(settings.habits.hler00003.name, 'Leitura');
+  assert.deepEqual(firebase.value.habits, settings.habits);
+  assert.equal(storage.getItem(SETTINGS_PENDING_KEY), null);
+});
+
+test('hábito removido da nuvem some daqui; apagados com tudo, voltam deste aparelho', async () => {
+  firebase.value = { stepGoal: 9000, habits: { hagua0001: WATER, hmedita02: CALM } };
+  const store = open();
+  await store.load();
+  await store.save({ stepGoal: 9500 }); // este aparelho já salvou ajustes alguma vez
+  // Outro aparelho (ou o console) tirou um hábito: sem pendência aqui, vale a nuvem.
+  delete firebase.value.habits.hmedita02;
+  assert.deepEqual((await store.load()).settings.habits, { hagua0001: WATER });
+
+  // O nó inteiro sumiu: os ajustes deste aparelho, hábitos inclusive, voltam para lá.
+  firebase.value = null;
+  const { settings, status } = await open().load();
+  assert.equal(status, 'synced');
+  assert.deepEqual(settings.habits, { hagua0001: WATER });
+  assert.deepEqual(firebase.value.habits, { hagua0001: WATER });
+  assert.equal(firebase.value.stepGoal, 9500);
+});
+
+test('hábitos de um backup entram por id: nada some e o limite de ativos vale', async () => {
+  const store = open();
+  await store.load();
+  const six = Object.fromEntries(
+    Array.from({ length: 6 }, (_, i) => [
+      `hab${i}`,
+      { name: `Hábito ${i}`, icon: 'target', type: 'check', order: i + 1 },
+    ]),
+  );
+  await store.save({ habits: six });
+  assert.equal(Object.keys(firebase.value.habits).length, 6);
+  // O backup traz um dos seis (com outro nome) e um que não existe aqui.
+  await store.save({
+    habits: { hab0: { ...six.hab0, name: 'Do backup' }, hvelho001: { name: 'Antigo', type: 'check', order: 0 } },
+  });
+  const { habits } = store.get();
+  assert.equal(Object.keys(habits).length, 7);
+  assert.equal(habits.hab0.name, 'Do backup');
+  assert.equal(habits.hvelho001.archived, true); // os seis daqui continuam ativos
+  assert.equal(Object.values(habits).filter((habit) => !habit.archived).length, 6);
+  assert.deepEqual(firebase.value.habits, habits);
+});
+
+test('pendência de hábito com id inválido é ignorada; pendência estragada reenvia os hábitos também', async () => {
+  storage.setItem(SETTINGS_KEY, JSON.stringify({ habits: { hagua0001: WATER }, updatedAt: NOW.toISOString() }));
+  storage.setItem(SETTINGS_PENDING_KEY, JSON.stringify(['habits/hagua0001', 'habits/ID RUIM', 'habits/', 'lixo']));
+  await open().load();
+  assert.deepEqual(firebase.bodies[0], { 'habits/hagua0001': WATER, updatedAt: NOW.toISOString() });
+
+  firebase.bodies = [];
+  storage.setItem(SETTINGS_PENDING_KEY, '{quebrado');
+  await open().load();
+  assert.deepEqual(firebase.bodies[0]['habits/hagua0001'], WATER);
+  assert.equal(firebase.bodies[0].stepGoal, 8000);
 });

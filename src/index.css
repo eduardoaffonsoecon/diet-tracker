@@ -8,14 +8,64 @@
   /* Fonte servida pelo próprio app (@fontsource-variable/plus-jakarta-sans, importada em main.jsx). */
   --font-sans: 'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 
+  /*
+    Movimento: só transform, opacity, recorte (clip-path) e traço de SVG, nada que mexa no layout, e
+    nenhuma animação passa de 350 ms. Nas telas, sempre com motion-safe: (ou dentro de
+    prefers-reduced-motion: no-preference, mais abaixo): com "reduzir movimento", tudo aparece já
+    no estado final.
+  */
+  /* Mola suave (passa 4,5% do ponto e assenta): o indicador da aba ativa, na navegação. */
+  --ease-spring: linear(
+    0,
+    0.04,
+    0.138,
+    0.266,
+    0.405,
+    0.54,
+    0.662,
+    0.768,
+    0.854,
+    0.921,
+    0.971,
+    1.006,
+    1.028,
+    1.04,
+    1.045,
+    1.045,
+    1.042,
+    1.037,
+    1.03,
+    1.024,
+    1.018,
+    1.013,
+    1.008,
+    1.005,
+    1.002,
+    1
+  );
+
   --animate-fade-up: fade-up 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-fade-in: fade-in 0.2s ease-out both;
   --animate-toast-in: toast-in 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  /* Folha que sobe de baixo, desacelerando como uma mola sem quique (ConfirmDialog.jsx). */
+  --animate-sheet-in: sheet-in 0.34s cubic-bezier(0.32, 0.72, 0, 1) backwards;
+  /* O mesmo diálogo em telas largas, onde fica no centro. */
+  --animate-dialog-in: dialog-in 0.24s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
   /* Ícone que "estala" ao aparecer (check do anel do dia, do botão salvar e chama da sequência). */
   --animate-pop: pop 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  /* Botão salvar ao concluir: um leve pulo. */
-  --animate-bump: bump 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  /* Chama da sequência quando ela aumenta: pop e brilho dourado por ~1,2 s. */
-  --animate-flame: pop 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both, flame-glow 1.2s ease-out both;
+  /* Chama da sequência quando ela aumenta: pop, e o brilho dourado fica um instante e se apaga. */
+  --animate-flame: pop 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both, flame-glow 0.35s ease-out 0.6s both;
+  /* Barras que crescem da esquerda e gráficos que se revelam de baixo ou da esquerda (Relatório). */
+  --animate-grow-x: grow-x 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  --animate-grow-y: grow-y 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  --animate-draw-up: draw-up 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  --animate-draw-right: draw-right 0.35s cubic-bezier(0.3, 0.6, 0.2, 1) backwards;
+  /* Salvar (SaveButton.jsx): o visto se desenha no botão dourado, que depois dá lugar a "Tudo salvo". */
+  --animate-check-draw: check-draw 0.3s cubic-bezier(0.3, 0.7, 0.2, 1) 0.05s both;
+  --animate-seal-out: fade-out 0.3s ease-in 0.85s both;
+  --animate-seal-in: fade-in 0.3s ease-out 0.95s both;
+  /* Salvar (DayRing.jsx): um fio dourado fecha o anel do dia e some. */
+  --animate-ring-close: ring-close 0.35s cubic-bezier(0.3, 0.7, 0.2, 1) both, fade-out 0.25s ease-in 0.5s forwards;
   /* Barra de tempo do aviso com "Desfazer"; a duração vem do próprio aviso (style). */
   --animate-shrink: shrink 9s linear both;
 
@@ -55,25 +105,105 @@
     }
   }
 
-  @keyframes bump {
-    0% {
-      transform: scale(0.97);
+  @keyframes flame-glow {
+    from {
+      filter: drop-shadow(0 0 8px rgba(225, 180, 70, 0.7));
     }
-    45% {
-      transform: scale(1.02);
+    to {
+      filter: drop-shadow(0 0 0 rgba(225, 180, 70, 0));
     }
-    100% {
+  }
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes fade-out {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+    }
+  }
+
+  @keyframes sheet-in {
+    from {
+      transform: translateY(100%);
+    }
+    to {
       transform: none;
     }
   }
 
-  @keyframes flame-glow {
-    0%,
-    60% {
-      filter: drop-shadow(0 0 8px rgba(225, 180, 70, 0.7));
+  @keyframes dialog-in {
+    from {
+      opacity: 0;
+      transform: translateY(12px) scale(0.97);
     }
-    100% {
-      filter: drop-shadow(0 0 0 rgba(225, 180, 70, 0));
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @keyframes grow-x {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: none;
+    }
+  }
+
+  @keyframes grow-y {
+    from {
+      transform: scaleY(0);
+    }
+    to {
+      transform: none;
+    }
+  }
+
+  @keyframes draw-up {
+    from {
+      clip-path: inset(100% 0 0 0);
+    }
+    to {
+      clip-path: inset(0 0 0 0);
+    }
+  }
+
+  @keyframes draw-right {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+    to {
+      clip-path: inset(0 0 0 0);
+    }
+  }
+
+  /* O traço começa escondido (o elemento define --dash com o comprimento dele) e se desenha. */
+  @keyframes check-draw {
+    from {
+      stroke-dashoffset: var(--dash);
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+
+  @keyframes ring-close {
+    from {
+      stroke-dashoffset: var(--dash);
+    }
+    to {
+      stroke-dashoffset: 0;
     }
   }
 
@@ -116,8 +246,8 @@
     scroll-padding-top: calc(5rem + env(safe-area-inset-top));
     scroll-padding-bottom: calc(var(--bottom-bars) + var(--prompt-space, 0rem) + env(safe-area-inset-bottom));
     transition:
-      --glow 0.6s ease,
-      --glow-x 0.8s ease;
+      --glow 0.35s ease,
+      --glow-x 0.35s ease;
   }
 
   html[data-tab='input'] {
@@ -131,9 +261,11 @@
     --glow: rgba(225, 180, 70, 0.11);
     --glow-x: 28%;
   }
+  /* No Relatório, a barra de abas fica grudada embaixo do cabeçalho. */
   html[data-tab='report'] {
     --glow: rgba(240, 201, 103, 0.13);
     --glow-x: 72%;
+    scroll-padding-top: calc(8rem + env(safe-area-inset-top));
   }
   html[data-tab='settings'] {
     --glow: rgba(225, 180, 70, 0.07);
@@ -156,6 +288,7 @@
   /* Telas muito baixas (ex.: 320×256 com zoom): cabeçalho e barra de salvar deixam de ser fixos. */
   @media (max-height: 32rem) {
     html,
+    html[data-tab='report'],
     html[data-tab='input'],
     html[data-tab='input']:has(#entry-form-error) {
       --bottom-bars: 5rem;
@@ -193,6 +326,50 @@
     transition: none !important;
   }
 
+  /* Logo depois de salvar (App.jsx), o formulário é montado de novo: o que já estava na tela não
+     repete a animação de entrada. Com a duração zerada, a entrada termina na hora; quando o atributo
+     sai, ela já acabou e não recomeça. */
+  [data-settling] :is([class*='animate-fade-up'], [class*='animate-pop']):not([data-day-header] *) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+  }
+
+  /* Número que conta até o valor (components/CountUp.jsx). O texto de verdade é sempre o valor
+     final; enquanto conta (data-count), ele fica transparente, guardando o lugar, e o número em
+     movimento é desenhado por cima. */
+  .count-up[data-count] {
+    position: relative;
+    display: inline-block;
+
+    & > span {
+      color: transparent;
+    }
+
+    &::after {
+      content: attr(data-count);
+      position: absolute;
+      top: 0;
+      left: 0;
+      white-space: nowrap;
+    }
+
+    &[data-align='end']::after {
+      right: 0;
+      left: auto;
+    }
+
+    /* No papel, vale o valor final. */
+    @media print {
+      & > span {
+        color: inherit;
+      }
+
+      &::after {
+        content: none;
+      }
+    }
+  }
+
   /* O Tailwind 4 deixou de usar o cursor de "mãozinha" nos botões; mantém o comportamento anterior. */
   button:not(:disabled),
   [role='button']:not(:disabled) {
@@ -201,6 +378,27 @@
 
   button[aria-disabled='true'] {
     cursor: default;
+  }
+
+  /* Resposta ao toque: o que é botão encolhe de leve enquanto está pressionado, na hora, e volta
+     com suavidade ao soltar. :where() deixa a regra sem peso, então qualquer classe vale sobre ela
+     (active:scale-[0.98], transition-all…). Botões largos encolhem menos; o interruptor não encolhe
+     (o botão dele já desliza), nem o que está desativado. */
+  @media (prefers-reduced-motion: no-preference) {
+    :where(button, [role='button'], summary, a[class*='btn-']):where(
+      :not(:disabled, [aria-disabled='true'], [role='switch'])
+    ) {
+      transition: scale 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+
+      &:active {
+        scale: 0.96;
+        transition-duration: 0.06s;
+      }
+
+      &:where([class~='w-full']):active {
+        scale: 0.985;
+      }
+    }
   }
 
   button:focus-visible,
@@ -220,6 +418,23 @@
       outline: 3px solid Highlight;
       outline-offset: -3px;
     }
+  }
+}
+
+/* Troca de tema (components/theme-switch.js): a tela antiga e a nova se fundem. */
+html[data-theme-switch]::view-transition-old(root),
+html[data-theme-switch]::view-transition-new(root) {
+  animation-duration: 0.3s;
+  animation-timing-function: ease-out;
+}
+
+/* Botões com transition-colors: a escala do toque entra na lista do que é animado (fora das camadas,
+   para valer sobre a classe do Tailwind, que só lista as cores). */
+@media (prefers-reduced-motion: no-preference) {
+  :is(button, [role='button'], summary, a)[class*='transition-colors']:not([role='switch']) {
+    transition-property:
+      color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, --tw-gradient-from,
+      --tw-gradient-via, --tw-gradient-to, scale;
   }
 }
 

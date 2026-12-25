@@ -50,7 +50,7 @@ const README = [
   '',
   'Cada arquivo é uma foto: AAAA-MM-DD_frente.jpg ou AAAA-MM-DD_lado.jpg.',
   '',
-  'Para restaurar no app: Ajustes > Dados > Importar backup, e escolha este arquivo .zip.',
+  'Para restaurar no app: Ajustes > Backup e fotos > Importar backup, e escolha este arquivo .zip.',
   'A importação só acrescenta as fotos que ainda não estão no aparelho; nada é apagado.',
   '',
   'Guarde este arquivo em um lugar seguro, como o seu Google Drive: o app guarda as fotos no aparelho.',

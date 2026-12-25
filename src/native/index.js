@@ -8,6 +8,11 @@
  *     true só dentro do app Android.
  *   setSystemBars('dark' | 'light')
  *     Ícones das barras do sistema de acordo com o tema do app.
+ *   performHaptic(kind): boolean
+ *     Retorno tátil do Android (View.performHapticFeedback): não pede permissão e segue o ajuste de vibração
+ *     do sistema, então pode não vibrar. kind: 'tap' (toque leve), 'toggleOn' e 'toggleOff' (interruptor ou
+ *     botão de escolha), 'confirm' (deu certo) ou 'reject' (não deu); outro valor vale como 'tap'. Não espera
+ *     a resposta. Devolve true quando o pedido foi feito ao app. Quem decide se pede é lib/haptics.js.
  *
  *   getHealthStatus(): Promise<'unavailable' | 'not_installed' | 'needs_update' | 'needs_permission' | 'granted'>
  *     Situação do Health Connect: sem suporte no aparelho, não instalado, desatualizado (Android 13 ou anterior),
@@ -24,10 +29,14 @@
  *     Dias sem dado podem faltar. Sem permissão (ou fora do app), devolve {}. Rejeita em erros do Health Connect
  *     (ex.: limite de consultas) e com datas inválidas (TypeError).
  *
- *   getHealthPermissions(): Promise<{ steps: boolean, sleep: boolean, exercise: boolean, weight: boolean }>
+ *   readDailyHeartRate(startISO, endISO): Promise<Record<'AAAA-MM-DD', { avg: number, min: number, max: number }>>
+ *     Batimentos por minuto de cada dia local (média, mínima e máxima do que o relógio mediu), nas mesmas regras de
+ *     readDailySteps. Um dia sem medida falta no resultado: nunca vem zerado. Sem a permissão 'heart', devolve {}.
+ *
+ *   getHealthPermissions(): Promise<{ steps: boolean, sleep: boolean, exercise: boolean, weight: boolean, heart: boolean }>
  *     Quais tipos de dado o app pode ler no Health Connect agora (todos false sem o Health Connect pronto).
  *   requestHealthPermissions(types): Promise<mesmo formato>
- *     types: lista com 'steps', 'sleep', 'exercise' e/ou 'weight' (os outros são ignorados). Pede só esses ao
+ *     types: lista com 'steps', 'sleep', 'exercise', 'weight' e/ou 'heart' (os outros são ignorados). Pede só esses ao
  *     Health Connect, quando a pessoa toca em conectar (o pedido incremental: os passos continuam valendo sozinhos),
  *     e devolve as permissões depois do pedido. Cada tipo é independente: aceitar só parte vale. Sem o Health
  *     Connect pronto, ou com tudo já concedido, só devolve as permissões atuais. Depois de duas recusas o Android
@@ -73,9 +82,11 @@
  *   setLoggedDays(dates): Promise<void>
  *     Datas AAAA-MM-DD recentes com registro (a interface manda depois de cada carga e de cada gravação). O app
  *     guarda a última lista no aparelho; datas inválidas são ignoradas.
- *   setWidgetData({ date, streak, stepGoal }): Promise<void>
- *     O que o widget da tela inicial mostra além dos passos (lidos pelo próprio app) e dos dias de setLoggedDays:
- *     a sequência na dieta calculada em `date` (AAAA-MM-DD) e a meta de passos. Nada mais vai para o widget.
+ *   setWidgetData({ date, streak, stepGoal, dietDays }): Promise<void>
+ *     O que os widgets da tela inicial mostram além dos passos (lidos pelo próprio app) e dos dias de
+ *     setLoggedDays: a sequência na dieta calculada em `date` (AAAA-MM-DD), a meta de passos e, para o widget
+ *     Semana, os dias recentes com registro (dietDays: { 'AAAA-MM-DD': boolean }, true quando a dieta foi
+ *     cumprida; chaves ou valores fora desse formato são ignorados). Nada mais vai para os widgets.
  *     Rejeita com TypeError se a data for inválida.
  *   setSyncTarget({ databaseUrl, userId }): Promise<void>
  *     Onde o app confere, na hora do lembrete, se o registro de hoje já está na nuvem (registros novos usam a
@@ -84,6 +95,11 @@
  *   onOpenRegister(callback): () => void
  *     Chama callback(dateISO) quando a pessoa toca no lembrete de registro, inclusive quando o toque abriu o app
  *     (o evento espera o primeiro callback). dateISO é o dia do lembrete. Devolve a função que cancela.
+ *
+ *   onAppShortcut(callback): () => void
+ *     Chama callback(destino) quando a pessoa toca em um atalho do ícone do app (tocar e segurar o ícone, na
+ *     tela inicial): 'register' (Registrar hoje), 'photo' (Foto do dia) ou 'report' (Relatório). Vale também
+ *     quando o atalho abriu o app (o evento espera o primeiro callback). Devolve a função que cancela.
  *
  *   onAppResume(callback): () => void
  *     Chama callback quando o app volta ao primeiro plano (no navegador, quando a aba volta a ficar visível).
@@ -146,11 +162,11 @@
  *     Tira do Google Play services o último token entregue (depois de um 401, e ao desconectar). Não revoga a
  *     permissão na conta do Google. Nunca rejeita.
  *
- * Fora do app Android (navegador): isNativeApp() é false, os status são 'unavailable', readDailySteps devolve {},
- * as permissões de saúde são todas false, readDaySummary devolve { sleepMinutes: null, exercises: [],
+ * Fora do app Android (navegador): isNativeApp() é false, os status são 'unavailable', readDailySteps e
+ * readDailyHeartRate devolvem {}, as permissões de saúde são todas false, readDaySummary devolve { sleepMinutes: null, exercises: [],
  * weightKg: null }, scheduleWalkReminders devolve { scheduled: 0, conditional: false }, scheduleLogReminder
  * devolve { scheduled: false }, openHealthSettings, setLoggedDays, setWidgetData, setSyncTarget e setCloudAuth não fazem nada,
- * onOpenRegister nunca chama o callback e getNativeInfo devolve null. O bloqueio do app não existe:
+ * onOpenRegister e onAppShortcut nunca chamam o callback, performHaptic devolve false e getNativeInfo devolve null. O bloqueio do app não existe:
  * getDeviceLockStatus devolve { available: false, reason: 'unsupported' }, authenticateWithDevice devolve
  * { result: 'failed', reason: 'unsupported' } e setSecureScreen devolve false. authorizeDrive devolve
  * { status: 'unavailable', accessToken: null } e clearDriveToken não faz nada. Nada disso lança erro.
@@ -165,12 +181,15 @@ import {
   normalizeHealthPermissions,
   normalizeLogPlan,
   normalizePlan,
+  sanitizeDailyHeart,
   sanitizeDailySteps,
+  sanitizeDietDays,
   sanitizeHealthTypes,
   sanitizeLoggedDays,
   toDateRange,
   toLocalDay,
 } from './plan.js';
+import { setNativeHaptics } from '../lib/haptics.js';
 
 const DietNative = registerPlugin('DietNative');
 
@@ -191,6 +210,19 @@ export async function setSystemBars(theme) {
   } catch {
     // sem as barras (versão antiga do sistema): o app segue igual
   }
+}
+
+const HAPTIC_KINDS = ['tap', 'toggleOn', 'toggleOff', 'confirm', 'reject'];
+
+export function performHaptic(kind) {
+  if (!isNativeApp()) return false;
+  try {
+    // Sem esperar: é só um detalhe do toque, e um app Android antigo não tem o método.
+    DietNative.haptic({ kind: HAPTIC_KINDS.includes(kind) ? kind : 'tap' }).catch(() => {});
+  } catch {
+    return false;
+  }
+  return true;
 }
 
 export async function getHealthStatus() {
@@ -224,6 +256,14 @@ export async function readDailySteps(startISO, endISO) {
   if (!range) throw new TypeError(`Período inválido para os passos: ${startISO} a ${endISO}`);
   const { days } = await DietNative.readDailySteps(range);
   return sanitizeDailySteps(days);
+}
+
+export async function readDailyHeartRate(startISO, endISO) {
+  if (!isNativeApp()) return {};
+  const range = toDateRange(startISO, endISO);
+  if (!range) throw new TypeError(`Período inválido para os batimentos: ${startISO} a ${endISO}`);
+  const { days } = await DietNative.readDailyHeartRate(range);
+  return sanitizeDailyHeart(days);
 }
 
 export async function getHealthPermissions() {
@@ -288,11 +328,16 @@ export async function setLoggedDays(dates) {
   await DietNative.setLoggedDays({ dates: sanitizeLoggedDays(dates) });
 }
 
-export async function setWidgetData({ date, streak, stepGoal } = {}) {
+export async function setWidgetData({ date, streak, stepGoal, dietDays } = {}) {
   if (!isNativeApp()) return;
   if (!isISODate(date)) throw new TypeError(`Data inválida para o widget: ${date}`);
   const whole = (n) => (Number.isFinite(n) && n > 0 ? Math.round(n) : 0);
-  await DietNative.setWidgetData({ date, streak: whole(streak), stepGoal: whole(stepGoal) });
+  await DietNative.setWidgetData({
+    date,
+    streak: whole(streak),
+    stepGoal: whole(stepGoal),
+    dietDays: sanitizeDietDays(dietDays),
+  });
 }
 
 export async function setSyncTarget({ databaseUrl, userId } = {}) {
@@ -326,6 +371,16 @@ export function onOpenRegister(callback) {
   if (typeof callback !== 'function') throw new TypeError('onOpenRegister espera uma função');
   if (!isNativeApp()) return () => {};
   return listen(DietNative, 'openRegister', (event) => callback(toLocalDay(event?.date)));
+}
+
+const SHORTCUT_TARGETS = ['register', 'photo', 'report'];
+
+export function onAppShortcut(callback) {
+  if (typeof callback !== 'function') throw new TypeError('onAppShortcut espera uma função');
+  if (!isNativeApp()) return () => {};
+  return listen(DietNative, 'appShortcut', (event) => {
+    if (SHORTCUT_TARGETS.includes(event?.target)) callback(event.target);
+  });
 }
 
 export function onAppResume(callback) {
@@ -448,3 +503,6 @@ export async function clearDriveToken() {
     // Sem o método (app antigo) não há token guardado para tirar.
   }
 }
+
+// O retorno tátil (src/lib/haptics.js) recebe a ponte daqui, em vez de importá-la.
+setNativeHaptics({ isNativeApp, performHaptic });

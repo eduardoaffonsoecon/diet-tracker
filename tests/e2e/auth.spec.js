@@ -1,3 +1,4 @@
+import { openSettingsPage } from './fixtures.js';
 import { API_KEY } from './auth-constants.js';
 import {
   ACCOUNT,
@@ -207,9 +208,15 @@ test('criar conta: valida a senha, cria e já entra no app', async ({ page }) =>
   expect(state.calls).toEqual(['signUp']);
   expect(state.accounts).toContainEqual({ email: 'nova.conta@exemplo.com', uid: 'uidNovo0001' });
   expect(await session(page)).toMatchObject({ uid: 'uidNovo0001', email: 'nova.conta@exemplo.com' });
-  // A conta nova lê o banco com o token dela.
-  await expect.poll(async () => (await dbRequests()).length).toBeGreaterThan(0);
-  expect((await dbRequests()).every((request) => request.token === 'valid' && request.status === 200)).toBe(true);
+  // A conta nova lê o banco com o token dela. A única requisição sem token é a que confere se o banco
+  // está protegido: sem dados, e recusada.
+  await expect.poll(async () => (await dbRequests()).length).toBeGreaterThan(1);
+  const [probes, own] = [true, false].map((isProbe) => (list) => list.filter((r) => (r.token === 'none') === isProbe));
+  await expect
+    .poll(async () => probes(await dbRequests()))
+    .toEqual([{ method: 'GET', path: '/users/teste.json', token: 'none', status: 401 }]);
+  expect(own(await dbRequests()).length).toBeGreaterThan(0);
+  expect(own(await dbRequests()).every((request) => request.token === 'valid' && request.status === 200)).toBe(true);
   await openSettings(page);
   await expect(page.locator('[data-account-email]')).toHaveText('nova.conta@exemplo.com');
 });
@@ -270,11 +277,10 @@ test('depois de entrar: salva um registro, muda um ajuste e vê o relatório, tu
   await expect(toast(page, 'Registro salvo')).toBeVisible();
   expect((await mock.entries())[today]).toMatchObject({ date: today, diet: false });
 
-  await openSettings(page);
+  await openSettingsPage(page, 'metas');
   await page.getByRole('button', { name: 'Aumentar refeições livres por semana' }).click();
   await expect.poll(async () => (await mock.settings())?.cheatLimitPerWeek).toBe(3);
 
-  await page.getByRole('button', { name: 'Voltar' }).click();
   await page.getByRole('button', { name: 'Relatório', exact: true }).click();
   await expect(page.getByText('limite: 3 por semana')).toBeVisible();
 
@@ -405,9 +411,10 @@ test('banco recusando a conta (401): o registro fica na fila, o app avisa e envi
 
   // O botão do aviso leva a Ajustes → Conta, que explica e traz as regras com o UID desta conta.
   await banner(page).getByRole('button', { name: 'Ver em Ajustes → Conta' }).click();
-  await expect(page.locator('[data-account-title]')).toBeFocused();
+  await expect(page.getByRole('heading', { level: 2, name: 'Conta' })).toBeFocused();
   const denied = protection(page, 'denied');
   await expect(denied).toContainText('O banco recusou o acesso desta conta');
+  await denied.getByRole('button', { name: 'Ver regras' }).click();
   await expect(denied.locator('[data-rules]')).toContainText(`auth.uid === '${ACCOUNT.uid}'`);
   await expect(banner(page)).toHaveCount(0); // em Ajustes, o cartão da conta já diz tudo
 
@@ -418,7 +425,10 @@ test('banco recusando a conta (401): o registro fica na fila, o app avisa e envi
   await expect.poll(() => pendingQueue(page)).toEqual({});
   await expect(protection(page, 'denied')).toHaveCount(0);
   await expect(protection(page, 'locked')).toContainText('Seus dados estão protegidos');
+  // A página veio de um atalho: "Voltar" devolve direto à aba de onde a pessoa veio, sem o menu.
   await page.getByRole('button', { name: 'Voltar' }).click();
+  await expect(page).toHaveTitle('Registrar · Áureo');
+  await expect(page.getByRole('heading', { level: 2, name: 'Hoje' })).toBeFocused();
   await expect(banner(page)).toHaveCount(0);
 });
 
@@ -477,13 +487,28 @@ test('banco aberto: Ajustes avisa, mostra o passo a passo e as regras com o UID,
   await expect(page.locator('[data-account-email]')).toHaveText(ACCOUNT.email);
   const open = protection(page, 'open').filter({ hasText: 'Seu banco ainda está aberto' });
   await expect(open).toBeVisible();
-  await expect(open.getByRole('listitem')).toHaveText([
-    /console do Firebase/,
-    /Realtime Database.*Regras/,
-    /cole as regras abaixo/,
-    /Publicar/,
-  ]);
-  await expect(open).toContainText('desative novos cadastros em Authentication → Configurações → Ações do usuário');
+  // Três passos, cada um com o seu botão grande.
+  await expect(open.getByRole('listitem')).toHaveText([/Copiar regras/, /Abrir o Firebase.*Publicar/, /Conferir/]);
+  for (const button of [
+    open.getByRole('button', { name: 'Copiar regras' }),
+    open.getByRole('link', { name: /Abrir o Firebase/ }),
+    open.getByRole('button', { name: 'Conferir' }),
+  ])
+    // Altura do layout: a caixa na tela perde uma fração de pixel enquanto a página desliza para entrar.
+    expect(await button.evaluate((el) => el.offsetHeight)).toBeGreaterThanOrEqual(48);
+  // O banco de teste não é um projeto do Firebase: o link leva à página inicial do console.
+  await expect(open.getByRole('link', { name: /Abrir o Firebase/ })).toHaveAttribute(
+    'href',
+    'https://console.firebase.google.com/',
+  );
+
+  // O texto das regras fica recolhido até a pessoa pedir.
+  await expect(open.locator('[data-rules]')).toBeHidden();
+  const showRules = open.getByRole('button', { name: 'Ver regras' });
+  await expect(showRules).toHaveAttribute('aria-expanded', 'false');
+  await showRules.click();
+  await expect(open.getByRole('button', { name: 'Esconder regras' })).toHaveAttribute('aria-expanded', 'true');
+  await expect(open.locator('[data-rules]')).toBeVisible();
 
   // As regras trazem o usuário do banco e o UID da conta conectada.
   const rules = JSON.parse(await open.locator('[data-rules]').innerText());
@@ -498,25 +523,50 @@ test('banco aberto: Ajustes avisa, mostra o passo a passo e as regras com o UID,
 
   await open.getByRole('button', { name: 'Copiar regras' }).click();
   await expect(toast(page, 'Regras copiadas')).toBeVisible();
-  await expect(open.getByRole('button', { name: 'Copiadas' })).toBeVisible();
+  await expect(open.getByRole('button', { name: 'Regras copiadas' })).toBeVisible();
   expect(JSON.parse(await page.evaluate(() => navigator.clipboard.readText()))).toEqual(rules);
 
-  // A conferência é um GET ao nó do usuário (sem token: só ele não aparece na lista do login), e nada foi gravado.
+  // Cada conferência (ao abrir o app pela primeira vez e ao abrir a conta) é um GET ao nó do usuário (sem
+  // token: só ele não aparece na lista do login), e nada foi gravado.
   const log = await mock.log();
-  expect(log.filter((line) => line === 'GET /users/teste.json')).toHaveLength(1);
+  expect(log.filter((line) => line === 'GET /users/teste.json')).toHaveLength(2);
   expect((await dbRequests()).some((request) => request.path === '/users/teste.json')).toBe(false);
   expect(log.filter((line) => !line.startsWith('GET'))).toEqual([]);
 
   // Ainda aberto: conferir de novo diz que nada mudou.
-  await open.getByRole('button', { name: 'Já publiquei: conferir de novo' }).click();
+  await open.getByRole('button', { name: 'Conferir' }).click();
   await expect(toast(page, 'O banco continua aberto')).toBeVisible();
 
   // Regras publicadas: o cartão dá lugar ao estado protegido.
   await authMock.lock();
-  await open.getByRole('button', { name: 'Já publiquei: conferir de novo' }).click();
+  await open.getByRole('button', { name: 'Conferir' }).click();
   await expect(protection(page, 'locked')).toContainText('Seus dados estão protegidos');
   await expect(toast(page, 'Pronto: seus dados estão protegidos')).toBeVisible();
   await expect(protection(page, 'open')).toHaveCount(0);
+  await expect(page.locator('main [data-page-title]')).toBeFocused(); // o botão tocado saiu da tela
+});
+
+test('o menu de Ajustes diz a situação da conta, com uma conferência do banco só', async ({ page }) => {
+  const probes = async () => (await mock.log()).filter((line) => line === 'GET /users/teste.json').length;
+  await authMock.unlock();
+  await signIn(page);
+  // Ao abrir o app pela primeira vez, os primeiros passos do Registrar conferem o banco uma vez.
+  await expect.poll(probes).toBe(1);
+  await page.getByRole('button', { name: 'Ajustes' }).click();
+  const row = page.locator('[data-settings-row="conta"]');
+  await expect(row).toHaveAccessibleDescription('Banco aberto: proteja seus dados');
+  await expect(row).toHaveAttribute('data-tone', 'warn');
+  await row.click();
+  await expect(protection(page, 'open').first()).toBeVisible();
+  // O menu e a página usam a mesma resposta: abrir os Ajustes custa um único GET sem token.
+  expect(await probes()).toBe(2);
+
+  await authMock.lock();
+  await protection(page, 'open').getByRole('button', { name: 'Conferir' }).click();
+  await expect(protection(page, 'locked')).toBeVisible();
+  await page.getByRole('button', { name: 'Voltar' }).click();
+  await expect(row).toHaveAccessibleDescription(ACCOUNT.email);
+  await expect(row).toHaveAttribute('data-tone', 'calm');
 });
 
 test('banco protegido: estado calmo, com a dica de desativar novos cadastros', async ({ page }) => {
@@ -527,24 +577,29 @@ test('banco protegido: estado calmo, com a dica de desativar novos cadastros', a
   await expect(locked).toContainText('O banco só aceita a sua conta');
   await expect(page.locator('[data-rules]')).toHaveCount(0);
 
-  // A conferência foi um único GET sem token, recusado pelo banco.
-  const probes = (await dbRequests()).filter((request) => request.token === 'none');
-  expect(probes).toEqual([{ method: 'GET', path: '/users/teste.json', token: 'none', status: 401 }]);
+  // As conferências (a da primeira abertura do app e a de abrir a conta) são GETs sem token, recusados
+  // pelo banco.
+  const probe = { method: 'GET', path: '/users/teste.json', token: 'none', status: 401 };
+  const probes = async () => (await dbRequests()).filter((request) => request.token === 'none');
+  await expect.poll(probes).toEqual([probe, probe]);
 
   const tip = page.locator('[data-signup-tip]');
-  await expect(tip).toContainText('Último passo (recomendado): desative novos cadastros');
+  await expect(tip).toContainText('Desligar novos cadastros');
+  await expect(tip).toContainText('Opcional');
   // O banco de teste não é um projeto do Firebase: o link leva à página inicial do console.
-  await expect(tip.getByRole('link', { name: /Abrir no Firebase/ })).toHaveAttribute(
+  await expect(tip.getByRole('link', { name: /Desligar novos cadastros/ })).toHaveAttribute(
     'href',
     'https://console.firebase.google.com/',
   );
-  await tip.getByRole('button', { name: /Já desativei os novos cadastros/ }).click();
+  await tip.getByRole('button', { name: /Já desliguei os novos cadastros/ }).click();
   await expect(tip).toHaveCount(0);
+  // Banco que se sabe protegido: reabrir o app não pergunta de novo; só a página da conta confere.
   await page.reload();
   await appIsOpen(page);
   await openSettings(page);
   await expect(protection(page, 'locked')).toBeVisible();
   await expect(page.locator('[data-signup-tip]')).toHaveCount(0);
+  await expect.poll(probes).toEqual([probe, probe, probe]);
 });
 
 test('sem conexão com o banco, a proteção aparece como não conferida, e dá para conferir depois', async ({ page }) => {
@@ -645,6 +700,7 @@ test('app Android: ao voltar para a tela, a proteção do banco é conferida de 
   await fakeAndroid(page);
   await authMock.unlock();
   await signIn(page);
+  await page.getByRole('dialog', { name: 'Abrir com a digital?' }).getByRole('button', { name: 'Agora não' }).click();
   await openSettings(page);
   await expect(protection(page, 'open')).toBeVisible();
 

@@ -88,6 +88,19 @@
         </li>
       </ul>
 
+      <h2>Batimentos</h2>
+      <ul>
+        <li>
+          No mesmo pedido, o app pergunta se pode ler os batimentos medidos pelo relógio. É opcional: sem a permissão, o
+          app só não mostra os batimentos.
+        </li>
+        <li>
+          O app lê a média, a mínima e a máxima de cada dia, apenas para mostrar a você, e grava esses três números no
+          seu banco de dados, ao lado dos passos. As medidas ao longo do dia não são gravadas.
+        </li>
+        <li>É uma medida de relógio de pulso, não um diagnóstico, e o app não avalia os valores.</li>
+      </ul>
+
       <h2>Login</h2>
       <p>
         Quando o login está ligado, o e-mail e a senha da conta são conferidos pelo Firebase Authentication, do Google.
@@ -102,14 +115,14 @@
         tiver, não avisa.
       </p>
 
-      <h2>Widget da tela inicial</h2>
-      <p>Se você colocar o widget na tela inicial, ele mostra os passos de hoje, se o dia já tem registro e a sequência na dieta, para quem estiver olhando a tela, mesmo com o bloqueio do app ligado. Peso, fotos, anotações e o registro privado nunca aparecem nele.</p>
+      <h2>Widgets da tela inicial</h2>
+      <p>Se você colocar um widget na tela inicial, ele aparece para quem estiver olhando a tela, mesmo com o bloqueio do app ligado. O widget Hoje mostra os passos de hoje, se o dia já tem registro e a sequência na dieta. O widget Semana mostra, para cada dia da semana, se a dieta foi cumprida ou não, a sequência na dieta e os passos de hoje. Peso, fotos, anotações e o registro privado nunca aparecem neles.</p>
 
       <h2>Câmera e fotos de progresso</h2>
       <p>
         A câmera é usada só para tirar as suas fotos de progresso (de frente e de lado). As fotos ficam guardadas neste
         aparelho: o app não as envia ao banco de dados, e elas ficam fora do backup automático do Android na nuvem. Para
-        guardá-las em outro lugar, faça o backup completo em Ajustes → Dados ou ligue o backup no Google Drive, descrito
+        guardá-las em outro lugar, faça o backup completo em Ajustes → Backup e fotos ou ligue o backup no Google Drive, descrito
         abaixo.
       </p>
 
@@ -121,8 +134,8 @@
 
       <h2>Backup completo</h2>
       <p>
-        O backup completo é um arquivo .zip com os seus registros, passos, metas, fotos e o que mais fica só neste
-        aparelho. Ele é criado no próprio aparelho, e o Áureo não o envia a lugar nenhum: é você quem escolhe onde
+        O backup completo é um arquivo .zip com os seus registros, passos, batimentos, metas, fotos e o que mais fica
+        só neste aparelho. Ele é criado no próprio aparelho, e o Áureo não o envia a lugar nenhum: é você quem escolhe onde
         guardá-lo, ao baixar o arquivo ou ao escolher um destino na tela de compartilhamento do Android (por exemplo, o
         seu Google Drive). Quem tiver o arquivo consegue ver tudo o que está nele, então guarde-o em um lugar seu. O
         lembrete de backup funciona só dentro do app e guarda no aparelho apenas a data do último backup, o intervalo

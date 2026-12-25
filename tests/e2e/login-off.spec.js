@@ -1,4 +1,4 @@
-import { expect, mock, openApp, test } from './fixtures.js';
+import { expect, mock, openApp, openSettingsPage, test } from './fixtures.js';
 import { fakeAndroid, nativeState } from './native-fake.js';
 
 // Sem chave de API, o login fica desligado: o app abre direto, como sempre, e Ajustes só conta
@@ -9,7 +9,7 @@ test('sem chave de API: não há tela de login, e Ajustes mostra o cartão "Prot
   await expect(page.getByLabel('Senha', { exact: true })).toHaveCount(0);
   expect(await page.evaluate(() => localStorage.getItem('diet-auth'))).toBeNull();
 
-  await page.getByRole('button', { name: 'Ajustes' }).click();
+  await openSettingsPage(page, 'conta');
   const card = page.locator('[data-login-off]');
   await expect(card).toContainText('Proteção com login');
   await expect(card).toContainText('o login está desligado: falta a chave de API do Firebase');
