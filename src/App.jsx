@@ -62,6 +62,7 @@ import { cx } from './lib/cx.js';
 import { formatDayMonth, formatFull, todayISO } from './lib/dates.js';
 import { haptic, tap, tapOnToggle } from './lib/haptics.js';
 import { createHeartStore, planHeartImport } from './lib/heart.js';
+import { createSleepStore, planSleepImport } from './lib/sleep.js';
 import { photoReminderDate } from './lib/photo-schedule.js';
 import { createSettingsStore } from './lib/settings.js';
 import { dietStreak } from './lib/stats.js';
@@ -80,6 +81,7 @@ const settingsStore = createSettingsStore({ db: cloud });
 // Passos (Samsung Health, pelo app Android): caminho próprio, fora da fila dos registros.
 const stepsStore = createStepsStore({ db: cloud });
 const heartStore = createHeartStore({ db: cloud }); // batimentos do relógio, como os passos
+const sleepStore = createSleepStore({ db: cloud }); // e o sono dele
 
 // Aviso com ação (ex.: "Desfazer"): fica mais tempo, com uma barra que mostra o tempo restante.
 const UNDO_TOAST_MS = 9000;
@@ -437,7 +439,7 @@ export default function App() {
   const [settings, setSettings] = useState(() => settingsStore.get());
   const [settingsPending, setSettingsPending] = useState(() => settingsStore.pendingCount());
   // Passos e app Android: lê ao abrir e ao voltar para a tela; agenda os lembretes de caminhada.
-  const stepsState = useStepsSync({ store: stepsStore, heartStore, native, settings, today });
+  const stepsState = useStepsSync({ store: stepsStore, heartStore, sleepStore, native, settings, today });
   const refreshSteps = stepsState.refresh;
   useFirstStepsCheck();
   const [toast, setToast] = useState(null);
@@ -776,11 +778,11 @@ export default function App() {
 
   // Importação de backup (modo mesclar): grava registro a registro pelo store, nunca exclui.
   // Tudo entra na fila antes do primeiro envio, então uma recarga no meio não perde nada.
-  // Os passos do arquivo (só os dias novos ou diferentes) vão pelo store dos passos, e os batimentos,
-  // pelo deles.
+  // Os passos do arquivo (só os dias novos ou diferentes) vão pelo store dos passos, e os batimentos e
+  // o sono, pelos deles.
   // `also`: o que a mesma importação já gravou só no aparelho ("2 fotos"), para o aviso final.
   const importBackup = async (
-    { entries: incoming, settings: imported, steps, heart = {}, added, replaced, also = [] },
+    { entries: incoming, settings: imported, steps, heart = {}, sleep = {}, added, replaced, also = [] },
     onProgress,
   ) => {
     const result = await store.saveMany(incoming, onProgress);
@@ -797,10 +799,16 @@ export default function App() {
       await heartStore.load();
       await heartStore.saveMany(planHeartImport(heart, heartStore.get()).writes);
     }
-    if (stepDays || heartDays) refreshSteps();
+    const nights = Object.keys(sleep).length;
+    if (nights) {
+      await sleepStore.load();
+      await sleepStore.saveMany(planSleepImport(sleep, sleepStore.get()).writes);
+    }
+    if (stepDays || heartDays || nights) refreshSteps();
     const measured = [
       stepDays && `passos de ${plural(stepDays, 'dia', 'dias')}`,
       heartDays && `batimentos de ${plural(heartDays, 'dia', 'dias')}`,
+      nights && `sono de ${plural(nights, 'noite', 'noites')}`,
     ].filter(Boolean);
     if (imported) await changeSettings(imported);
     else tap();

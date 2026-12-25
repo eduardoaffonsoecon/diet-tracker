@@ -71,7 +71,9 @@ export function linkAdvice(link, { now = new Date(), refused = false } = {}) {
   }
   const core = LINK_TYPES.filter(({ optional }) => !optional);
   const off = core.filter(({ type }) => !link.types[type].granted);
-  if (off.length) {
+  // Quem não quis o sono ou o exercício ainda quer saber por que os passos pararam: esses dois só são
+  // cobrados no fim, quando o resto está chegando.
+  const permission = () => {
     return {
       key: 'permission',
       tone: 'warn',
@@ -81,7 +83,8 @@ export function linkAdvice(link, { now = new Date(), refused = false } = {}) {
         : 'O Áureo ainda não pode ler esses dados.',
       actions: [refused ? 'aureoPermissions' : 'connect'],
     };
-  }
+  };
+  if (off.some(({ type }) => type === 'steps' || type === 'heart')) return permission();
   if (core.some(({ type }) => link.types[type].failed)) return linkAdvice(null);
 
   const { steps, heart } = link.types;
@@ -109,7 +112,7 @@ export function linkAdvice(link, { now = new Date(), refused = false } = {}) {
       key: 'heart',
       tone: 'warn',
       title: 'Só faltam os batimentos',
-      text: 'Confira se o Samsung Health pode gravar a frequência cardíaca: toque abaixo e permita tudo. Depois, abra o Samsung Health e puxe a tela inicial para baixo.',
+      text: 'Confira se o Samsung Health pode gravar a frequência cardíaca: toque abaixo e permita tudo. Depois, abra o Samsung Health e puxe a tela inicial para baixo. No relógio, a medida precisa estar em "Medir sempre".',
       actions: ['samsungPermissions', 'samsung'],
     };
   }
@@ -131,6 +134,7 @@ export function linkAdvice(link, { now = new Date(), refused = false } = {}) {
       actions: ['samsung', 'samsungPermissions'],
     };
   }
+  if (off.length) return permission();
   return {
     key: 'ok',
     tone: 'ok',

@@ -9,6 +9,7 @@
 //   heartDays: batimentos por dia no Health Connect ({ 'AAAA-MM-DD': { avg, min, max } });
 //   heartPeaks: a hora do pico de cada dia ({ 'AAAA-MM-DD': 'HH:MM' }); heartDetails: o resto do detalhe
 //   ({ 'AAAA-MM-DD': { hours, workouts } });
+//   nights: as noites medidas ({ 'AAAA-MM-DD': { minutes, from, to, deep, rem, light, awake } });
 //   permissions: { sleep, exercise, weight, heart } permitidos (os passos seguem `health`);
 //   grantTypes: os tipos que o pedido de permissões concede (os outros continuam negados);
 //   summaries: { 'AAAA-MM-DD': { sleepMinutes, exercises, weightKg } } no Health Connect;
@@ -51,6 +52,7 @@ function install(options) {
     heartDays: {},
     heartPeaks: {},
     heartDetails: {},
+    nights: {},
     conditional: true,
     permissions: { sleep: false, exercise: false, weight: false, heart: false },
     grantTypes: ['sleep', 'exercise', 'weight', 'heart'],
@@ -145,6 +147,11 @@ function install(options) {
     readDailyHeartRate: ({ start, end }) => ({
       days: permissions().heart
         ? Object.fromEntries(Object.entries(state.heartDays).filter(([date]) => date >= start && date <= end))
+        : {},
+    }),
+    readSleepNights: ({ start, end }) => ({
+      nights: permissions().sleep
+        ? Object.fromEntries(Object.entries(state.nights).filter(([date]) => date >= start && date <= end))
         : {},
     }),
     readHeartDetails: ({ dates }) => ({
@@ -257,6 +264,7 @@ function install(options) {
           'readDailySteps',
           'readDailyHeartRate',
           'readHeartDetails',
+          'readSleepNights',
           'getHealthLink',
           'openSamsungHealth',
           'getNotificationStatus',
@@ -294,6 +302,7 @@ function install(options) {
       const detail = {
         readDailySteps: () => ` ${args.start} ${args.end}`,
         readDailyHeartRate: () => ` ${args.start} ${args.end}`,
+        readSleepNights: () => ` ${args.start} ${args.end}`,
         readHeartDetails: () => ` ${args.dates.join(',')}`,
         readDaySummary: () => ` ${args.date}`,
         requestHealthPermissions: () => ` ${args.types.join(',')}`,

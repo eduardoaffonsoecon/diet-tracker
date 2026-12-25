@@ -16,6 +16,7 @@ export const mock = {
   entries: async () => (await (await fetch(`${MOCK}/__db`)).json()).users.teste.entries ?? {},
   steps: async () => (await (await fetch(`${MOCK}/__db`)).json()).users.teste.steps ?? {},
   heart: async () => (await (await fetch(`${MOCK}/__db`)).json()).users.teste.heart ?? {},
+  sleep: async () => (await (await fetch(`${MOCK}/__db`)).json()).users.teste.sleep ?? {},
   settings: async () => (await (await fetch(`${MOCK}/__db`)).json()).users.teste.settings,
   log: async () => (await fetch(`${MOCK}/__log`)).json(),
 };

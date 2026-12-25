@@ -5,7 +5,7 @@ import { DOCTOR_PERIODS, buildDoctorSummary, formatDoctorSummary } from '../lib/
 import { sharePlatform } from '../lib/share-platform.js';
 import { shareText } from '../lib/share.js';
 import { DisclosureRow } from './report/report-ui.jsx';
-import { useHeart, useSteps } from './steps-context.js';
+import { useHeart, useSleep, useSteps } from './steps-context.js';
 import { BUTTON } from './theme.js';
 import { Segmented } from './ui.jsx';
 
@@ -15,13 +15,14 @@ import { Segmented } from './ui.jsx';
 export default function DoctorSummaryCard({ entries, today, notify = () => {} }) {
   const { steps } = useSteps();
   const heart = useHeart();
+  const sleep = useSleep();
   const [open, setOpen] = useState(false);
   const [months, setMonths] = useState(3);
   const [busy, setBusy] = useState(false);
   const native = sharePlatform.isNative();
   const summary = useMemo(
-    () => (open ? buildDoctorSummary({ entries, steps, heart, today, months }) : null),
-    [open, entries, steps, heart, today, months],
+    () => (open ? buildDoctorSummary({ entries, steps, heart, sleep, today, months }) : null),
+    [open, entries, steps, heart, sleep, today, months],
   );
 
   const send = async () => {

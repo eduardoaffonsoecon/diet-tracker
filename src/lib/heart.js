@@ -14,12 +14,13 @@
 // Tudo o que é lido (nuvem, cópia local, backup) passa por normalizeHeart: um dia fora de 30 a 230 bpm,
 // ou sem mínima <= média <= máxima, é descartado.
 import { sanitizeDailyHeart, sanitizeHeartDay } from '../native/plan.js';
-import { addDays, isISODate, todayISO } from './dates.js';
+import { addDays, isISODate, toISODate, todayISO } from './dates.js';
 import { createDayStore, planDaysImport, syncStart } from './day-store.js';
 import { dayNumber, fromDayNumber } from './weight.js';
 
 export const HEART_KEY = 'diet-heart';
 export const HEART_UNSENT_KEY = `${HEART_KEY}-unsent`;
+export const HEART_OWED_KEY = `${HEART_KEY}-owed`; // dias cujo detalhe falta ler no Health Connect
 // Dias lidos do Health Connect a cada sincronização (hoje e os 29 anteriores), como os passos.
 export const HEART_SYNC_DAYS = 30;
 
@@ -56,9 +57,11 @@ const DETAILS = ['maxAt', 'hours', 'workouts'];
 const sameDetail = (a, b) => (key) => JSON.stringify(a[key]) === JSON.stringify(b[key]);
 const sameBeats = (a, b) => sameNumbers(a, b) && DETAILS.every(sameDetail(a, b));
 
-// Store dos batimentos (day-store.js), com as mesmas opções do store dos passos.
-export const createHeartStore = (options) =>
-  createDayStore({
+// Store dos batimentos (day-store.js), com as mesmas opções do store dos passos, e os dias que ainda devem o
+// detalhe (withDetails).
+export function createHeartStore(options) {
+  const { storage = globalThis.localStorage } = options;
+  const store = createDayStore({
     ...options,
     node: 'heart',
     key: HEART_KEY,
@@ -69,6 +72,26 @@ export const createHeartStore = (options) =>
     // abrange, este celular só conhece uma parte das medidas daquele dia.
     partial: (day, current) => day.min > current.min || day.max < current.max,
   });
+  return {
+    ...store,
+    pendingDetails: () => {
+      try {
+        const dates = JSON.parse(storage.getItem(HEART_OWED_KEY));
+        return Array.isArray(dates) ? dates.filter(isISODate) : [];
+      } catch {
+        return [];
+      }
+    },
+    setPendingDetails: (dates) => {
+      try {
+        if (dates.length) storage.setItem(HEART_OWED_KEY, JSON.stringify(dates));
+        else storage.removeItem(HEART_OWED_KEY);
+      } catch {
+        // Armazenamento cheio ou bloqueado: hoje e ontem são lidos de novo de qualquer jeito.
+      }
+    },
+  };
+}
 
 // Dias (com os números de cada um) para os quais o Health Connect já disse não ter o detalhe, por store: não
 // se pergunta de novo a cada volta ao app.
@@ -77,36 +100,45 @@ const noDetails = new WeakMap();
 // primeira vez, com o mês inteiro) fica para as próximas, do mais novo para o mais antigo.
 export const HEART_DETAIL_DAYS = 10;
 
-// Junta às leituras o detalhe de cada dia (hora do pico, as 24 horas e os exercícios): o que já se sabe, nos
-// dias iguais, e o que o Health Connect disser, em hoje e ontem (que ainda mudam) e nos dias novos.
-async function withDetails(readings, { store, native, today }) {
+// Junta às leituras o detalhe de cada dia (hora do pico, as 24 horas e os exercícios): o que já se sabe e o que
+// o Health Connect disser. São perguntados os dias que ainda podiam mudar na última leitura (`checkedAt`, lido
+// antes desta), os que mudaram de números, os que não têm o detalhe e os que ficaram devendo de outra vez: a
+// lista deles fica no aparelho, para uma leitura que falhou não deixar um dia pela metade.
+async function withDetails(readings, { store, native, today, checkedAt }) {
   const known = store.get();
   const skip = noDetails.get(store) ?? new Set();
   noDetails.set(store, skip);
   const days = sanitizeDailyHeart(readings);
   const mark = (date) => `${date}|${days[date].avg}|${days[date].min}|${days[date].max}`;
-  const yesterday = addDays(today, -1);
+  const lastRead = checkedAt ? toISODate(new Date(checkedAt)) : today;
+  const open = addDays(lastRead < today ? lastRead : today, -1); // daqui em diante, o dia ainda podia mudar
+  const owed = new Set(store.pendingDetails());
   const wanted = [];
   for (const date of Object.keys(days).sort().reverse()) {
     const day = days[date];
     const saved = known[date];
-    const same = Boolean(saved) && sameNumbers(day, saved);
     if (saved?.maxAt && saved.max === day.max) day.maxAt = saved.maxAt;
-    if (same && saved.hours) day.hours = saved.hours;
+    // Até a resposta chegar, vale o detalhe que já se tinha.
+    if (saved?.hours) day.hours = saved.hours;
     if (saved?.workouts) day.workouts = saved.workouts;
-    if (date >= yesterday || (!day.hours && !skip.has(mark(date)))) wanted.push(date);
+    const changed = !saved || !sameNumbers(day, saved);
+    const missing = !day.hours && !skip.has(mark(date));
+    if (date >= open || owed.has(date) || (changed && !skip.has(mark(date))) || missing) wanted.push(date);
   }
   const asked = wanted.slice(0, HEART_DETAIL_DAYS);
-  if (!asked.length) return days;
+  let owing = wanted;
   try {
-    const details = await native.readHeartDetails(asked);
+    const details = asked.length ? await native.readHeartDetails(asked) : {};
     for (const date of asked) {
       if (!details[date]?.hours) skip.add(mark(date));
       Object.assign(days[date], details[date]);
+      if (days[date].workouts?.length === 0) delete days[date].workouts;
     }
+    owing = wanted.slice(asked.length);
   } catch {
     // Sem o detalhe agora (ex.: limite de consultas): os números valem, e a próxima leitura pergunta de novo.
   }
+  store.setPendingDetails(owing);
   return days;
 }
 
@@ -118,13 +150,14 @@ async function withDetails(readings, { store, native, today }) {
 export async function syncHeart({ store, native, allowed = false, today = todayISO() }) {
   if (allowed || Object.keys(store.get()).length > 0) await store.load();
   if (!allowed) return { changed: [] };
+  const checkedAt = store.checkedAt();
   let readings;
   try {
-    readings = await native.readDailyHeartRate(syncStart(store.checkedAt(), today, HEART_SYNC_DAYS), today);
+    readings = await native.readDailyHeartRate(syncStart(checkedAt, today, HEART_SYNC_DAYS), today);
   } catch (error) {
     return { changed: [], error }; // ex.: limite de consultas do Health Connect
   }
-  return store.saveReadings(await withDetails(readings, { store, native, today }));
+  return store.saveReadings(await withDetails(readings, { store, native, today, checkedAt }));
 }
 
 // Plano de importação dos batimentos de um backup (day-store.js). Um backup de antes da hora do pico, ou das

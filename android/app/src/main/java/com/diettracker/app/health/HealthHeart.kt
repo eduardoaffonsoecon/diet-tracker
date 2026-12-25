@@ -46,24 +46,25 @@ object HealthHeart {
     /**
      * As medidas de um dia, minuto a minuto. Durante um treino o relógio mede muito mais vezes: juntar
      * primeiro por minuto faz cada minuto pesar igual na média da hora. A memória não cresce com as medidas.
+     * O dia seguinte cabe depois do minuto 1440, para um exercício que passa da meia-noite.
      */
     class Minutes {
-        private val sum = LongArray(DAY_MINUTES)
-        private val count = IntArray(DAY_MINUTES)
-        private val low = LongArray(DAY_MINUTES)
-        private val high = LongArray(DAY_MINUTES)
+        private val sum = LongArray(2 * DAY_MINUTES)
+        private val count = IntArray(2 * DAY_MINUTES)
+        private val low = LongArray(2 * DAY_MINUTES)
+        private val high = LongArray(2 * DAY_MINUTES)
 
-        /** Uma medida feita em [time] (hora local); fora da faixa aceita, é ignorada. */
-        fun add(bpm: Long, time: LocalTime) {
+        /** Uma medida feita em [time] (hora local), [nextDay] se já no dia seguinte; fora da faixa aceita, é ignorada. */
+        fun add(bpm: Long, time: LocalTime, nextDay: Boolean = false) {
             if (bpm !in BPM_RANGE) return
-            val minute = minuteOf(time)
+            val minute = minuteOf(time) + if (nextDay) DAY_MINUTES else 0
             low[minute] = if (count[minute] == 0) bpm else minOf(low[minute], bpm)
             high[minute] = maxOf(high[minute], bpm)
             sum[minute] += bpm
             count[minute]++
         }
 
-        private fun measured(from: Int, until: Int) = (from until until.coerceAtMost(DAY_MINUTES)).filter { count[it] > 0 }
+        private fun measured(from: Int, until: Int) = (from until until.coerceAtMost(2 * DAY_MINUTES)).filter { count[it] > 0 }
 
         /** Média, mínima e máxima do minuto [from] até antes de [until], ou null sem nenhuma medida. */
         fun day(from: Int = 0, until: Int = DAY_MINUTES): Day? {
@@ -86,8 +87,14 @@ object HealthHeart {
         }
     }
 
-    /** Um exercício do dia: o tipo do app (HealthDay.exerciseKey), a hora local em que começou e quanto durou. */
-    data class Workout(val type: String, val start: LocalTime, val minutes: Int)
+    /**
+     * Um exercício do dia: o tipo do app (HealthDay.exerciseKey), a hora local em que começou, quanto durou e o
+     * trecho dele em minutos do dia: de [from] até antes de [until], com o último minuto inteiro (e além de 1440
+     * quando passa da meia-noite).
+     */
+    data class Workout(val type: String, val start: LocalTime, val minutes: Int, val until: Int) {
+        val from: Int get() = minuteOf(start)
+    }
 
     /** Os exercícios que começam em [date], em ordem; os do mesmo tipo que se sobrepõem viram um só. */
     fun workoutsOf(sessions: List<HealthDay.ExerciseSession>, date: LocalDate): List<Workout> {
@@ -101,27 +108,28 @@ object HealthHeart {
             }
         }
         return merged.map {
-            val minutes = ((Duration.between(it.start, it.end).seconds + 30) / 60).toInt()
-            Workout(HealthDay.exerciseKey(it.type), it.startLocal.toLocalTime(), minutes)
+            val length = Duration.between(it.start, it.end)
+            val start = it.startLocal.toLocalTime()
+            val until = ((start.toSecondOfDay() + length.seconds - 1) / 60).toInt() + 1
+            Workout(HealthDay.exerciseKey(it.type), start, ((length.seconds + 30) / 60).toInt(), until)
         }.filter { it.minutes > 0 }
     }
 
     /** { maxAt, hours, workouts } de um dia, só com o que há; os batimentos de cada exercício saem do horário dele. */
-    private fun detailsToJs(minutes: Minutes, workouts: List<Workout>): JSObject {
+    private fun detailsToJs(minutes: Minutes, workouts: List<Workout>?): JSObject {
         val list = JSArray()
-        for (workout in workouts) {
-            val from = minuteOf(workout.start)
-            val until = from + workout.minutes.coerceAtLeast(1)
-            val entry = JSObject().put("type", workout.type).put("at", clock(from)).put("minutes", workout.minutes)
-            minutes.day(from, until)?.let {
-                entry.put("avg", it.avg).put("max", it.max).put("maxAt", minutes.peakTime(from, until))
+        for (workout in workouts.orEmpty()) {
+            val entry = JSObject().put("type", workout.type).put("at", clock(workout.from)).put("minutes", workout.minutes)
+            minutes.day(workout.from, workout.until)?.let {
+                entry.put("avg", it.avg).put("max", it.max).put("maxAt", minutes.peakTime(workout.from, workout.until))
             }
             list.put(entry)
         }
         val result = JSObject()
         minutes.peakTime()?.let { result.put("maxAt", it) }
         minutes.hours()?.let { result.put("hours", it) }
-        if (workouts.isNotEmpty()) result.put("workouts", list)
+        // Uma lista vazia diz que não houve exercício (ou que ele foi apagado); sem a permissão, ela falta.
+        if (workouts != null) result.put("workouts", list)
         return result
     }
 
@@ -129,7 +137,7 @@ object HealthHeart {
 
     private fun minuteOf(time: LocalTime): Int = time.hour * 60 + time.minute
 
-    private fun clock(minute: Int): String = "%02d:%02d".format(Locale.ROOT, minute / 60, minute % 60)
+    private fun clock(minute: Int): String = "%02d:%02d".format(Locale.ROOT, minute / 60 % 24, minute % 60)
 
     /** Medidas por página e páginas por dia: folga para um dia inteiro de medida contínua e um treino longo. */
     private const val PAGE_SIZE = 1000
@@ -143,23 +151,25 @@ object HealthHeart {
     suspend fun readDetails(client: HealthConnectClient, dates: List<LocalDate>, exercises: Boolean): JSObject {
         val days = JSObject()
         for (date in dates) {
-            val minutes = readMinutes(client, date)
+            val minutes = Minutes()
+            readMinutes(client, date, minutes)
             if (minutes.day() == null) continue
-            val workouts = if (exercises) workoutsOf(HealthDay.readExercises(client, date, ZoneId.systemDefault()), date) else emptyList()
+            val workouts = if (exercises) workoutsOf(HealthDay.readExercises(client, date, ZoneId.systemDefault()), date) else null
+            if (workouts.orEmpty().any { it.until > DAY_MINUTES }) readMinutes(client, date.plusDays(1), minutes, nextDay = true)
             days.put(date.toString(), detailsToJs(minutes, workouts))
         }
         return days
     }
 
-    private suspend fun readMinutes(client: HealthConnectClient, date: LocalDate): Minutes {
-        val minutes = Minutes()
+    // Começa na noite da véspera: um registro que passa da meia-noite pode contar só pela hora em que começou.
+    private suspend fun readMinutes(client: HealthConnectClient, date: LocalDate, minutes: Minutes, nextDay: Boolean = false) {
         var token: String? = null
         var pages = 0
         do {
             val response = client.readRecords(
                 ReadRecordsRequest(
                     recordType = HeartRateRecord::class,
-                    timeRangeFilter = TimeRangeFilter.between(date.atStartOfDay(), date.plusDays(1).atStartOfDay()),
+                    timeRangeFilter = TimeRangeFilter.between(date.minusDays(1).atTime(18, 0), date.plusDays(1).atStartOfDay()),
                     pageSize = PAGE_SIZE,
                     pageToken = token,
                 ),
@@ -167,13 +177,12 @@ object HealthHeart {
             for (record in response.records) {
                 for (sample in record.samples) {
                     val local = sample.time.atOffset(offsetOf(sample.time, record.startZoneOffset))
-                    if (local.toLocalDate() == date) minutes.add(sample.beatsPerMinute, local.toLocalTime())
+                    if (local.toLocalDate() == date) minutes.add(sample.beatsPerMinute, local.toLocalTime(), nextDay)
                 }
             }
             token = response.pageToken
             pages++
         } while (!token.isNullOrEmpty() && pages < MAX_PAGES)
-        return minutes
     }
 
     /** O fuso do próprio registro; sem ele, o do celular. */

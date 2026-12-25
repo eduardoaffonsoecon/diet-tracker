@@ -50,6 +50,12 @@ test('linkAdvice: aponta o primeiro ponto em que o caminho parou', () => {
   assert.equal(key(link()), 'ok');
 });
 
+test('linkAdvice: quem não quis o sono ainda sabe por que os passos pararam', () => {
+  assert.equal(key(link({ sleep: off, steps: got(70), heart: got(70) })), 'stopped');
+  assert.equal(key(link({ sleep: off, heart: none })), 'heart');
+  assert.equal(key(link({ sleep: off })), 'permission');
+});
+
 test('linkAdvice: sem sono nem exercício, continua tudo certo', () => {
   assert.equal(key(link({ sleep: none, exercise: none })), 'ok');
   assert.equal(key(link({ sleep: got(200) })), 'ok');

@@ -104,6 +104,8 @@ export function createDayStore({
   const unsent = new Set(Array.isArray(savedUnsent) ? savedUnsent.filter((date) => days[date]) : []);
   let checkedAt = readText(checkedKey);
   let since = readText(sinceKey);
+  let cloudSeen = false; // a nuvem já respondeu desde que o app abriu
+  let cloudUnknown = false; // ainda não respondeu, e a última tentativa falhou por falta de conexão
 
   const persist = () => {
     write(key, days);
@@ -178,6 +180,8 @@ export function createDayStore({
         const denied = sent?.denied && { denied: true };
         try {
           const remote = normalize(await db.request([node], { json: true }));
+          cloudSeen = true;
+          cloudUnknown = false;
           for (const date of unsent) remote[date] = days[date]; // o que ainda não subiu vale mais
           // O app nunca exclui estes dias: um dia que falta na nuvem se perdeu lá (o banco foi
           // apagado). Fica o daqui, que volta para a nuvem.
@@ -195,13 +199,18 @@ export function createDayStore({
             ...(denied || (resent?.denied && { denied: true })),
           };
         } catch (error) {
-          return { days, status: 'offline', ...((denied || isAccessDenied(error)) && { denied: true }) };
+          const refused = denied || isAccessDenied(error);
+          cloudUnknown = !refused && !cloudSeen;
+          return { days, status: 'offline', ...(refused && { denied: true }) };
         }
       }),
 
     // Leituras do Health Connect, por dia: grava só os dias que mudaram.
     saveReadings: (readings) =>
       exclusive(async () => {
+        // Aparelho novo que ainda não conseguiu ler a nuvem: gravar agora passaria por cima dos dias completos
+        // que o celular antigo deixou lá. A próxima leitura, com a nuvem à vista, traz os mesmos dados.
+        if (cloudUnknown && !checkedAt && !Object.keys(days).length) return { changed: [] };
         const at = now().toISOString();
         // Celular novo: uma leitura parcial de um dia gravado antes da primeira leitura daqui é
         // ignorada; sobre um dia lido aqui, a correção para menos vale.

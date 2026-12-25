@@ -70,7 +70,7 @@ A navegação fica na parte de baixo da tela, com três abas. A engrenagem no to
 - **Pesagem atrasada:** se o dia da pesagem passou sem peso, nos 2 dias seguintes o formulário de hoje mostra o lembrete "Você não se pesou no domingo. **Registrar hoje?**", que abre o campo em destaque (selo **Pesagem da semana**); o peso salvo continua nesse cartão, porque vale pela pesagem que faltou. O ✕ dispensa o lembrete naquela semana, só naquele aparelho (o botão **Peso** continua lá). Ele some sozinho quando o peso é registrado e não aparece para quem ainda não tem nenhuma pesagem.
 - **Peso e anotação** são opcionais: vazios, são dois botões lado a lado, **Peso** e **Anotação**, e cada um abre o seu campo, já com o foco; com conteúdo, o campo aparece aberto. O peso aceita vírgula ou ponto, com uma casa decimal, de 30 a 300 kg, e o campo mostra o último peso registrado antes daquele dia e a diferença para ele. A anotação funciona todos os dias e tem até 280 caracteres, com contador.
 - **Meta de peso:** junto do campo de peso fica um resumo da meta ("Meta 80,0 kg · faltam 3,2 kg", a barra de progresso e a previsão em uma frase, como "No ritmo atual, por volta de meados de fevereiro de 2027"). Ele acompanha a pesagem que está sendo digitada, e um toque abre a folha para **definir, editar ou remover** a meta: o peso desejado e, se quiser, uma data. Sem meta, aparece só o link **Definir meta de peso** (depois da primeira pesagem). A previsão completa fica no Relatório.
-- **Resumo da semana:** no dia da pesagem, um cartão recolhido acima do formulário traz os **7 dias completos anteriores** (no domingo, de domingo a sábado). Aberto, mostra dieta, exercício, sono, refeições livres, passos e o peso de hoje contra a pesagem anterior, com a semana antes deles ao lado ("antes: 4 de 7 dias"). Os totais são sempre sobre os dias registrados, para um dia sem registro não virar falta. Precisa de pelo menos 3 registros na semana, pode ser dispensado e volta na semana seguinte.
+- **Resumo da semana:** no dia da pesagem, um cartão recolhido acima do formulário traz os **7 dias completos anteriores** (no domingo, de domingo a sábado). Aberto, mostra dieta, exercício, sono, refeições livres, passos, a média do sono e dos batimentos medidos pelo relógio e o peso de hoje contra a pesagem anterior, com a semana antes deles ao lado ("antes: 4 de 7 dias"). Os totais são sempre sobre os dias registrados, para um dia sem registro não virar falta. Precisa de pelo menos 3 registros na semana, pode ser dispensado e volta na semana seguinte.
 - **Medidas corporais** (opcionais): cintura, quadril, peito, braço e coxa, em centímetros, com uma casa decimal (de 10 a 300). No dia da pesagem, o cartão **Peso** convida com **Adicionar medidas**; nos outros dias, o link **Registrar medidas** aparece junto do campo de peso; um dia que já tem medidas mostra sempre os campos, para corrigir. Cada campo lembra o último registro daquela medida ("última: 91,5 · 13/12") e mostra a variação ao digitar. **Onde medir** abre o guia de onde passar a fita em cada medida (medir sempre do mesmo jeito importa mais que o milímetro). Nenhuma medida é obrigatória, e elas são salvas com o registro do dia.
 - **Botão de salvar fixo** na parte de baixo. Quando não há alterações, ele mostra "Tudo salvo".
 - **Passos do dia:** um cartão no topo do formulário mostra os passos do dia escolhido, com anel de progresso até a meta (8.000 por padrão), quanto falta, **"Meta atingida"**, e, em uma linha, a fonte e a hora da última atualização ("Samsung Health · atualizado às 21:40"). Os passos vêm do [app Android](#app-android); no app sem permissão de leitura, o cartão vira o convite **Conectar Samsung Health** (ou leva à instalação/atualização do Health Connect). No site, sem nenhum passo sincronizado, nada aparece. Nos dias em que o relógio mediu os **batimentos**, uma linha do cartão diz a média ("72 bpm em média hoje · pico de 138 às 18:42"), e o toque nela abre o **dia hora a hora**. Quando nada do relógio chegou, o cartão diz isso e leva a [Conferir a ligação](#conferir-a-ligação-com-o-relógio).
@@ -95,7 +95,7 @@ Quatro abas, que também trocam pelo teclado (setas, Home e End) e ficam à vist
 - **Números principais:** dias registrados no período, exercício médio, estudo médio e refeições livres por semana ("—" quando o período não tem dados para a conta).
 - **Refeições livres por semana:** últimas 6 semanas, com destaque quando o limite (2 por padrão, ajustável) é ultrapassado.
 - **Levar daqui**, no fim da aba:
-  - **Resumo para o médico:** 3, 6 ou 12 meses só em números (peso, medidas, atividade física, passos, média dos batimentos medida pelo relógio, sono e alimentação), na tela e como texto para compartilhar ou copiar. Ficam de fora as anotações, a descrição das refeições livres, as fotos e o registro privado; testes automáticos conferem que esse código não tem acesso às fotos nem ao registro privado.
+  - **Resumo para o médico:** 3, 6 ou 12 meses só em números (peso, medidas, atividade física, passos, média dos batimentos e do sono medidos pelo relógio, e alimentação), na tela e como texto para compartilhar ou copiar. Ficam de fora as anotações, a descrição das refeições livres, as fotos e o registro privado; testes automáticos conferem que esse código não tem acesso às fotos nem ao registro privado.
   - **Exportar dados:** o CSV do período, com prévia dos 5 registros mais recentes. Veja [Exportação CSV](#exportação-csv).
 
 **Dia a dia**
@@ -103,6 +103,7 @@ Quatro abas, que também trocam pelo teclado (setas, Home e End) e ficam à vist
 - **Sono por dia:** gráfico com cores por faixa e rolagem horizontal, com a distribuição das noites por faixa no mesmo cartão.
 - **Estudo:** a distribuição dos dias por faixa de horas.
 - **Exercício por dia:** os minutos de cada dia, com cor e textura por tipo.
+- **Sono medido pelo relógio:** a média por noite, a hora média de dormir (e quanto ela varia) e a de acordar, uma barra por noite, as fases da última noite (profundo, REM e leve), a média dos batimentos dormindo e a diferença na média do dia depois de noites com menos de 6 h. É separado da faixa de sono informada no Registrar e só aparece quando há noite medida no período.
 - **Passos por dia:** barras em azul claro nos dias com a meta batida e em azul escuro nos outros, com a meta numa linha tracejada dourada, a média por dia e os dias na meta (ex.: "8 de 14"). Só aparece quando há passos no período.
 
 **Corpo**
@@ -187,19 +188,19 @@ Além dos hábitos fixos, dá para acompanhar até **6 hábitos seus**, de dois 
 
 ### 💾 Backup completo
 
-Um arquivo só com tudo o que o app guarda, para trocar de celular ou reinstalar o app sem perder nada. Os registros (com o peso, a anotação e as medidas corporais), os passos, os batimentos e as metas (inclusive a meta de peso) também ficam na nuvem; **as fotos e o registro privado só existem no aparelho**, e é este arquivo que os leva.
+Um arquivo só com tudo o que o app guarda, para trocar de celular ou reinstalar o app sem perder nada. Os registros (com o peso, a anotação e as medidas corporais), os passos, os batimentos, o sono medido e as metas (inclusive a meta de peso) também ficam na nuvem; **as fotos e o registro privado só existem no aparelho**, e é este arquivo que os leva.
 
 - **Fazer o backup:** **Ajustes → Backup e fotos → Fazer backup completo (.zip)**. No navegador, o arquivo é baixado. No app Android, ele é gravado na pasta de cache do app e entregue à folha de compartilhamento do sistema: escolha **Salvar no Drive** (ou Arquivos, ou outro destino). O app não envia o arquivo a lugar nenhum por conta própria.
 - **O arquivo** se chama `diet-tracker-backup-AAAA-MM-DD.zip` e abre em qualquer descompactador:
 
-  | Item                                                        | O que é                                                          |
-  | ----------------------------------------------------------- | ---------------------------------------------------------------- |
-  | `backup.json`                                               | Registros, passos, batimentos, metas e registro privado (JSON)   |
-  | `fotos/AAAA-MM-DD_frente.jpg` e `fotos/AAAA-MM-DD_lado.jpg` | As fotos de progresso, um JPEG por foto                          |
-  | `fotos/manifest.json`                                       | O índice das fotos (data, pose, hora em que foi tirada, tamanho) |
-  | `refeicoes/AAAA-MM-DD_HHMMSS_xxxx.jpg`                      | As fotos do diário de refeições, só quando há alguma             |
-  | `refeicoes/manifest.json`                                   | O índice das refeições (dia, hora, tipo, legenda, tamanho)       |
-  | `LEIA-ME.txt`                                               | Como restaurar                                                   |
+  | Item                                                        | O que é                                                              |
+  | ----------------------------------------------------------- | -------------------------------------------------------------------- |
+  | `backup.json`                                               | Registros, passos, batimentos, sono, metas e registro privado (JSON) |
+  | `fotos/AAAA-MM-DD_frente.jpg` e `fotos/AAAA-MM-DD_lado.jpg` | As fotos de progresso, um JPEG por foto                              |
+  | `fotos/manifest.json`                                       | O índice das fotos (data, pose, hora em que foi tirada, tamanho)     |
+  | `refeicoes/AAAA-MM-DD_HHMMSS_xxxx.jpg`                      | As fotos do diário de refeições, só quando há alguma                 |
+  | `refeicoes/manifest.json`                                   | O índice das refeições (dia, hora, tipo, legenda, tamanho)           |
+  | `LEIA-ME.txt`                                               | Como restaurar                                                       |
 
 - **Restaurar:** **Ajustes → Backup e fotos → Importar backup**. Uma importação só aceita o backup completo, o backup em JSON de versões anteriores e o zip só das fotos. Antes de gravar, o app mostra em um diálogo tudo o que vai mudar (registros novos, atualizados e iguais; fotos novas e fotos que já estão no aparelho; o que muda no registro privado) e só aplica depois da confirmação. As regras de sempre continuam: importar **nunca exclui** fotos nem registros, e o registro privado é mesclado dia a dia, valendo o mais novo.
 - **Arquivo quebrado ou adulterado:** o arquivo vem de fora, então é conferido inteiro antes de qualquer mudança. Só entram os nomes que o app escreve (nada de `..`, caminho absoluto, outra pasta ou outro tipo de arquivo), há limite para a quantidade de itens (60.000) e para o tamanho de cada um (40 MB por foto, 5 MB para o `backup.json`), o CRC de cada item é verificado e cada foto precisa ser um JPEG. Qualquer problema recusa o arquivo inteiro, com uma mensagem que diz o motivo, e **nada é alterado no aparelho**. Se uma foto falhar no meio da gravação, as que já tinham entrado são desfeitas. Por isso, um zip de fotos remontado à mão, com outros nomes ou pastas, não é aceito: use o arquivo como o app exportou.
@@ -371,7 +372,7 @@ diet-tracker/
     │   ├── HeartHours.jsx     # Gráfico das 24 horas (dia escolhido e dia típico)
     │   ├── HeartPatternCard.jsx # Dia típico e pico em cada tipo de exercício
     │   ├── WatchLinkDialog.jsx # Conferir a ligação com o relógio
-    │   ├── heart-sync.js      # Batimentos: leitura no app, nuvem e consulta sob demanda no relatório
+    │   ├── watch-days.js      # Batimentos e sono: leitura no app, nuvem e consulta sob demanda no relatório
     │   ├── use-today.js       # Data de hoje que acompanha a virada do dia (useToday)
     │   ├── ErrorBoundary.jsx  # Tela de erro com "Recarregar" e exportação dos dados do aparelho
     │   ├── Skeleton.jsx       # Silhueta da tela enquanto os dados ou uma aba carregam
@@ -392,10 +393,11 @@ diet-tracker/
         ├── first-steps.js     # Primeiros passos: quais se aplicam, quais estão feitos e quando mostrar o cartão
         ├── firebase-console.js # Links para o console do Firebase mostrados nos Ajustes
         ├── settings.js        # Ajustes: padrões, validação, Firebase + cópia local + reenvio
-        ├── day-store.js       # Medidas diárias do Health Connect: Firebase + cópia local + fila (passos e batimentos)
+        ├── day-store.js       # Medidas diárias do Health Connect: Firebase + cópia local + fila (passos, batimentos e sono)
         ├── steps.js           # Passos: leitura do Health Connect, resumos
         ├── heart.js           # Batimentos: leitura do Health Connect, validação, resumos
         ├── heart-day.js       # Batimentos por hora: o dia, o dia típico e o pico nos exercícios
+        ├── sleep.js           # Sono medido pelo relógio: noites, horários, fases e o coração dormindo
         ├── health-link.js     # Ligação com o relógio: onde os dados pararam e o que fazer
         ├── walk.js            # Plano de caminhada: dias da semana e próximo lembrete
         ├── backup.js          # Backup em JSON: exportação, validação e plano de mesclagem
@@ -670,7 +672,9 @@ Os testes nunca falam com o Google: tudo roda contra um Drive e um Google Identi
 - O lembrete de pesagem atrasada dispensado fica só no aparelho (`diet-weighin-dismissed`, com a data da pesagem perdida) e não vai para a nuvem.
 - O resumo da semana dispensado também fica só no aparelho (`diet-week-summary-dismissed`, com a data do dia da pesagem).
 - Os passos ficam em `/users/{id}/steps/{AAAA-MM-DD}`, um nó por dia, com cópia no `localStorage` (`diet-steps`). Quem grava é o app Android: ao abrir e ao voltar para a tela, ele lê os últimos 30 dias do Health Connect (que manda no total) e grava só os dias que mudaram, com uma fila própria para o que não foi enviado (`diet-steps-unsent`). O site só lê da nuvem, ao abrir e ao sincronizar.
-- Os batimentos seguem as mesmas regras em `/users/{id}/heart/{AAAA-MM-DD}`, com cópia em `diet-heart` e a fila em `diet-heart-unsent`. Quem nunca deu a permissão e não tem nenhum dia guardado no aparelho não faz nenhuma requisição a mais ao abrir o app: a nuvem só é consultada, uma vez, ao abrir o relatório e ao exportar ou importar um backup. É assim que o site descobre o que o celular gravou; daí em diante ele sincroniza ao abrir, como nos passos.
+- Os batimentos seguem as mesmas regras em `/users/{id}/heart/{AAAA-MM-DD}`, com cópia em `diet-heart` e a fila em `diet-heart-unsent`. Quem nunca deu a permissão e não tem nenhum dia guardado no aparelho não faz nenhuma requisição a mais ao abrir o app: a nuvem só é consultada, uma vez, ao abrir o relatório e ao exportar ou importar um backup. É assim que o site descobre o que o celular gravou; daí em diante ele sincroniza ao abrir, como nos passos. Um aparelho novo que ainda não conseguiu ler a nuvem não grava nada lido do relógio, para não passar por cima dos dias completos que o celular antigo deixou lá.
+- O detalhe por hora de um dia é relido enquanto o dia ainda podia mudar na última leitura. Os dias em que essa leitura falhou ficam anotados em `diet-heart-owed` e são pedidos de novo na próxima vez.
+- O sono medido segue as regras dos batimentos em `/users/{id}/sleep/{AAAA-MM-DD}`, com cópia em `diet-sleep` e a fila em `diet-sleep-unsent`.
 - As **fotos de progresso não vão para o Firebase**: ficam no IndexedDB do aparelho (banco `diet-photos`). O backup delas é o [backup completo](#-backup-completo) de **Ajustes → Backup e fotos** e, para quem ligar, o [backup no Google Drive](#backup-no-google-drive), que sincroniza as fotos e o registro privado com o Drive da própria pessoa. O acervo foi feito para isso: cada foto tem um nome de arquivo estável e um `updatedAt`, uma exclusão deixa uma lápide, `subscribeChanges` avisa cada mudança, `put` e `remove` aceitam mudanças vindas de outro aparelho (`{ origin: 'remote', updatedAt }`, a última gravação vence) e `list()` enumera tudo sem ler as imagens. Veja o comentário no topo de [`src/lib/photos.js`](src/lib/photos.js).
 - O próprio app (HTML, JS, CSS, fonte) fica no cache do _service worker_, então ele também abre sem internet. As requisições ao Firebase nunca passam por esse cache.
 
@@ -735,6 +739,21 @@ Batimentos de um dia, em `/users/{id}/heart/2026-01-10` (média, mínima e máxi
   "hours": "54/51/60,53/51/58,,,,,,70/62/88,…",
   "workouts": [{ "type": "walking", "at": "18:20", "minutes": 40, "avg": 112, "max": 138, "maxAt": "18:42" }],
   "updatedAt": "2026-01-10T21:32:00.000Z"
+}
+```
+
+Sono medido pelo relógio, em `/users/{id}/sleep/2026-01-10`, na data em que a pessoa acordou: os minutos dormidos, a hora local de dormir e a de acordar e, quando o relógio as registrou, as fases em minutos. É separado do `sleepCategory` do registro, a faixa que a pessoa confirma:
+
+```json
+{
+  "minutes": 432,
+  "from": "23:20",
+  "to": "06:50",
+  "deep": 80,
+  "rem": 95,
+  "light": 257,
+  "awake": 18,
+  "updatedAt": "2026-01-10T10:05:00.000Z"
 }
 ```
 
@@ -829,6 +848,7 @@ O Áureo também é um app Android (APK), feito com [Capacitor 9](https://capaci
 
 - lê os **passos diários** do Samsung Health por meio do [Health Connect](https://developer.android.com/health-and-fitness/guides/health-connect);
 - lê **sono, exercício e peso** do dia, para preencher o Registrar, e a **média diária dos batimentos** e o pico, com a hora, medidos pelo relógio (só se você conectar esses dados);
+- lê as **noites medidas** (quanto, a que horas e as fases do sono), para o relatório;
 - agenda **lembretes de caminhada** nos dias da semana e no horário escolhidos, que podem tocar só quando a meta de passos do dia ainda não foi batida;
 - agenda o **lembrete de registro**, que só toca nos dias ainda sem registro;
 - **bloqueia o app** com a digital, o rosto ou o bloqueio de tela do celular (opcional);
@@ -978,7 +998,7 @@ Os dados do app entram no backup automático do Google, na conta de quem usa o a
 - **O lembrete condicional depende da leitura em segundo plano**, que só existe com um Health Connect recente (em geral, Android 15 ou mais novo); quando o aparelho não tem o recurso, o app nem pede essa permissão. Se a leitura falhar na hora, o lembrete aparece mesmo assim.
 - No Android 14 ou mais novo, a permissão de **Alarmes e lembretes** começa desligada para apps novos como este: o lembrete chega em horário aproximado (em geral, alguns minutos depois; com o celular parado e a tela apagada, pode demorar um pouco mais). Abrir o app logo depois do horário não cancela um lembrete que ainda não chegou. Para o minuto exato, ligue em **Ajustes → Apps → Áureo → Alarmes e lembretes**.
 - **Sono, exercício e peso são lidos com o app aberto** (ao abrir um dia no Registrar e ao voltar para a tela). O relógio sincroniza com o Samsung Health, e o Samsung Health com o Health Connect, de tempos em tempos: um treino recém-terminado pode levar alguns minutos para aparecer.
-- **Os batimentos também só são lidos com o app aberto**: os dos últimos 30 dias ou, depois de uma ausência maior, desde a última leitura (até um ano), para o histórico não ficar com um buraco. Os passos seguem a mesma regra. O Samsung Health não envia a medição contínua ao Health Connect na hora: a média de hoje pode ficar algumas horas atrás da que aparece no relógio, e um dia só tem número depois que alguma medida chega. Para o detalhe por hora e os exercícios, o app lê todas as medidas de hoje e de ontem a cada abertura e, na primeira vez, as do último mês, dez dias por vez. O pico de um exercício só aparece se o relógio o registrou (iniciado nele ou detectado sozinho). A frequência de repouso não é lida, porque o envio dela não é garantido.
+- **Os batimentos também só são lidos com o app aberto**: os dos últimos 30 dias ou, depois de uma ausência maior, desde a última leitura (até um ano), para o histórico não ficar com um buraco. Os passos seguem a mesma regra. O Samsung Health não envia a medição contínua ao Health Connect na hora: a média de hoje pode ficar algumas horas atrás da que aparece no relógio, e um dia só tem número depois que alguma medida chega. Para o detalhe por hora e os exercícios, o app lê todas as medidas de hoje e de ontem a cada abertura e, na primeira vez, as do último mês, dez dias por vez. O pico de um exercício só aparece se o relógio o registrou (iniciado nele ou detectado sozinho); apagar o exercício no Samsung Health o tira daqui na leitura seguinte, enquanto o dia ainda é relido. A frequência de repouso não é lida, porque o envio dela não é garantido.
 - Um registro salvo antes de o relógio sincronizar fica como está; ao abrir o dia de novo, os campos que ficaram vazios são preenchidos (e o botão vira **Atualizar registro**).
 - **O tamanho dos widgets depende da tela inicial** (a grade de cada launcher é diferente): o Semana escolhe o desenho pelo espaço que recebe, e em uma grade apertada pode aparecer na forma estreita ou só com os dias.
 - Em celulares Samsung, se o Áureo estiver em **Apps em suspensão profunda** (Ajustes → Bateria → Limites de uso em segundo plano), os lembretes podem não tocar. Coloque o app em **Apps que nunca são suspensos** ou deixe a bateria dele como **Irrestrita** (Ajustes → Apps → Áureo → Bateria). "Forçar parada" também cancela os alarmes até o app ser aberto de novo.
@@ -1092,6 +1112,7 @@ Sem os dois primeiros _secrets_, cada build é assinado com uma chave temporári
 - [x] Cabeçalho do dia com o anel dos hábitos, movimento curto (troca de tela, números, gráficos e o salvar) que respeita "reduzir movimento", e tema escolhido por cartões com miniatura.
 - [x] Aviso de atualização dentro do app Android, com download pelo navegador e alerta quando a assinatura do APK novo é diferente da instalada.
 - [x] Média diária, pico e hora do pico dos batimentos medidos pelo relógio, no Registrar, no relatório, no resumo para o médico e nos backups.
+- [x] Sono medido pelo relógio: horários, regularidade, fases e a relação com os batimentos, com histórico na nuvem.
 - [x] Batimentos hora a hora, com o pico de cada exercício ligado sozinho pelo horário do relógio, dia típico e conferência da ligação com o relógio.
 - [x] App Android: atalhos no ícone (Registrar hoje, Fotos de progresso e Relatório), widget Semana e vibração pelo retorno tátil do sistema.
 - [x] Hábitos personalizados (sim ou não, ou contagem com meta), marcados com um toque no Registrar.
@@ -1099,7 +1120,6 @@ Sem os dois primeiros _secrets_, cada build é assinado com uma chave temporári
 
 ### A fazer
 
-- [ ] Diário de refeições por foto.
 - [ ] Frequência cardíaca de repouso no resumo para o médico, se o Samsung Health a enviar.
 - [ ] Exames e consultas.
 - [ ] Mais metas configuráveis (sono mínimo etc.).

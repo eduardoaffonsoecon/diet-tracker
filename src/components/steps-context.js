@@ -1,8 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { normalizePlan } from '../native/plan.js';
+import { syncHeart } from '../lib/heart.js';
+import { syncSleep } from '../lib/sleep.js';
 import { syncHealthSteps } from '../lib/steps.js';
 import { useHealthData } from './health-data.js';
-import { useHeartSync } from './heart-sync.js';
+import { useWatchDays } from './watch-days.js';
 
 // Passos e situação do app Android disponíveis para qualquer componente (Registrar, Histórico,
 // Relatório e Ajustes). App.jsx fornece o valor com useStepsSync; sem provedor, nada de passos.
@@ -31,9 +33,12 @@ const EMPTY = {
   connectHealthData: async () => null,
   healthEdited: {},
   markHealthEdited: () => {},
-  // Batimentos medidos pelo relógio (heart-sync.js).
+  // Batimentos e sono medidos pelo relógio (watch-days.js).
   heart: {},
   loadHeart: async () => ({}),
+  sleep: {},
+  loadSleep: async () => ({}),
+  loadWatch: async () => ({ heart: {}, sleep: {} }),
 };
 
 export const StepsContext = createContext(EMPTY);
@@ -49,6 +54,15 @@ export function useHeart() {
   return heart;
 }
 
+// As noites medidas pelo relógio, do mesmo jeito.
+export function useSleep() {
+  const { sleep, loadSleep } = useSteps();
+  useEffect(() => {
+    loadSleep();
+  }, [loadSleep]);
+  return sleep;
+}
+
 // Estado dos passos e integração com o app Android.
 // - Ao abrir: baixa os passos da nuvem e, no app Android, lê o Health Connect (só grava o que mudou).
 // - Quando o app volta para a tela (onAppResume): faz o mesmo. No navegador, quando a aba volta a
@@ -58,7 +72,7 @@ export function useHeart() {
 // - Sono, exercício e peso do dia (preenchidos sozinhos no Registrar) vêm de useHealthData
 //   (health-data.js); os batimentos, de useHeartSync (heart-sync.js).
 // `native` são as funções de src/native/index.js (injetadas, como o store).
-export function useStepsSync({ store, heartStore, native, settings, today }) {
+export function useStepsSync({ store, heartStore, sleepStore, native, settings, today }) {
   const isNative = useMemo(() => native.isNativeApp(), [native]);
   const [steps, setSteps] = useState(() => store.get());
   const [checkedAt, setCheckedAt] = useState(() => store.checkedAt());
@@ -68,13 +82,33 @@ export function useStepsSync({ store, heartStore, native, settings, today }) {
   const [schedule, setSchedule] = useState(null);
   const healthData = useHealthData({ native, isNative, health });
   const { healthPermissions } = healthData;
-  const { heart, refreshHeart, loadHeart } = useHeartSync({
+  // No app, espera saber se há permissão.
+  const watch = { native, today, ready: !isNative || healthPermissions !== null };
+  const {
+    days: heart,
+    refresh: refreshHeart,
+    load: loadHeart,
+  } = useWatchDays({
+    ...watch,
     store: heartStore,
-    native,
-    isNative,
-    healthPermissions,
-    today,
+    sync: syncHeart,
+    allowed: isNative && Boolean(healthPermissions?.heart),
   });
+  const {
+    days: sleep,
+    refresh: refreshSleep,
+    load: loadSleep,
+  } = useWatchDays({
+    ...watch,
+    store: sleepStore,
+    sync: syncSleep,
+    allowed: isNative && Boolean(healthPermissions?.sleep),
+  });
+  // Os dois juntos, para os backups: { heart, sleep }.
+  const loadWatch = useCallback(async () => {
+    const [beats, nights] = await Promise.all([loadHeart(), loadSleep()]);
+    return { heart: beats, sleep: nights };
+  }, [loadHeart, loadSleep]);
   const todayRef = useRef(today);
   const running = useRef(null);
   const again = useRef(false);
@@ -124,8 +158,11 @@ export function useStepsSync({ store, heartStore, native, settings, today }) {
     return native.onAppResume(() => refresh());
   }, [native, refresh]);
 
-  // Para quem pede uma nova leitura (o botão do cartão, a volta da conexão): passos e batimentos.
-  const refreshAll = useCallback(() => Promise.all([refresh(), refreshHeart()]), [refresh, refreshHeart]);
+  // Para quem pede uma nova leitura (o botão do cartão, a volta da conexão): passos, batimentos e sono.
+  const refreshAll = useCallback(
+    () => Promise.all([refresh(), refreshHeart(), refreshSleep()]),
+    [refresh, refreshHeart, refreshSleep],
+  );
 
   // Plano normalizado para o app Android (com a meta); a string evita reagendar sem mudança.
   const planKey = useMemo(() => {
@@ -217,6 +254,9 @@ export function useStepsSync({ store, heartStore, native, settings, today }) {
       ...healthData,
       heart,
       loadHeart,
+      sleep,
+      loadSleep,
+      loadWatch,
     }),
     [
       steps,
@@ -237,6 +277,9 @@ export function useStepsSync({ store, heartStore, native, settings, today }) {
       healthData,
       heart,
       loadHeart,
+      sleep,
+      loadSleep,
+      loadWatch,
     ],
   );
 }

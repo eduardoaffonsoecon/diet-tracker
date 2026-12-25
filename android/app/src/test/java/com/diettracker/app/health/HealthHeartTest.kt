@@ -59,8 +59,11 @@ class HealthHeartTest {
         assertEquals(HealthHeart.Day(avg = 120, min = 100, max = 140), day.day(18 * 60, 18 * 60 + 45))
         assertEquals("18:20", day.peakTime(18 * 60, 18 * 60 + 45))
         assertNull(day.day(6 * 60, 7 * 60))
-        // Um treino que passa da meia-noite vai só até o fim do dia.
-        assertNull(day.day(23 * 60, 25 * 60))
+        // Um treino que passa da meia-noite continua no dia seguinte, que não entra nos números do dia.
+        val late = minutes(120L to "23:50").apply { add(165, LocalTime.of(0, 20), nextDay = true) }
+        assertEquals(165L, late.day(23 * 60 + 30, 24 * 60 + 30)!!.max)
+        assertEquals("00:20", late.peakTime(23 * 60 + 30, 24 * 60 + 30))
+        assertEquals(120L, late.day()!!.max)
     }
 
     @Test
@@ -84,12 +87,18 @@ class HealthHeartTest {
         )
         assertEquals(
             listOf(
-                HealthHeart.Workout("walking", LocalTime.of(7, 0), 45),
-                HealthHeart.Workout("walking", LocalTime.of(18, 0), 30),
-                HealthHeart.Workout("strength_training", LocalTime.of(19, 0), 50),
+                HealthHeart.Workout("walking", LocalTime.of(7, 0), 45, 7 * 60 + 45),
+                HealthHeart.Workout("walking", LocalTime.of(18, 0), 30, 18 * 60 + 30),
+                HealthHeart.Workout("strength_training", LocalTime.of(19, 0), 50, 19 * 60 + 50),
             ),
             workouts,
         )
+        // O último minuto conta inteiro: o pico da arrancada final é do treino.
+        val sprint = HealthHeart.workoutsOf(listOf(session(walk, "2026-12-25T18:00:45", "2026-12-25T18:31:05")), date).single()
+        assertEquals(30, sprint.minutes)
+        assertEquals(18 * 60 + 32, sprint.until)
+        val overnight = HealthHeart.workoutsOf(listOf(session(walk, "2026-12-25T23:30", "2026-12-26T00:30")), date).single()
+        assertEquals(24 * 60 + 30, overnight.until)
     }
 
     @Test

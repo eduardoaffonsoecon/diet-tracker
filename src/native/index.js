@@ -42,6 +42,11 @@
  *     Batimentos por minuto de cada dia local (média, mínima e máxima do que o relógio mediu), nas mesmas regras de
  *     readDailySteps. Um dia sem medida falta no resultado: nunca vem zerado. Sem a permissão 'heart', devolve {}.
  *
+ *   readSleepNights(start, end): Promise<Record<'AAAA-MM-DD', { minutes, from, to, deep?, rem?, light?, awake? }>>
+ *     A noite que termina em cada dia do intervalo (as regras de readDaySummary): os minutos dormidos, a hora
+ *     ('HH:MM') em que o sono principal começou e acabou e as fases, em minutos, se o relógio as registrou. Um dia
+ *     sem sono medido falta no resultado. Sem a permissão 'sleep', devolve {}.
+ *
  *   readHeartDetails(dates): Promise<Record<'AAAA-MM-DD', { maxAt?: 'HH:MM', hours?: string, workouts?: object[] }>>
  *     O detalhe dos batimentos em cada um dos dias pedidos. maxAt: a hora do pico (a primeira vez, se repetiu);
  *     hours: as 24 horas, "média/mínima/máxima" separadas por vírgula, vazias sem medida; workouts: os exercícios
@@ -180,7 +185,7 @@
  *     permissão na conta do Google. Nunca rejeita.
  *
  * Fora do app Android (navegador): isNativeApp() é false, os status são 'unavailable', readDailySteps e
- * readDailyHeartRate devolvem {} (readHeartDetails também), as permissões de saúde são todas false, readDaySummary devolve { sleepMinutes: null, exercises: [],
+ * readDailyHeartRate devolvem {} (readHeartDetails e readSleepNights também), as permissões de saúde são todas false, readDaySummary devolve { sleepMinutes: null, exercises: [],
  * weightKg: null }, scheduleWalkReminders devolve { scheduled: 0, conditional: false }, scheduleLogReminder
  * devolve { scheduled: false }, openHealthSettings, setLoggedDays, setWidgetData, setSyncTarget e setCloudAuth não fazem nada,
  * onOpenRegister e onAppShortcut nunca chamam o callback, performHaptic devolve false e getNativeInfo devolve null. O bloqueio do app não existe:
@@ -204,6 +209,7 @@ import {
   sanitizeDietDays,
   sanitizeHealthTypes,
   sanitizeHeartDetails,
+  sanitizeSleepNights,
   sanitizeLoggedDays,
   toDateRange,
   toLocalDay,
@@ -297,6 +303,14 @@ export async function readDailyHeartRate(startISO, endISO) {
   if (!range) throw new TypeError(`Período inválido para os batimentos: ${startISO} a ${endISO}`);
   const { days } = await DietNative.readDailyHeartRate(range);
   return sanitizeDailyHeart(days);
+}
+
+export async function readSleepNights(startISO, endISO) {
+  if (!isNativeApp()) return {};
+  const range = toDateRange(startISO, endISO);
+  if (!range) throw new TypeError(`Período inválido para o sono: ${startISO} a ${endISO}`);
+  const { nights } = await DietNative.readSleepNights(range);
+  return sanitizeSleepNights(nights);
 }
 
 export async function readHeartDetails(dates) {

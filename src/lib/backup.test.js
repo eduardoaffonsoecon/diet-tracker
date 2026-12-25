@@ -57,6 +57,12 @@ test('batimentos: vão no backup, voltam validados, e um arquivo antigo sem eles
   assert.deepEqual(parseBackup(file({})).backup.heart, {});
 
   assert.equal(errorOf(file({ heart: [1] })), 'Os batimentos do backup não estão no formato esperado.');
+  // O sono medido pelo relógio, do mesmo jeito.
+  const sleep = { '2026-01-01': { minutes: 430, from: '23:40', to: '07:05', deep: 80 } };
+  const rested = createBackup([], {}, new Date(), {}, null, {}, sleep);
+  assert.deepEqual(parseBackup(JSON.stringify(rested)).backup.sleep, sleep);
+  assert.equal('sleep' in backup, false);
+  assert.match(errorOf(file({ sleep: { '2026-01-01': { minutes: 0 } } })), /^Dados de sono inválidos/);
   assert.equal(
     errorOf(file({ heart: { '2026-01-01': { avg: 20, min: 10, max: 30 } } })),
     'Batimentos inválidos em "2026-01-01".',

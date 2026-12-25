@@ -108,14 +108,44 @@ export function sanitizeDailyHeart(days) {
   return result;
 }
 
+const SLEEP_STAGES = ['deep', 'rem', 'light', 'awake'];
+
+/**
+ * A noite de um dia: { minutes, from, to, deep?, rem?, light?, awake? } (minutos inteiros e horas 'HH:MM'), ou
+ * null sem minutos ou horários válidos. As fases faltam quando o relógio não as registrou.
+ */
+export function sanitizeSleepNight(raw) {
+  const minutes = Math.round(Number(raw?.minutes));
+  const [from, to] = [normalizeTime(raw?.from), normalizeTime(raw?.to)];
+  if (!(minutes >= 1 && minutes <= 24 * 60) || !from || !to) return null;
+  const stages = SLEEP_STAGES.flatMap((name) => {
+    const value = Math.round(Number(raw[name]));
+    return value >= 1 && value <= 24 * 60 ? [[name, value]] : [];
+  });
+  return { minutes, from, to, ...Object.fromEntries(stages) };
+}
+
+/** Só as noites { 'AAAA-MM-DD': noite } com data e valores válidos. */
+export function sanitizeSleepNights(nights) {
+  const result = {};
+  for (const [date, value] of Object.entries(nights && typeof nights === 'object' ? nights : {})) {
+    const night = isISODate(date) ? sanitizeSleepNight(value) : null;
+    if (night) result[date] = night;
+  }
+  return result;
+}
+
 /**
  * Detalhe dos batimentos por dia: { 'AAAA-MM-DD': { maxAt?, hours?, workouts? } }, só com o que é válido
- * (veja sanitizeHeartDay). Um dia sem nada aproveitável fica de fora.
+ * (veja sanitizeHeartDay). Um dia sem nada aproveitável fica de fora. Sem a permissão dos exercícios, workouts
+ * falta; com ela e sem nenhum no dia, vem vazio.
  */
 export function sanitizeHeartDetails(days) {
   const result = {};
   for (const [date, value] of Object.entries(days && typeof days === 'object' ? days : {})) {
     const detail = isISODate(date) ? heartDetail(value) : {};
+    // Uma lista vazia também é resposta: não houve exercício, ou ele foi apagado no Samsung Health.
+    if (isISODate(date) && Array.isArray(value?.workouts)) detail.workouts ??= [];
     if (Object.keys(detail).length) result[date] = detail;
   }
   return result;

@@ -12,6 +12,9 @@
 import { SLEEP_OK } from './constants.js';
 import { addDays } from './dates.js';
 import { hasExercise } from './entries.js';
+import { formatSleep } from './health.js';
+import { summarizeHeart } from './heart.js';
+import { summarizeSleep } from './sleep.js';
 import { formatSteps, summarizeSteps } from './steps.js';
 import { formatWeight, formatWeightChange, hasWeight, lastWeightBefore } from './weight.js';
 import { isWeighInDay } from './weighin.js';
@@ -24,8 +27,8 @@ export const WEEK_SUMMARY_DISMISSED_KEY = 'diet-week-summary-dismissed';
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const sum = (values) => values.reduce((total, value) => total + value, 0);
 
-// Os números de 7 dias, de `from` a `from` + 6.
-function weekNumbers(entriesByDate, steps, stepGoal, from) {
+// Os números de 7 dias, de `from` a `from` + 6. measured: o que o relógio mediu ({ heart, sleep }).
+function weekNumbers(entriesByDate, steps, measured, stepGoal, from) {
   const entries = Array.from({ length: 7 }, (_, i) => entriesByDate.get(addDays(from, i))).filter(Boolean);
   const exercise = entries.filter(hasExercise);
   const nights = entries.filter((entry) => entry.sleepCategory);
@@ -38,6 +41,8 @@ function weekNumbers(entriesByDate, steps, stepGoal, from) {
     goodNights: nights.filter((entry) => SLEEP_OK.includes(entry.sleepCategory)).length,
     cheats: entries.filter((entry) => entry.cheatMeal).length,
     steps: summarizeSteps(steps, from, addDays(from, 6), stepGoal),
+    beats: summarizeHeart(measured.heart, from, addDays(from, 6)),
+    slept: summarizeSleep(measured.sleep, from, addDays(from, 6)),
   };
 }
 
@@ -51,12 +56,13 @@ const exerciseText = (week) =>
 // - rows: [{ id, label, value, previous, reached }], só com o que tem dado na semana. `previous` é
 //   o mesmo texto para a semana anterior, ou null se ela tem poucos registros; `reached` diz se a
 //   meta dos Ajustes foi cumprida (null quando não há meta).
-export function buildWeekSummary({ entriesByDate, steps = {}, settings, today }) {
+export function buildWeekSummary({ entriesByDate, steps = {}, heart = {}, sleep = {}, settings, today }) {
   if (!isWeighInDay(today, settings.weighInDay)) return null;
   const from = addDays(today, -7);
-  const week = weekNumbers(entriesByDate, steps, settings.stepGoal, from);
+  const measured = { heart, sleep };
+  const week = weekNumbers(entriesByDate, steps, measured, settings.stepGoal, from);
   if (week.recorded < WEEK_SUMMARY_MIN_DAYS) return null;
-  const before = weekNumbers(entriesByDate, steps, settings.stepGoal, addDays(from, -7));
+  const before = weekNumbers(entriesByDate, steps, measured, settings.stepGoal, addDays(from, -7));
   const comparable = before.recorded >= WEEK_SUMMARY_MIN_DAYS;
 
   const rows = [];
@@ -81,8 +87,14 @@ export function buildWeekSummary({ entriesByDate, steps = {}, settings, today })
     reached: settings.exerciseDaysPerWeek > 0 ? week.exerciseDays >= settings.exerciseDaysPerWeek : null,
   });
   add('sleep', 'Sono de 6 h ou mais', (w) => `${w.goodNights} de ${plural(w.nights, 'noite', 'noites')}`, {
-    show: week.nights > 0,
+    // Com a maior parte das noites medida pelo relógio, fica só a média delas, na linha de baixo.
+    show: week.nights > 0 && !(week.slept?.nights >= 4),
     had: comparable && before.nights > 0,
+  });
+  // Com o relógio: a média das noites medidas, e não só a faixa informada.
+  add('slept', 'Sono por noite', (w) => formatSleep(w.slept.average), {
+    show: week.slept !== null,
+    had: before.slept !== null,
   });
   add('cheat', 'Refeições livres', (w) => String(w.cheats), {
     reached: week.cheats <= settings.cheatLimitPerWeek,
@@ -91,6 +103,10 @@ export function buildWeekSummary({ entriesByDate, steps = {}, settings, today })
     show: week.steps.days > 0,
     had: before.steps.days > 0,
     reached: settings.stepGoal > 0 ? week.steps.average >= settings.stepGoal : null,
+  });
+  add('heart', 'Batimentos', (w) => `${w.beats.average} bpm`, {
+    show: week.beats !== null,
+    had: before.beats !== null,
   });
 
   return { from, to: addDays(today, -1), recorded: week.recorded, rows };

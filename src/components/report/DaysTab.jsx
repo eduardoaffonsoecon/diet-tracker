@@ -5,6 +5,7 @@ import { summarize, toChartData } from '../../lib/stats.js';
 import { formatSteps, stepsChartData, summarizeSteps } from '../../lib/steps.js';
 import DailyBarChart from '../DailyBarChart.jsx';
 import HabitsReport from '../habits/HabitsReport.jsx';
+import SleepWatchCard from '../SleepWatchCard.jsx';
 import { useSettings } from '../settings-context.js';
 import { useSteps } from '../steps-context.js';
 import { BRAND, CHART, EXERCISE_TONES, SLEEP_TONES, STEP_TONES, STUDY_TONES, tone } from '../theme.js';
@@ -194,7 +195,8 @@ export default function DaysTab({ periodEntries, range, today }) {
           <HabitsReport periodEntries={periodEntries} />
         </>
       )}
-      {/* Os passos vêm do celular e não dependem de haver registro no período. */}
+      {/* O sono do relógio e os passos vêm do celular e não dependem de haver registro no período. */}
+      <SleepWatchCard range={range} today={today} />
       <StepsReport range={range} today={today} />
     </>
   );

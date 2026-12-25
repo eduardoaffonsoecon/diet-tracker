@@ -213,6 +213,65 @@ test('sem o detalhe, os números valem: não se pergunta de novo à toa, mas um 
   assert.equal(other.get()['2026-12-10'].avg, 68);
 });
 
+test('um dia que ainda estava aberto na última leitura é lido de novo, mesmo com os números iguais', async () => {
+  const details = { '2026-12-17': { hours: hoursText({ 8: '70/50/130' }) } };
+  const native = fakeNative({ '2026-12-17': beats(70) }, null, details);
+  await syncHeart({ store: open(new Date('2026-12-17T22:00:00.000Z')), native, allowed: true, today: '2026-12-17' });
+  // A noite do dia 17 chegou depois, sem mudar a média, a mínima nem a máxima.
+  details['2026-12-17'] = { hours: hoursText({ 8: '70/50/130', 21: '70/60/90' }), workouts: [WALK] };
+  const store = open();
+  await syncHeart({ store, native, allowed: true, today: '2026-12-20' });
+  assert.deepEqual(store.get()['2026-12-17'].workouts, [WALK]);
+  assert.match(store.get()['2026-12-17'].hours, /70\/60\/90/);
+});
+
+test('uma leitura do detalhe que falha fica devendo, sem apagar o que se tinha, mesmo depois de reabrir', async () => {
+  const days = { '2026-12-12': beats(70) };
+  const first = { '2026-12-12': { maxAt: '08:00', hours: hoursText({ 8: '70/50/130' }) } };
+  await syncHeart({ store: open(), native: fakeNative(days, null, first), allowed: true, today: '2026-12-20' });
+  days['2026-12-12'] = beats(72, 50, 130);
+  await syncHeart({
+    store: open(),
+    native: fakeNative(days, null, new Error('limite')),
+    allowed: true,
+    today: '2026-12-20',
+  });
+  assert.deepEqual([firebase.heart['2026-12-12'].avg, firebase.heart['2026-12-12'].maxAt], [72, '08:00']);
+  assert.equal(firebase.heart['2026-12-12'].hours, first['2026-12-12'].hours);
+  const later = { '2026-12-12': { maxAt: '08:00', hours: hoursText({ 8: '72/50/130' }) } };
+  const native = fakeNative(days, null, later);
+  const store = open();
+  await syncHeart({ store, native, allowed: true, today: '2026-12-20' });
+  assert.equal(store.get()['2026-12-12'].hours, later['2026-12-12'].hours);
+  await syncHeart({ store, native, allowed: true, today: '2026-12-20' });
+  assert.deepEqual(native.detailCalls, ['2026-12-12']);
+});
+
+test('um exercício apagado no Samsung Health some daqui também', async () => {
+  const hours = hoursText({ 18: '70/50/130' });
+  const details = { '2026-12-20': { hours, workouts: [WALK] } };
+  const native = fakeNative({ '2026-12-20': beats(70) }, null, details);
+  const store = open();
+  await syncHeart({ store, native, allowed: true, today: '2026-12-20' });
+  assert.equal(store.get()['2026-12-20'].workouts.length, 1);
+  details['2026-12-20'] = { hours, workouts: [] };
+  await syncHeart({ store, native, allowed: true, today: '2026-12-20' });
+  assert.equal('workouts' in store.get()['2026-12-20'], false);
+});
+
+test('celular novo sem conexão na primeira vez: nada é gravado por cima do que está na nuvem', async () => {
+  const full = { ...day(72, 50, 140), hours: hoursText({ 8: '72/50/140' }) };
+  firebase.heart = { '2026-12-19': full };
+  firebase.online = false;
+  const store = open();
+  const native = fakeNative({ '2026-12-19': beats(95, 80, 110) });
+  await syncHeart({ store, native, allowed: true, today: '2026-12-20' });
+  firebase.online = true;
+  await syncHeart({ store, native, allowed: true, today: '2026-12-20' });
+  assert.deepEqual(firebase.heart['2026-12-19'], full);
+  assert.deepEqual(writes(), []);
+});
+
 test('o detalhe do mês chega aos poucos, do dia mais novo para o mais antigo', async () => {
   const dates = Array.from({ length: 15 }, (_, i) => `2026-12-${String(i + 6).padStart(2, '0')}`);
   const details = Object.fromEntries(dates.map((date) => [date, { hours: hoursText({ 8: '70/50/130' }) }]));
@@ -264,9 +323,10 @@ test('erro do Health Connect: devolve o erro e fica com o que há', async () => 
 });
 
 test('offline: o dia lido aparece na hora, fica na fila e sobe depois', async () => {
-  firebase.online = false;
   const native = fakeNative({ '2026-12-20': beats(68) });
   const store = open();
+  await store.load(); // a nuvem já respondeu uma vez neste aparelho
+  firebase.online = false;
   await syncHeart({ store, native, allowed: true, today: '2026-12-20' });
   assert.equal(store.get()['2026-12-20'].avg, 68);
   assert.deepEqual(JSON.parse(storage.getItem(HEART_UNSENT_KEY)), ['2026-12-20']);

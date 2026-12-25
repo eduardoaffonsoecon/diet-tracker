@@ -214,7 +214,7 @@ test.describe('Conectar sono, exercício, peso e batimentos', () => {
       'Peso · opcional: não conectado',
       'Batimentos: conectado',
     ]);
-    await expect(row.getByRole('button')).toHaveCount(0);
+    await expect(row.getByRole('button')).toHaveText(['Conferir a ligação']);
   });
 });
 

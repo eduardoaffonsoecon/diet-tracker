@@ -334,6 +334,25 @@ class DietNativePlugin : Plugin() {
     }
 
     @PluginMethod
+    fun readSleepNights(call: PluginCall) {
+        val start = parseDate(call.getString("start"))
+        val end = parseDate(call.getString("end"))
+        if (start == null || end == null || end.isBefore(start)) {
+            call.reject("Período inválido: use datas AAAA-MM-DD, com o início antes do fim.", "INVALID_RANGE")
+            return
+        }
+        launch(call) {
+            val client = HealthSteps.clientOrNull(context)
+            val nights = if (client != null && HealthDay.READ_SLEEP in client.permissionController.getGrantedPermissions()) {
+                HealthDay.readNights(client, start, end, ZoneId.systemDefault())
+            } else {
+                JSObject()
+            }
+            call.resolve(JSObject().put("nights", nights))
+        }
+    }
+
+    @PluginMethod
     fun readHeartDetails(call: PluginCall) {
         val array = call.getArray("dates")
         val dates = (0 until (array?.length() ?: 0)).mapNotNull { parseDate(array?.optString(it)) }.distinct()

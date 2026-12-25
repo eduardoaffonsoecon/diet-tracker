@@ -5,7 +5,7 @@ import { formatDayMonth } from '../lib/dates.js';
 import { WEEK_SUMMARY_DISMISSED_KEY, buildWeekSummary } from '../lib/week-summary.js';
 import { useSettings } from './settings-context.js';
 import { useSteps } from './steps-context.js';
-import { BODY, HABITS } from './theme.js';
+import { BODY, HABITS, HEART } from './theme.js';
 import { Card } from './ui.jsx';
 
 const ROW_STYLES = {
@@ -15,6 +15,8 @@ const ROW_STYLES = {
   sleep: HABITS.sleep,
   cheat: HABITS.cheat,
   steps: { ...HABITS.exercise, Icon: Footprints },
+  slept: HABITS.sleep,
+  heart: HEART,
 };
 
 const readDismissed = () => {
@@ -59,11 +61,11 @@ export default function WeekSummaryCard({ entriesByDate, today }) {
   const listId = useId();
   const [open, setOpen] = useState(false);
   const settings = useSettings();
-  const { steps } = useSteps();
+  const { steps, heart, sleep } = useSteps();
   const [dismissed, setDismissed] = useState(readDismissed);
   const summary = useMemo(
-    () => buildWeekSummary({ entriesByDate, steps, settings, today }),
-    [entriesByDate, steps, settings, today],
+    () => buildWeekSummary({ entriesByDate, steps, heart, sleep, settings, today }),
+    [entriesByDate, steps, heart, sleep, settings, today],
   );
   if (!summary || dismissed === today) return null;
 

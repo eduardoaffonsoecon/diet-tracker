@@ -12,6 +12,7 @@ import {
   Footprints,
   HeartPulse,
   Info,
+  Moon,
   ShieldCheck,
   Smartphone,
   TriangleAlert,
@@ -23,6 +24,7 @@ import { entriesToCSV } from '../lib/csv.js';
 import { cx } from '../lib/cx.js';
 import { todayISO } from '../lib/dates.js';
 import { planHeartImport } from '../lib/heart.js';
+import { planSleepImport } from '../lib/sleep.js';
 import { isBackupFileError, openBackupFile, restoreBackup } from '../lib/full-backup.js';
 import { planMealImport } from '../lib/meals-archive.js';
 import { mealFromBytes } from '../lib/meals-image.js';
@@ -109,6 +111,7 @@ function EntriesPreview({
   plan,
   stepsPlan,
   heartPlan,
+  sleepPlan,
   backup,
   applySettings,
   onApplySettingsChange,
@@ -166,6 +169,13 @@ function EntriesPreview({
         plan={heartPlan}
         className="bg-white/5 text-zinc-300"
         iconClass="text-zinc-400"
+      />
+      <DaysNote
+        Icon={Moon}
+        name="Sono do relógio"
+        plan={sleepPlan}
+        className="bg-violet-400/8 text-zinc-300"
+        iconClass="text-violet-300"
       />
 
       {backup.duplicates > 0 && (
@@ -354,7 +364,7 @@ export default function BackupSection({ settings, entries, onImport, notify, use
   const titleId = useId();
   const reminderTitleId = useId();
   const reminderHintId = useId();
-  const { steps, heart, loadHeart } = useSteps();
+  const { steps, heart, sleep, loadHeart, loadWatch } = useSteps();
   const photos = usePhotos();
   const meals = useMeals();
   const reminder = useBackupReminder({ cloudCovered });
@@ -375,6 +385,7 @@ export default function BackupSection({ settings, entries, onImport, notify, use
   const plan = useMemo(() => backup && planImport(backup.entries, entries), [backup, entries]);
   const stepsPlan = useMemo(() => backup && planStepsImport(backup.steps ?? {}, steps), [backup, steps]);
   const heartPlan = useMemo(() => backup && planHeartImport(backup.heart ?? {}, heart), [backup, heart]);
+  const sleepPlan = useMemo(() => backup && planSleepImport(backup.sleep ?? {}, sleep), [backup, sleep]);
   const privateImport = usePrivateImport(backup?.privateLog); // registro privado: fica neste aparelho
   // Sem onde guardar fotos (o navegador bloqueou o armazenamento), as do arquivo ficam de fora.
   const photosBlocked =
@@ -397,14 +408,17 @@ export default function BackupSection({ settings, entries, onImport, notify, use
   // "exportado" só aparece quando o arquivo de fato saiu (a pessoa pode fechar a folha).
   const exportJSON = async () => {
     try {
-      const beats = await loadHeart();
-      const { shared } = await exportBackupJSON(createBackup(entries, settings, new Date(), steps, undefined, beats));
+      const watch = await loadWatch();
+      const { shared } = await exportBackupJSON(
+        createBackup(entries, settings, new Date(), steps, undefined, watch.heart, watch.sleep),
+      );
       if (!shared) return;
-      const [stepDays, heartDays] = [Object.keys(steps).length, Object.keys(beats).length];
+      const [stepDays, heartDays, nights] = [steps, watch.heart, watch.sleep].map((days) => Object.keys(days).length);
       const parts = [
         plural(entries.length, 'registro', 'registros'),
         stepDays > 0 && `passos de ${plural(stepDays, 'dia', 'dias')}`,
         heartDays > 0 && `batimentos de ${plural(heartDays, 'dia', 'dias')}`,
+        nights > 0 && `sono de ${plural(nights, 'noite', 'noites')}`,
       ].filter(Boolean);
       notify(`Backup exportado com ${parts.length > 1 ? `${parts.slice(0, -1).join(', ')} e ` : ''}${parts.at(-1)}`);
     } catch (error) {
@@ -432,8 +446,8 @@ export default function BackupSection({ settings, entries, onImport, notify, use
     setImportError(null);
     setReading({ done: 0, total: 0 });
     try {
-      // Os batimentos daqui, para a prévia comparar (num aparelho que ainda não os tem, vêm da nuvem).
-      await Promise.all([photoStore.load(), mealStore.load(), loadHeart()]);
+      // Os batimentos e o sono daqui, para a prévia comparar (num aparelho que ainda não os tem, vêm da nuvem).
+      await Promise.all([photoStore.load(), mealStore.load(), loadWatch()]);
       const opened = await openBackupFile(blobSource(file), {
         onProgress: (done, total) => setReading({ done, total }),
       });
@@ -459,6 +473,7 @@ export default function BackupSection({ settings, entries, onImport, notify, use
     ? plan.writes.length +
       Object.keys(stepsPlan.writes).length +
       Object.keys(heartPlan.writes).length +
+      Object.keys(sleepPlan.writes).length +
       (newHabits ? 1 : 0)
     : 0;
   const nothingToImport = cloudWrites === 0 && freshPhotos === 0 && !privateImport.pending;
@@ -503,6 +518,7 @@ export default function BackupSection({ settings, entries, onImport, notify, use
               settings: applySettings ? backup.settings : newHabits,
               steps: stepsPlan.writes,
               heart: heartPlan.writes,
+              sleep: sleepPlan.writes,
               added: plan.added.length,
               replaced: plan.replaced.length,
               also,
@@ -528,10 +544,11 @@ export default function BackupSection({ settings, entries, onImport, notify, use
     preview &&
     [
       plan &&
-        (plan.total > 0 || stepsPlan.total + heartPlan.total === 0) &&
+        (plan.total > 0 || stepsPlan.total + heartPlan.total + sleepPlan.total === 0) &&
         plural(plan.total, 'registro', 'registros'),
       plan && stepsPlan.total > 0 && `passos de ${plural(stepsPlan.total, 'dia', 'dias')}`,
       plan && heartPlan.total > 0 && `batimentos de ${plural(heartPlan.total, 'dia', 'dias')}`,
+      plan && sleepPlan.total > 0 && `sono de ${plural(sleepPlan.total, 'noite', 'noites')}`,
       preview.photos &&
         (preview.photos.photos.length > 0 || !plan) &&
         plural(preview.photos.photos.length, 'foto', 'fotos'),
@@ -727,6 +744,7 @@ export default function BackupSection({ settings, entries, onImport, notify, use
                 plan={plan}
                 stepsPlan={stepsPlan}
                 heartPlan={heartPlan}
+                sleepPlan={sleepPlan}
                 backup={backup}
                 applySettings={applySettings}
                 onApplySettingsChange={setApplySettings}

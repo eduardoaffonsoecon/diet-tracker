@@ -176,6 +176,8 @@ test('sanitizeHeartDetails só deixa datas válidas e dias com algum detalhe', (
     sanitizeHeartDetails({ '2026-12-20': { maxAt: '7:05', hours: 'x' }, ontem: { maxAt: '10:00' }, '2026-12-18': {} }),
     { '2026-12-20': { maxAt: '07:05' } },
   );
+  // Uma lista vazia de exercícios é resposta: não houve nenhum.
+  assert.deepEqual(sanitizeHeartDetails({ '2026-12-20': { workouts: [] } }), { '2026-12-20': { workouts: [] } });
   assert.deepEqual(sanitizeHeartDetails(null), {});
 });
 

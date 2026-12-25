@@ -10,7 +10,9 @@
 // Tudo aqui é puro (datas locais "AAAA-MM-DD"): quem chama informa `today`.
 import { addDays, formatFull, isISODate, toISODate } from './dates.js';
 import { daysBetween, formatOneDecimal, periodStats } from './long-term.js';
+import { formatSleep } from './health.js';
 import { summarizeHeart } from './heart.js';
+import { summarizeSleep } from './sleep.js';
 import { MEASURES, formatMeasure, formatMeasureChange, normalizeMeasures } from './measures.js';
 import { formatSteps } from './steps.js';
 import { formatWeight, formatWeightChange } from './weight.js';
@@ -53,7 +55,7 @@ function measureLines(entries) {
 
 // Devolve null sem registros no período. Senão { months, from, to, recorded, days, sections }, em
 // que cada seção é { title, lines } e só existe quando há dados para ela.
-export function buildDoctorSummary({ entries = [], steps = {}, heart = {}, today, months = 3 }) {
+export function buildDoctorSummary({ entries = [], steps = {}, heart = {}, sleep: measured = {}, today, months = 3 }) {
   const byDate = new Map();
   for (const entry of entries) if (isISODate(entry?.date) && entry.date <= today) byDate.set(entry.date, entry);
   const all = [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
@@ -110,17 +112,23 @@ export function buildDoctorSummary({ entries = [], steps = {}, heart = {}, today
         ]
       : [],
   );
-  add(
-    'Sono',
-    sleep.informed
+  const slept = summarizeSleep(measured, from, today);
+  add('Sono', [
+    ...(slept
+      ? [
+          `Média de ${formatSleep(slept.average)} por noite, medida pelo relógio (${plural(slept.nights, 'noite', 'noites')})`,
+          `Horários médios: dorme às ${slept.bed} e acorda às ${slept.wake}`,
+        ]
+      : []),
+    ...(sleep.informed
       ? [
           `Menos de 6 h: ${percent((sleep.bands['<6h'] / sleep.informed) * 100)}`,
           `De 6 a 8 h: ${percent((sleep.bands['6-8h'] / sleep.informed) * 100)}`,
           `Mais de 8 h: ${percent((sleep.bands['>8h'] / sleep.informed) * 100)}`,
           `Base: ${plural(sleep.informed, 'noite informada', 'noites informadas')}`,
         ]
-      : [],
-  );
+      : []),
+  ]);
   add('Alimentação', [
     `Dieta seguida em ${stats.diet.days} de ${plural(stats.recorded, 'dia registrado', 'dias registrados')} (${percent(stats.diet.rate)})`,
     `Refeições livres: ${stats.cheats.count} (${formatOneDecimal(stats.cheats.perWeek)} por semana)`,
