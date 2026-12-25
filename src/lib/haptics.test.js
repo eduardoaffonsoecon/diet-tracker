@@ -75,25 +75,44 @@ test('no app Android, o retorno tátil é o nativo, e nunca o navigator.vibrate'
   assert.deepEqual(native.calls, ['tap', 'confirm', 'reject', 'tap']);
 });
 
-test('tapOnToggle só reage a switches e botões de escolha, e diz se ligou ou desligou', () => {
+test('tapOnToggle só reage a switches e botões de escolha, e diz o que o toque fez', () => {
   const storage = memoryStorage();
   setHapticsEnabled(true, storage); // o teste anterior deixou a preferência desligada na memória
   const native = fakeNative(true);
-  const options = { storage, native };
-  const control = (attributes) => ({ getAttribute: (name) => attributes[name] ?? null });
+  // A tela se refaz depois do toque: `rerender` roda o que ficou esperando por isso.
+  const waiting = [];
+  const rerender = () => waiting.splice(0).forEach((run) => run());
+  const options = { storage, native, defer: (run) => waiting.push(run) };
+  const control = (attributes) => ({ attributes, getAttribute: (name) => attributes[name] ?? null });
   const click = (found) => ({ target: { closest: () => found } });
+  // Toca no controle; a página troca os atributos dele (ou não) e se refaz.
+  const touch = (found, changes = {}) => {
+    tapOnToggle(click(found), options);
+    assert.deepEqual(native.calls, [], 'antes de a tela se refazer, ainda não se sabe o que o toque fez');
+    Object.assign(found.attributes ?? {}, changes);
+    rerender();
+    return native.calls.splice(0);
+  };
 
   assert.doesNotThrow(() => tapOnToggle(click(null), options));
   assert.doesNotThrow(() => tapOnToggle({ target: null }, options));
+  rerender();
   assert.deepEqual(native.calls, []);
 
-  // A página ainda mostra o estado de antes do toque.
-  tapOnToggle(click(control({ 'aria-checked': 'false' })), options);
-  tapOnToggle(click(control({ 'aria-checked': 'true' })), options);
-  tapOnToggle(click(control({ 'aria-pressed': 'false' })), options);
-  tapOnToggle(click(control({ 'aria-pressed': 'true' })), options);
-  tapOnToggle(click({}), options); // sem os atributos (ou sem getAttribute): vale como ligar
-  assert.deepEqual(native.calls, ['toggleOn', 'toggleOff', 'toggleOn', 'toggleOff', 'toggleOn']);
+  // Interruptor: ligou, desligou.
+  assert.deepEqual(touch(control({ 'aria-checked': 'false' }), { 'aria-checked': 'true' }), ['toggleOn']);
+  assert.deepEqual(touch(control({ 'aria-checked': 'true' }), { 'aria-checked': 'false' }), ['toggleOff']);
+  // Botão de escolha: escolhido, desfeito.
+  assert.deepEqual(touch(control({ 'aria-pressed': 'false' }), { 'aria-pressed': 'true' }), ['toggleOn']);
+  assert.deepEqual(touch(control({ 'aria-pressed': 'true' }), { 'aria-pressed': 'false' }), ['toggleOff']);
+  // A opção já escolhida de um grupo continua escolhida: só o toque leve.
+  assert.deepEqual(touch(control({ 'aria-pressed': 'true' })), ['tap']);
+  assert.deepEqual(touch(control({ 'aria-checked': 'false' })), ['tap']);
+  assert.deepEqual(touch({}), ['tap']); // sem os atributos (ou sem getAttribute)
+
+  // Sem `defer`, espera a tela se refazer por conta própria (não pede nada na hora).
+  tapOnToggle(click(control({ 'aria-pressed': 'false' })), { storage, native });
+  assert.deepEqual(native.calls, []);
 });
 
 test('a linha de apoio dos Ajustes diz o que o aparelho faz', () => {
@@ -103,6 +122,5 @@ test('a linha de apoio dos Ajustes diz o que o aparelho faz', () => {
   assert.equal(hapticsHint({ navigator: undefined, native: web() }), 'Este navegador não oferece vibração');
   // No app, o navigator.vibrate existe e não faz nada: quem manda é o ajuste do Android.
   const inApp = hapticsHint({ navigator: vibrates, native: fakeNative(true) });
-  assert.match(inApp, /segue a vibração do sistema$/);
-  assert.doesNotMatch(inApp, /navegador/);
+  assert.equal(inApp, 'Segue o ajuste de vibração do celular');
 });

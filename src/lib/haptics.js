@@ -76,21 +76,28 @@ export function haptic(
 
 export const tap = (options) => haptic('tap', options);
 
-// Para o onClick (fase de bolha) do <main> em App.jsx: responde ao alternar um switch ou um botão
-// de escolha (aria-pressed). Na bolha, o handler do próprio botão já rodou, então vale a
-// preferência recém-alterada (desligar a vibração não vibra; ligar, sim). A página ainda mostra o
-// estado de antes do toque: quem estava ligado está desligando.
-export function tapOnToggle(event, options) {
+// Para o onClick (fase de bolha) do <main> em App.jsx: responde ao toque em um switch ou em um botão
+// de escolha (aria-pressed). Na bolha, o handler do próprio botão já rodou, então vale a preferência
+// recém-alterada (desligar a vibração não vibra; ligar, sim).
+// O que o toque fez só aparece quando a tela se refaz, logo depois: se o controle ligou, 'toggleOn'; se
+// desligou, 'toggleOff'; se ficou como estava (a opção já escolhida de um grupo), o toque leve.
+const afterRender = (run) => setTimeout(run, 0);
+
+export function tapOnToggle(event, { defer = afterRender, ...options } = {}) {
   const control = event.target?.closest?.('[role="switch"], button[aria-pressed]');
   if (!control) return;
-  const state = control.getAttribute?.('aria-checked') ?? control.getAttribute?.('aria-pressed');
-  haptic(state === 'true' ? 'toggleOff' : 'toggleOn', options);
+  const state = () => control.getAttribute?.('aria-checked') ?? control.getAttribute?.('aria-pressed') ?? null;
+  const before = state();
+  defer(() => {
+    const after = state();
+    haptic(after === before ? 'tap' : after === 'true' ? 'toggleOn' : 'toggleOff', options);
+  });
 }
 
 // A linha de apoio do interruptor "Vibração ao tocar" (Ajustes): o que este aparelho faz de fato.
 export function hapticsHint({ navigator = globalThis.navigator, native = nativeApp } = {}) {
   // No app quem decide é o Android: com a vibração de toque desligada no sistema, nada vibra.
-  if (native.isNativeApp()) return 'Ao salvar, excluir e alternar opções · segue a vibração do sistema';
+  if (native.isNativeApp()) return 'Segue o ajuste de vibração do celular';
   return typeof navigator?.vibrate === 'function'
     ? 'Ao salvar, excluir e alternar opções'
     : 'Este navegador não oferece vibração';

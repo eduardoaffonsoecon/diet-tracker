@@ -29,6 +29,12 @@
 // window.__native.pause() e resume() simulam o app saindo da tela e voltando, e
 // window.__native.openRegister(data) simula o toque no lembrete de registro (como no Capacitor, o
 // evento espera o primeiro ouvinte).
+// Atalhos do ícone: window.__native.shortcut(destino) simula o toque em um atalho ('register',
+// 'photo' ou 'report'), com a mesma espera pelo primeiro ouvinte; a opção launchShortcut abre o app
+// já por um atalho (o app estava fechado).
+// Retorno tátil: haptics guarda o tipo de cada pedido ('tap', 'toggleOn'…), fora de `calls`.
+// Barras do sistema: systemBars guarda o estilo de cada SystemBars.setStyle ('DARK' = ícones claros,
+// 'LIGHT' = ícones escuros), também fora de `calls`.
 
 function install(options) {
   const state = {
@@ -66,6 +72,10 @@ function install(options) {
     listeners: [],
     openListeners: [],
     openQueue: [],
+    shortcutListeners: [],
+    shortcutQueue: options?.launchShortcut ? [{ target: options.launchShortcut }] : [],
+    haptics: [],
+    systemBars: [],
   };
   state.resume = () => state.listeners.forEach((listener) => listener({}));
   state.pause = () => state.pauseListeners.forEach((listener) => listener({}));
@@ -74,6 +84,10 @@ function install(options) {
   state.openRegister = (date) => {
     if (state.openListeners.length) state.openListeners.forEach((listener) => listener({ date }));
     else state.openQueue.push({ date });
+  };
+  state.shortcut = (target) => {
+    if (state.shortcutListeners.length) state.shortcutListeners.forEach((listener) => listener({ target }));
+    else state.shortcutQueue.push({ target });
   };
   const ready = () => !['unavailable', 'not_installed', 'needs_update'].includes(state.health);
   const permissions = () => ({
@@ -182,6 +196,17 @@ function install(options) {
     getInfo: () => state.info,
     removeListener: () => ({}),
   };
+  // Pedidos que acontecem a cada toque ou troca de tema: guardados à parte, fora de `calls`.
+  const quiet = {
+    haptic: ({ kind }) => {
+      state.haptics.push(kind);
+      return { performed: true };
+    },
+    setStyle: ({ style }) => {
+      state.systemBars.push(style);
+      return {};
+    },
+  };
   const promise = (name) => ({ name, rtype: 'promise' });
 
   window.Capacitor = {
@@ -212,6 +237,7 @@ function install(options) {
           'openUrl',
           'authorizeDrive',
           'clearDriveToken',
+          'haptic',
           'removeListener',
         ]
           .map(promise)
@@ -221,8 +247,10 @@ function install(options) {
         name: 'App',
         methods: [{ name: 'addListener', rtype: 'callback' }, promise('removeListener'), promise('getInfo')],
       },
+      { name: 'SystemBars', methods: [promise('setStyle')] },
     ],
     async nativePromise(plugin, method, args = {}) {
+      if (quiet[method]) return quiet[method](args);
       const detail = {
         readDailySteps: () => ` ${args.start} ${args.end}`,
         readDailyHeartRate: () => ` ${args.start} ${args.end}`,
@@ -243,6 +271,10 @@ function install(options) {
         state.openListeners.push(callback);
         setTimeout(() => state.openQueue.splice(0).forEach((event) => callback(event)));
       }
+      if (plugin === 'DietNative' && method === 'addListener' && args.eventName === 'appShortcut') {
+        state.shortcutListeners.push(callback);
+        setTimeout(() => state.shortcutQueue.splice(0).forEach((event) => callback(event)));
+      }
       return `callback-${state.listeners.length + state.openListeners.length}`;
     },
   };
@@ -256,9 +288,9 @@ export const nativeState = (page) =>
   page.evaluate(() => {
     const { calls, plans, health, notifications, permissions, logPlans, loggedDays, syncTarget, cloudAuth } =
       window.__native;
-    const { authPrompts, secureScreen, driveCalls, widget } = window.__native;
+    const { authPrompts, secureScreen, driveCalls, widget, haptics, systemBars } = window.__native;
     return {
       ...{ calls, plans, health, notifications, permissions, logPlans, loggedDays, syncTarget, cloudAuth },
-      ...{ authPrompts, secureScreen, driveCalls, widget },
+      ...{ authPrompts, secureScreen, driveCalls, widget, haptics, systemBars },
     };
   });
