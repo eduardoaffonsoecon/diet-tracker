@@ -165,6 +165,7 @@ test('o banco das refeições é só delas, e quem usa o acervo é uma lista con
     'components/meals/meal-overlays.js',
     'components/meals/meal-share.js',
     'components/photos/PhotosSettings.jsx',
+    'components/safety/WelcomeBack.jsx', // só a quantidade, para o aviso "As fotos não vieram junto"
     'components/use-backup-reminder.js',
     'drive.js',
   ]);

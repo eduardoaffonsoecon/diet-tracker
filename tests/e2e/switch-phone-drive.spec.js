@@ -162,3 +162,42 @@ test('Drive cheio: a linha fica em erro, e a troca de celular guarda tudo num ar
   await expect(device(page)).toHaveAttribute('data-tone', 'good');
   expect((await drive.photoNames()).length).toBe(2);
 });
+
+// Como no celular novo depois do backup automático do Android: o que o app lembra (localStorage)
+// volta, as fotos (IndexedDB) não.
+const losePhotos = (page) =>
+  page.evaluate(async () => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('diet-photos');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const names = [...db.objectStoreNames];
+    await new Promise((resolve, reject) => {
+      const transaction = db.transaction(names, 'readwrite');
+      for (const name of names) transaction.objectStore(name).clear();
+      transaction.oncomplete = resolve;
+      transaction.onerror = () => reject(transaction.error);
+    });
+    db.close();
+  });
+const photoMark = (page) => page.evaluate(() => localStorage.getItem('diet-photos-here'));
+
+test('fotos que não vieram, com o Drive ligado: o app não avisa, e reconectar traz as fotos', async ({ page }) => {
+  await deviceWithData(page);
+  await device(page).getByRole('button', { name: 'Conectar o Drive' }).click();
+  await expect(place(page)).toHaveText('No Google Drive, atualizado agora');
+  await expect.poll(() => photoMark(page)).toBe('2');
+
+  await losePhotos(page);
+  await page.reload();
+  await openSettingsPage(page, 'backup');
+  await expect(place(page)).toHaveText('Google Drive desconectado');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(await photoMark(page)).toBe('2'); // a lembrança espera o Drive
+
+  await device(page).getByRole('button', { name: 'Reconectar' }).click();
+  await expect(place(page)).toHaveText(/^No Google Drive, atualizado/);
+  await expect.poll(async () => Object.keys(await storedPhotos(page)).length).toBe(2);
+  expect(await photoMark(page)).toBe('2');
+});

@@ -411,3 +411,35 @@ export function welcomeActions({ deviceReady, hasDeviceData, driveConfigured, dr
   if (!deviceReady || hasDeviceData || driveConnected) return [];
   return driveConfigured ? ['drive', 'import'] : ['import'];
 }
+
+// ---- Fotos que não vieram junto ----
+
+// O backup automático do Android devolve os registros em cache, os ajustes e o registro privado,
+// mas não as fotos (README, "Backup automático do Android"). No celular novo, o app abriria sem
+// elas e sem dizer nada. Para notar, o aparelho lembra quantas fotos guardava.
+export const PHOTO_MARK_KEY = 'diet-photos-here';
+
+export function parsePhotoMark(raw) {
+  const count = Number(raw);
+  return Number.isInteger(count) && count > 0 ? count : 0;
+}
+
+// O que fazer com a lembrança ao ler o acervo de fotos:
+//   'wait'     o índice ainda não foi lido, ou o aparelho não guarda fotos: não mexe
+//   'missing'  havia fotos e não há nenhuma desde a abertura: avisa uma vez, com o jeito de trazer
+//   'drive'    idem, mas o Drive está ligado e deve trazê-las: espera, sem apagar a lembrança
+//   'track'    tudo no lugar: a lembrança acompanha a quantidade
+//
+//   marked          a quantidade lembrada na abertura do app (parsePhotoMark)
+//   hadPhotos       o acervo já teve foto desde a abertura (se zerou depois, foi a pessoa que apagou)
+//   driveConnected  o backup no Drive estava ligado na abertura
+//   told            a pessoa já viu o aviso nesta abertura
+export function photoMarkCheck({ ready, available, count = 0, marked = 0, hadPhotos, driveConnected, told } = {}) {
+  if (!ready || !available) return 'wait';
+  if (count > 0 || marked === 0 || hadPhotos) return 'track';
+  if (driveConnected) return 'drive';
+  return told ? 'track' : 'missing';
+}
+
+export const missingPhotosSummary = (marked) =>
+  `O app guardava ${plural(marked, 'foto', 'fotos')} e agora não tem nenhuma.`;

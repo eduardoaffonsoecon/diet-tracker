@@ -1,13 +1,23 @@
-import { CloudDownload } from 'lucide-react';
+import { CloudDownload, ImageOff } from 'lucide-react';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { appLock } from '../../app-lock.js';
 import { auth } from '../../cloud.js';
 import { GOOGLE_CLIENT_ID } from '../../config.js';
 import { cx } from '../../lib/cx.js';
-import { WELCOME_KEY, welcomeActions, welcomeDecision, welcomeSummary } from '../../lib/data-safety.js';
+import {
+  PHOTO_MARK_KEY,
+  WELCOME_KEY,
+  missingPhotosSummary,
+  parsePhotoMark,
+  photoMarkCheck,
+  welcomeActions,
+  welcomeDecision,
+  welcomeSummary,
+} from '../../lib/data-safety.js';
 import { drivePrefs } from '../../lib/drive-prefs.js';
 import { LOCK_OFFER_KEY } from '../../lib/first-steps.js';
 import ConfirmDialog from '../ConfirmDialog.jsx';
+import { useMeals } from '../meals/meal-store.js';
 import { usePhotos } from '../photos/photo-store.js';
 import { BUTTON } from '../theme.js';
 import { useBackupReminder } from '../use-backup-reminder.js';
@@ -20,16 +30,18 @@ function stored(key) {
   }
 }
 
-function markSeen() {
+function store(key, value) {
   try {
-    localStorage.setItem(WELCOME_KEY, 'seen');
+    localStorage.setItem(key, value);
   } catch {
     // idem
   }
 }
 
-// O que segura as boas-vindas: outra folha na tela (a pergunta da digital, por exemplo) e a marca
-// de que essa pergunta já foi feita. Relido a cada mudança das folhas (elas ficam no <body>).
+const markSeen = () => store(WELCOME_KEY, 'seen');
+
+// O que segura estas folhas: outra folha na tela (a pergunta da digital, por exemplo) e a marca de
+// que essa pergunta já foi feita. Relido a cada mudança das folhas (elas ficam no <body>).
 const readBlockers = () => ({
   dialog: document.querySelector('[role="dialog"]') !== null,
   lockAsked: stored(LOCK_OFFER_KEY) !== null,
@@ -74,12 +86,78 @@ function whenPresent(selector, timeoutMs = 4000) {
 
 const driveConnectedNow = () => drivePrefs.get().connected;
 
-function Welcome({ loaded, status, entries, onOpenSettings, onSeen }) {
+// A hora de abrir uma folha destas: sem outra folha na tela e sem a pergunta da digital por vir.
+// No app Android, "Abrir com a digital?" vem primeiro (LockOffer.jsx).
+function useQuiet() {
   const lock = useSyncExternalStore(appLock.subscribe, appLock.getState);
+  const blockers = useBlockers();
+  const lockComing =
+    auth.signedInNow() && !blockers.lockAsked && lock.supported && !lock.enabled && lock.device?.available !== false;
+  return !lockComing && !blockers.dialog;
+}
+
+// Abre Ajustes → Backup e fotos já no ponto: o seletor de arquivo do backup, ou o botão de conectar
+// o Google Drive.
+function openBackupAt(action, onOpenSettings) {
+  onOpenSettings('backup');
+  if (action === 'import') {
+    whenPresent('[data-backup-import]').then((input) => input?.click());
+  } else {
+    whenPresent('[data-drive-backup] button').then((button) => {
+      button?.scrollIntoView({ block: 'center' });
+      button?.focus({ preventScroll: true });
+    });
+  }
+}
+
+// A folha das duas situações: o que aconteceu, e os botões que trazem o que falta.
+//   actions      'import' e 'drive', na ordem (welcomeActions); labels: o texto de cada botão
+//   onBring(a)   a pessoa escolheu trazer; onClose: "Agora não"
+function BringSheet({ name, Icon, title, description, lead, actions, labels, onBring, onClose }) {
+  const close = () => {
+    onClose();
+    // A folha abriu sem nada em foco: ao fechar, o foco vai para o título da tela.
+    setTimeout(() => {
+      if (document.activeElement === document.body)
+        document.querySelector('main [data-page-title]')?.focus({ preventScroll: true });
+    });
+  };
+  return (
+    <ConfirmDialog
+      open
+      Icon={Icon}
+      title={title}
+      description={description}
+      cancelLabel={actions.length ? 'Agora não' : 'Continuar'}
+      onCancel={close}
+    >
+      <div data-bring-sheet={name} className="space-y-3">
+        <p className="text-sm leading-snug text-zinc-300">{lead}</p>
+        {actions.map((action, index) => (
+          <button
+            key={action}
+            type="button"
+            data-bring-action={action}
+            data-autofocus={index === 0 ? '' : undefined}
+            onClick={() => onBring(action)}
+            className={cx(
+              index === 0 ? BUTTON.primary : BUTTON.secondary,
+              'flex min-h-12 w-full items-center justify-center rounded-2xl px-4 py-2 font-bold transition active:scale-[0.98] motion-reduce:transition-none',
+            )}
+          >
+            {labels[action]}
+          </button>
+        ))}
+      </div>
+    </ConfirmDialog>
+  );
+}
+
+function Welcome({ loaded, status, entries, onOpenSettings, onSeen }) {
   const photos = usePhotos();
   const { hasDeviceData } = useBackupReminder();
   const driveConnected = useSyncExternalStore(drivePrefs.subscribe, driveConnectedNow);
-  const blockers = useBlockers();
+  const quiet = useQuiet();
   const [open, setOpen] = useState(false);
   const decision = welcomeDecision({
     loginOn: true,
@@ -89,13 +167,9 @@ function Welcome({ loaded, status, entries, onOpenSettings, onSeen }) {
     status,
     days: entries.length,
   });
-  // No app Android, "Abrir com a digital?" vem primeiro (LockOffer.jsx): enquanto ela ainda pode
-  // aparecer, as boas-vindas esperam.
-  const lockComing =
-    auth.signedInNow() && !blockers.lockAsked && lock.supported && !lock.enabled && lock.device?.available !== false;
 
   // Só com o índice das fotos lido: é ele que diz se há o que oferecer para trazer.
-  if (decision === 'show' && !open && !lockComing && !blockers.dialog && photos.ready) setOpen(true);
+  if (decision === 'show' && !open && quiet && photos.ready) setOpen(true);
 
   // Uma vez por aparelho: a marca fica gravada assim que a folha abre, ou quando a nuvem responde
   // que a conta está vazia (conta nova: não há o que festejar).
@@ -114,72 +188,97 @@ function Welcome({ loaded, status, entries, onOpenSettings, onSeen }) {
     driveConfigured: Boolean(GOOGLE_CLIENT_ID),
     driveConnected,
   });
-
-  const close = () => {
-    onSeen();
-    // A folha abriu logo depois do login, sem nada em foco: ao fechar, o foco vai para o título da tela.
-    setTimeout(() => {
-      if (document.activeElement === document.body)
-        document.querySelector('main [data-page-title]')?.focus({ preventScroll: true });
-    });
-  };
-
-  // Abre Ajustes → Backup e fotos já no ponto: o seletor de arquivo do backup, ou o botão de
-  // conectar o Google Drive.
-  const bring = (action) => {
-    onSeen();
-    onOpenSettings('backup');
-    if (action === 'import') {
-      whenPresent('[data-backup-import]').then((input) => input?.click());
-    } else {
-      whenPresent('[data-drive-backup] button').then((button) => {
-        button?.scrollIntoView({ block: 'center' });
-        button?.focus({ preventScroll: true });
-      });
-    }
-  };
-
-  const LABELS = {
-    drive: 'Conectar o Google Drive',
-    import: actions.length > 1 ? 'Importar um arquivo de backup' : 'Trazer fotos e registro privado',
-  };
+  const source = actions.includes('drive')
+    ? 'do seu Google Drive ou de um arquivo de backup'
+    : 'do backup que você guardou';
 
   return (
-    <ConfirmDialog
-      open
+    <BringSheet
+      name="welcome"
       Icon={CloudDownload}
       title="Seus dados voltaram"
       description={welcomeSummary(entries)}
-      cancelLabel={actions.length ? 'Agora não' : 'Continuar'}
-      onCancel={close}
-    >
-      <div data-welcome-back className="space-y-3">
-        <p className="text-sm leading-snug text-zinc-300">
-          Registros, passos, batimentos e metas vieram da sua conta.
-          {actions.length > 0 &&
-            ` As fotos e o registro privado não ficam nela: traga ${
-              actions.includes('drive')
-                ? 'do seu Google Drive ou de um arquivo de backup'
-                : 'do backup que você guardou'
-            }.`}
-        </p>
-        {actions.map((action, index) => (
-          <button
-            key={action}
-            type="button"
-            data-welcome-action={action}
-            data-autofocus={index === 0 ? '' : undefined}
-            onClick={() => bring(action)}
-            className={cx(
-              index === 0 ? BUTTON.primary : BUTTON.secondary,
-              'flex min-h-12 w-full items-center justify-center rounded-2xl px-4 py-2 font-bold transition active:scale-[0.98] motion-reduce:transition-none',
-            )}
-          >
-            {LABELS[action]}
-          </button>
-        ))}
-      </div>
-    </ConfirmDialog>
+      lead={`Registros, passos, batimentos e metas vieram da sua conta.${
+        actions.length ? ` As fotos e o registro privado não ficam nela: traga ${source}.` : ''
+      }`}
+      actions={actions}
+      labels={{
+        drive: 'Conectar o Google Drive',
+        import: actions.length > 1 ? 'Importar um arquivo de backup' : 'Trazer fotos e registro privado',
+      }}
+      onBring={(action) => {
+        onSeen();
+        openBackupAt(action, onOpenSettings);
+      }}
+      onClose={onSeen}
+    />
+  );
+}
+
+// "As fotos não vieram junto": o app volta num celular novo pelo backup automático do Android, com
+// os registros e os ajustes, mas sem as fotos (elas ficam fora dele). O aparelho lembra quantas
+// fotos guardava (PHOTO_MARK_KEY); se abrir sem nenhuma, avisa uma vez e oferece trazê-las.
+//   hold   outra folha destas ainda vai aparecer: espera
+function MissingPhotos({ hold, onOpenSettings }) {
+  const photos = usePhotos();
+  const meals = useMeals();
+  // As fotos de progresso e as de refeições contam juntas: nenhuma das duas entra no backup do Android.
+  const ready = photos.ready && meals.ready;
+  const count = photos.count + meals.count;
+  const quiet = useQuiet();
+  const [marked] = useState(() => parsePhotoMark(stored(PHOTO_MARK_KEY)));
+  const [driveAtStart] = useState(driveConnectedNow);
+  const [hadPhotos, setHadPhotos] = useState(false);
+  const [told, setTold] = useState(false);
+  const [open, setOpen] = useState(false);
+
+  if (ready && count > 0 && !hadPhotos) setHadPhotos(true);
+  const check = photoMarkCheck({
+    ready,
+    available: photos.available,
+    count,
+    marked,
+    hadPhotos,
+    driveConnected: driveAtStart,
+    told,
+  });
+  if (check === 'missing' && !hold && quiet) {
+    setOpen(true);
+    setTold(true);
+  }
+
+  // A lembrança acompanha o acervo. Enquanto as fotos faltam, ela fica como estava; quem nunca
+  // guardou foto não ganha lembrança nenhuma.
+  useEffect(() => {
+    if (check !== 'track') return;
+    const current = stored(PHOTO_MARK_KEY);
+    const next = String(count);
+    if (current !== next && (current !== null || count > 0)) store(PHOTO_MARK_KEY, next);
+  }, [check, count]);
+
+  if (!open) return null;
+
+  const actions = GOOGLE_CLIENT_ID ? ['drive', 'import'] : ['import'];
+  return (
+    <BringSheet
+      name="missing-photos"
+      Icon={ImageOff}
+      title="As fotos não vieram junto"
+      description={missingPhotosSummary(marked)}
+      lead={`Costuma acontecer quando o app é restaurado em outro celular: os registros e os ajustes voltam, as fotos não. Traga ${
+        actions.length > 1 ? 'do seu Google Drive ou de um arquivo de backup' : 'do backup que você guardou'
+      }.`}
+      actions={actions}
+      labels={{
+        drive: 'Conectar o Google Drive',
+        import: actions.length > 1 ? 'Importar um arquivo de backup' : 'Trazer as fotos do backup',
+      }}
+      onBring={(action) => {
+        setOpen(false);
+        openBackupAt(action, onOpenSettings);
+      }}
+      onClose={() => setOpen(false)}
+    />
   );
 }
 
@@ -197,6 +296,11 @@ export default function WelcomeBack({ firstRun, ...props }) {
     markSeen();
     setSeen(true);
   });
-  if (!auth.enabled || !firstRun || seen) return null;
-  return <Welcome {...props} onSeen={onSeen} />;
+  const welcoming = auth.enabled && firstRun && !seen;
+  return (
+    <>
+      {welcoming && <Welcome {...props} onSeen={onSeen} />}
+      <MissingPhotos hold={welcoming} onOpenSettings={props.onOpenSettings} />
+    </>
+  );
 }

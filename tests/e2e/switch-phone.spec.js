@@ -1,7 +1,8 @@
 import { openBackupFile } from '../../src/lib/full-backup.js';
 import { bytesSource } from '../../src/lib/zip.js';
 import { readFileSync } from 'node:fs';
-import { MOCK, openApp, openSettingsPage } from './fixtures.js';
+import { MOCK, openApp, openSettingsPage, reloadSettled } from './fixtures.js';
+import { pickMeal } from './meals-helpers.js';
 import { fakeAndroid } from './native-fake.js';
 import { expect, fakeNativeFiles, mock, nativeFiles, seedPhotos, test, todayIn } from './photos-helpers.js';
 
@@ -318,6 +319,85 @@ test('app Android: o backup sai pela folha de compartilhar, e fechá-la sem guar
   expect(sent.files).toBeUndefined();
   expect(sent.text).toContain('3. Traga as fotos: Ajustes, Backup e fotos, Importar backup');
   expect(sent.text).not.toMatch(/privad/i);
+});
+
+// Como no celular novo depois do backup automático do Android: o que o app lembra (localStorage)
+// volta, as fotos (IndexedDB) não.
+const losePhotos = (page, database = 'diet-photos') =>
+  page.evaluate(async (name) => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open(name);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const names = [...db.objectStoreNames];
+    await new Promise((resolve, reject) => {
+      const transaction = db.transaction(names, 'readwrite');
+      for (const name of names) transaction.objectStore(name).clear();
+      transaction.oncomplete = resolve;
+      transaction.onerror = () => reject(transaction.error);
+    });
+    db.close();
+  }, database);
+const photoMark = (page) => page.evaluate(() => localStorage.getItem('diet-photos-here'));
+const missing = (page) => page.getByRole('dialog', { name: 'As fotos não vieram junto' });
+const synced = (page) => page.getByRole('button', { name: /^Sincronizado/ });
+
+test('fotos que não vieram junto: o app nota, avisa uma vez e abre o arquivo do backup', async ({ page }) => {
+  await openApp(page);
+  const today = await todayIn(page);
+  await seedPhotos(page, [
+    { date: today, pose: 'front' },
+    { date: today, pose: 'side' },
+  ]);
+  await expect.poll(() => photoMark(page)).toBe('2');
+  await expect(missing(page)).toHaveCount(0);
+
+  await losePhotos(page);
+  await page.reload();
+  await expect(missing(page)).toBeVisible();
+  await expect(missing(page)).toContainText('O app guardava 2 fotos e agora não tem nenhuma.');
+  const [chooser] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    missing(page).getByRole('button', { name: 'Trazer as fotos do backup' }).click(),
+  ]);
+  expect(chooser.isMultiple()).toBe(false);
+  await expect(missing(page)).toHaveCount(0);
+  await expect(place(page, 'device')).toHaveText('Nada para guardar ainda');
+
+  // Avisou uma vez: na próxima abertura, nada, e a lembrança acompanha o acervo de novo.
+  await page.reload();
+  await expect(synced(page)).toBeVisible();
+  await expect(missing(page)).toHaveCount(0);
+  expect(await photoMark(page)).toBe('0');
+});
+
+test('as fotos de refeições contam junto: o app também nota quando volta sem elas', async ({ page }) => {
+  await openApp(page);
+  await pickMeal(page, { color: '#31572c', label: 'salada' });
+  await expect.poll(() => photoMark(page)).toBe('1');
+  await expect(missing(page)).toHaveCount(0);
+
+  await losePhotos(page, 'diet-meals');
+  await reloadSettled(page);
+  await expect(missing(page)).toBeVisible();
+  await expect(missing(page)).toContainText('O app guardava 1 foto e agora não tem nenhuma.');
+});
+
+test('quem exclui a própria foto não vê o aviso de fotos que não vieram', async ({ page }) => {
+  await openApp(page);
+  const today = await todayIn(page);
+  await seedPhotos(page, [{ date: today, pose: 'front' }]);
+  await expect.poll(() => photoMark(page)).toBe('1');
+
+  await page.locator('[data-photo-slot="front"]').click();
+  await page.locator('[data-photo-viewer]').getByRole('button', { name: 'Excluir' }).click();
+  await page.getByRole('dialog', { name: 'Excluir esta foto?' }).getByRole('button', { name: 'Excluir' }).click();
+  await expect.poll(() => photoMark(page)).toBe('0');
+
+  await page.reload();
+  await expect(synced(page)).toBeVisible();
+  await expect(missing(page)).toHaveCount(0);
 });
 
 test.describe('em uma tela de 320 px', () => {

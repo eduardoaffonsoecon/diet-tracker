@@ -11,8 +11,11 @@ import {
   describeDeviceData,
   describePrep,
   driveUpToDate,
+  missingPhotosSummary,
   newPhoneSteps,
   newPhoneText,
+  parsePhotoMark,
+  photoMarkCheck,
   prepStepText,
   prepareSwitch,
   summarizeSafety,
@@ -498,6 +501,41 @@ test('boas-vindas: só oferece trazer as fotos a um aparelho que não tem nenhum
   assert.deepEqual(welcomeActions({ ...empty, deviceReady: false }), []);
   assert.deepEqual(welcomeActions({ ...empty, driveConfigured: true, driveConnected: true }), []);
   assert.deepEqual(welcomeActions(), []);
+});
+
+// ---- Fotos que não vieram junto ----
+
+test('fotos que não vieram: o app lembrava de fotos e abriu sem nenhuma', () => {
+  const restored = { ready: true, available: true, count: 0, marked: 12 };
+  assert.equal(photoMarkCheck(restored), 'missing');
+  assert.equal(missingPhotosSummary(12), 'O app guardava 12 fotos e agora não tem nenhuma.');
+  assert.equal(missingPhotosSummary(1), 'O app guardava 1 foto e agora não tem nenhuma.');
+  // Depois de avisar, a lembrança volta a acompanhar o acervo: o aviso é um só.
+  assert.equal(photoMarkCheck({ ...restored, told: true }), 'track');
+  // Com o Drive ligado, ele traz as fotos: espera sem avisar e sem apagar a lembrança.
+  assert.equal(photoMarkCheck({ ...restored, driveConnected: true }), 'drive');
+  assert.equal(photoMarkCheck({ ...restored, driveConnected: true, told: true }), 'drive');
+});
+
+test('fotos que não vieram: aparelho novo, fotos no lugar ou fotos apagadas pela pessoa não avisam', () => {
+  const base = { ready: true, available: true };
+  assert.equal(photoMarkCheck({ ...base, count: 0, marked: 0 }), 'track'); // nunca teve foto
+  assert.equal(photoMarkCheck({ ...base, count: 12, marked: 12 }), 'track');
+  assert.equal(photoMarkCheck({ ...base, count: 3, marked: 0 }), 'track'); // primeira foto
+  // Tinha fotos nesta abertura e zerou: foi a pessoa que apagou (com ou sem Drive).
+  assert.equal(photoMarkCheck({ ...base, count: 0, marked: 12, hadPhotos: true }), 'track');
+  assert.equal(photoMarkCheck({ ...base, count: 0, marked: 12, hadPhotos: true, driveConnected: true }), 'track');
+});
+
+test('fotos que não vieram: sem o índice lido, ou sem lugar para fotos, a lembrança fica como está', () => {
+  assert.equal(photoMarkCheck({ ready: false, available: true, count: 0, marked: 12 }), 'wait');
+  assert.equal(photoMarkCheck({ ready: true, available: false, count: 0, marked: 12 }), 'wait');
+  assert.equal(photoMarkCheck(), 'wait');
+});
+
+test('a lembrança das fotos só vale como número inteiro positivo', () => {
+  assert.equal(parsePhotoMark('12'), 12);
+  for (const raw of [null, '', '0', '-3', '2.5', 'muitas', 'NaN']) assert.equal(parsePhotoMark(raw), 0);
 });
 
 // ---- Travas ----

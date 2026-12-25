@@ -384,11 +384,13 @@ test('as fotos não entram no registro nem em requisição alguma, mesmo salvand
   const writes = network.filter((request) => request.method !== 'GET' && request.body);
   expect(writes.length, 'houve gravação no Firebase falso').toBeGreaterThan(0);
 
-  // No aparelho, fora do IndexedDB, só as preferências da câmera (nenhuma imagem no localStorage).
+  // No aparelho, fora do IndexedDB, só as preferências da câmera e a contagem de fotos que o aparelho
+  // guarda (um número, para avisar quando o app volta sem elas). Nenhuma imagem no localStorage.
   const local = await page.evaluate(() => Object.entries(localStorage));
   for (const [key, value] of local) {
     expect(value, `localStorage.${key}`).not.toMatch(/data:image|\/9j\//);
-    if (/photo|foto/i.test(key)) expect(key).toBe('diet-photo-prefs');
+    if (/photo|foto/i.test(key)) expect(['diet-photo-prefs', 'diet-photos-here']).toContain(key);
+    if (key === 'diet-photos-here') expect(value).toMatch(/^\d{1,6}$/);
   }
   expect(Object.keys(await storedPhotos(page)).sort()).toEqual([`${today}|front`, `${today}|side`]);
 });
