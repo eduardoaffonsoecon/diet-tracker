@@ -420,6 +420,13 @@
   }
 }
 
+/* Troca de tema (components/theme-switch.js): a tela antiga e a nova se fundem. */
+html[data-theme-switch]::view-transition-old(root),
+html[data-theme-switch]::view-transition-new(root) {
+  animation-duration: 0.3s;
+  animation-timing-function: ease-out;
+}
+
 /* Botões com transition-colors: a escala do toque entra na lista do que é animado (fora das camadas,
    para valer sobre a classe do Tailwind, que só lista as cores). */
 @media (prefers-reduced-motion: no-preference) {

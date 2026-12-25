@@ -32,13 +32,18 @@ export default function CountUp({ value, decimals = 0, fixed = false, from = 0, 
     const el = ref.current;
     const start = last.current ?? (id !== undefined && shown.has(id) ? shown.get(id) : from);
     last.current = value;
-    if (id !== undefined) shown.set(id, value);
-    if (!Number.isFinite(value) || !Number.isFinite(start) || start === value || reducedMotion()) return undefined;
+    // Só fica como "já mostrado" o número que foi visto: fora da tela, ele ainda vai contar.
+    const seen = () => id !== undefined && shown.set(id, value);
+    if (!Number.isFinite(value) || !Number.isFinite(start) || start === value || reducedMotion()) {
+      seen();
+      return undefined;
+    }
 
     const text = (n) => n.toLocaleString('pt-BR', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
     let frame = 0;
     let observer = null;
     const run = () => {
+      seen();
       const began = performance.now();
       const tick = (now) => {
         const current = countFrame(start, value, (now - began) / DURATION, decimals);
