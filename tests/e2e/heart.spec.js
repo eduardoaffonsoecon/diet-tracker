@@ -225,16 +225,17 @@ test.describe('no site', () => {
     await doctor.getByRole('button', { name: 'Resumo para o médico' }).click();
     await expect(doctor).toContainText('Média de 77 bpm, medida pelo relógio (4 dias com dado)');
 
-    // Texto e versão para imprimir.
+    // Texto e PDF.
     await page.getByRole('button', { name: 'Compartilhar', exact: true }).click();
     await page.getByRole('button', { name: 'Copiar texto' }).last().click();
     await expect
       .poll(() => page.evaluate(() => navigator.clipboard.readText()))
       .toContain('Batimentos: média de 72 bpm em 3 dias, medida pelo relógio');
     await page.getByRole('button', { name: 'Compartilhar', exact: true }).click();
-    await page.getByRole('button', { name: /PDF|[Ii]mprimir/ }).click();
-    const print = page.locator('[data-print-view]');
-    await expect(print).toContainText('Batimentos72bpmmédia de 3 dias, medida pelo relógio');
+    await page.getByRole('button', { name: 'PDF com gráficos' }).click();
+    const pdf = page.locator('[data-nutrition-pdf]');
+    await expect(pdf).toContainText('Medidos pelo relógio em 3 dias.');
+    await expect(pdf).toContainText('Maior pico');
     await page.keyboard.press('Escape');
 
     // Daí em diante, com a cópia no aparelho, o Registrar também mostra.

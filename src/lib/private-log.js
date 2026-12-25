@@ -5,7 +5,7 @@
 //
 // Regra de privacidade: nada daqui entra nos registros, nos ajustes nem nos passos, e nenhum
 // módulo que fala com a rede (storage.js, settings.js, steps.js, http.js) ou que monta o que é
-// compartilhado (report-summary.js, share-card.js, share.js, csv.js, PrintReport.jsx) pode
+// compartilhado (report-summary.js, share-card.js, share.js, csv.js, nutrition-report.js) pode
 // importar este arquivo; private-privacy.test.js confere isso. Este módulo não faz requisições.
 //
 // No localStorage, numa chave só, um registro por data, com a hora da última mudança:

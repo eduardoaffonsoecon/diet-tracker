@@ -1,5 +1,5 @@
-import { Download, FileSpreadsheet } from 'lucide-react';
-import { useId, useState } from 'react';
+import { ChevronRight, Download, FileSpreadsheet, FileText } from 'lucide-react';
+import { Suspense, lazy, useId, useState } from 'react';
 import { cx } from '../../lib/cx.js';
 import { entriesToCSV } from '../../lib/csv.js';
 import { formatDayMonth, todayISO } from '../../lib/dates.js';
@@ -8,10 +8,13 @@ import { isNativeApp } from '../../native/index.js';
 import { exportCSV, exportFailure } from '../data-export.js';
 import DoctorSummaryCard from '../DoctorSummaryCard.jsx';
 import { useSettings } from '../settings-context.js';
+import { GOLD_ICON, RowIcon, RowText } from '../settings-ui.jsx';
 import { useHeart, useSteps } from '../steps-context.js';
 import { BUTTON } from '../theme.js';
 import { Card } from '../ui.jsx';
 import { DisclosureRow } from './report-ui.jsx';
+
+const NutritionPdf = lazy(() => import('./NutritionPdf.jsx'));
 
 const PREVIEW_ROWS = 5;
 
@@ -62,7 +65,7 @@ function CsvPreview({ entries }) {
 }
 
 // Fim do Resumo: o que serve para levar os dados para fora do app, sem ocupar a tela de todo dia. O
-// resumo para o médico não depende do período do topo; o CSV leva os registros dele, por isso some
+// PDF para nutricionista (com o seu próprio período) e o resumo para o médico não dependem do período do topo; o CSV leva os registros dele, por isso some
 // quando não há nenhum. O registro privado fica em outra aba (Longo prazo), longe daqui.
 export default function TakeAwayCard({ entries, periodEntries, today, userId, notify }) {
   const titleId = useId();
@@ -70,6 +73,7 @@ export default function TakeAwayCard({ entries, periodEntries, today, userId, no
   const heart = useHeart();
   const { habits } = useSettings();
   const [csvOpen, setCsvOpen] = useState(false);
+  const [pdfOpen, setPdfOpen] = useState(false);
   const count = periodEntries.length;
 
   // No navegador, um download; no app Android, a folha de compartilhamento (a WebView não baixa).
@@ -87,6 +91,25 @@ export default function TakeAwayCard({ entries, periodEntries, today, userId, no
         Levar daqui
       </h3>
       <div className="divide-y divide-white/6">
+        {entries.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setPdfOpen(true)}
+            aria-haspopup="dialog"
+            aria-labelledby={`${titleId}-pdf`}
+            aria-describedby={`${titleId}-pdf-hint`}
+            className="flex min-h-16 w-full items-center gap-3 rounded-2xl py-2.5 text-left"
+          >
+            <RowIcon Icon={FileText} className={GOLD_ICON} />
+            <RowText
+              id={`${titleId}-pdf`}
+              hintId={`${titleId}-pdf-hint`}
+              title="PDF para nutricionista"
+              hint="Gráficos, onde mais escapou e o que se repete nas anotações"
+            />
+            <ChevronRight size={18} aria-hidden className="shrink-0 text-zinc-400" />
+          </button>
+        )}
         <DoctorSummaryCard entries={entries} today={today} notify={notify} />
         {count > 0 && (
           <DisclosureRow
@@ -110,6 +133,11 @@ export default function TakeAwayCard({ entries, periodEntries, today, userId, no
           </DisclosureRow>
         )}
       </div>
+      {pdfOpen && (
+        <Suspense fallback={null}>
+          <NutritionPdf entries={entries} today={today} notify={notify} onClose={() => setPdfOpen(false)} />
+        </Suspense>
+      )}
     </Card>
   );
 }

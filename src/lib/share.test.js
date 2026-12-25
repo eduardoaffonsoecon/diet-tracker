@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { isShareCancel, SHARE_DIALOG_TITLE, SHARE_TITLE, shareImage, shareText } from './share.js';
+import { isShareCancel, SHARE_DIALOG_TITLE, SHARE_TITLE, shareFile, shareText } from './share.js';
 
 // Plataforma falsa: registra as chamadas; cada função pode ser trocada por teste.
 function fakePlatform(overrides = {}) {
@@ -39,7 +39,7 @@ test('isShareCancel reconhece o cancelamento do navegador e do Android', () => {
 
 test('imagem no app Android: grava no cache e compartilha o arquivo', async () => {
   const platform = fakePlatform({ isNative: () => true });
-  assert.equal(await shareImage({ blob, filename }, platform), 'shared');
+  assert.equal(await shareFile({ blob, filename }, platform), 'shared');
   assert.deepEqual(platform.calls, [
     ['toBase64', blob],
     ['writeCacheFile', filename, 'iVBORw0KGgo='],
@@ -54,7 +54,7 @@ test('imagem no app Android: cancelar não é erro; outros erros sobem', async (
       throw new Error('Share canceled');
     },
   });
-  assert.equal(await shareImage({ blob, filename }, cancelled), 'cancelled');
+  assert.equal(await shareFile({ blob, filename }, cancelled), 'cancelled');
 
   const broken = fakePlatform({
     isNative: () => true,
@@ -62,12 +62,12 @@ test('imagem no app Android: cancelar não é erro; outros erros sobem', async (
       throw new Error('disco cheio');
     },
   });
-  await assert.rejects(shareImage({ blob, filename }, broken), /disco cheio/);
+  await assert.rejects(shareFile({ blob, filename }, broken), /disco cheio/);
 });
 
 test('imagem no navegador com Web Share de arquivos: compartilha', async () => {
   const platform = fakePlatform({ canShareFiles: () => true });
-  assert.equal(await shareImage({ blob, filename }, platform), 'shared');
+  assert.equal(await shareFile({ blob, filename }, platform), 'shared');
   const [[name, data]] = platform.calls.filter(([n]) => n === 'webShare');
   assert.equal(name, 'webShare');
   assert.equal(data.title, SHARE_TITLE);
@@ -80,7 +80,7 @@ test('imagem no navegador com Web Share de arquivos: compartilha', async () => {
 
 test('imagem no navegador: cancelar fica aberto; recusa do navegador baixa o PNG', async () => {
   const cancelled = fakePlatform({ canShareFiles: () => true, webShare: async () => Promise.reject(abort()) });
-  assert.equal(await shareImage({ blob, filename }, cancelled), 'cancelled');
+  assert.equal(await shareFile({ blob, filename }, cancelled), 'cancelled');
   assert.equal(
     cancelled.calls.some(([n]) => n === 'download'),
     false,
@@ -90,13 +90,13 @@ test('imagem no navegador: cancelar fica aberto; recusa do navegador baixa o PNG
     canShareFiles: () => true,
     webShare: async () => Promise.reject(Object.assign(new Error('sem gesto'), { name: 'NotAllowedError' })),
   });
-  assert.equal(await shareImage({ blob, filename }, refused), 'downloaded');
+  assert.equal(await shareFile({ blob, filename }, refused), 'downloaded');
   assert.deepEqual(refused.calls.at(-1), ['download', blob, filename]);
 });
 
 test('imagem no navegador sem Web Share de arquivos (ou se canShare falhar): baixa o PNG', async () => {
   const platform = fakePlatform();
-  assert.equal(await shareImage({ blob, filename }, platform), 'downloaded');
+  assert.equal(await shareFile({ blob, filename }, platform), 'downloaded');
   assert.deepEqual(platform.calls.at(-1), ['download', blob, filename]);
 
   const throwing = fakePlatform({
@@ -104,7 +104,7 @@ test('imagem no navegador sem Web Share de arquivos (ou se canShare falhar): bai
       throw new TypeError('files não suportado');
     },
   });
-  assert.equal(await shareImage({ blob, filename }, throwing), 'downloaded');
+  assert.equal(await shareFile({ blob, filename }, throwing), 'downloaded');
 });
 
 test('texto: no app Android, compartilha; no navegador, copia', async () => {

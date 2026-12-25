@@ -1,4 +1,4 @@
-// Envio do resumo do relatório: a imagem (PNG) e o texto. As funções de cada plataforma são
+// Envio do que sai do relatório: um arquivo (a imagem do resumo, o PDF) e o texto. As funções de cada plataforma são
 // injetadas (as reais ficam em share-platform.js), para que as regras possam ser testadas:
 //
 //   isNative(): boolean                         app Android (Capacitor)
@@ -25,10 +25,10 @@ export function isShareCancel(error) {
   return /cancel/i.test(String(error.message ?? error));
 }
 
-// Imagem: no app Android, grava o PNG no cache e abre o compartilhamento do sistema (o WebView não
+// Arquivo: no app Android, grava no cache e abre o compartilhamento do sistema (o WebView não
 // tem navigator.share). No navegador, usa o compartilhamento com arquivos quando existe (celulares)
-// e, sem ele ou se ele falhar, baixa o PNG.
-export async function shareImage({ blob, filename, title = SHARE_TITLE, dialogTitle = SHARE_DIALOG_TITLE }, platform) {
+// e, sem ele ou se ele falhar, baixa o arquivo.
+export async function shareFile({ blob, filename, title = SHARE_TITLE, dialogTitle = SHARE_DIALOG_TITLE }, platform) {
   if (platform.isNative()) {
     try {
       const uri = await platform.writeCacheFile(filename, await platform.toBase64(blob));

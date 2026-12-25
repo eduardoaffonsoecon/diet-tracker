@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { addDays } from './dates.js';
 import {
-  buildPrintRows,
+  buildDayRows,
   buildReportSummary,
   formatSummaryText,
   reportPeriod,
@@ -206,10 +206,10 @@ test('summaryFileName usa o período', () => {
   assert.equal(summaryFileName(summary), 'resumo-diet-tracker-2026-12-14-a-2026-12-20.png');
 });
 
-test('buildPrintRows: um dia por linha, inclusive os sem registro', () => {
+test('buildDayRows: um dia por linha, inclusive os sem registro', () => {
   const { entries, steps } = fixture();
   const period = reportPeriod(entries, 14, TODAY);
-  const rows = buildPrintRows(entries, steps, period);
+  const rows = buildDayRows(entries, steps, period);
   assert.equal(rows.length, 14);
   assert.equal(rows[0].date, '2026-12-07');
   assert.equal(rows.at(-1).date, TODAY);

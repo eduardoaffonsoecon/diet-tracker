@@ -35,8 +35,8 @@ export default defineConfig({
       // Os ícones PNG só servem para instalar o app; não precisam ficar no cache offline.
       includeManifestIcons: false,
       workbox: {
-        // Pré-carrega o app inteiro (HTML, JS, CSS, fonte e favicon): ele abre mesmo sem internet.
-        globPatterns: ['**/*.{html,js,css,woff2,svg}'],
+        // Pré-carrega o app inteiro (HTML, JS, CSS, fontes e favicon): ele abre mesmo sem internet.
+        globPatterns: ['**/*.{html,js,css,woff2,ttf,svg}'],
         navigateFallback: 'index.html',
         // Controla a página já na primeira visita, para que o relatório (carregado sob demanda)
         // também venha do cache se a conexão cair.

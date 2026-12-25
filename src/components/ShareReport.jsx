@@ -1,23 +1,17 @@
-import { CircleAlert, Copy, Download, MessageSquareText, Printer, Share2 } from 'lucide-react';
+import { CircleAlert, Copy, Download, FileText, MessageSquareText, Share2 } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { cx } from '../lib/cx.js';
-import {
-  buildPrintRows,
-  buildReportSummary,
-  formatSummaryText,
-  summaryAltText,
-  summaryFileName,
-} from '../lib/report-summary.js';
+import { buildReportSummary, formatSummaryText, summaryAltText, summaryFileName } from '../lib/report-summary.js';
 import { renderShareCard } from '../lib/share-card.js';
 import { sharePlatform } from '../lib/share-platform.js';
-import { shareImage, shareText } from '../lib/share.js';
+import { shareFile, shareText } from '../lib/share.js';
 import ConfirmDialog from './ConfirmDialog.jsx';
 import { useSettings } from './settings-context.js';
 import { useHeart, useSteps } from './steps-context.js';
 import { BUTTON } from './theme.js';
 import { Spinner } from './ui.jsx';
 
-const PrintReport = lazy(() => import('./PrintReport.jsx'));
+const NutritionPdf = lazy(() => import('./report/NutritionPdf.jsx'));
 
 // Prévia da imagem: o PNG gerado no canvas, com a descrição dos números para leitores de tela.
 function CardPreview({ image, alt, error }) {
@@ -51,14 +45,14 @@ function CardPreview({ image, alt, error }) {
 const ACTION_BUTTON =
   'flex min-h-12 items-center justify-center gap-2 rounded-2xl px-3 transition active:scale-[0.98] motion-reduce:transition-none disabled:opacity-60';
 
-// Botão "Compartilhar" do relatório e a folha com a imagem, o texto e a versão para imprimir.
+// Botão "Compartilhar" do relatório e a folha com a imagem, o texto e o caminho para o PDF.
 // O resumo usa o mesmo período escolhido no relatório (range).
 export default function ShareReport({ entries, range, today, notify = () => {} }) {
   const { steps } = useSteps();
   const heart = useHeart();
   const settings = useSettings();
   const [open, setOpen] = useState(false);
-  const [printing, setPrinting] = useState(false);
+  const [pdfOpen, setPdfOpen] = useState(false);
   const [image, setImage] = useState(null); // { blob, url, key }: o último PNG gerado
   const [renderError, setRenderError] = useState(null);
   const [busy, setBusy] = useState(null); // 'image' | 'text'
@@ -66,11 +60,10 @@ export default function ShareReport({ entries, range, today, notify = () => {} }
   const pendingToast = useRef(null);
   const native = sharePlatform.isNative();
 
-  // O resumo só é montado com a folha (ou a versão para imprimir) aberta.
-  const active = open || printing;
+  // O resumo só é montado com a folha aberta.
   const summary = useMemo(
-    () => (active ? buildReportSummary({ entries, steps, heart, settings, range, today }) : null),
-    [active, entries, steps, heart, settings, range, today],
+    () => (open ? buildReportSummary({ entries, steps, heart, settings, range, today }) : null),
+    [open, entries, steps, heart, settings, range, today],
   );
   const imageKey = summary && JSON.stringify(summary);
   const ready = image && image.key === imageKey ? image : null;
@@ -128,7 +121,7 @@ export default function ShareReport({ entries, range, today, notify = () => {} }
     setActionError(null);
     try {
       const filename = summaryFileName(summary);
-      const outcome = await shareImage({ blob: ready.blob, filename }, sharePlatform);
+      const outcome = await shareFile({ blob: ready.blob, filename }, sharePlatform);
       if (outcome === 'shared') finish('Resumo compartilhado');
       else if (outcome === 'downloaded') {
         finish('Imagem do resumo baixada', 'success', { detail: 'Anexe a imagem na conversa com o(a) nutricionista.' });
@@ -157,9 +150,9 @@ export default function ShareReport({ entries, range, today, notify = () => {} }
     }
   };
 
-  const openPrint = () => {
+  const openPdf = () => {
     close();
-    setPrinting(true);
+    setPdfOpen(true);
   };
 
   return (
@@ -206,7 +199,7 @@ export default function ShareReport({ entries, range, today, notify = () => {} }
             )}
             {canShareImage ? 'Compartilhar imagem' : 'Baixar imagem'}
           </button>
-          <div className={cx('grid gap-2', !native && 'min-[22.5rem]:grid-cols-2')}>
+          <div className="grid gap-2 min-[22.5rem]:grid-cols-2">
             <button
               type="button"
               onClick={sendText}
@@ -221,16 +214,13 @@ export default function ShareReport({ entries, range, today, notify = () => {} }
               )}
               {native ? 'Compartilhar texto' : 'Copiar texto'}
             </button>
-            {/* O WebView do Android não imprime: a versão para PDF fica só no navegador. */}
-            {!native && (
-              <button
-                type="button"
-                onClick={openPrint}
-                className={cx(ACTION_BUTTON, 'text-sm font-semibold', BUTTON.secondary)}
-              >
-                <Printer size={18} aria-hidden /> PDF / imprimir
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={openPdf}
+              className={cx(ACTION_BUTTON, 'text-sm font-semibold', BUTTON.secondary)}
+            >
+              <FileText size={18} aria-hidden /> PDF com gráficos
+            </button>
           </div>
           {actionError && (
             <p role="alert" className="flex items-center gap-2 pt-1 text-sm font-medium text-rose-300">
@@ -241,18 +231,20 @@ export default function ShareReport({ entries, range, today, notify = () => {} }
           {renderError && !actionError && (
             <p role="alert" className="flex items-center gap-2 pt-1 text-sm font-medium text-rose-300">
               <CircleAlert size={16} className="shrink-0" aria-hidden />
-              Não foi possível gerar a imagem. O texto e a versão para imprimir continuam disponíveis.
+              Não foi possível gerar a imagem. O texto e o PDF continuam disponíveis.
             </p>
           )}
         </div>
       </ConfirmDialog>
 
-      {printing && summary && (
+      {pdfOpen && (
         <Suspense fallback={null}>
-          <PrintReport
-            summary={summary}
-            rows={buildPrintRows(entries, steps, summary.period)}
-            onClose={() => setPrinting(false)}
+          <NutritionPdf
+            entries={entries}
+            range={range}
+            today={today}
+            notify={notify}
+            onClose={() => setPdfOpen(false)}
           />
         </Suspense>
       )}
