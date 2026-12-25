@@ -6,12 +6,12 @@ O app se chamava Diet Tracker. O repositório, o `appId` do Android e os nomes d
 
 <p align="center">
   <img src="docs/screenshots/registrar.png" alt="Tela de registro, com a faixa da semana, o anel do dia e os passos de hoje" width="250" />
-  <img src="docs/screenshots/relatorio.png" alt="Relatório com os anéis de aderência às metas" width="250" />
+  <img src="docs/screenshots/relatorio.png" alt="Relatório em abas, com os anéis de aderência às metas" width="250" />
   <img src="docs/screenshots/calendario.png" alt="Histórico em calendário, colorido pela dieta" width="250" />
 </p>
 <p align="center">
   <img src="docs/screenshots/historico.png" alt="Histórico em lista, com os hábitos, o peso e a anotação de cada dia" width="250" />
-  <img src="docs/screenshots/longo-prazo.png" alt="Longo prazo no relatório: o mês a mês de cada hábito" width="250" />
+  <img src="docs/screenshots/longo-prazo.png" alt="Aba Longo prazo do relatório, com o índice de rotina" width="250" />
   <img src="docs/screenshots/ajustes.png" alt="Menu de ajustes, com a situação de cada assunto" width="250" />
 </p>
 <p align="center">
