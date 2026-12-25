@@ -24,6 +24,7 @@ import DayRing from './DayRing.jsx';
 import GoalSummary from './GoalSummary.jsx';
 import { HealthNote, HealthTag } from './HealthAutofill.jsx';
 import { useHealthAutofill } from './health-autofill.js';
+import MealsRow from './meals/MealsRow.jsx';
 import MeasuresSection from './MeasuresSection.jsx';
 import PhotosCard from './photos/PhotosCard.jsx';
 import PrivateDayCard from './PrivateDayCard.jsx';
@@ -281,6 +282,9 @@ export default function EntryForm({
           />
         </div>
       </Card>
+
+      {/* Diário de refeições: a foto é gravada na hora e só neste aparelho, fora do registro do dia. */}
+      <MealsRow date={date} today={today} />
 
       {/* Exercício */}
       <HabitCard

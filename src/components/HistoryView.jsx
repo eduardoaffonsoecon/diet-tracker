@@ -1,12 +1,14 @@
-import { Check, Footprints, NotebookPen, Timer, Trash2, X } from 'lucide-react';
+import { Check, Footprints, NotebookPen, Timer, Trash2, UtensilsCrossed, X } from 'lucide-react';
 import { spokenRange } from '../lib/calendar.js';
 import { SLEEP_OPTIONS, STUDY_OPTIONS } from '../lib/constants.js';
 import { cx } from '../lib/cx.js';
 import { formatMonth, parseISODate, relativeDayLabel, todayISO } from '../lib/dates.js';
 import { exerciseName, hasExercise } from '../lib/entries.js';
+import { formatMealCount } from '../lib/meals.js';
 import { formatSteps, stepsOf } from '../lib/steps.js';
 import { formatWeight, hasWeight } from '../lib/weight.js';
 import EntryNote from './EntryNote.jsx';
+import { useMeals } from './meals/meal-store.js';
 import { useSettings } from './settings-context.js';
 import { useSteps } from './steps-context.js';
 import { BODY, BUTTON, EXERCISE_ICONS, HABITS, MISSED, SLEEP_TONES } from './theme.js';
@@ -37,7 +39,8 @@ function Item({ iconClass, Icon, spoken, children }) {
 
 // Itens do registro, na ordem da tela, com o texto falado de cada um.
 // `steps`: passos do dia (Samsung Health), ou null; meta batida, com ✓ depois do número.
-function itemsOf(entry, steps, stepGoal) {
+// `meals`: quantas fotos o diário de refeições tem naquele dia (ficam só neste aparelho).
+function itemsOf(entry, steps, stepGoal, meals = 0) {
   const items = [];
   if (steps !== null) {
     const reached = steps >= stepGoal;
@@ -102,6 +105,15 @@ function itemsOf(entry, steps, stepGoal) {
       spoken: `peso ${formatWeight(entry.weight)} kg`,
     });
   }
+  if (meals > 0) {
+    items.push({
+      key: 'meals',
+      iconClass: 'text-zinc-400',
+      Icon: UtensilsCrossed,
+      text: formatMealCount(meals),
+      spoken: `${meals} ${meals === 1 ? 'foto de refeição' : 'fotos de refeições'}`,
+    });
+  }
   return items;
 }
 
@@ -111,7 +123,8 @@ function EntryRow({ entry, today, onEdit, onDelete, editing }) {
   const date = parseISODate(entry.date);
   const relative = relativeDayLabel(entry.date, today);
   const month = date.toLocaleDateString('pt-BR', { month: 'long' });
-  const items = itemsOf(entry, stepsOf(steps, entry.date), stepGoal);
+  const mealCount = useMeals().byDate.get(entry.date)?.length ?? 0;
+  const items = itemsOf(entry, stepsOf(steps, entry.date), stepGoal, mealCount);
 
   return (
     <li className="@container flex flex-wrap items-center transition-colors hover:bg-white/3">

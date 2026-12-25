@@ -1,10 +1,11 @@
-// Backup no Google Drive: a sincronização das fotos de progresso e do registro privado com a
-// pasta oculta do app no Drive da própria pessoa.
+// Backup no Google Drive: a sincronização das fotos de progresso, das fotos do diário de refeições
+// e do registro privado com a pasta oculta do app no Drive da própria pessoa.
 //
-// É o único módulo que lê os dois acervos e fala com a rede, e só com o Drive: recebe o acervo de
-// fotos, o registro privado e as preferências dele, mais o cliente do Drive (lib/drive-api.js) e a
-// autorização (lib/drive-auth.js). Nada daqui toca no Firebase. As regras de mesclagem e o
-// formato do manifesto estão em lib/drive-merge.js.
+// É o único módulo que lê os acervos e fala com a rede, e só com o Drive: recebe o acervo de
+// fotos, o das refeições, o registro privado e as preferências dele, mais o cliente do Drive
+// (lib/drive-api.js) e a autorização (lib/drive-auth.js). Nada daqui toca no Firebase. As regras de
+// mesclagem e o formato do manifesto estão em lib/drive-merge.js; as das refeições, com o passo
+// delas na rodada, em lib/meals-drive.js.
 //
 // Cada rodada refaz a conta do zero (não há fila):
 //   1. lista os arquivos da pasta do app e baixa o manifesto. Sem manifesto, ou com um ilegível,
@@ -14,13 +15,14 @@
 //   4. grava o manifesto, já com o registro privado e as lápides (sem esperar as fotos);
 //   5. baixa as fotos mais novas do Drive;
 //   6. envia as fotos mais novas daqui, regravando o manifesto a cada punhado;
-//   7. apaga do Drive os arquivos que sobraram e grava o manifesto final.
+//   7. apaga do Drive os arquivos que sobraram e grava o manifesto final;
+//   8. faz o mesmo com as fotos das refeições, que têm um índice próprio (lib/meals-drive.js).
 // Parar em qualquer ponto é seguro: a próxima rodada recomeça a conta e só faz o que falta.
 //
 // Quando roda (uma rodada por vez; só com o app aberto):
 //   • ao conectar e ao abrir o app (start);
 //   • alguns segundos depois de uma mudança neste aparelho (foto tirada, refeita ou excluída,
-//     dia marcado ou desmarcado, nome ou ícone trocados);
+//     refeição fotografada, editada ou excluída, dia marcado ou desmarcado, nome ou ícone trocados);
 //   • quando o app volta para a tela ou a conexão volta (wake);
 //   • em "Sincronizar agora" (syncNow);
 //   • de novo, com espera crescente, depois de uma falha passageira.
@@ -44,6 +46,7 @@ import {
   privateSectionOf,
   uploaded,
 } from './drive-merge.js';
+import { syncMeals } from './meals-drive.js';
 import { PHOTO_MIME, photoFileName } from './photos.js';
 import { buildPrivateSection } from './private-backup.js';
 import { identityOf } from './private-prefs.js';
@@ -126,7 +129,8 @@ const OFF = Object.freeze({
 //   busy        'connecting' | 'disconnecting' | 'erasing' enquanto um toque é atendido
 //   lastSyncAt  hora (ISO) da última rodada completa neste aparelho
 //   remote      depois de uma rodada: { photos, privateLog } (quantas fotos e se há registro
-//               privado na cópia do Drive)
+//               privado na cópia do Drive); com o diário de refeições ligado (`meals`), também
+//               { meals } (quantas fotos de refeição)
 //
 //   start()                  liga os avisos dos acervos e, se o backup está ligado, sincroniza
 //   connect()                pede a autorização (com a tela do Google) e faz a primeira rodada;
@@ -138,6 +142,10 @@ const OFF = Object.freeze({
 //   whenIdle()               promessa da rodada em andamento (para os testes)
 export function createDriveSync({
   photos,
+  // O acervo do diário de refeições (lib/meals.js) e como preparar uma foto dele que vem do Drive.
+  // Opcionais: sem `meals`, só as fotos de progresso e o registro privado sincronizam.
+  meals = null,
+  prepareMeal = null,
   privateLog,
   privatePrefs,
   prefs,
@@ -352,8 +360,34 @@ export function createDriveSync({
       await api.remove(extra.id);
     }
     check();
+
+    // 8. Fotos das refeições, entre os arquivos que não são das fotos de progresso. Sem lugar para
+    //    guardá-las aqui, ficam como estão no Drive.
+    let mealCopy = null;
+    if (meals && (await meals.load()).available) {
+      mealCopy = await syncMeals({
+        api,
+        files: files.other,
+        meals,
+        prepare: prepareMeal ?? prepare,
+        check,
+        publish,
+        now,
+        unreadable,
+        fail(code) {
+          throw new DriveSyncError(code);
+        },
+      });
+      if (mealCopy.dirty) dirty = true;
+      lost += mealCopy.lost;
+      check();
+    }
     if (lost) throw new DriveSyncError('photo_unreadable');
-    return { photos: countPhotos(plan.photos), privateLog: Boolean(section) };
+    return {
+      photos: countPhotos(plan.photos),
+      privateLog: Boolean(section),
+      ...(mealCopy && { meals: mealCopy.count }),
+    };
   }
 
   const scheduleRetry = () => {
@@ -421,6 +455,9 @@ export function createDriveSync({
     started = true;
     lastIdentity = identityNow();
     photos.subscribeChanges((change) => {
+      if (change.origin !== 'remote') changed();
+    });
+    meals?.subscribeChanges((change) => {
       if (change.origin !== 'remote') changed();
     });
     privateLog.subscribe((change) => {

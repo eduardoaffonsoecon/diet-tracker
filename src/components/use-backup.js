@@ -36,7 +36,8 @@ export function useFullBackupExport({ entries, settings, notify }) {
   return useExport({
     failure: FULL_BACKUP_FAILURE,
     start: async (onProgress) => exportFullBackup({ entries, settings, steps, heart: await loadHeart(), onProgress }),
-    done: ({ photos, bytes }) => notify?.(`${fullBackupNotice(entries.length, photos)} (${formatBytes(bytes)})`),
+    done: ({ photos, meals, bytes }) =>
+      notify?.(`${fullBackupNotice(entries.length, photos, meals)} (${formatBytes(bytes)})`),
   });
 }
 

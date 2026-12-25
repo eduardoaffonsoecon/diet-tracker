@@ -1,18 +1,21 @@
 // Backup no Google Drive: a instância única do app, ligando o motor de sincronização
 // (lib/drive-sync.js) aos acervos deste aparelho, ao cliente do Drive e à autorização do Google.
 //
-// Só as fotos de progresso e o registro privado passam por aqui, e só para o Drive da própria
-// pessoa. Nada daqui toca no Firebase: este módulo não importa o banco nem o login do app.
+// Só as fotos de progresso, as do diário de refeições e o registro privado passam por aqui, e só
+// para o Drive da própria pessoa. Nada daqui toca no Firebase: este módulo não importa o banco nem
+// o login do app.
 //
 // Sem ID de cliente (config.js), o backup não existe: DRIVE_CONFIGURED é false, startDriveBackup
 // não faz nada, nenhum script do Google é carregado e nenhuma requisição sai. É o estado do app
 // enquanto o projeto no Google Cloud não estiver configurado (veja o README).
+import { mealStore } from './components/meals/meal-store.js';
 import { photoStore } from './components/photos/photo-store.js';
 import { DRIVE_API_URL, GOOGLE_CLIENT_ID, GOOGLE_GSI_URL } from './config.js';
 import { createDriveApi } from './lib/drive-api.js';
 import { DriveAuthError, createGisLoader, createNativeDriveAuth, createWebDriveAuth } from './lib/drive-auth.js';
 import { drivePrefs } from './lib/drive-prefs.js';
 import { createDriveSync } from './lib/drive-sync.js';
+import { mealFromBytes } from './lib/meals-image.js';
 import { photoFromBytes } from './lib/photo-image.js';
 import { privateLog } from './lib/private-log.js';
 import { privatePrefs } from './lib/private-prefs.js';
@@ -42,6 +45,8 @@ const auth = createAuth();
 
 export const driveBackup = createDriveSync({
   photos: photoStore,
+  meals: mealStore,
+  prepareMeal: mealFromBytes,
   privateLog,
   privatePrefs,
   prefs: drivePrefs,

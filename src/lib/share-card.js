@@ -120,7 +120,7 @@ function valueWithUnit(ctx, { x, y, value, unit, size, unitSize, maxWidth, famil
 }
 
 // Monograma do ícone do app (lib/brand.js), com `size` px de lado.
-function drawMark(ctx, x, y, size) {
+export function drawMark(ctx, x, y, size) {
   const k = size / MARK_SIZE;
   ctx.save();
   ctx.translate(x, y);

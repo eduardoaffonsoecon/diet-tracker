@@ -1,33 +1,30 @@
 import { Images, Smartphone } from 'lucide-react';
-import { formatBytes } from '../../lib/photos.js';
 import DrivePlace from '../DrivePlace.jsx';
+import { useMeals } from '../meals/meal-store.js';
+import MealsClearRow from '../meals/MealsClearRow.jsx';
+import { describePhotoUsage } from '../meals/meals-usage.js';
 import { GOLD_ICON, LearnMore, RowIcon, RowText, Section, rowClass } from '../settings-ui.jsx';
 import { Card } from '../ui.jsx';
 import { usePhotos } from './photo-store.js';
 
-const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-
-// Bloco "Fotos de progresso" dos Ajustes: quantas fotos há e quanto ocupam. As fotos ficam neste
-// aparelho; quem as leva para outro lugar é o backup completo, na mesma página (BackupSection.jsx),
-// que também tem a exportação só das fotos. `backupStatus`: a linha com a situação do backup no
-// Google Drive, que vem de Ajustes (nada, com o backup desligado).
+// Bloco "Fotos" dos Ajustes: quantas fotos há (de progresso e do diário de refeições)
+// e quanto ocupam. As fotos ficam neste aparelho; quem as leva para outro lugar é o backup completo,
+// na mesma página (BackupSection.jsx), que também tem a exportação só das fotos de progresso.
+// Apagar as fotos de refeições é uma linha à parte, com confirmação. `backupStatus`: a linha com a
+// situação do backup no Google Drive, que vem de Ajustes (nada, com o backup desligado).
 export default function PhotosSettings({ backupStatus = null }) {
   const photos = usePhotos();
-  const summary = !photos.ready
-    ? 'Carregando…'
-    : !photos.available
-      ? 'Este navegador não deixa o app guardar fotos'
-      : photos.count === 0
-        ? 'Nenhuma foto ainda'
-        : `${plural(photos.count, 'foto', 'fotos')} em ${plural(photos.days.length, 'dia', 'dias')} · ${formatBytes(photos.bytes)}`;
+  const meals = useMeals();
+  const summary = describePhotoUsage(photos, meals);
 
   return (
-    <Section title="Fotos de progresso">
+    <Section title="Fotos">
       <Card className="divide-y divide-white/6 overflow-hidden p-0!" data-photos-settings>
         <div className={rowClass}>
           <RowIcon Icon={Images} className={GOLD_ICON} />
           <RowText title="Fotos guardadas" hint={summary} hintId="photos-usage" />
         </div>
+        <MealsClearRow />
         {backupStatus}
       </Card>
 

@@ -19,8 +19,9 @@ import {
   watchRequests,
 } from './drive-helpers.js';
 import { openApp, openSettingsPage } from './fixtures.js';
+import { mealThumbs, mealViewer, pickMeal, storedMeals } from './meals-helpers.js';
 import { fakeAndroid, nativeState } from './native-fake.js';
-import { addDays, longDate, seedPhotos, storedPhotos, storedTombstones } from './photos-helpers.js';
+import { addDays, denyCamera, longDate, seedPhotos, storedPhotos, storedTombstones } from './photos-helpers.js';
 
 // Backup no Google Drive, no build com o backup ligado (um ID de cliente de teste), contra o
 // Drive e o Google Identity Services falsos do servidor de testes. O vigia de rede de
@@ -69,7 +70,9 @@ test('conectar: a primeira cópia leva as fotos e o registro privado, e a tela d
   await expect(page.locator('[data-last-backup]')).toContainText('só existem neste aparelho');
 
   // Antes de conectar: o que é guardado, e nada saiu para o Drive.
-  await expect(section(page)).toContainText('Fotos de progresso e registro privado, guardados sozinhos no seu Drive');
+  await expect(section(page)).toContainText(
+    'Fotos (progresso e refeições) e registro privado, guardados sozinhos no seu Drive',
+  );
   await expect(page.getByText('que só este app enxerga')).toBeVisible();
   await expect(page.locator('[data-drive-off]')).toHaveCount(0);
   expect(await drive.log()).toEqual([]);
@@ -477,4 +480,103 @@ test('desconectar apagando a cópia: a confirmação diz o que some, e só o Dri
   expect(await storedDrivePrefs(page)).toBeNull();
   expect(Object.keys(await storedPhotos(page)).length).toBe(2);
   expect(await privateDays(page)).toEqual([yesterday]);
+});
+
+test('diário de refeições: a foto vai para o Drive com o tipo e a legenda, e um celular novo a baixa', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const driveNames = async () => (await drive.files()).map((file) => file.name).sort();
+  const mealsIndex = async () => {
+    const file = (await drive.files()).find((item) => item.name === 'refeicoes.json');
+    return file ? JSON.parse(file.content.toString()) : null;
+  };
+  await denyCamera(page);
+  await openApp(page);
+  await connectDrive(page);
+  // Sem refeições, nada delas existe no Drive: nem o índice.
+  expect((await driveNames()).filter((name) => name !== 'manifest.json')).toEqual([]);
+
+  // Uma foto de refeição: alguns segundos depois, o arquivo e o índice estão no Drive.
+  await goTo(page, 'Registrar');
+  await pickMeal(page, { color: '#7a4b2a', label: 'jantar' });
+  const [id] = Object.keys(await storedMeals(page));
+  await expect.poll(driveNames, { timeout: 15_000 }).toEqual([`${id}.jpg`, 'manifest.json', 'refeicoes.json'].sort());
+  const local = (await storedMeals(page))[id];
+  expect(sha((await drive.files()).find((file) => file.name === `${id}.jpg`).content)).toBe(local.sha);
+  expect(await mealsIndex()).toMatchObject({ kind: 'drive-meals', version: 1, meals: [{ id, date: local.date }] });
+
+  // O tipo e a legenda escolhidos depois também sobem (só o índice muda; a foto não é reenviada).
+  const before = (await drive.log()).length;
+  await mealThumbs(page).first().click();
+  await mealViewer(page)
+    .getByRole('group', { name: 'Tipo da refeição' })
+    .getByRole('button', { name: 'Jantar' })
+    .click();
+  await mealViewer(page).getByRole('textbox', { name: 'Legenda (opcional)' }).fill('Sopa de legumes');
+  await mealViewer(page).getByRole('textbox', { name: 'Legenda (opcional)' }).press('Enter');
+  await page.keyboard.press('Escape');
+  await expect
+    .poll(async () => (await mealsIndex()).meals[0], { timeout: 15_000 })
+    .toMatchObject({ id, kind: 'dinner', caption: 'Sopa de legumes' });
+  // O conteúdo da foto não sobe de novo: nenhum envio de arquivo toca nela.
+  const photoFile = (await drive.files()).find((file) => file.name === `${id}.jpg`);
+  const resent = (await driveWrites(before)).filter(
+    (entry) => entry.path.startsWith('/upload/') && entry.path.includes(photoFile.id),
+  );
+  expect(resent).toEqual([]);
+  expect(sha(photoFile.content)).toBe(local.sha);
+  await openDriveSettings(page);
+  await expect(status(page)).toHaveText(/^Tudo salvo no Drive/);
+  await expect(section(page)).toContainText(/No Drive agora: .*1 refeição/);
+  const original = (await storedMeals(page))[id];
+
+  // O "celular novo": outro contexto, sem nada guardado. Conectar traz a refeição de volta.
+  const device = { ...devices['iPhone 13'] };
+  delete device.defaultBrowserType;
+  const context = await browser.newContext({
+    ...device,
+    baseURL,
+    locale: 'pt-BR',
+    timezoneId: 'America/Sao_Paulo',
+    serviceWorkers: 'block',
+  });
+  const other = await context.newPage();
+  const requests = watchRequests(other);
+  try {
+    await openApp(other);
+    expect(await storedMeals(other)).toEqual({});
+    await openDriveSettings(other);
+    await connectButton(other).click();
+    await expect(status(other)).toHaveText(/^Tudo salvo no Drive/, { timeout: 15_000 });
+    const restored = (await storedMeals(other))[id];
+    expect(restored).toMatchObject({
+      date: original.date,
+      kind: 'dinner',
+      caption: 'Sopa de legumes',
+      sha: original.sha,
+      takenAt: original.takenAt,
+      updatedAt: original.updatedAt,
+    });
+    expect(restored.thumbStored).toBeGreaterThan(0);
+    await goTo(other, 'Registrar');
+    await expect(mealThumbs(other).first()).toHaveAccessibleName(
+      /^Jantar às \d\d:\d\d: Sopa de legumes\. Toque para ampliar$/,
+    );
+
+    // Excluída lá, sai do Drive e, na próxima sincronização, daqui também.
+    await mealThumbs(other).first().click();
+    await mealViewer(other).getByRole('button', { name: 'Excluir' }).click();
+    await expect(mealThumbs(other)).toHaveCount(0);
+    await expect.poll(driveNames, { timeout: 20_000 }).toEqual(['manifest.json', 'refeicoes.json']);
+    expect((await mealsIndex()).meals).toMatchObject([{ id, deleted: true }]);
+    await syncRow(page).click();
+    await expect.poll(() => storedMeals(page)).toEqual({});
+    await expect(status(page)).toHaveText(/^Tudo salvo no Drive/);
+    await expectNoStoredToken(other);
+  } finally {
+    assertOnlyDriveCarriesData(requests, new URL(baseURL).origin);
+    await context.close();
+  }
 });

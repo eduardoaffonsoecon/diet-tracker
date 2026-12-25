@@ -86,23 +86,30 @@ export const driveCovers = (status) =>
   Boolean(status?.available && status.connected && status.lastSyncAt && !status.busy) &&
   ['synced', 'pending', 'syncing'].includes(status.state);
 
-// O que a cópia do Drive guarda, depois de uma sincronização: "12 fotos e o registro privado".
+// "a, b e c"
+const list = (parts) => (parts.length > 1 ? `${parts.slice(0, -1).join(', ')} e ${parts.at(-1)}` : (parts[0] ?? ''));
+const mealsCount = (count) => `${count} ${count === 1 ? 'refeição' : 'refeições'}`;
+
+// O que a cópia do Drive guarda, depois de uma sincronização: "12 fotos e o registro privado" e,
+// com o diário de refeições, "12 fotos, 30 refeições e o registro privado".
 // null enquanto não se sabe (antes da primeira rodada desta abertura do app).
 export function describeRemote(remote) {
   if (!remote) return null;
   const parts = [];
   if (remote.photos > 0) parts.push(photosCount(remote.photos));
+  if (remote.meals > 0) parts.push(mealsCount(remote.meals));
   if (remote.privateLog) parts.push('o registro privado');
-  return parts.length ? parts.join(' e ') : 'nada ainda';
+  return parts.length ? list(parts) : 'nada ainda';
 }
 
 // O que "apagar a cópia" apaga, para a confirmação.
 export function describeErase(remote) {
-  if (!remote) return 'todas as fotos de progresso e o registro privado que estiverem lá';
+  if (!remote) return 'todas as fotos (de progresso e de refeições) e o registro privado que estiverem lá';
   const parts = [];
   if (remote.photos > 0) parts.push(`${photosCount(remote.photos)} de progresso`);
+  if (remote.meals > 0) parts.push(`${photosCount(remote.meals)} de ${remote.meals === 1 ? 'refeição' : 'refeições'}`);
   if (remote.privateLog) parts.push('o registro privado');
-  return parts.length ? parts.join(' e ') : 'a pasta do app, que está vazia';
+  return parts.length ? list(parts) : 'a pasta do app, que está vazia';
 }
 
 // Por que "Conectar" não deu certo (os códigos de connect(), de lib/drive-auth.js).
