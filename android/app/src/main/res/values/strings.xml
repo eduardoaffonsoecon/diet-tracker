@@ -7,7 +7,24 @@
     <string name="widget_description">Passos de hoje, o registro do dia e a sequência na dieta. Toque para registrar.</string>
     <string name="widget_register">Registrar hoje</string>
     <string name="widget_steps_label">passos</string>
+    <string name="widget_week_name">Semana</string>
+    <string name="widget_week_description">Os sete dias da semana com a dieta de cada um, a sequência atual e os passos de hoje. Toque para registrar.</string>
+    <string name="widget_week_title">Esta semana</string>
+    <string name="widget_weekday_d">D</string>
+    <string name="widget_weekday_s">S</string>
+    <string name="widget_weekday_t">T</string>
+    <string name="widget_weekday_q">Q</string>
+    <!-- Exemplo mostrado na lista de widgets do Android (widget_week_preview.xml). -->
+    <string name="widget_week_preview_streak">4 dias seguidos</string>
+    <string name="widget_week_preview_steps">8.240 passos</string>
     <string name="custom_url_scheme">com.diettracker.app</string>
+
+    <!-- Atalhos do ícone do app (res/xml/shortcuts.xml). O rótulo curto aparece quando o atalho é fixado na tela inicial. -->
+    <string name="shortcut_register_short">Registrar</string>
+    <string name="shortcut_register_long">Registrar hoje</string>
+    <string name="shortcut_photo_short">Foto</string>
+    <string name="shortcut_photo_long">Foto do dia</string>
+    <string name="shortcut_report">Relatório</string>
 
     <!-- Política de privacidade (mesmo texto de public/privacidade.html). -->
     <string name="privacy_title">Privacidade e dados de saúde</string>

@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { cx } from '../lib/cx.js';
-import { hapticsEnabled, setHapticsEnabled } from '../lib/haptics.js';
+import { hapticsEnabled, hapticsHint, setHapticsEnabled } from '../lib/haptics.js';
 import { SETTINGS_FIELDS } from '../lib/settings.js';
 import { themeMode } from '../lib/theme-mode.js';
 import { themeControl } from '../theme-mode.js';
@@ -90,7 +90,6 @@ export default function SettingsView({
   const [theme, setTheme] = useState(() => themeMode());
   // O backup no Drive está ligado e em dia: a seção Dados não alerta sobre o que só está aqui.
   const driveCovered = useDriveCovered();
-  const canVibrate = typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
   const sync = SYNC_STATES[status] ?? SYNC_STATES.synced;
 
   const toggleHaptics = (on) => {
@@ -177,14 +176,7 @@ export default function SettingsView({
           {/* O rótulo cobre a linha inteira: tocar em qualquer ponto alterna o switch. */}
           <label className={cx(rowClass, 'cursor-pointer')}>
             <RowIcon Icon={Vibrate} className={GOLD_ICON} />
-            <RowText
-              title="Vibração ao tocar"
-              hint={
-                canVibrate
-                  ? 'Ao salvar, excluir e alternar opções · só neste aparelho'
-                  : 'Este navegador não oferece vibração · só neste aparelho'
-              }
-            />
+            <RowText title="Vibração ao tocar" hint={hapticsHint()} />
             <Switch label="Vibração ao tocar" checked={haptics} onChange={toggleHaptics} />
           </label>
         </Card>

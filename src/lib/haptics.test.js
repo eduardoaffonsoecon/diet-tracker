@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { hapticsEnabled, setHapticsEnabled, tap, tapOnToggle } from './haptics.js';
+import { haptic, hapticsEnabled, hapticsHint, setHapticsEnabled, tap, tapOnToggle } from './haptics.js';
 
 function memoryStorage() {
   const data = new Map();
@@ -12,16 +12,23 @@ const fakeNavigator = () => {
   return { calls, vibrate: (pattern) => calls.push(pattern) };
 };
 
+// O app Android (native) ou o site (web), só com o que o retorno tátil usa.
+const fakeNative = (isNative) => {
+  const calls = [];
+  return { calls, isNativeApp: () => isNative, performHaptic: (kind) => calls.push(kind) };
+};
+const web = () => fakeNative(false);
+
 test('vibração vem ligada e pode ser desligada neste aparelho', () => {
   const storage = memoryStorage();
   const navigator = fakeNavigator();
   assert.equal(hapticsEnabled(storage), true);
-  tap({ storage, navigator });
+  tap({ storage, navigator, native: web() });
   assert.deepEqual(navigator.calls, [10]);
 
   setHapticsEnabled(false, storage);
   assert.equal(storage.getItem('diet-haptics'), 'off');
-  tap({ storage, navigator });
+  tap({ storage, navigator, native: web() });
   assert.deepEqual(navigator.calls, [10]);
 });
 
@@ -34,17 +41,68 @@ test('sem suporte a vibração ou com armazenamento bloqueado, nada quebra', () 
       throw new Error('bloqueado');
     },
   };
-  assert.doesNotThrow(() => tap({ storage: blocked, navigator: {} }));
-  assert.doesNotThrow(() => tap({ storage: blocked, navigator: undefined }));
+  assert.doesNotThrow(() => tap({ storage: blocked, navigator: {}, native: web() }));
+  assert.doesNotThrow(() => tap({ storage: blocked, navigator: undefined, native: web() }));
   setHapticsEnabled(false, blocked); // fica na memória
   assert.equal(hapticsEnabled(blocked), false);
   setHapticsEnabled(true, blocked);
   assert.equal(hapticsEnabled(blocked), true);
 });
 
-test('tapOnToggle só reage a switches e botões de escolha', () => {
-  const target = (matches) => ({ target: { closest: () => (matches ? {} : null) } });
-  assert.doesNotThrow(() => tapOnToggle(target(false)));
-  assert.doesNotThrow(() => tapOnToggle(target(true)));
-  assert.doesNotThrow(() => tapOnToggle({ target: null }));
+test('no site, cada tipo de toque tem a sua vibração', () => {
+  const storage = memoryStorage();
+  const navigator = fakeNavigator();
+  for (const kind of ['tap', 'toggleOn', 'toggleOff', 'confirm', 'reject', 'outro', undefined]) {
+    haptic(kind, { storage, navigator, native: web() });
+  }
+  assert.deepEqual(navigator.calls, [10, 10, 10, 20, [25, 50, 25], 10, 10]);
+});
+
+test('no app Android, o retorno tátil é o nativo, e nunca o navigator.vibrate', () => {
+  const storage = memoryStorage();
+  const navigator = fakeNavigator();
+  const native = fakeNative(true);
+  tap({ storage, navigator, native });
+  haptic('confirm', { storage, navigator, native });
+  haptic('reject', { storage, navigator, native });
+  haptic('desconhecido', { storage, navigator, native });
+  assert.deepEqual(native.calls, ['tap', 'confirm', 'reject', 'tap']);
+  assert.deepEqual(navigator.calls, []);
+
+  // O interruptor dos Ajustes continua mandando.
+  setHapticsEnabled(false, storage);
+  haptic('confirm', { storage, navigator, native });
+  assert.deepEqual(native.calls, ['tap', 'confirm', 'reject', 'tap']);
+});
+
+test('tapOnToggle só reage a switches e botões de escolha, e diz se ligou ou desligou', () => {
+  const storage = memoryStorage();
+  setHapticsEnabled(true, storage); // o teste anterior deixou a preferência desligada na memória
+  const native = fakeNative(true);
+  const options = { storage, native };
+  const control = (attributes) => ({ getAttribute: (name) => attributes[name] ?? null });
+  const click = (found) => ({ target: { closest: () => found } });
+
+  assert.doesNotThrow(() => tapOnToggle(click(null), options));
+  assert.doesNotThrow(() => tapOnToggle({ target: null }, options));
+  assert.deepEqual(native.calls, []);
+
+  // A página ainda mostra o estado de antes do toque.
+  tapOnToggle(click(control({ 'aria-checked': 'false' })), options);
+  tapOnToggle(click(control({ 'aria-checked': 'true' })), options);
+  tapOnToggle(click(control({ 'aria-pressed': 'false' })), options);
+  tapOnToggle(click(control({ 'aria-pressed': 'true' })), options);
+  tapOnToggle(click({}), options); // sem os atributos (ou sem getAttribute): vale como ligar
+  assert.deepEqual(native.calls, ['toggleOn', 'toggleOff', 'toggleOn', 'toggleOff', 'toggleOn']);
+});
+
+test('a linha de apoio dos Ajustes diz o que o aparelho faz', () => {
+  const vibrates = { vibrate: () => true };
+  assert.match(hapticsHint({ navigator: vibrates, native: web() }), /^Ao salvar, excluir e alternar opções · só neste/);
+  assert.match(hapticsHint({ navigator: {}, native: web() }), /^Este navegador não oferece vibração/);
+  assert.match(hapticsHint({ navigator: undefined, native: web() }), /^Este navegador não oferece vibração/);
+  // No app, o navigator.vibrate existe e não faz nada: quem manda é o ajuste do Android.
+  const inApp = hapticsHint({ navigator: vibrates, native: fakeNative(true) });
+  assert.match(inApp, /segue a vibração do sistema$/);
+  assert.doesNotMatch(inApp, /navegador/);
 });

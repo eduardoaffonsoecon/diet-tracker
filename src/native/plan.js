@@ -105,6 +105,21 @@ export function sanitizeLoggedDays(days) {
   return [...new Set(days.filter(isISODate))].sort().slice(-31);
 }
 
+/**
+ * Dias com registro mandados ao widget Semana: { 'AAAA-MM-DD': boolean } (true = dieta cumprida), só com
+ * datas válidas e valores booleanos, em ordem e no máximo os 31 mais recentes.
+ */
+export function sanitizeDietDays(days) {
+  if (!days || typeof days !== 'object' || Array.isArray(days)) return {};
+  const valid = Object.keys(days).filter((date) => isISODate(date) && typeof days[date] === 'boolean');
+  return Object.fromEntries(
+    valid
+      .sort()
+      .slice(-31)
+      .map((date) => [date, days[date]]),
+  );
+}
+
 /** Tipos de dado do Health Connect que o app lê. */
 export const HEALTH_TYPES = ['steps', 'sleep', 'exercise', 'weight', 'heart'];
 

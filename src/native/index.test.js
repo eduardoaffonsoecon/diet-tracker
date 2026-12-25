@@ -15,9 +15,11 @@ import {
   isNativeApp,
   onAppPause,
   onAppResume,
+  onAppShortcut,
   onOpenRegister,
   openExternalUrl,
   openHealthSettings,
+  performHaptic,
   readDailyHeartRate,
   readDailySteps,
   readDaySummary,
@@ -78,12 +80,24 @@ test('lembrete de registro: nada é agendado, guardado ou ouvido fora do app', a
   assert.deepEqual(await scheduleLogReminder({ enabled: true, time: 'x' }), { scheduled: false });
   assert.equal(await setLoggedDays(['2026-12-21']), undefined);
   assert.equal(await setWidgetData({ date: '2026-12-21', streak: 3, stepGoal: 8000 }), undefined);
+  assert.equal(
+    await setWidgetData({ date: '2026-12-21', streak: 3, stepGoal: 8000, dietDays: { '2026-12-21': true } }),
+    undefined,
+  );
   assert.equal(await setWidgetData(), undefined);
   assert.equal(await setSyncTarget({ databaseUrl: 'https://exemplo.firebaseio.com', userId: 'eu' }), undefined);
   assert.equal(await setSyncTarget(), undefined);
   const stop = onOpenRegister(() => assert.fail('não deve ser chamado'));
   assert.doesNotThrow(stop);
   assert.throws(() => onOpenRegister(null), TypeError);
+});
+
+test('atalhos do ícone e retorno tátil: fora do app, nada é ouvido nem pedido', () => {
+  const stop = onAppShortcut(() => assert.fail('não deve ser chamado'));
+  assert.doesNotThrow(stop);
+  assert.throws(() => onAppShortcut(null), TypeError);
+  assert.equal(performHaptic('confirm'), false);
+  assert.equal(performHaptic(), false);
 });
 
 test('openHealthSettings não faz nada e getNativeInfo devolve null', async () => {

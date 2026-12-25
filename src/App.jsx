@@ -31,6 +31,7 @@ import Skeleton from './components/Skeleton.jsx';
 import UpdatePrompt from './components/UpdatePrompt.jsx';
 import WeekStrip from './components/WeekStrip.jsx';
 import WeekSummaryCard from './components/WeekSummaryCard.jsx';
+import { useAppShortcuts } from './components/app-shortcuts.js';
 import { useLogReminderSync } from './components/log-reminder-sync.js';
 import { SettingsContext } from './components/settings-context.js';
 import { StepsContext, useStepsSync } from './components/steps-context.js';
@@ -40,7 +41,7 @@ import { Card, EmptyState, PageTitle, Spinner } from './components/ui.jsx';
 import { APP_NAME } from './lib/brand.js';
 import { cx } from './lib/cx.js';
 import { formatDayMonth, formatFull, todayISO } from './lib/dates.js';
-import { tap, tapOnToggle } from './lib/haptics.js';
+import { haptic, tap, tapOnToggle } from './lib/haptics.js';
 import { createHeartStore, planHeartImport } from './lib/heart.js';
 import { createSettingsStore } from './lib/settings.js';
 import { dietStreak } from './lib/stats.js';
@@ -573,7 +574,6 @@ export default function App() {
 
   // Devolve false se o servidor recusou a gravação (a tela volta ao que está na nuvem).
   const saveEntry = async (fields) => {
-    tap();
     setSaving(true);
     const entry = {
       ...existing,
@@ -592,9 +592,11 @@ export default function App() {
     setSaving(false);
     // Recusado: a tela volta a mostrar o que está na nuvem.
     if (reportRejected(result.rejected)) {
+      haptic('reject');
       sync();
       return false;
     }
+    haptic('confirm'); // gravado (na nuvem ou, sem conexão, no aparelho)
     if (result.synced) showToast(existing ? 'Registro atualizado' : 'Registro salvo');
     else if (result.denied) showToast(`Salvo no aparelho: ${DENIED}`, 'warning');
     else showToast('Sem conexão: salvo no aparelho, envio quando a internet voltar', 'warning');
@@ -663,6 +665,7 @@ export default function App() {
       const { rejected } = await saving;
       setSettingsPending(settingsStore.pendingCount());
       if (rejected) {
+        haptic('reject');
         showToast('Não foi possível salvar os ajustes: o servidor recusou os dados', 'error');
         sync(); // volta aos ajustes da nuvem
       }
@@ -791,6 +794,7 @@ export default function App() {
     onOpen: (day) => editDate(day && day <= today ? day : today),
   });
   useWidgetSync({ native, entries, today, loaded, stepGoal: settings.stepGoal });
+  useAppShortcuts({ native, onRegister: () => editDate(today), onReport: () => goTo('report') });
 
   // Ajustes é uma tela própria, aberta pela engrenagem; "Voltar" leva à aba de onde veio
   // e devolve o foco à engrenagem.
