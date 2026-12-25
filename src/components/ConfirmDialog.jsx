@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { cx } from '../lib/cx.js';
+import { pushBackHandler } from './back-stack.js';
 import { Spinner } from './ui.jsx';
 
 const FOCUSABLE =
@@ -9,8 +10,9 @@ const FOCUSABLE =
 // Diálogo de confirmação do próprio app (no lugar de window.confirm).
 // No celular aparece como uma folha que sobe da parte de baixo; em telas maiores, centralizado.
 // Acessível: role="dialog", aria-modal, título e descrição ligados por id, foco preso dentro
-// do diálogo (o resto da página fica inert), Esc fecha e o foco volta para onde estava.
-// Enquanto `busy`, não fecha (nem por Esc, nem tocando fora) e o botão principal mostra progresso.
+// do diálogo (o resto da página fica inert), Esc e o "voltar" do Android fecham e o foco volta para
+// onde estava. Enquanto `busy`, não fecha (nem por Esc, nem tocando fora) e o botão principal mostra
+// progresso.
 export default function ConfirmDialog({
   open,
   title,
@@ -33,6 +35,8 @@ export default function ConfirmDialog({
   const cancel = () => {
     if (!busy) onCancel();
   };
+
+  const onBack = useEffectEvent(cancel);
 
   // Prende o Tab dentro do diálogo e fecha com Esc.
   const onKeyDown = useEffectEvent((event) => {
@@ -73,7 +77,9 @@ export default function ConfirmDialog({
 
     const handleKeyDown = (event) => onKeyDown(event);
     document.addEventListener('keydown', handleKeyDown);
+    const releaseBack = pushBackHandler(() => onBack());
     return () => {
+      releaseBack();
       document.removeEventListener('keydown', handleKeyDown);
       root?.removeAttribute('inert');
       document.body.style.overflow = overflow;
