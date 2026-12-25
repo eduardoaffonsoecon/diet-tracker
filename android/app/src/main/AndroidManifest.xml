@@ -4,6 +4,8 @@
     <!-- O Health Connect é um app separado até o Android 13: o app precisa poder vê-lo. -->
     <queries>
         <package android:name="com.google.android.apps.healthdata" />
+        <!-- "Ligação com o relógio": saber se o Samsung Health está no celular e abri-lo. -->
+        <package android:name="com.sec.android.app.shealth" />
         <!-- Fotos de progresso: "Abrir a câmera do celular" abre o app de câmera do sistema. -->
         <intent>
             <action android:name="android.media.action.IMAGE_CAPTURE" />

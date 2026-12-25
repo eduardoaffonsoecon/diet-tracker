@@ -17,6 +17,10 @@ const EMPTY = {
   hasSteps: false,
   connectHealth: async () => 'unavailable',
   openHealthSettings: async () => false,
+  // Ligação com o relógio (WatchLinkDialog.jsx).
+  readHealthLink: async () => null,
+  openSamsungHealth: async () => false,
+  onResume: () => () => {},
   requestNotifications: async () => 'unavailable',
   requestLogNotifications: async () => 'unavailable',
   refresh: async () => {},
@@ -155,14 +159,29 @@ export function useStepsSync({ store, heartStore, native, settings, today }) {
 
   // Abre a Play Store (instalar/atualizar) ou as permissões do app no Health Connect. Na volta,
   // onAppResume atualiza o status. Devolve false se nenhuma dessas telas pôde ser aberta.
-  const openHealthSettings = useCallback(async () => {
+  // `app`: 'samsung' abre as permissões do Samsung Health, que é quem grava os dados do relógio.
+  const openHealthSettings = useCallback(
+    async (app) => {
+      try {
+        await native.openHealthSettings(app);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    [native],
+  );
+
+  const readHealthLink = useCallback(() => native.getHealthLink(), [native]);
+  const openSamsungHealth = useCallback(async () => {
     try {
-      await native.openHealthSettings();
+      await native.openSamsungHealth();
       return true;
     } catch {
       return false;
     }
   }, [native]);
+  const onResume = useCallback((callback) => native.onAppResume(callback), [native]);
 
   const requestNotifications = useCallback(async () => {
     const status = await native.requestNotificationPermission('walk');
@@ -189,6 +208,9 @@ export function useStepsSync({ store, heartStore, native, settings, today }) {
       hasSteps: Object.keys(steps).length > 0,
       connectHealth,
       openHealthSettings,
+      readHealthLink,
+      openSamsungHealth,
+      onResume,
       requestNotifications,
       requestLogNotifications,
       refresh: refreshAll,
@@ -206,6 +228,9 @@ export function useStepsSync({ store, heartStore, native, settings, today }) {
       schedule,
       connectHealth,
       openHealthSettings,
+      readHealthLink,
+      openSamsungHealth,
+      onResume,
       requestNotifications,
       requestLogNotifications,
       refreshAll,

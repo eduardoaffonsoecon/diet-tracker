@@ -7,10 +7,14 @@
 //   health, notifications: status atuais; grantHealth/grantNotifications: o que o pedido devolve;
 //   days: passos por dia no Health Connect; conditional: leitura em segundo plano;
 //   heartDays: batimentos por dia no Health Connect ({ 'AAAA-MM-DD': { avg, min, max } });
-//   heartPeaks: a hora do pico de cada dia ({ 'AAAA-MM-DD': 'HH:MM' });
+//   heartPeaks: a hora do pico de cada dia ({ 'AAAA-MM-DD': 'HH:MM' }); heartDetails: o resto do detalhe
+//   ({ 'AAAA-MM-DD': { hours, workouts } });
 //   permissions: { sleep, exercise, weight, heart } permitidos (os passos seguem `health`);
 //   grantTypes: os tipos que o pedido de permissões concede (os outros continuam negados);
 //   summaries: { 'AAAA-MM-DD': { sleepMinutes, exercises, weightKg } } no Health Connect;
+//   samsungHealth: o Samsung Health está no celular; arrivals: { tipo: milissegundos } do último dado de cada
+//   tipo (getHealthLink); linkFails: a conferência dá erro; samsungOpened: quantas vezes o Samsung Health foi
+//   aberto; openedSettings: de quem eram as permissões abertas ('aureo' ou 'samsung');
 //   calls: chamadas recebidas ("método" + argumentos); plans: planos enviados aos lembretes;
 //   logPlans: lembretes de registro agendados; loggedDays: última lista de dias registrados; widget: últimos dados do widget;
 //   syncTarget: onde conferir os registros na nuvem.
@@ -46,10 +50,14 @@ function install(options) {
     days: {},
     heartDays: {},
     heartPeaks: {},
+    heartDetails: {},
     conditional: true,
     permissions: { sleep: false, exercise: false, weight: false, heart: false },
     grantTypes: ['sleep', 'exercise', 'weight', 'heart'],
     summaries: {},
+    samsungHealth: true,
+    arrivals: {},
+    linkFails: false,
     deviceLock: { available: true, reason: null },
     auth: [],
     info: { version: '1.0.0', build: '1' },
@@ -58,6 +66,8 @@ function install(options) {
     driveAuth: { silent: 'granted', interactive: 'granted' },
     driveTokenUrl: null,
     ...options,
+    openedSettings: [],
+    samsungOpened: 0,
     driveCalls: [],
     authPrompts: [],
     heldAuth: [],
@@ -105,7 +115,27 @@ function install(options) {
       if (state.health === 'needs_permission') state.health = state.grantHealth;
       return { status: state.health };
     },
-    openHealthSettings: () => ({}),
+    openHealthSettings: ({ app } = {}) => {
+      state.openedSettings.push(app ?? 'aureo');
+      return {};
+    },
+    getHealthLink: () => {
+      if (state.linkFails) throw new Error('Health Connect indisponível');
+      const allowed = permissions();
+      return {
+        samsungHealth: state.samsungHealth,
+        types: Object.fromEntries(
+          Object.entries(allowed).map(([type, granted]) => [
+            type,
+            { granted, ...(granted && state.arrivals[type] ? { at: state.arrivals[type], samsung: true } : {}) },
+          ]),
+        ),
+      };
+    },
+    openSamsungHealth: () => {
+      state.samsungOpened += 1;
+      return {};
+    },
     readDailySteps: ({ start, end }) => ({
       days:
         state.health === 'granted'
@@ -117,8 +147,10 @@ function install(options) {
         ? Object.fromEntries(Object.entries(state.heartDays).filter(([date]) => date >= start && date <= end))
         : {},
     }),
-    readHeartPeaks: ({ dates }) => ({
-      peaks: Object.fromEntries(dates.filter((date) => state.heartPeaks[date]).map((d) => [d, state.heartPeaks[d]])),
+    readHeartDetails: ({ dates }) => ({
+      days: Object.fromEntries(
+        dates.map((date) => [date, { maxAt: state.heartPeaks[date], ...state.heartDetails[date] }]),
+      ),
     }),
     // logChannelBlocked: só o canal do lembrete de registro bloqueado nos ajustes do Android.
     getNotificationStatus: ({ channel } = {}) => ({
@@ -224,7 +256,9 @@ function install(options) {
           'openHealthSettings',
           'readDailySteps',
           'readDailyHeartRate',
-          'readHeartPeaks',
+          'readHeartDetails',
+          'getHealthLink',
+          'openSamsungHealth',
           'getNotificationStatus',
           'requestNotificationPermission',
           'scheduleWalkReminders',
@@ -260,7 +294,7 @@ function install(options) {
       const detail = {
         readDailySteps: () => ` ${args.start} ${args.end}`,
         readDailyHeartRate: () => ` ${args.start} ${args.end}`,
-        readHeartPeaks: () => ` ${args.dates.join(',')}`,
+        readHeartDetails: () => ` ${args.dates.join(',')}`,
         readDaySummary: () => ` ${args.date}`,
         requestHealthPermissions: () => ` ${args.types.join(',')}`,
         setSecureScreen: () => ` ${args.enabled}`,

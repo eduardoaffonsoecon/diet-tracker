@@ -1,7 +1,8 @@
 import { Check, Download, ExternalLink, Footprints, HeartPulse, RefreshCw } from 'lucide-react';
-import { useId, useState } from 'react';
+import { Suspense, lazy, useId, useState } from 'react';
 import { cx } from '../lib/cx.js';
 import { addDays } from '../lib/dates.js';
+import { linkDoubt } from '../lib/health-link.js';
 import { STEPS_SOURCE, STEPS_SYNC_DAYS, formatSteps, updatedLabel } from '../lib/steps.js';
 import CountUp from './CountUp.jsx';
 import HeartLine from './HeartLine.jsx';
@@ -9,6 +10,8 @@ import { useSettings } from './settings-context.js';
 import { useSteps } from './steps-context.js';
 import { BUTTON, HABITS } from './theme.js';
 import { ActivityRings, Card, Spinner } from './ui.jsx';
+
+const WatchLinkDialog = lazy(() => import('./WatchLinkDialog.jsx'));
 
 const STEPS = HABITS.exercise;
 
@@ -103,10 +106,11 @@ function StepsHint({ children }) {
 // - App Android sem permissão: convite para conectar o Samsung Health.
 // - Site sem nenhum passo sincronizado: não aparece; com passos em outros dias, só uma linha discreta.
 export default function StepsCard({ date, today }) {
-  const { steps, checkedAt, isNative, health, hasSteps, refresh } = useSteps();
+  const { steps, heart, checkedAt, isNative, health, healthPermissions, hasSteps, refresh } = useSteps();
   const { stepGoal: goal } = useSettings();
   const titleId = useId();
   const [syncing, setSyncing] = useState(false);
+  const [checking, setChecking] = useState(false);
   const readAgain = () => {
     if (syncing) return;
     setSyncing(true);
@@ -123,7 +127,7 @@ export default function StepsCard({ date, today }) {
   if (count === null) {
     if (!hasSteps && !isNative) return null;
     if (isNative && health === 'checking') return null;
-    return (
+    const hint = (
       <StepsHint>
         {isNative
           ? 'Nenhum passo registrado neste dia.'
@@ -132,12 +136,28 @@ export default function StepsCard({ date, today }) {
             : 'Sem passos sincronizados para este dia.'}
       </StepsHint>
     );
+    // Um dia sem passos ainda pode ter batimentos.
+    return heart[date] ? (
+      <div className="space-y-1.5">
+        {hint}
+        <div className="px-3.5">
+          <HeartLine date={date} today={today} />
+        </div>
+      </div>
+    ) : (
+      hint
+    );
   }
 
   const reached = count >= goal;
   const progress = Math.min(count / goal, 1);
   const percent = Math.round((count / goal) * 100);
   const stamp = updatedLabel(latest(day?.updatedAt, isNative && inWindow ? checkedAt : null), today);
+  // Nada chegou hoje: em vez de deixar a pessoa sem saber por quê, oferece a conferência.
+  const doubt =
+    isNative && health === 'granted' && healthPermissions && date === today
+      ? linkDoubt({ steps, heart, heartAllowed: healthPermissions.heart, today })
+      : null;
   const source = !day || day.source === STEPS_SOURCE ? 'Samsung Health' : 'Passos sincronizados';
 
   return (
@@ -225,6 +245,22 @@ export default function StepsCard({ date, today }) {
           </button>
         )}
       </div>
+      {doubt && (
+        <button
+          type="button"
+          onClick={() => setChecking(true)}
+          aria-haspopup="dialog"
+          data-link-doubt
+          className="relative -mx-2 -mb-2 mt-1 flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-left text-xs text-zinc-300 hover:bg-white/5"
+        >
+          {doubt} <span className="font-bold text-gold-200">Conferir a ligação</span>
+        </button>
+      )}
+      {checking && (
+        <Suspense fallback={null}>
+          <WatchLinkDialog onClose={() => setChecking(false)} />
+        </Suspense>
+      )}
     </Card>
   );
 }

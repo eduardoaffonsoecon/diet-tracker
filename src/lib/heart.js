@@ -3,14 +3,18 @@
 // também no site. É medida de relógio de pulso: o app só mostra os números, sem dizer se são bons ou
 // ruins.
 //
-// Cada dia fica em /users/{userId}/heart/{AAAA-MM-DD}.json = { avg, min, max, maxAt, updatedAt }, para sempre,
-// ao lado dos passos (maxAt, a hora 'HH:MM' do pico, falta nos dias em que não se sabe), com a mesma cópia local ('diet-heart'), fila de envio e regras de sincronização
-// (day-store.js). A permissão é opcional e pedida junto com sono, exercício e peso.
+// Cada dia fica em /users/{userId}/heart/{AAAA-MM-DD}.json, para sempre, ao lado dos passos:
+//   { avg, min, max, maxAt, hours, workouts, updatedAt }
+// maxAt é a hora 'HH:MM' do pico; hours, as 24 horas em texto ("média/mínima/máxima" de cada uma); workouts,
+// os exercícios do dia com a média e o pico no horário de cada um (formatos em native/plan.js). Os três faltam
+// nos dias em que não se sabe. A cópia local ('diet-heart'), a fila de envio e as regras de sincronização são
+// as de day-store.js. A permissão é opcional e pedida junto com sono, exercício e peso. O que se tira das
+// horas e dos exercícios para a tela está em heart-day.js.
 //
 // Tudo o que é lido (nuvem, cópia local, backup) passa por normalizeHeart: um dia fora de 30 a 230 bpm,
 // ou sem mínima <= média <= máxima, é descartado.
 import { sanitizeDailyHeart, sanitizeHeartDay } from '../native/plan.js';
-import { isISODate, todayISO } from './dates.js';
+import { addDays, isISODate, todayISO } from './dates.js';
 import { createDayStore, planDaysImport, syncStart } from './day-store.js';
 import { dayNumber, fromDayNumber } from './weight.js';
 
@@ -47,7 +51,10 @@ export function readCachedHeart(storage = globalThis.localStorage) {
 }
 
 const sameNumbers = (a, b) => a.avg === b.avg && a.min === b.min && a.max === b.max;
-const sameBeats = (a, b) => sameNumbers(a, b) && a.maxAt === b.maxAt;
+// O que nem todo dia tem: a hora do pico, as 24 horas e os exercícios.
+const DETAILS = ['maxAt', 'hours', 'workouts'];
+const sameDetail = (a, b) => (key) => JSON.stringify(a[key]) === JSON.stringify(b[key]);
+const sameBeats = (a, b) => sameNumbers(a, b) && DETAILS.every(sameDetail(a, b));
 
 // Store dos batimentos (day-store.js), com as mesmas opções do store dos passos.
 export const createHeartStore = (options) =>
@@ -63,32 +70,42 @@ export const createHeartStore = (options) =>
     partial: (day, current) => day.min > current.min || day.max < current.max,
   });
 
-// Dias (com o pico de cada um) cuja hora do pico o Health Connect já disse não ter, por store: não se
-// pergunta de novo a cada volta ao app.
-const noPeakTime = new WeakMap();
+// Dias (com os números de cada um) para os quais o Health Connect já disse não ter o detalhe, por store: não
+// se pergunta de novo a cada volta ao app.
+const noDetails = new WeakMap();
+// Dias com o detalhe lido a cada sincronização: a resposta lê todas as medidas do dia. O que passar disso (a
+// primeira vez, com o mês inteiro) fica para as próximas, do mais novo para o mais antigo.
+export const HEART_DETAIL_DAYS = 10;
 
-// Junta às leituras a hora do pico: a que já se sabe, quando o pico é o mesmo; senão, a que o Health
-// Connect disser. Só os dias que mudaram são perguntados, porque a resposta lê todas as medidas do dia.
-async function withPeakTimes(readings, { store, native }) {
+// Junta às leituras o detalhe de cada dia (hora do pico, as 24 horas e os exercícios): o que já se sabe, nos
+// dias iguais, e o que o Health Connect disser, em hoje e ontem (que ainda mudam) e nos dias novos.
+async function withDetails(readings, { store, native, today }) {
   const known = store.get();
-  const skip = noPeakTime.get(store) ?? new Set();
-  noPeakTime.set(store, skip);
+  const skip = noDetails.get(store) ?? new Set();
+  noDetails.set(store, skip);
   const days = sanitizeDailyHeart(readings);
-  const unknown = [];
-  for (const [date, day] of Object.entries(days)) {
+  const mark = (date) => `${date}|${days[date].avg}|${days[date].min}|${days[date].max}`;
+  const yesterday = addDays(today, -1);
+  const wanted = [];
+  for (const date of Object.keys(days).sort().reverse()) {
+    const day = days[date];
     const saved = known[date];
+    const same = Boolean(saved) && sameNumbers(day, saved);
     if (saved?.maxAt && saved.max === day.max) day.maxAt = saved.maxAt;
-    else if (!skip.has(`${date}|${day.max}`)) unknown.push(date);
+    if (same && saved.hours) day.hours = saved.hours;
+    if (saved?.workouts) day.workouts = saved.workouts;
+    if (date >= yesterday || (!day.hours && !skip.has(mark(date)))) wanted.push(date);
   }
-  if (!unknown.length) return days;
+  const asked = wanted.slice(0, HEART_DETAIL_DAYS);
+  if (!asked.length) return days;
   try {
-    const peaks = await native.readHeartPeaks(unknown);
-    for (const date of unknown) {
-      if (peaks[date]) days[date].maxAt = peaks[date];
-      else skip.add(`${date}|${days[date].max}`);
+    const details = await native.readHeartDetails(asked);
+    for (const date of asked) {
+      if (!details[date]?.hours) skip.add(mark(date));
+      Object.assign(days[date], details[date]);
     }
   } catch {
-    // Sem a hora agora (ex.: limite de consultas): os números valem, e a próxima leitura pergunta de novo.
+    // Sem o detalhe agora (ex.: limite de consultas): os números valem, e a próxima leitura pergunta de novo.
   }
   return days;
 }
@@ -107,17 +124,20 @@ export async function syncHeart({ store, native, allowed = false, today = todayI
   } catch (error) {
     return { changed: [], error }; // ex.: limite de consultas do Health Connect
   }
-  return store.saveReadings(await withPeakTimes(readings, { store, native }));
+  return store.saveReadings(await withDetails(readings, { store, native, today }));
 }
 
-// Plano de importação dos batimentos de um backup (day-store.js). Um backup de antes da hora do pico não
-// apaga a que já se sabe.
+// Plano de importação dos batimentos de um backup (day-store.js). Um backup de antes da hora do pico, ou das
+// 24 horas, não apaga o que já se sabe: só conta como diferença o que ele traz.
 export const planHeartImport = (incoming, current) =>
-  planDaysImport(normalizeHeart(incoming), current, (day, existing) =>
-    day.maxAt ? sameBeats(day, existing) : sameNumbers(day, existing),
+  planDaysImport(
+    normalizeHeart(incoming),
+    current,
+    (day, existing) => sameNumbers(day, existing) && DETAILS.filter((key) => day[key]).every(sameDetail(day, existing)),
   );
 
-const inPeriod = (heart, from, to) =>
+// Os dias de `from` a `to` (inclusivos; from null = tudo), em ordem: [[data, dia]].
+export const inPeriod = (heart, from, to) =>
   Object.entries(heart ?? {})
     .filter(([date]) => (!from || date >= from) && date <= to)
     .sort(([a], [b]) => a.localeCompare(b));

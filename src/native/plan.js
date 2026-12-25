@@ -46,8 +46,55 @@ export function sanitizeHeartDay(day) {
   if (!values.every((value) => typeof value === 'number' && Number.isFinite(value))) return null;
   const [avg, min, max] = values.map(Math.round);
   if (min < HEART_MIN || min > avg || avg > max || max > HEART_MAX) return null;
-  const maxAt = normalizeTime(day.maxAt);
-  return { avg, min, max, ...(maxAt && { maxAt }) };
+  return { avg, min, max, ...heartDetail(day) };
+}
+
+const isBpm = (value) => Number.isInteger(value) && value >= HEART_MIN && value <= HEART_MAX;
+
+/**
+ * As 24 horas de um dia em texto: "média/mínima/máxima" de cada hora, separadas por vírgula, com a posição
+ * vazia na hora sem medida ("62/58/70,,,…"). É curto porque fica guardado para sempre, dia após dia. Horas
+ * inválidas ficam vazias; sem nenhuma válida, ou sem as 24 posições, null.
+ */
+export function sanitizeHeartHours(text) {
+  const hours = typeof text === 'string' ? text.split(',') : [];
+  if (hours.length !== 24) return null;
+  const clean = hours.map((hour) => {
+    const [avg, min, max, ...rest] = hour.split('/').map(Number);
+    return !rest.length && [avg, min, max].every(isBpm) && min <= avg && avg <= max ? `${avg}/${min}/${max}` : '';
+  });
+  return clean.some(Boolean) ? clean.join(',') : null;
+}
+
+const MAX_WORKOUTS = 12;
+const WORKOUT_TYPE = /^[a-z_]{1,40}$/;
+
+/**
+ * Exercícios de um dia: [{ type, at: 'HH:MM', minutes, avg?, max?, maxAt? }], em ordem. avg e max faltam quando
+ * o relógio não mediu os batimentos naquele horário.
+ */
+export function sanitizeHeartWorkouts(list) {
+  return (Array.isArray(list) ? list : [])
+    .flatMap((raw) => {
+      const at = normalizeTime(raw?.at);
+      const minutes = Math.round(Number(raw?.minutes));
+      if (!at || !WORKOUT_TYPE.test(raw.type) || !(minutes >= 1 && minutes <= 24 * 60)) return [];
+      const measured = isBpm(raw.avg) && isBpm(raw.max) && raw.avg <= raw.max;
+      const maxAt = measured && normalizeTime(raw.maxAt);
+      return [
+        { type: raw.type, at, minutes, ...(measured && { avg: raw.avg, max: raw.max }), ...(maxAt && { maxAt }) },
+      ];
+    })
+    .sort((a, b) => a.at.localeCompare(b.at))
+    .slice(0, MAX_WORKOUTS);
+}
+
+// { maxAt?, hours?, workouts? }: a hora do pico, as 24 horas e os exercícios do dia, só o que houver.
+function heartDetail(raw) {
+  const maxAt = normalizeTime(raw?.maxAt);
+  const hours = sanitizeHeartHours(raw?.hours);
+  const workouts = sanitizeHeartWorkouts(raw?.workouts);
+  return { ...(maxAt && { maxAt }), ...(hours && { hours }), ...(workouts.length && { workouts }) };
 }
 
 /** Só as entradas { 'AAAA-MM-DD': { avg, min, max } } com data e batimentos válidos. */
@@ -61,12 +108,15 @@ export function sanitizeDailyHeart(days) {
   return result;
 }
 
-/** Hora do pico por dia ({ 'AAAA-MM-DD': 'HH:MM' }), só com datas e horários válidos. */
-export function sanitizeHeartPeaks(peaks) {
+/**
+ * Detalhe dos batimentos por dia: { 'AAAA-MM-DD': { maxAt?, hours?, workouts? } }, só com o que é válido
+ * (veja sanitizeHeartDay). Um dia sem nada aproveitável fica de fora.
+ */
+export function sanitizeHeartDetails(days) {
   const result = {};
-  for (const [date, value] of Object.entries(peaks && typeof peaks === 'object' ? peaks : {})) {
-    const time = isISODate(date) ? normalizeTime(value) : null;
-    if (time) result[date] = time;
+  for (const [date, value] of Object.entries(days && typeof days === 'object' ? days : {})) {
+    const detail = isISODate(date) ? heartDetail(value) : {};
+    if (Object.keys(detail).length) result[date] = detail;
   }
   return result;
 }
@@ -143,6 +193,27 @@ export const HEALTH_TYPES = ['steps', 'sleep', 'exercise', 'weight', 'heart'];
 /** Permissões de leitura por tipo ({ steps, sleep, exercise, weight, heart }), todas booleanas. */
 export function normalizeHealthPermissions(raw) {
   return Object.fromEntries(HEALTH_TYPES.map((type) => [type, raw?.[type] === true]));
+}
+
+/**
+ * Ligação com o relógio: { samsungHealth, types: { steps: { granted, at, samsung, failed }, … } }. `at` é a
+ * hora do último dado em milissegundos (null sem nenhum), e `samsung`, se foi o Samsung Health que o gravou.
+ */
+export function normalizeHealthLink(raw) {
+  const one = (type) => {
+    const at = Number(raw?.types?.[type]?.at);
+    const known = Number.isFinite(at) && at > 0;
+    return {
+      granted: raw?.types?.[type]?.granted === true,
+      at: known ? at : null,
+      samsung: known && raw.types[type].samsung === true,
+      failed: raw?.types?.[type]?.failed === true,
+    };
+  };
+  return {
+    samsungHealth: raw?.samsungHealth === true,
+    types: Object.fromEntries(HEALTH_TYPES.map((type) => [type, one(type)])),
+  };
 }
 
 /** Tipos pedidos ao Health Connect: só os conhecidos, sem repetição. */

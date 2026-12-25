@@ -232,13 +232,7 @@ object HealthDay {
         }
 
         val exercises = if (READ_EXERCISE in granted) {
-            val records = readAll(client, ExerciseSessionRecord::class, date.atStartOfDay(), date.plusDays(1).atStartOfDay())
-            exerciseMinutesByKey(
-                records.map {
-                    ExerciseSession(it.startTime, it.endTime, localOf(it.startTime, it.startZoneOffset), it.exerciseType)
-                },
-                date,
-            )
+            exerciseMinutesByKey(readExercises(client, date, zone), date)
         } else {
             emptyMap()
         }
@@ -252,6 +246,13 @@ object HealthDay {
 
         return Summary(sleep, exercises, weight)
     }
+
+    /** As sessões de exercício de [date] (e as que só passam por ele), com o começo no fuso de cada uma. */
+    suspend fun readExercises(client: HealthConnectClient, date: LocalDate, zone: ZoneId): List<ExerciseSession> =
+        readAll(client, ExerciseSessionRecord::class, date.atStartOfDay(), date.plusDays(1).atStartOfDay()).map {
+            val startLocal = LocalDateTime.ofInstant(it.startTime, it.startZoneOffset ?: zone)
+            ExerciseSession(it.startTime, it.endTime, startLocal, it.exerciseType)
+        }
 
     // Com LocalDateTime, o Health Connect usa o fuso de cada registro.
     private suspend fun <T : Record> readAll(

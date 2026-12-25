@@ -24,6 +24,7 @@ import com.diettracker.app.haptics.HapticKind
 import com.diettracker.app.haptics.Haptics
 import com.diettracker.app.health.HealthDay
 import com.diettracker.app.health.HealthHeart
+import com.diettracker.app.health.HealthLink
 import com.diettracker.app.health.HealthSteps
 import com.diettracker.app.lock.AppLock
 import com.diettracker.app.log.LogNotifier
@@ -57,6 +58,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeParseException
@@ -229,6 +231,27 @@ class DietNativePlugin : Plugin() {
         }
     }
 
+    /** Para cada tipo, se o app pode ler e de quando é o último dado que chegou (health/HealthLink.kt). */
+    @PluginMethod
+    fun getHealthLink(call: PluginCall) {
+        launch(call) {
+            val client = HealthSteps.clientOrNull(context)
+            val types = client?.let { HealthLink.read(it, grantedHealthPermissions(), Instant.now()) } ?: JSObject()
+            call.resolve(
+                JSObject().put("samsungHealth", HealthLink.isSamsungHealthInstalled(context)).put("types", types),
+            )
+        }
+    }
+
+    @PluginMethod
+    fun openSamsungHealth(call: PluginCall) {
+        if (startFirst(HealthLink.openIntents(context))) {
+            call.resolve()
+        } else {
+            call.reject("Não foi possível abrir o Samsung Health.", "UNAVAILABLE")
+        }
+    }
+
     private suspend fun grantedHealthPermissions(): Set<String> =
         HealthSteps.clientOrNull(context)?.permissionController?.getGrantedPermissions() ?: emptySet()
 
@@ -253,10 +276,12 @@ class DietNativePlugin : Plugin() {
             )
             else -> buildList {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                    // Android 14+: direto nas permissões do Áureo dentro do Health Connect.
+                    // Android 14+: direto nas permissões do Áureo dentro do Health Connect ou, com
+                    // app = "samsung", nas do Samsung Health (quem grava os dados do relógio).
+                    val target = if (call.getString("app") == "samsung") HealthLink.SAMSUNG_HEALTH else context.packageName
                     add(
                         Intent("android.health.connect.action.MANAGE_HEALTH_PERMISSIONS")
-                            .putExtra(Intent.EXTRA_PACKAGE_NAME, context.packageName),
+                            .putExtra(Intent.EXTRA_PACKAGE_NAME, target),
                     )
                 }
                 add(Intent(HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS))
@@ -309,16 +334,18 @@ class DietNativePlugin : Plugin() {
     }
 
     @PluginMethod
-    fun readHeartPeaks(call: PluginCall) {
+    fun readHeartDetails(call: PluginCall) {
         val array = call.getArray("dates")
         val dates = (0 until (array?.length() ?: 0)).mapNotNull { parseDate(array?.optString(it)) }.distinct()
         launch(call) {
-            val peaks = JSObject()
             val client = HealthSteps.clientOrNull(context)
-            if (client != null && HealthHeart.READ_HEART_RATE in client.permissionController.getGrantedPermissions()) {
-                HealthHeart.readPeakTimes(client, dates).forEach { (date, time) -> peaks.put(date, time) }
+            val granted = client?.permissionController?.getGrantedPermissions().orEmpty()
+            val days = if (client != null && HealthHeart.READ_HEART_RATE in granted) {
+                HealthHeart.readDetails(client, dates, exercises = HealthDay.READ_EXERCISE in granted)
+            } else {
+                JSObject()
             }
-            call.resolve(JSObject().put("peaks", peaks))
+            call.resolve(JSObject().put("days", days))
         }
     }
 

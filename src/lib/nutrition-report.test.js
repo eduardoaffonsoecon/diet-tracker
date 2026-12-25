@@ -135,13 +135,21 @@ test('batimentos, peso e medidas entram quando existem', () => {
     i % 7 === 0 ? { weight: 82 - i / 10, measures: { waist: 94 - i / 10 } } : {},
   );
   const heart = {
-    [TODAY]: { avg: 72, min: 50, max: 138, maxAt: '18:42' },
+    [TODAY]: {
+      avg: 72,
+      min: 50,
+      max: 138,
+      maxAt: '18:42',
+      workouts: [{ type: 'walking', at: '18:20', minutes: 40, avg: 110, max: 138, maxAt: '18:42' }],
+    },
     [addDays(TODAY, -1)]: { avg: 70, min: 48, max: 160, maxAt: '07:10' },
   };
   const report = build(entries, { range: 30, heart });
   const texts = textsOf(buildNutritionPages(report));
   assert.ok(texts.includes('Batimentos'));
   assert.ok(texts.includes('24/12 às 07:10'));
+  assert.ok(texts.includes('Pico médio: Caminhada'));
+  assert.ok(texts.includes('1 vez, até 138'));
   assert.ok(texts.includes('Cintura'));
   assert.ok(report.wins.some((text) => text.includes('mais perto da meta de 78,0 kg')));
   const without = textsOf(buildNutritionPages(build(history(30), { range: 30 })));

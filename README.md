@@ -73,7 +73,7 @@ A navegação fica na parte de baixo da tela, com três abas. A engrenagem no to
 - **Resumo da semana:** no dia da pesagem, um cartão recolhido acima do formulário traz os **7 dias completos anteriores** (no domingo, de domingo a sábado). Aberto, mostra dieta, exercício, sono, refeições livres, passos e o peso de hoje contra a pesagem anterior, com a semana antes deles ao lado ("antes: 4 de 7 dias"). Os totais são sempre sobre os dias registrados, para um dia sem registro não virar falta. Precisa de pelo menos 3 registros na semana, pode ser dispensado e volta na semana seguinte.
 - **Medidas corporais** (opcionais): cintura, quadril, peito, braço e coxa, em centímetros, com uma casa decimal (de 10 a 300). No dia da pesagem, o cartão **Peso** convida com **Adicionar medidas**; nos outros dias, o link **Registrar medidas** aparece junto do campo de peso; um dia que já tem medidas mostra sempre os campos, para corrigir. Cada campo lembra o último registro daquela medida ("última: 91,5 · 13/12") e mostra a variação ao digitar. **Onde medir** abre o guia de onde passar a fita em cada medida (medir sempre do mesmo jeito importa mais que o milímetro). Nenhuma medida é obrigatória, e elas são salvas com o registro do dia.
 - **Botão de salvar fixo** na parte de baixo. Quando não há alterações, ele mostra "Tudo salvo".
-- **Passos do dia:** um cartão no topo do formulário mostra os passos do dia escolhido, com anel de progresso até a meta (8.000 por padrão), quanto falta, **"Meta atingida"**, e, em uma linha, a fonte e a hora da última atualização ("Samsung Health · atualizado às 21:40"). Os passos vêm do [app Android](#app-android); no app sem permissão de leitura, o cartão vira o convite **Conectar Samsung Health** (ou leva à instalação/atualização do Health Connect). No site, sem nenhum passo sincronizado, nada aparece. Nos dias em que o relógio mediu os **batimentos**, uma linha do cartão diz a média ("72 bpm em média hoje").
+- **Passos do dia:** um cartão no topo do formulário mostra os passos do dia escolhido, com anel de progresso até a meta (8.000 por padrão), quanto falta, **"Meta atingida"**, e, em uma linha, a fonte e a hora da última atualização ("Samsung Health · atualizado às 21:40"). Os passos vêm do [app Android](#app-android); no app sem permissão de leitura, o cartão vira o convite **Conectar Samsung Health** (ou leva à instalação/atualização do Health Connect). No site, sem nenhum passo sincronizado, nada aparece. Nos dias em que o relógio mediu os **batimentos**, uma linha do cartão diz a média ("72 bpm em média hoje · pico de 138 às 18:42"), e o toque nela abre o **dia hora a hora**. Quando nada do relógio chegou, o cartão diz isso e leva a [Conferir a ligação](#conferir-a-ligação-com-o-relógio).
 - **Sono, exercício e peso do Samsung Health** (só no app Android, com as permissões conectadas em Ajustes): assim que os dados do dia chegam, o app **preenche sozinho os campos vazios**: a faixa de sono, o tipo e os minutos de exercício e, quando há pesagem no dia, o peso. Cada campo preenchido assim ganha a etiqueta **Samsung Health**, e uma linha abaixo dos passos diz o que foi preenchido e mostra os números do relógio (ex.: "sono 7 h 12 · caminhada 35 min"). O que você escolheu ou digitou e o que já está gravado no dia **nunca mudam**; mexer num campo tira a etiqueta e ele não é mais preenchido naquele dia, nem depois de reabrir o app. Nada é salvo sozinho: os valores entram no registro quando você toca em Salvar. Um formulário só com valores preenchidos assim não conta como alteração sua (na virada do dia, ele passa para o novo dia). Se os dados mudam com o app aberto (volta de um treino), os campos ainda preenchidos pelo Samsung Health acompanham.
 
 ### 📋 Histórico
@@ -108,6 +108,8 @@ Quatro abas, que também trocam pelo teclado (setas, Home e End) e ficam à vist
 **Corpo**
 
 - **Peso:** peso atual, variação desde a pesagem anterior, variação no período, **ritmo** (ex.: "−0,3 kg por semana"), mínimo, máximo e a **próxima pesagem** (ex.: "domingo"). O gráfico de linha se adapta à frequência das pesagens do período: com pesagens semanais ou espaçadas, mostra os pontos ligados e uma reta de **tendência**; com pesagens quase diárias, mantém a **média móvel de 7 dias**. Só aparece quando há alguma pesagem no período; com uma só, mostra os números sem o gráfico.
+- **Batimentos do dia:** o painel de um dia, com setas para os outros: a média, o **pico com a hora**, a hora mais calma, a comparação com as duas semanas anteriores e um gráfico das 24 horas (a média, a mínima e a máxima de cada hora). Os **exercícios que o relógio registrou** aparecem no horário deles, cada um com a média e o pico, sem precisar anotar nada. O mesmo painel abre pela linha dos batimentos no Registrar.
+- **Quando o coração acelera:** o dia típico do período, hora a hora (a partir de 3 dias com o detalhe), a hora que costuma acelerar e a que costuma sossegar, e o **pico médio e o maior em cada tipo de exercício**.
 - **Batimentos:** a média do período, a menor e a maior média diária, o **maior pico com o dia e a hora**, em que parte do dia ele costuma vir e um gráfico de linha por dia, com o que o relógio mediu (só no app Android, com a permissão conectada; depois de sincronizados, aparecem também no site). São só os números: o app não diz se um valor é bom ou ruim. Só aparece quando há medida no período.
 - **Meta de peso:** o peso desejado, quanto falta, o progresso desde o ponto de partida e a **previsão** de quando a meta seria alcançada no ritmo recente, sempre como um período ("por volta do fim de março de 2027", "Faixa provável: entre 12/03 e 03/04"), nunca um dia exato. O gráfico mostra as pesagens, a tendência, o caminho previsto com a **faixa provável** abrindo em leque, a linha da meta e as marcas de hoje e da data desejada. O app diz cada situação como ela é: poucas pesagens ("Ainda sem previsão", com o que falta), peso parado, peso se afastando da meta, meta atingida, pesagens antigas demais. Com data desejada, diz se o ritmo chega a tempo e, se não, o **ritmo que seria preciso**; um ritmo acima de 1% do peso por semana ganha um aviso curto, sem sermão. Usa todas as pesagens, não só as do período escolhido. Sem meta, o cartão convida a definir uma. Veja [as regras da previsão](#regras-de-cálculo-dos-relatórios).
 - **Medidas:** o valor atual de cada medida corporal, a variação **desde o registro anterior** e **desde o primeiro**, e o gráfico da medida escolhida (um toque na lista troca a medida). Também usa todos os registros. Só aparece quando há alguma medida.
@@ -365,6 +367,10 @@ diet-tracker/
     │   ├── WeekGoals.jsx      # Progresso da meta de exercício na faixa da semana
     │   ├── settings-context.js # Ajustes disponíveis para os componentes (useSettings)
     │   ├── steps-context.js   # Passos e integração com o app Android (useSteps, useStepsSync)
+    │   ├── HeartDay.jsx       # Batimentos de um dia: painel do relatório e folha do Registrar
+    │   ├── HeartHours.jsx     # Gráfico das 24 horas (dia escolhido e dia típico)
+    │   ├── HeartPatternCard.jsx # Dia típico e pico em cada tipo de exercício
+    │   ├── WatchLinkDialog.jsx # Conferir a ligação com o relógio
     │   ├── heart-sync.js      # Batimentos: leitura no app, nuvem e consulta sob demanda no relatório
     │   ├── use-today.js       # Data de hoje que acompanha a virada do dia (useToday)
     │   ├── ErrorBoundary.jsx  # Tela de erro com "Recarregar" e exportação dos dados do aparelho
@@ -389,6 +395,8 @@ diet-tracker/
         ├── day-store.js       # Medidas diárias do Health Connect: Firebase + cópia local + fila (passos e batimentos)
         ├── steps.js           # Passos: leitura do Health Connect, resumos
         ├── heart.js           # Batimentos: leitura do Health Connect, validação, resumos
+        ├── heart-day.js       # Batimentos por hora: o dia, o dia típico e o pico nos exercícios
+        ├── health-link.js     # Ligação com o relógio: onde os dados pararam e o que fazer
         ├── walk.js            # Plano de caminhada: dias da semana e próximo lembrete
         ├── backup.js          # Backup em JSON: exportação, validação e plano de mesclagem
         ├── full-backup.js     # Backup completo em .zip: gravação, conferência do arquivo e restauração
@@ -716,10 +724,18 @@ Passos de um dia, em `/users/{id}/steps/2026-01-10` (gravados pelo app Android):
 { "count": 8240, "source": "health-connect", "updatedAt": "2026-01-10T21:32:00.000Z" }
 ```
 
-Batimentos de um dia, em `/users/{id}/heart/2026-01-10` (média, mínima e máxima em batimentos por minuto, inteiros de 30 a 230, com `min <= avg <= max`, e `maxAt`, a hora local do pico, que falta quando não se sabe; um dia sem medida não tem nó):
+Batimentos de um dia, em `/users/{id}/heart/2026-01-10` (média, mínima e máxima em batimentos por minuto, inteiros de 30 a 230, com `min <= avg <= max`, e `maxAt`, a hora local do pico; um dia sem medida não tem nó). `hours` traz as 24 horas, na forma `média/mínima/máxima` e separadas por vírgula, com a posição vazia na hora sem medida, e `workouts`, os exercícios que o relógio registrou, com os batimentos no horário de cada um. `maxAt`, `hours` e `workouts` faltam quando não se sabe:
 
 ```json
-{ "avg": 72, "min": 51, "max": 138, "maxAt": "18:42", "updatedAt": "2026-01-10T21:32:00.000Z" }
+{
+  "avg": 72,
+  "min": 51,
+  "max": 138,
+  "maxAt": "18:42",
+  "hours": "54/51/60,53/51/58,,,,,,70/62/88,…",
+  "workouts": [{ "type": "walking", "at": "18:20", "minutes": 40, "avg": 112, "max": 138, "maxAt": "18:42" }],
+  "updatedAt": "2026-01-10T21:32:00.000Z"
+}
 ```
 
 Ajustes, em `/users/{id}/settings` (cada campo é opcional; o que falta usa o padrão):
@@ -767,7 +783,7 @@ Um hábito personalizado, em `/users/{id}/settings/habits/{idDoHábito}` (o id �
 - **Recorde:** a maior sequência de dias seguidos com dieta cumprida em todo o histórico (um dia sem registro também interrompe). Em caso de empate, vale a mais recente.
 - **Passos:** a média por dia considera só os dias com passos no período (hoje incluído, mesmo com o dia em andamento); um dia está "na meta" com passos maiores ou iguais à meta.
 - **Hábitos personalizados:** para cada hábito ativo, contam os dias registrados do período a partir do dia em que ele foi criado (e os de antes que tiverem valor). Um "sim ou não" está cumprido no dia marcado; uma contagem, no dia com o total maior ou igual à meta. A média de uma contagem é o total do período dividido por esses dias.
-- **Batimentos:** a média do dia é a que o Health Connect calcula sobre as medidas do relógio, então um dia com treino (quando o relógio mede mais vezes) tende a ter média mais alta. A média do período é a das médias diárias, com o mesmo peso para cada dia com medida. A hora do pico é a da primeira medida com o valor mais alto do dia, no fuso do relógio.
+- **Batimentos:** a média do dia é a que o Health Connect calcula sobre as medidas do relógio, então um dia com treino (quando o relógio mede mais vezes) tende a ter média mais alta. A média do período é a das médias diárias, com o mesmo peso para cada dia com medida. A hora do pico é a da primeira medida com o valor mais alto do dia, no fuso do relógio. Na média de cada hora e de cada exercício, cada minuto medido pesa igual.
 - **Padrões automáticos (Destaques):** usam só o período escolhido. Comparam o percentual de dieta cumprida nos dias com e sem exercício, com e sem estudo, com e sem a meta de passos batida (só os dias registrados que têm passos) e depois de noites com e sem sono adequado (o sono registrado num dia é o da noite anterior; dias sem sono informado ficam de fora); o melhor e o pior dia da semana; e as últimas 2 semanas contra as 2 anteriores. Um padrão só aparece com pelo menos 5 dias em cada grupo (4 ocorrências de cada dia da semana) e diferença de pelo menos 10 pontos percentuais. Os mais fortes vêm primeiro, no máximo 4.
 
 ## Exportação CSV
@@ -788,7 +804,7 @@ O botão **Compartilhar** do Relatório resume o período selecionado (7, 14, 30
 
 - **Imagem do resumo** (a opção principal): título com o período ("Resumo · 7 a 20 de dezembro"), anéis e barras da aderência à dieta, ao sono, ao exercício e ao estudo, sequência atual e recorde, refeições livres por semana contra o limite, dias e minutos de exercício, média de passos e dias na meta (com passos no período), variação do peso entre a primeira e a última pesagem do período, com o número de pesagens (com pesagens no período), e até 2 destaques. É desenhada direto no Canvas 2D, com a fonte do app, e a folha mostra a prévia antes de enviar, com uma descrição dos números para leitores de tela.
 - **Texto:** resumo curto para colar no WhatsApp, com emojis, quebras de linha e números no formato brasileiro (sem tabelas). Com medidas corporais no período, traz a última de cada uma e a variação desde a primeira do período ("📏 Medidas: cintura 91,5 cm (−1,5) · …"). Com batimentos no período, uma linha diz a média, medida pelo relógio (o PDF traz também o pico; a imagem não os mostra).
-- **PDF com gráficos** (navegador e app Android): páginas A4 em fundo branco, com 14, 30, 60, 90 dias ou tudo. A capa traz a aderência, os números do período, **o que foi bem** e **o que mais escapou**, e o peso. Depois vêm as metas que mais ficaram de fora, os dias da semana, **o que veio junto dos dias difíceis** (sono curto, sem exercício, refeição livre; "o que aconteceu no mesmo dia, não a causa"), o calendário, as refeições livres com o que mais apareceu, sono, exercício, medidas, batimentos com o pico, **os temas que se repetem nas anotações**, as anotações e a tabela dos dias (dos meses, acima de 92 dias). Comparações só aparecem com dias suficientes dos dois lados. Dá para conferir e ampliar cada página antes de mandar, e **Incluir anotações** desligado tira tudo o que veio delas. Ficam de fora fotos, estudo, hábitos personalizados e o registro privado.
+- **PDF com gráficos** (navegador e app Android): páginas A4 em fundo branco, com 14, 30, 60, 90 dias ou tudo. A capa traz a aderência, os números do período, **o que foi bem** e **o que mais escapou**, e o peso. Depois vêm as metas que mais ficaram de fora, os dias da semana, **o que veio junto dos dias difíceis** (sono curto, sem exercício, refeição livre; "o que aconteceu no mesmo dia, não a causa"), o calendário, as refeições livres com o que mais apareceu, sono, exercício, medidas, batimentos com o pico (também o de cada tipo de exercício), **os temas que se repetem nas anotações**, as anotações e a tabela dos dias (dos meses, acima de 92 dias). Comparações só aparecem com dias suficientes dos dois lados. Dá para conferir e ampliar cada página antes de mandar, e **Incluir anotações** desligado tira tudo o que veio delas. Ficam de fora fotos, estudo, hábitos personalizados e o registro privado.
   - O arquivo é montado no próprio aparelho (`src/lib/pdf`), sem biblioteca e sem servidor: desenho vetorial, texto que dá para selecionar e as fontes do app embutidas (três pesos da Plus Jakarta Sans, só com as letras do português; `scripts/pdf-fonts.py` as gera de novo). Os temas das anotações também são achados no aparelho, por uma lista de palavras.
 
 Como cada opção envia:
@@ -962,10 +978,20 @@ Os dados do app entram no backup automático do Google, na conta de quem usa o a
 - **O lembrete condicional depende da leitura em segundo plano**, que só existe com um Health Connect recente (em geral, Android 15 ou mais novo); quando o aparelho não tem o recurso, o app nem pede essa permissão. Se a leitura falhar na hora, o lembrete aparece mesmo assim.
 - No Android 14 ou mais novo, a permissão de **Alarmes e lembretes** começa desligada para apps novos como este: o lembrete chega em horário aproximado (em geral, alguns minutos depois; com o celular parado e a tela apagada, pode demorar um pouco mais). Abrir o app logo depois do horário não cancela um lembrete que ainda não chegou. Para o minuto exato, ligue em **Ajustes → Apps → Áureo → Alarmes e lembretes**.
 - **Sono, exercício e peso são lidos com o app aberto** (ao abrir um dia no Registrar e ao voltar para a tela). O relógio sincroniza com o Samsung Health, e o Samsung Health com o Health Connect, de tempos em tempos: um treino recém-terminado pode levar alguns minutos para aparecer.
-- **Os batimentos também só são lidos com o app aberto**: os dos últimos 30 dias ou, depois de uma ausência maior, desde a última leitura (até um ano), para o histórico não ficar com um buraco. Os passos seguem a mesma regra. O Samsung Health não envia a medição contínua ao Health Connect na hora: a média de hoje pode ficar algumas horas atrás da que aparece no relógio, e um dia só tem número depois que alguma medida chega. A frequência de repouso não é lida, porque o envio dela não é garantido.
+- **Os batimentos também só são lidos com o app aberto**: os dos últimos 30 dias ou, depois de uma ausência maior, desde a última leitura (até um ano), para o histórico não ficar com um buraco. Os passos seguem a mesma regra. O Samsung Health não envia a medição contínua ao Health Connect na hora: a média de hoje pode ficar algumas horas atrás da que aparece no relógio, e um dia só tem número depois que alguma medida chega. Para o detalhe por hora e os exercícios, o app lê todas as medidas de hoje e de ontem a cada abertura e, na primeira vez, as do último mês, dez dias por vez. O pico de um exercício só aparece se o relógio o registrou (iniciado nele ou detectado sozinho). A frequência de repouso não é lida, porque o envio dela não é garantido.
 - Um registro salvo antes de o relógio sincronizar fica como está; ao abrir o dia de novo, os campos que ficaram vazios são preenchidos (e o botão vira **Atualizar registro**).
 - **O tamanho dos widgets depende da tela inicial** (a grade de cada launcher é diferente): o Semana escolhe o desenho pelo espaço que recebe, e em uma grade apertada pode aparecer na forma estreita ou só com os dias.
 - Em celulares Samsung, se o Áureo estiver em **Apps em suspensão profunda** (Ajustes → Bateria → Limites de uso em segundo plano), os lembretes podem não tocar. Coloque o app em **Apps que nunca são suspensos** ou deixe a bateria dele como **Irrestrita** (Ajustes → Apps → Áureo → Bateria). "Forçar parada" também cancela os alarmes até o app ser aberto de novo.
+
+### Conferir a ligação com o relógio
+
+Os dados passam por quatro pontos: relógio → Samsung Health → Health Connect → Áureo. Se algo não chega, **Ajustes → Passos e lembretes → Conferir a ligação** mostra a hora do último dado de cada tipo, diz **em que ponto o caminho parou** e traz o botão que resolve:
+
+- o Áureo sem permissão: pede ali mesmo;
+- o Samsung Health sem permissão para gravar no Health Connect: abre as permissões dele;
+- dados atrasados: abre o Samsung Health, que recebe o que o relógio guardou quando a tela inicial dele é puxada para baixo.
+
+Na volta, o app confere sozinho, algumas vezes em 40 segundos, e avisa o que chegou. Só a hora do último dado é lida para isso, nenhum valor.
 
 ### Desenvolvimento
 
@@ -987,7 +1013,8 @@ A interface fala com o Android só por [`src/native/index.js`](src/native/index.
 | `DietNativePlugin.kt`             | Plugin Capacitor `DietNative`: métodos chamados por `src/native/index.js` |
 | `health/HealthSteps.kt`           | Disponibilidade, permissões e passos agregados por dia no Health Connect  |
 | `health/HealthDay.kt`             | Sono, exercício e peso de um dia (regras do dia e leitura)                |
-| `health/HealthHeart.kt`           | Batimentos: média, mínima, máxima e hora do pico no Health Connect        |
+| `health/HealthHeart.kt`           | Batimentos: média, mínima, máxima, 24 horas e pico de cada exercício      |
+| `health/HealthLink.kt`            | Último dado que chegou de cada tipo e atalho para o Samsung Health        |
 | `health/PrivacyPolicyActivity.kt` | Política de privacidade exigida pelo Health Connect                       |
 | `walk/WalkPlan.kt`                | Plano salvo no aparelho, cálculo do próximo alarme e texto da notificação |
 | `walk/WalkReminders.kt`           | Alarmes (`AlarmManager`), canal e notificação                             |
@@ -1065,6 +1092,7 @@ Sem os dois primeiros _secrets_, cada build é assinado com uma chave temporári
 - [x] Cabeçalho do dia com o anel dos hábitos, movimento curto (troca de tela, números, gráficos e o salvar) que respeita "reduzir movimento", e tema escolhido por cartões com miniatura.
 - [x] Aviso de atualização dentro do app Android, com download pelo navegador e alerta quando a assinatura do APK novo é diferente da instalada.
 - [x] Média diária, pico e hora do pico dos batimentos medidos pelo relógio, no Registrar, no relatório, no resumo para o médico e nos backups.
+- [x] Batimentos hora a hora, com o pico de cada exercício ligado sozinho pelo horário do relógio, dia típico e conferência da ligação com o relógio.
 - [x] App Android: atalhos no ícone (Registrar hoje, Fotos de progresso e Relatório), widget Semana e vibração pelo retorno tátil do sistema.
 - [x] Hábitos personalizados (sim ou não, ou contagem com meta), marcados com um toque no Registrar.
 - [x] Diário de refeições por foto: um toque no Registrar, Histórico → Fotos → Refeições, imagem do dia para compartilhar e as fotos no backup completo e no do Google Drive.

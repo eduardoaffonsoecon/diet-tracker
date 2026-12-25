@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import {
+  HEART_DETAIL_DAYS,
   HEART_KEY,
   HEART_UNSENT_KEY,
   createHeartStore,
@@ -48,13 +49,13 @@ function memoryStorage() {
   };
 }
 
-const fakeNative = (days, fail, peaks = {}) => ({
+const fakeNative = (days, fail, details = {}) => ({
   calls: [],
-  peakCalls: [],
-  async readHeartPeaks(dates) {
-    this.peakCalls.push(dates.join(' '));
-    if (peaks instanceof Error) throw peaks;
-    return Object.fromEntries(dates.filter((date) => peaks[date]).map((date) => [date, peaks[date]]));
+  detailCalls: [],
+  async readHeartDetails(dates) {
+    this.detailCalls.push(dates.join(' '));
+    if (details instanceof Error) throw details;
+    return Object.fromEntries(dates.filter((date) => details[date]).map((date) => [date, details[date]]));
   },
   async readDailyHeartRate(start, end) {
     this.calls.push(`${start} ${end}`);
@@ -152,47 +153,77 @@ test('com a permissão, lê os últimos 30 dias e grava só os que mudaram', asy
   assert.deepEqual(firebase.calls, [`GET ${PATH}.json`]);
 });
 
-test('a hora do pico é lida uma vez por dia novo e volta a ser quando o pico muda', async () => {
-  firebase.heart = { '2026-12-18': day(72) };
+// As 24 horas com medida só em algumas: hoursText({ 7: '60/55/70' }).
+const hoursText = (hours) => Array.from({ length: 24 }, (_, hour) => hours[hour] ?? '').join(',');
+const WALK = { type: 'walking', at: '18:20', minutes: 40, avg: 110, max: 128, maxAt: '18:42' };
+
+test('o detalhe do dia: lido uma vez nos dias passados, e sempre em hoje e ontem, que ainda mudam', async () => {
+  firebase.heart = { '2026-12-10': day(72) };
   const store = open();
-  const days = { '2026-12-18': beats(72), '2026-12-20': beats(68) };
-  const peaks = { '2026-12-18': '07:10', '2026-12-20': '18:42' };
-  const native = fakeNative(days, null, peaks);
+  const days = { '2026-12-10': beats(72), '2026-12-20': beats(68) };
+  const details = {
+    '2026-12-10': { maxAt: '07:10', hours: hoursText({ 7: '72/52/132' }) },
+    '2026-12-20': { maxAt: '18:42', hours: hoursText({ 18: '68/48/128' }), workouts: [WALK] },
+  };
+  const native = fakeNative(days, null, details);
   const sync = () => syncHeart({ store, native, allowed: true, today: '2026-12-20' });
-  // O dia antigo, gravado sem a hora, também ganha a dele.
-  assert.deepEqual((await sync()).changed, ['2026-12-18', '2026-12-20']);
-  assert.equal(firebase.heart['2026-12-20'].maxAt, '18:42');
-  assert.equal(firebase.heart['2026-12-18'].maxAt, '07:10');
-  assert.deepEqual(native.peakCalls, ['2026-12-18 2026-12-20']);
+  // O dia antigo, gravado sem o detalhe, também ganha o dele.
+  assert.deepEqual((await sync()).changed, ['2026-12-10', '2026-12-20']);
+  assert.deepEqual(firebase.heart['2026-12-20'], {
+    ...beats(68),
+    ...details['2026-12-20'],
+    updatedAt: NOW.toISOString(),
+  });
+  assert.equal(firebase.heart['2026-12-10'].maxAt, '07:10');
+  assert.deepEqual(native.detailCalls, ['2026-12-20 2026-12-10']);
 
-  // Nada mudou: nem pergunta, nem grava. A média muda com o mesmo pico: a hora continua, sem perguntar.
+  // Nada mudou: só hoje é lido de novo, e nada é gravado.
   assert.deepEqual((await sync()).changed, []);
-  days['2026-12-20'] = beats(70, 48, 128);
-  assert.deepEqual((await sync()).changed, ['2026-12-20']);
-  assert.equal(store.get()['2026-12-20'].maxAt, '18:42');
-  assert.equal(native.peakCalls.length, 1);
+  assert.deepEqual(native.detailCalls.slice(1), ['2026-12-20']);
 
-  // Pico novo: pergunta só por esse dia.
-  days['2026-12-20'] = beats(75, 48, 150);
-  peaks['2026-12-20'] = '20:05';
+  // Uma hora nova, com a média do dia igual, também conta como mudança.
+  details['2026-12-20'].hours = hoursText({ 18: '68/48/128', 19: '68/60/80' });
+  assert.deepEqual((await sync()).changed, ['2026-12-20']);
+
+  // Um dia passado que mudou de números é lido outra vez.
+  days['2026-12-10'] = beats(75, 48, 150);
+  details['2026-12-10'] = { maxAt: '20:05', hours: hoursText({ 20: '75/48/150' }) };
   await sync();
-  assert.deepEqual(native.peakCalls.slice(1), ['2026-12-20']);
-  assert.equal(firebase.heart['2026-12-20'].maxAt, '20:05');
+  assert.deepEqual(native.detailCalls.at(-1), '2026-12-20 2026-12-10');
+  assert.equal(firebase.heart['2026-12-10'].maxAt, '20:05');
+
+  // Sem a permissão dos exercícios, os que já se sabem ficam.
+  delete details['2026-12-20'].workouts;
+  await sync();
+  assert.deepEqual(store.get()['2026-12-20'].workouts, [WALK]);
 });
 
-test('sem a hora do pico, os números valem: não se pergunta de novo à toa, mas um erro é tentado outra vez', async () => {
-  const days = { '2026-12-20': beats(68) };
+test('sem o detalhe, os números valem: não se pergunta de novo à toa, mas um erro é tentado outra vez', async () => {
+  const days = { '2026-12-10': beats(68) };
   const store = open();
   const silent = fakeNative(days);
   for (let i = 0; i < 2; i++) await syncHeart({ store, native: silent, allowed: true, today: '2026-12-20' });
-  assert.deepEqual(silent.peakCalls, ['2026-12-20']);
-  assert.equal('maxAt' in firebase.heart['2026-12-20'], false);
+  assert.deepEqual(silent.detailCalls, ['2026-12-10']);
+  assert.equal('hours' in firebase.heart['2026-12-10'], false);
 
   const other = open();
   const failing = fakeNative(days, null, new Error('limite de consultas'));
   for (let i = 0; i < 2; i++) await syncHeart({ store: other, native: failing, allowed: true, today: '2026-12-20' });
-  assert.equal(failing.peakCalls.length, 2);
-  assert.equal(other.get()['2026-12-20'].avg, 68);
+  assert.equal(failing.detailCalls.length, 2);
+  assert.equal(other.get()['2026-12-10'].avg, 68);
+});
+
+test('o detalhe do mês chega aos poucos, do dia mais novo para o mais antigo', async () => {
+  const dates = Array.from({ length: 15 }, (_, i) => `2026-12-${String(i + 6).padStart(2, '0')}`);
+  const details = Object.fromEntries(dates.map((date) => [date, { hours: hoursText({ 8: '70/50/130' }) }]));
+  const native = fakeNative(Object.fromEntries(dates.map((date) => [date, beats(70)])), null, details);
+  const store = open();
+  const sync = () => syncHeart({ store, native, allowed: true, today: '2026-12-20' });
+  await sync();
+  assert.equal(native.detailCalls[0].split(' ').length, HEART_DETAIL_DAYS);
+  assert.equal(native.detailCalls[0].split(' ')[0], '2026-12-20');
+  await sync();
+  assert.ok(Object.values(store.get()).every(({ hours }) => hours));
 });
 
 test('meses sem abrir o app: a leitura seguinte começa onde a última parou', async () => {
@@ -292,6 +323,10 @@ test('planHeartImport compara pela data e não volta no tempo', () => {
   const timed = { ...day(70), maxAt: '18:42' };
   assert.deepEqual(planHeartImport({ '2026-12-17': day(70) }, { '2026-12-17': timed }).replaced, []);
   assert.deepEqual(planHeartImport({ '2026-12-17': timed }, { '2026-12-17': day(70) }).writes, { '2026-12-17': timed });
+  // O mesmo com as 24 horas e os exercícios.
+  const full = { ...timed, hours: hoursText({ 18: '70/50/130' }), workouts: [WALK] };
+  assert.deepEqual(planHeartImport({ '2026-12-17': timed }, { '2026-12-17': full }).replaced, []);
+  assert.deepEqual(planHeartImport({ '2026-12-17': full }, { '2026-12-17': timed }).writes, { '2026-12-17': full });
 });
 
 test('summarizeHeart: a média das médias diárias e os dias de menor e maior média', () => {
