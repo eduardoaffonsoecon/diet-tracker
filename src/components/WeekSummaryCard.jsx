@@ -97,7 +97,7 @@ export default function WeekSummaryCard({ entriesByDate, today }) {
             </span>
             <span className="min-w-0 flex-1">
               <span className="block font-bold leading-tight text-zinc-100">Resumo da semana</span>
-              <span className="mt-0.5 block truncate text-sm font-normal text-zinc-400">
+              <span className={`mt-0.5 block text-sm font-normal text-zinc-400 ${open ? 'leading-snug' : 'truncate'}`}>
                 {open
                   ? `${formatDayMonth(summary.from)} a ${formatDayMonth(summary.to)} · ${summary.recorded}/7 registrados`
                   : `Dieta: ${text('diet')}`}

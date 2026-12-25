@@ -21,8 +21,13 @@ const byDate = (entries) => new Map(entries.map((e) => [e.date, e]));
 // `count` dias seguidos a partir de `from`, com os campos que `fields(i)` devolver.
 const days = (from, count, fields = () => ({})) =>
   Array.from({ length: count }, (_, i) => entry(addDays(from, i), fields(i)));
-const build = (entries, { today = SUNDAY, settings = {}, steps = {} } = {}) =>
-  buildWeekSummary({ entriesByDate: byDate(entries), steps, settings: { ...DEFAULT_SETTINGS, ...settings }, today });
+const build = (entries, { today = SUNDAY, settings = {}, ...measured } = {}) =>
+  buildWeekSummary({
+    entriesByDate: byDate(entries),
+    ...measured,
+    settings: { ...DEFAULT_SETTINGS, ...settings },
+    today,
+  });
 const row = (summary, id) => summary.rows.find((r) => r.id === id);
 
 test('só aparece no dia da pesagem escolhido', () => {
@@ -67,6 +72,29 @@ test('exercício soma os minutos, e a meta só conta quando existe', () => {
   assert.equal(row(build(entries, { settings: { exerciseDaysPerWeek: 3 } }), 'exercise').reached, true);
   assert.equal(row(build(entries, { settings: { exerciseDaysPerWeek: 4 } }), 'exercise').reached, false);
   assert.equal(row(build(days('2026-12-13', 7)), 'exercise').value, 'nenhum dia');
+});
+
+test('com o relógio, entram a média do sono e a dos batimentos; sem ele, nada muda', () => {
+  const entries = days('2026-12-13', 7);
+  const night = (minutes) => ({ minutes, from: '23:30', to: '06:50' });
+  const nights = (from, count, minutes) =>
+    Object.fromEntries(Array.from({ length: count }, (_, i) => [addDays(from, i), night(minutes)]));
+  const heart = {
+    '2026-12-13': { avg: 70, min: 50, max: 120 },
+    '2026-12-14': { avg: 75, min: 50, max: 120 },
+    [SUNDAY]: { avg: 120, min: 90, max: 150 }, // hoje fica de fora
+  };
+  const summary = build(entries, {
+    heart,
+    sleep: { ...nights('2026-12-07', 2, 360), ...nights('2026-12-13', 4, 430) },
+  });
+  assert.equal(row(summary, 'slept').value, '7 h 10');
+  assert.equal(row(summary, 'heart').value, '73 bpm');
+  // Com a maior parte das noites medida, a faixa informada não repete o mesmo assunto.
+  assert.equal(row(summary, 'sleep'), undefined);
+  assert.ok(row(build(entries, { sleep: nights('2026-12-13', 3, 430) }), 'sleep'));
+  const plain = build(entries);
+  assert.deepEqual([row(plain, 'slept'), row(plain, 'heart')], [undefined, undefined]);
 });
 
 test('sono conta só as noites informadas, e some sem nenhuma', () => {

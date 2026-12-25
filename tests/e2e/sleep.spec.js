@@ -1,5 +1,16 @@
+import { readFile } from 'node:fs/promises';
 import { addDays, formatDayMonth } from '../../src/lib/dates.js';
-import { expect, mock, MOCK, openApp, openReportTab, test } from './fixtures.js';
+import {
+  expect,
+  mock,
+  MOCK,
+  openApp,
+  openOtherExports,
+  openReportTab,
+  openSettingsPage,
+  setWeekday,
+  test,
+} from './fixtures.js';
 import { fakeAndroid } from './native-fake.js';
 
 // Sono medido pelo relógio: a leitura no app, a nuvem e o cartão do relatório (aba Dia a dia). As contas estão em
@@ -53,6 +64,56 @@ test('no site, as noites que o celular gravou aparecem; sem nenhuma, nada aparec
   await expect(card(page).locator('[data-last-night]')).toContainText(
     `Noite de ${formatDayMonth(daysAgo(1))} 6 h 40 · 23:30 às 06:30`,
   );
+});
+
+const seed = (sleep) => fetch(`${MOCK}/users/teste/sleep.json`, { method: 'PUT', body: JSON.stringify(sleep) });
+
+test('backup: o JSON leva o sono, e a importação o devolve sem trocar uma noite mais nova', async ({ page }) => {
+  const recent = { minutes: 400, from: '23:30', to: '06:30', updatedAt: new Date().toISOString() };
+  const old = { minutes: 200, from: '03:00', to: '06:30', updatedAt: '2026-01-01T10:00:00.000Z' };
+  await seed({ [daysAgo(1)]: recent });
+  await openApp(page);
+  await openSettingsPage(page, 'backup');
+  await openOtherExports(page);
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: /^Exportar backup \(JSON\)/ }).click(),
+  ]);
+  const backup = JSON.parse(await readFile(await download.path(), 'utf8'));
+  expect(backup.sleep).toEqual({ [daysAgo(1)]: recent });
+  await expect(page.getByText(/^Backup exportado com .* e sono de 1 noite$/).first()).toBeVisible();
+
+  await page.locator('[data-backup-import]').setInputFiles({
+    name: 'backup.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ ...backup, sleep: { [daysAgo(1)]: old, [daysAgo(40)]: old } })),
+  });
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Sono do relógio');
+  await dialog.getByRole('button', { name: /^Importar/ }).click();
+  await expect.poll(mock.sleep).toEqual({ [daysAgo(1)]: recent, [daysAgo(40)]: old });
+});
+
+test('o resumo da semana traz a média do sono e a dos batimentos medidos', async ({ page }) => {
+  const sunday = await setWeekday(page, 0);
+  const week = Array.from({ length: 7 }, (_, i) => addDays(sunday, i - 7));
+  const entries = week.map((date) => ({ id: `${date}-1`, date, diet: true, sleepCategory: '6-8h', sleepOk: true }));
+  await fetch(`${MOCK}/users/teste/entries.json`, {
+    method: 'PUT',
+    body: JSON.stringify(Object.fromEntries(entries.map((entry) => [entry.id, entry]))),
+  });
+  await fakeAndroid(page, {
+    health: 'granted',
+    permissions: ALL,
+    nights: Object.fromEntries(week.map((date, i) => [date, night(i)])),
+    heartDays: Object.fromEntries(week.map((date) => [date, { avg: 74, min: 50, max: 120 }])),
+  });
+  await openApp(page);
+  const card = page.locator('[data-week-summary]');
+  await card.getByRole('button', { name: /^Resumo da semana/ }).click();
+  await expect(card.locator('[data-week-row="slept"]')).toContainText('6 h 28');
+  await expect(card.locator('[data-week-row="heart"]')).toContainText('74 bpm');
+  await expect(card.locator('[data-week-row="sleep"]')).toHaveCount(0);
 });
 
 test.describe('em 320 px', () => {
