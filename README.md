@@ -19,6 +19,11 @@ O app se chamava Diet Tracker. O repositório, o `appId` do Android e os nomes d
   <img src="docs/screenshots/caminhada.png" alt="Plano de caminhada nos ajustes: dias da semana, horário e lembrete só se a meta não foi batida" width="250" />
   <img src="docs/screenshots/android.png" alt="App Android convidando a conectar o Samsung Health" width="250" />
 </p>
+<p align="center">
+  <img src="docs/screenshots/refeicoes.png" alt="Registrar com o diário de refeições: três fotos do dia, cada uma com a hora" width="250" />
+  <img src="docs/screenshots/habitos.png" alt="Hábitos personalizados no Registrar, marcados com um toque" width="250" />
+  <img src="docs/screenshots/seus-dados.png" alt="Quadro Seus dados nos ajustes: o que está na nuvem, o que só existe no aparelho e a troca de celular" width="250" />
+</p>
 
 <sub>Capturas com dados de exemplo; a última simula o app Android.</sub>
 
