@@ -26,7 +26,9 @@ import BackupReminder from './components/BackupReminder.jsx';
 import BrandGlyph from './components/BrandGlyph.jsx';
 import { useDriveCovered } from './components/use-drive-backup.js';
 import EntryForm from './components/EntryForm.jsx';
+import FirstStepsCard from './components/FirstStepsCard.jsx';
 import HistoryTab from './components/HistoryTab.jsx';
+import LockOffer from './components/LockOffer.jsx';
 import Skeleton from './components/Skeleton.jsx';
 import UpdatePrompt from './components/UpdatePrompt.jsx';
 import WeekStrip from './components/WeekStrip.jsx';
@@ -37,6 +39,7 @@ import { StepsContext, useStepsSync } from './components/steps-context.js';
 import { useToday } from './components/use-today.js';
 import { useWidgetSync } from './components/widget-sync.js';
 import { Card, EmptyState, PageTitle, Spinner } from './components/ui.jsx';
+import { useFirstStepsCheck } from './first-steps.js';
 import { APP_NAME } from './lib/brand.js';
 import { cx } from './lib/cx.js';
 import { formatDayMonth, formatFull, todayISO } from './lib/dates.js';
@@ -147,8 +150,9 @@ function revealFocused(event) {
 
 // Título (h2) da tela atual; recebe o foco ao trocar de aba.
 const pageTitle = () => document.querySelector('main [data-page-title]');
-// Título da seção Conta dos Ajustes (components/AccountSection.jsx).
-const accountTitle = () => document.querySelector('main [data-account-title]');
+// Título das seções dos Ajustes que openSettings abre (AccountSection.jsx e SecuritySettings.jsx).
+const SECTION_TITLES = { conta: '[data-account-title]', seguranca: '[data-security-title]' };
+const sectionTitle = (section) => document.querySelector(`main ${SECTION_TITLES[section]}`);
 
 // Foca o elemento assim que ele existir (as abas carregadas sob demanda mostram a silhueta antes).
 // Devolve a função que cancela a espera.
@@ -409,6 +413,7 @@ export default function App() {
   // Passos e app Android: lê ao abrir e ao voltar para a tela; agenda os lembretes de caminhada.
   const stepsState = useStepsSync({ store: stepsStore, native, settings, today });
   const refreshSteps = stepsState.refresh;
+  useFirstStepsCheck();
   const [toast, setToast] = useState(null);
   const toastTimer = useRef(null);
   const toastDeadline = useRef(0);
@@ -417,7 +422,7 @@ export default function App() {
   const entriesRef = useRef(entries);
   const returnView = useRef('input');
   const settingsButtonRef = useRef(null);
-  // Para onde o foco vai depois de trocar de tela: { view, target: 'title' | elemento }.
+  // Para onde o foco vai depois de trocar de tela: { view, target: 'title' | { section } | elemento }.
   const focusRequest = useRef(null);
   // Comemoração do último salvamento: check no botão e no anel; chama quando a sequência aumenta.
   const [celebration, setCelebration] = useState(null);
@@ -545,9 +550,17 @@ export default function App() {
     const request = focusRequest.current;
     if (request?.view !== view) return undefined;
     return focusWhenReady(
-      () => (request.target === 'title' ? pageTitle() : request.target === 'account' ? accountTitle() : request.target),
+      () =>
+        request.target === 'title'
+          ? pageTitle()
+          : request.target?.section
+            ? sectionTitle(request.target.section)
+            : request.target,
       () => {
         if (focusRequest.current === request) focusRequest.current = null;
+        // A Conta é a primeira seção; as outras precisam da rolagem.
+        const { section } = request.target;
+        if (section && section !== 'conta') sectionTitle(section).scrollIntoView();
       },
     );
   }, [view]);
@@ -755,7 +768,7 @@ export default function App() {
     setDate(day);
   };
 
-  // focus: 'title' (título da nova tela) ou um elemento.
+  // focus: 'title' (título da nova tela), { section } (uma seção dos Ajustes) ou um elemento.
   const goTo = (tab, focus = 'title') => {
     setCelebration(null);
     setView(tab);
@@ -791,10 +804,10 @@ export default function App() {
     returnView.current = view;
     goTo('settings');
   };
-  // Do aviso de acesso negado direto para Ajustes → Conta.
-  const openAccount = () => {
-    returnView.current = view;
-    goTo('settings', 'account');
+  // Abre os Ajustes já numa seção: 'conta' ou 'seguranca'.
+  const openSettings = (section) => {
+    if (view !== 'settings') returnView.current = view;
+    goTo('settings', { section });
   };
 
   const pendingCount = store.pendingCount() + settingsPending;
@@ -909,9 +922,15 @@ export default function App() {
             {/* onClick na bolha: vibra ao alternar switches e botões de escolha (lib/haptics.js). */}
             <main
               onClick={tapOnToggle}
-              className="mx-auto max-w-md px-4 pb-[calc(7rem+var(--prompt-space,0rem)+env(safe-area-inset-bottom))] pt-5"
+              className={cx(
+                'mx-auto max-w-md px-4 pt-5',
+                // No Registrar, a barra de salvar já traz o seu respiro: no fim da página ela para onde estava.
+                view === 'input'
+                  ? 'pb-[calc(4rem+var(--prompt-space,0rem)+env(safe-area-inset-bottom))]'
+                  : 'pb-[calc(7rem+var(--prompt-space,0rem)+env(safe-area-inset-bottom))]',
+              )}
             >
-              {accessDenied && view !== 'settings' && <AccessBanner onOpenAccount={openAccount} />}
+              {accessDenied && view !== 'settings' && <AccessBanner onOpenAccount={() => openSettings('conta')} />}
               {held > 0 && view !== 'settings' && (
                 <HeldBanner count={held} onRestore={restoreHeld} onDiscard={discardHeld} />
               )}
@@ -922,6 +941,13 @@ export default function App() {
                 <div className="space-y-3">
                   {/* App Android: aviso de versão nova (no site, não aparece). */}
                   <AppUpdateCard />
+                  {/* O que falta para o app ficar pronto neste aparelho, um passo por vez. */}
+                  <FirstStepsCard
+                    settings={settings}
+                    onSettingsChange={changeSettings}
+                    onOpenSettings={openSettings}
+                    notify={showToast}
+                  />
                   {/* Há algo só neste aparelho mais novo do que o último backup completo. */}
                   <BackupReminder
                     entries={entries}
@@ -1024,6 +1050,9 @@ export default function App() {
         ) : (
           <LoadingScreen />
         )}
+
+        {/* Logo depois do login, no app Android: "Abrir com a digital?". */}
+        {loaded && <LockOffer notify={showToast} />}
 
         {/* Avisos flutuantes. Ficam fora do layout para que o UpdatePrompt seja montado uma única vez. */}
         <div

@@ -7,6 +7,7 @@ import { describeReminder } from '../lib/walk.js';
 import { GOLD_ICON, RowIcon, RowText, Section, TimeRow, rowClass } from './settings-ui.jsx';
 import { useSteps } from './steps-context.js';
 import { Card, Spinner, Switch } from './ui.jsx';
+import { useLogReminderToggle } from './use-log-reminder-toggle.js';
 
 // Hora atual, renovada a cada 30 s: o "Próximo lembrete" muda sozinho quando o horário passa.
 function useNow() {
@@ -67,31 +68,14 @@ function NextLogReminder({ reminder, weighInDay, now, loggedToday, isNative, not
 // (settings.weighInDay, domingo por padrão) o aviso fala do peso. Fica em
 // settings.logReminder, sincronizado parte por parte como o plano de caminhada.
 export default function LogReminderSettings({ settings, onSettingsChange, entries, notify }) {
-  const { isNative, logNotifications: notifications, requestLogNotifications: requestNotifications } = useSteps();
+  const { isNative, logNotifications: notifications } = useSteps();
   const now = useNow();
-  const [asking, setAsking] = useState(false);
   const reminder = settings.logReminder;
+  const { asking, toggle } = useLogReminderToggle({ reminder, onSettingsChange, notify });
   const today = toISODate(now);
   const loggedToday = entries.some((entry) => entry.date === today);
 
   const save = (patch) => onSettingsChange({ logReminder: { ...reminder, ...patch } });
-
-  // No app Android, o lembrete só liga depois de as notificações serem permitidas.
-  const toggle = async (on) => {
-    if (!on || !isNative) return save({ enabled: on });
-    if (asking) return undefined;
-    setAsking(true);
-    try {
-      const status = notifications === 'granted' ? 'granted' : await requestNotifications();
-      if (status === 'prompt' || status === 'denied') {
-        notify('Permita as notificações para receber o lembrete de registro', 'warning');
-        return undefined;
-      }
-      return save({ enabled: true });
-    } finally {
-      setAsking(false);
-    }
-  };
 
   return (
     <Section title="Lembrete de registro">
