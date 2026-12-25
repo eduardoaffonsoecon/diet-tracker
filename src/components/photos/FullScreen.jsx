@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { cx } from '../../lib/cx.js';
 import { themeControl } from '../../theme-mode.js';
-import { pushBackHandler } from './back-stack.js';
+import { pushBackHandler } from '../back-stack.js';
 
 const FOCUSABLE =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea, [tabindex]:not([tabindex="-1"])';

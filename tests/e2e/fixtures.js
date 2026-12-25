@@ -49,6 +49,32 @@ export async function openApp(page) {
   await expect(page.getByRole('button', { name: /Sincronizar agora/ })).toBeVisible();
 }
 
+// Abre uma página de Ajustes pelo menu (os ids estão em src/components/settings-pages.js), de
+// qualquer aba ou de outra página de Ajustes (nela, a engrenagem volta para o menu).
+export async function openSettingsPage(page, id) {
+  await page.getByRole('button', { name: 'Ajustes', exact: true }).click();
+  await page.locator(`[data-settings-row="${id}"]`).click();
+  const screen = page.locator(`[data-settings-page="${id}"]`);
+  await expect(screen).toBeVisible();
+  return screen;
+}
+
+// "Voltar" duas vezes: da página para o menu de Ajustes, e dele para a aba de origem.
+export async function leaveSettings(page) {
+  await page.getByRole('button', { name: 'Voltar', exact: true }).click();
+  await expect(page.locator('[data-settings-menu]')).toBeVisible();
+  await page.getByRole('button', { name: 'Voltar', exact: true }).click();
+  await expect(page.locator('[data-settings-menu]')).toHaveCount(0);
+}
+
+// As exportações separadas (JSON, fotos, CSV) ficam recolhidas na página Backup e fotos.
+export async function openOtherExports(page) {
+  const others = page.locator('[data-other-exports]');
+  await others.getByText('Outras exportações').click();
+  await expect(others.getByRole('button')).toHaveCount(3);
+  return others;
+}
+
 // "Hoje" no fuso dos testes (o mesmo do mock).
 const todaySP = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
 

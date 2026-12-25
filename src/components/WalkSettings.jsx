@@ -1,15 +1,5 @@
-import {
-  BellOff,
-  BellRing,
-  Download,
-  Footprints,
-  HeartPulse,
-  Info,
-  Smartphone,
-  Target,
-  TriangleAlert,
-} from 'lucide-react';
-import { Fragment, useEffect, useId, useState } from 'react';
+import { BellRing, Download, Footprints, HeartPulse, Smartphone, Target, TriangleAlert } from 'lucide-react';
+import { useEffect, useId, useState } from 'react';
 import { cx } from '../lib/cx.js';
 import { toISODate } from '../lib/dates.js';
 import { SETTINGS_FIELDS } from '../lib/settings.js';
@@ -18,7 +8,7 @@ import { formatSteps, stepsOf } from '../lib/steps.js';
 import { WALK_WEEKDAYS, describeDays, describeReminder, nextReminder } from '../lib/walk.js';
 import { hasExtraHealth } from './health-data.js';
 import HealthDataRow from './HealthDataRow.jsx';
-import { RowAction, RowIcon, RowText, Section, TimeRow, rowClass } from './settings-ui.jsx';
+import { LearnMore, RowAction, RowIcon, RowText, Section, TimeRow, rowClass } from './settings-ui.jsx';
 import Stepper from './Stepper.jsx';
 import { useSteps } from './steps-context.js';
 import { BUTTON, HABITS } from './theme.js';
@@ -41,30 +31,60 @@ function useNow() {
 
 const capitalize = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 
-// Situação no celular (só no app Android): leitura de passos pelo Health Connect e notificações.
-function DeviceStatus() {
-  const { health, healthPermissions, notifications, connectHealth, openHealthSettings, requestNotifications } =
-    useSteps();
-  const [busy, setBusy] = useState(null); // 'health' | 'notifications'
-  const [refused, setRefused] = useState(false);
-  const checking = health === 'checking';
+// Uma linha da situação do celular: o estado, com um ponto colorido, e o botão que resolve o que falta.
+// `status`: { hint, ok, action: { label, spoken, primary, run } }.
+function StatusRow({ name, Icon, title, status }) {
+  const { health } = useSteps();
+  const [busy, setBusy] = useState(false);
+  const { hint, ok, action } = status;
 
-  const run = async (key, action) => {
+  const run = async () => {
     if (busy) return;
-    setBusy(key);
+    setBusy(true);
     try {
-      await action();
+      await action.run();
     } finally {
-      setBusy(null);
+      setBusy(false);
     }
   };
+
+  return (
+    <div className={rowClass} data-status-row={name}>
+      <RowIcon Icon={Icon} className={ok ? STEPS.badge : 'bg-white/6 text-zinc-300'} />
+      <RowText
+        title={title}
+        hint={
+          <span className="inline-flex items-center gap-1.5">
+            {health !== 'checking' && (
+              <span
+                aria-hidden
+                className={cx('h-1.5 w-1.5 shrink-0 rounded-full', ok ? 'bg-sky-300' : 'bg-orange-400')}
+              />
+            )}
+            {hint}
+          </span>
+        }
+      />
+      {action && (
+        <RowAction primary={action.primary} busy={busy} label={action.spoken} onClick={run}>
+          {action.label}
+        </RowAction>
+      )}
+    </div>
+  );
+}
+
+// Leitura de passos pelo Health Connect (só no app Android).
+function HealthStatusRow() {
+  const { health, healthPermissions, connectHealth, openHealthSettings } = useSteps();
+  const [refused, setRefused] = useState(false);
 
   // Depois de duas recusas o Android não mostra mais o pedido: o botão passa a abrir o Health Connect.
   const grantHealth = async () => {
     if ((await connectHealth()) === 'needs_permission') setRefused(true);
   };
 
-  const healthRow = {
+  const status = {
     checking: { hint: 'Verificando…' },
     granted: {
       // Com sono, exercício, peso ou batimentos também permitidos, a lista dos tipos conectados.
@@ -92,76 +112,44 @@ function DeviceStatus() {
     unavailable: { hint: 'Este celular não oferece o Health Connect' },
   }[health] ?? { hint: 'Indisponível' };
 
-  // Negadas de vez, o pedido abre os ajustes de notificação do app (src/native/index.js).
-  const notificationRow = checking
-    ? { hint: 'Verificando…' }
-    : ({
-        granted: { hint: 'Permitidas · os lembretes podem aparecer', ok: true },
-        prompt: {
-          hint: 'Ainda não permitidas',
-          action: { label: 'Permitir', run: requestNotifications, primary: true, spoken: 'Permitir notificações' },
-        },
-        denied: {
-          hint: 'Bloqueadas: os lembretes não aparecem',
-          action: {
-            label: 'Abrir ajustes',
-            run: requestNotifications,
-            primary: true,
-            spoken: 'Abrir os ajustes de notificação',
-          },
-        },
-      }[notifications] ?? { hint: 'Indisponíveis neste celular' });
+  return <StatusRow name="health" Icon={HeartPulse} title="Samsung Health" status={status} />;
+}
 
-  const rows = [
-    { key: 'health', Icon: HeartPulse, title: 'Samsung Health', ...healthRow },
-    { key: 'notifications', Icon: BellRing, title: 'Notificações', ...notificationRow },
-  ];
+// Notificações do celular, de que os lembretes dependem (só no app Android). Negadas de vez, o
+// pedido abre os ajustes de notificação do app (src/native/index.js).
+export function NotificationStatus() {
+  const { isNative, health, notifications, requestNotifications } = useSteps();
+  if (!isNative) return null;
+  const status =
+    health === 'checking'
+      ? { hint: 'Verificando…' }
+      : ({
+          granted: { hint: 'Permitidas · os lembretes podem aparecer', ok: true },
+          prompt: {
+            hint: 'Ainda não permitidas',
+            action: { label: 'Permitir', run: requestNotifications, primary: true, spoken: 'Permitir notificações' },
+          },
+          denied: {
+            hint: 'Bloqueadas: os lembretes não aparecem',
+            action: {
+              label: 'Abrir ajustes',
+              run: requestNotifications,
+              primary: true,
+              spoken: 'Abrir os ajustes de notificação',
+            },
+          },
+        }[notifications] ?? { hint: 'Indisponíveis neste celular' });
 
   return (
     <>
-      <Card className="divide-y divide-white/6 overflow-hidden p-0!" aria-label="Neste celular">
-        {rows.map((row) => (
-          <Fragment key={row.key}>
-            <div className={rowClass} data-status-row={row.key}>
-              <RowIcon Icon={row.Icon} className={row.ok ? STEPS.badge : 'bg-white/6 text-zinc-300'} />
-              <RowText
-                title={row.title}
-                hint={
-                  <span className="inline-flex items-center gap-1.5">
-                    {!checking && (
-                      <span
-                        aria-hidden
-                        className={cx('h-1.5 w-1.5 shrink-0 rounded-full', row.ok ? 'bg-sky-300' : 'bg-orange-400')}
-                      />
-                    )}
-                    {row.hint}
-                  </span>
-                }
-              />
-              {row.action && (
-                <RowAction
-                  primary={row.action.primary}
-                  busy={busy === row.key}
-                  label={row.action.spoken}
-                  onClick={() => run(row.key, row.action.run)}
-                >
-                  {row.action.label}
-                </RowAction>
-              )}
-            </div>
-            {/* Sono, exercício e peso: logo abaixo do Samsung Health. */}
-            {row.key === 'health' && <HealthDataRow />}
-          </Fragment>
-        ))}
+      <Card className="overflow-hidden p-0!">
+        <StatusRow name="notifications" Icon={BellRing} title="Notificações" status={status} />
       </Card>
-      <p className="flex gap-2 px-1 text-xs leading-snug text-zinc-400">
-        <Info size={15} className="mt-px shrink-0 text-zinc-500" aria-hidden />
-        <span>
-          Lembrete atrasado ou sumindo? Nos ajustes do Android, permita{' '}
-          <strong className="font-semibold text-zinc-300">Alarmes e lembretes</strong> ao Áureo e deixe-o fora de{' '}
-          <strong className="font-semibold text-zinc-300">Apps em suspensão profunda</strong> (Samsung).
-        </span>
-      </p>
+      <LearnMore Icon={BellRing} summary="Lembrete atrasado ou sumindo?">
+        Nos ajustes do Android, permita <strong className="font-semibold text-zinc-300">Alarmes e lembretes</strong> ao
+        Áureo e deixe-o fora de <strong className="font-semibold text-zinc-300">Apps em suspensão profunda</strong>{' '}
+        (Samsung).
+      </LearnMore>
     </>
   );
 }
@@ -184,8 +172,7 @@ function InstallCard() {
             Instale o app Android
           </h4>
           <p className="mt-1 text-sm leading-snug text-zinc-400">
-            Os passos do Samsung Health e os lembretes de caminhada funcionam no app. A meta e o plano salvos aqui valem
-            lá também.
+            Os passos do Samsung Health e os lembretes funcionam nele, com a meta e o plano salvos aqui.
           </p>
         </div>
       </div>
@@ -200,7 +187,7 @@ function InstallCard() {
         Baixar o app Android
       </a>
       <p className="relative mt-2.5 text-center text-xs text-zinc-400">
-        Arquivo .apk do GitHub · na primeira vez, o Android pede para permitir a instalação
+        Na primeira vez, o Android pede para permitir a instalação
       </p>
     </Card>
   );
@@ -255,11 +242,7 @@ function NextReminder({ plan, now, skipToday, isNative, notifications }) {
   let Icon = BellRing;
   let tone = 'bg-sky-400/6';
   let content;
-  if (!plan.enabled) {
-    Icon = BellOff;
-    tone = 'bg-white/3';
-    content = <span className="text-zinc-400">Lembretes desligados</span>;
-  } else if (plan.days.length === 0) {
+  if (plan.days.length === 0) {
     Icon = TriangleAlert;
     tone = 'bg-orange-400/8';
     content = <span className="text-orange-200">Escolha pelo menos um dia para receber o lembrete</span>;
@@ -298,16 +281,48 @@ function NextReminder({ plan, now, skipToday, isNative, notifications }) {
   );
 }
 
-// Seção "Passos e caminhada" dos Ajustes: meta diária de passos e plano de caminhada (dias,
-// horário, lembrete e "só se eu ainda não bati a meta"). No app Android, mostra também a situação
-// do Health Connect e das notificações; no site, o convite para instalar o app.
+// Seção "Passos" dos Ajustes: a meta diária e, no app Android, a situação do Samsung Health; no site,
+// o convite para instalar o app.
+export function StepsSettings({ settings, onSettingsChange }) {
+  const { isNative } = useSteps();
+  const { min, max, step } = SETTINGS_FIELDS.stepGoal;
+  return (
+    <Section title="Passos">
+      <div className="space-y-3">
+        <Card className="divide-y divide-white/6 overflow-hidden p-0!">
+          <div className={rowClass}>
+            <RowIcon Icon={Footprints} className={STEPS.badge} />
+            <RowText title="Meta diária" hint="Passos por dia" />
+            <Stepper
+              label="Meta de passos por dia"
+              value={settings.stepGoal}
+              min={min}
+              max={max}
+              step={step}
+              format={formatSteps}
+              valueClass="w-16"
+              accentClass={STEPS.light}
+              onChange={(next) => onSettingsChange({ stepGoal: next })}
+            />
+          </div>
+          {isNative && <HealthStatusRow />}
+          {/* Sono, exercício e peso: logo abaixo do Samsung Health. */}
+          <HealthDataRow />
+        </Card>
+        {!isNative && <InstallCard />}
+      </div>
+    </Section>
+  );
+}
+
+// Lembrete de caminhada: ligado, mostra o plano (dias, horário e "só se eu ainda não bati a meta") e
+// o próximo aviso.
 export default function WalkSettings({ settings, onSettingsChange, notify }) {
   const { steps, isNative, notifications, schedule, requestNotifications } = useSteps();
   const now = useNow();
   const [asking, setAsking] = useState(false);
   const plan = settings.walkPlan;
   const goal = settings.stepGoal;
-  const { min, max, step } = SETTINGS_FIELDS.stepGoal;
 
   const savePlan = (patch) => onSettingsChange({ walkPlan: { ...plan, ...patch } });
 
@@ -335,47 +350,34 @@ export default function WalkSettings({ settings, onSettingsChange, notify }) {
   const summary = plan.days.length ? `${capitalize(describeDays(plan.days))}, às ${plan.time}` : 'Nenhum dia escolhido';
 
   return (
-    <Section title="Passos e caminhada">
-      <div className="space-y-3">
-        <Card className="overflow-hidden p-0!">
-          <div className={rowClass}>
-            <RowIcon Icon={Footprints} className={STEPS.badge} />
-            <RowText title="Meta diária" hint="Passos por dia" />
-            <Stepper
-              label="Meta de passos por dia"
-              value={goal}
-              min={min}
-              max={max}
-              step={step}
-              format={formatSteps}
-              valueClass="w-16"
-              accentClass={STEPS.light}
-              onChange={(next) => onSettingsChange({ stepGoal: next })}
-            />
-          </div>
-        </Card>
+    <Card
+      role="group"
+      aria-label="Lembrete de caminhada"
+      className="divide-y divide-white/6 overflow-hidden p-0!"
+      data-walk-plan
+    >
+      <label className={cx(rowClass, 'cursor-pointer')}>
+        <RowIcon Icon={BellRing} className={plan.enabled ? STEPS.badge : 'bg-white/6 text-zinc-300'} />
+        <RowText
+          title="Lembrete de caminhada"
+          hint={plan.enabled ? summary : 'Nos dias e no horário que você escolher'}
+        />
+        {asking ? (
+          <span className="grid h-8 w-14 shrink-0 place-items-center">
+            <Spinner size={18} className="text-sky-300" />
+          </span>
+        ) : (
+          <Switch
+            label="Lembrete de caminhada"
+            checked={plan.enabled}
+            onChange={toggleReminder}
+            activeClass={SKY_SWITCH}
+          />
+        )}
+      </label>
 
-        <Card className="divide-y divide-white/6 overflow-hidden p-0!" data-walk-plan>
-          <label className={cx(rowClass, 'cursor-pointer')}>
-            <RowIcon Icon={BellRing} className={plan.enabled ? STEPS.badge : 'bg-white/6 text-zinc-300'} />
-            <RowText
-              title="Lembrete de caminhada"
-              hint={plan.enabled ? summary : 'Um aviso nos dias e no horário escolhidos'}
-            />
-            {asking ? (
-              <span className="grid h-8 w-14 shrink-0 place-items-center">
-                <Spinner size={18} className="text-sky-300" />
-              </span>
-            ) : (
-              <Switch
-                label="Lembrete de caminhada"
-                checked={plan.enabled}
-                onChange={toggleReminder}
-                activeClass={SKY_SWITCH}
-              />
-            )}
-          </label>
-
+      {plan.enabled && (
+        <>
           <DaysRow days={plan.days} today={now.getDay()} onChange={(days) => savePlan({ days })} />
 
           <TimeRow value={plan.time} iconClass={STEPS.badge} onChange={(time) => savePlan({ time })} />
@@ -403,10 +405,8 @@ export default function WalkSettings({ settings, onSettingsChange, notify }) {
           </label>
 
           <NextReminder plan={plan} now={now} skipToday={skipToday} isNative={isNative} notifications={notifications} />
-        </Card>
-
-        {isNative ? <DeviceStatus /> : <InstallCard />}
-      </div>
-    </Section>
+        </>
+      )}
+    </Card>
   );
 }

@@ -242,7 +242,7 @@ test('o zip leva o backup em JSON, as fotos na pasta fotos/ com o manifesto e o 
     ],
   );
   const readme = new TextDecoder().decode(await zip.read(zip.entries[5]));
-  assert.match(readme, /Ajustes > Dados > Importar backup/);
+  assert.match(readme, /Ajustes > Backup e fotos > Importar backup/);
   assert.doesNotMatch(readme, /—/);
 });
 

@@ -14,13 +14,12 @@ import {
   UserRoundX,
   X,
 } from 'lucide-react';
-import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { auth, cloud } from '../cloud.js';
 import { FIREBASE_DATABASE_URL } from '../config.js';
 import { cx } from '../lib/cx.js';
 import { buildRules } from '../lib/database.js';
 import { consoleLinks } from '../lib/firebase-console.js';
-import { onAppResume } from '../native/index.js';
 import ConfirmDialog from './ConfirmDialog.jsx';
 import { GOLD_ICON, RowIcon, RowText, Section, rowClass } from './settings-ui.jsx';
 import { BUTTON } from './theme.js';
@@ -72,40 +71,6 @@ function writeFlag(key) {
   } catch {
     // Sem armazenamento: vale só enquanto a tela estiver aberta.
   }
-}
-
-// O banco aceita leitura sem login? Confere ao abrir a seção, quando o app volta para a tela e
-// quando a internet volta. É um único GET sem token e sem dados (cloud.checkOpen).
-// status: 'checking' | 'open' | 'locked' | 'unknown'.
-function useProtection() {
-  const [state, setState] = useState({ status: 'checking', checking: true });
-  const latest = useRef(0);
-
-  // Pergunta ao banco e guarda a resposta; só a da conferência mais recente vale.
-  const probe = useCallback(async () => {
-    const id = ++latest.current;
-    const status = await cloud.checkOpen();
-    if (id === latest.current) setState({ status, checking: false });
-    return status;
-  }, []);
-
-  const check = useCallback(() => {
-    setState((current) => ({ ...current, checking: true }));
-    return probe();
-  }, [probe]);
-
-  useEffect(() => {
-    probe(); // a primeira conferência (o estado inicial já é "conferindo")
-    const stopResume = onAppResume(() => check());
-    const onOnline = () => check();
-    window.addEventListener('online', onOnline);
-    return () => {
-      stopResume();
-      window.removeEventListener('online', onOnline);
-    };
-  }, [check, probe]);
-
-  return { ...state, check };
 }
 
 // Botão pequeno à direita das linhas. O ::before completa a área de toque de 44px.
@@ -371,8 +336,7 @@ function LoginOffCard() {
   );
 }
 
-function SignedInAccount({ user, pendingCount, notify }) {
-  const { status, checking, check } = useProtection();
+function SignedInAccount({ user, pendingCount, notify, protection: { status, checking, check } }) {
   const denied = useSyncExternalStore(cloud.onAccessChange, cloud.accessDenied);
   const [confirmingSignOut, setConfirmingSignOut] = useState(false);
   const [tipDone, setTipDone] = useState(() => readFlag(SIGNUP_TIP_KEY));
@@ -425,7 +389,7 @@ function SignedInAccount({ user, pendingCount, notify }) {
       }[status];
 
   return (
-    <Section title="Conta" titleProps={{ tabIndex: -1, 'data-account-title': '', className: 'outline-hidden' }}>
+    <Section title="Conta">
       <div className="space-y-3" data-account>
         <Card className="divide-y divide-white/6 overflow-hidden p-0!">
           <div className={rowClass}>
@@ -507,11 +471,12 @@ function SignedInAccount({ user, pendingCount, notify }) {
   );
 }
 
-// Seção "Conta" dos Ajustes. Com o login ligado: a conta conectada, "Sair" e a proteção do
-// banco. Com o login desligado: um cartão curto dizendo o que falta para ligá-lo.
-export default function AccountSection({ pendingCount = 0, notify }) {
+// Página "Conta" dos Ajustes. Com o login ligado: a conta conectada, "Sair" e a proteção do
+// banco (`protection`, de use-protection.js). Com o login desligado: um cartão curto dizendo o que
+// falta para ligá-lo.
+export default function AccountSection({ pendingCount = 0, notify, protection }) {
   const { user } = useSyncExternalStore(auth.subscribe, auth.state);
   if (!auth.enabled) return <LoginOffCard />;
   if (!user) return null; // a tela de login já tomou o lugar do app
-  return <SignedInAccount user={user} pendingCount={pendingCount} notify={notify} />;
+  return <SignedInAccount user={user} pendingCount={pendingCount} notify={notify} protection={protection} />;
 }

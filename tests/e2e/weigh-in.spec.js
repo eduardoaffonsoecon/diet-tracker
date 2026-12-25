@@ -1,4 +1,4 @@
-import { MOCK, expect, mock, openApp, setWeekday, test } from './fixtures.js';
+import { MOCK, expect, leaveSettings, mock, openApp, openSettingsPage, setWeekday, test } from './fixtures.js';
 
 // Pesagem semanal: o peso aparece em destaque no dia da pesagem (domingo, por padrão), fica
 // atrás de um link nos outros dias, e o relatório se adapta a pesagens espaçadas.
@@ -200,7 +200,7 @@ test('o dia da pesagem dos Ajustes fica salvo na nuvem e muda o dia em que o cam
   await expect(weighInCard(page)).toHaveCount(0);
   expect(await mock.settings()).toBeUndefined();
 
-  await page.getByRole('button', { name: 'Ajustes' }).click();
+  await openSettingsPage(page, 'metas');
   const group = page.getByRole('radiogroup', { name: 'Dia da pesagem' });
   await expect(group.getByRole('radio')).toHaveCount(7);
   // Os dias são lidos por extenso (na tela, só a letra).
@@ -226,7 +226,7 @@ test('o dia da pesagem dos Ajustes fica salvo na nuvem e muda o dia em que o cam
   expect(new Set(await settingsWrites())).toEqual(new Set(['PATCH /users/teste/settings.json']));
 
   // Hoje (quarta) passou a ser dia de pesagem: o campo aparece em destaque.
-  await page.getByRole('button', { name: 'Voltar' }).click();
+  await leaveSettings(page);
   await expect(weighInCard(page).getByText('Dia de pesagem', { exact: true })).toBeVisible();
   await expect(weightField(page)).toBeVisible();
   await expect(revealLink(page)).toHaveCount(0);
@@ -239,14 +239,14 @@ test('o dia da pesagem dos Ajustes fica salvo na nuvem e muda o dia em que o cam
   await expect(weightSection(page).getByText('Próxima pesagem: hoje')).toBeVisible();
 
   // De volta ao domingo: a quarta volta a ter só o link.
-  await page.getByRole('button', { name: 'Ajustes' }).click();
+  await openSettingsPage(page, 'metas');
   await page
     .getByRole('radiogroup', { name: 'Dia da pesagem' })
     .locator('label')
     .filter({ hasText: 'domingo' })
     .click();
   await expect.poll(async () => (await mock.settings())?.weighInDay).toBe(0);
-  await page.getByRole('button', { name: 'Voltar' }).click();
+  await leaveSettings(page);
   await page.getByRole('button', { name: 'Registrar', exact: true }).click();
   await expect(noteField(page)).toBeVisible();
   await expect(weighInCard(page)).toHaveCount(0);

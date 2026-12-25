@@ -76,7 +76,7 @@ const README = [
   'backup.json  registros, passos, batimentos, metas e o que mais o app guarda só no aparelho',
   'fotos/       fotos de progresso (AAAA-MM-DD_frente.jpg e AAAA-MM-DD_lado.jpg) e o índice delas',
   '',
-  'Para restaurar: no app, Ajustes > Dados > Importar backup, e escolha este arquivo .zip inteiro.',
+  'Para restaurar: no app, Ajustes > Backup e fotos > Importar backup, e escolha este arquivo .zip inteiro.',
   'A importação junta com o que já está no aparelho; nada é apagado.',
   '',
   'Guarde este arquivo em um lugar seguro, como o seu Google Drive. Ele tem fotos e dados pessoais.',

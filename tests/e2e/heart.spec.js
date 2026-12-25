@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { addDays, formatDayMonth } from '../../src/lib/dates.js';
-import { MOCK, expect, mock, openApp, test } from './fixtures.js';
+import { expect, leaveSettings, mock, MOCK, openApp, openOtherExports, openSettingsPage, test } from './fixtures.js';
 import { fakeAndroid, nativeState } from './native-fake.js';
 
 // Batimentos medidos pelo relógio (Samsung Health → Health Connect → app Android): a linha do Registrar,
@@ -22,10 +22,7 @@ const seedHeart = (days) =>
 const tab = (page, name) => page.getByRole('navigation').getByRole('button', { name }).click();
 const stripDay = (page, index) => page.getByRole('group', { name: 'Escolher dia' }).getByRole('button').nth(index);
 
-async function openSettings(page) {
-  await page.getByRole('button', { name: 'Ajustes' }).click();
-  await expect(page.getByRole('heading', { name: 'Ajustes' })).toBeVisible();
-}
+const openSettings = (page) => openSettingsPage(page, 'passos');
 
 test('com a permissão: a média no Registrar, no relatório e na nuvem, só com os dias que mudaram', async ({ page }) => {
   await fakeAndroid(page, watch());
@@ -114,7 +111,7 @@ test('permissão negada só para os batimentos: o resto conecta, e eles não apa
     'Batimentos: não conectado',
   ]);
   await expect(page.locator('[data-status-row="health"]')).toContainText('Conectado · passos, sono e exercício');
-  await page.getByRole('button', { name: 'Voltar' }).click();
+  await leaveSettings(page);
   await expect(page.locator('[data-steps-card]')).toBeVisible();
   await expect(line(page)).toHaveCount(0);
   expect((await nativeState(page)).calls.some((call) => call.startsWith('readDailyHeartRate'))).toBe(false);
@@ -132,7 +129,7 @@ test('conectar só os batimentos nos Ajustes: aparecem na hora, sem reabrir o ap
     'Conectado · passos, sono, exercício, peso e batimentos',
   );
   await expect(row.getByRole('button')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Voltar' }).click();
+  await leaveSettings(page);
   await expect(line(page)).toHaveText('72 bpm em média hoje');
 });
 
@@ -216,7 +213,8 @@ test('backup: o JSON leva os batimentos, e a importação não volta um dia mais
   const recent = { ...beats(72), updatedAt: new Date().toISOString() };
   await seedHeart({ [daysAgo(1)]: recent });
   await openApp(page);
-  await openSettings(page);
+  await openSettingsPage(page, 'backup');
+  await openOtherExports(page);
 
   const [download] = await Promise.all([
     page.waitForEvent('download'),
@@ -272,7 +270,7 @@ test.describe('em 320 px', () => {
     await tab(page, 'Relatório');
     await expect(card(page)).toBeVisible();
     expect(await overflow()).toBeLessThanOrEqual(0);
-    await page.getByRole('button', { name: 'Ajustes' }).click();
+    await openSettings(page);
     await expect(page.locator('[data-status-row="health-data"]')).toBeVisible();
     expect(await overflow()).toBeLessThanOrEqual(0);
   });

@@ -1,10 +1,10 @@
-import { BellOff, BellRing, NotebookPen, TriangleAlert } from 'lucide-react';
+import { BellRing, NotebookPen, TriangleAlert } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { cx } from '../lib/cx.js';
 import { toISODate } from '../lib/dates.js';
 import { nextLogReminder } from '../lib/log-reminder.js';
 import { describeReminder } from '../lib/walk.js';
-import { GOLD_ICON, RowIcon, RowText, Section, TimeRow, rowClass } from './settings-ui.jsx';
+import { GOLD_ICON, RowIcon, RowText, TimeRow, rowClass } from './settings-ui.jsx';
 import { useSteps } from './steps-context.js';
 import { Card, Spinner, Switch } from './ui.jsx';
 
@@ -23,18 +23,13 @@ function NextLogReminder({ reminder, weighInDay, now, loggedToday, isNative, not
   let Icon = BellRing;
   let tone = 'bg-gold-400/6';
   let content;
-  if (!reminder.enabled) {
-    Icon = BellOff;
-    tone = 'bg-white/3';
-    content = <span className="text-zinc-400">Lembrete desligado</span>;
-  } else if (isNative && (notifications === 'prompt' || notifications === 'denied')) {
+  if (isNative && (notifications === 'prompt' || notifications === 'denied')) {
     // Ligado no site: o celular agenda, mas sem permissão nada aparece.
     Icon = TriangleAlert;
     tone = 'bg-orange-400/8';
     content = (
       <span className="text-orange-200">
-        O lembrete está ligado, mas as notificações não estão permitidas. Permita em Notificações, na seção Passos e
-        caminhada.
+        O lembrete está ligado, mas as notificações não estão permitidas. Permita em Notificações, logo abaixo.
       </span>
     );
   } else {
@@ -62,7 +57,7 @@ function NextLogReminder({ reminder, weighInDay, now, loggedToday, isNative, not
   );
 }
 
-// Seção "Lembrete de registro" dos Ajustes: um aviso diário no horário escolhido ("Como foi seu
+// Lembrete de registro, nos Ajustes: um aviso diário no horário escolhido ("Como foi seu
 // dia? 📝"), que o app Android só mostra se o dia ainda não tiver registro. No dia da pesagem
 // (settings.weighInDay, domingo por padrão) o aviso fala do peso. Fica em
 // settings.logReminder, sincronizado parte por parte como o plano de caminhada.
@@ -94,7 +89,7 @@ export default function LogReminderSettings({ settings, onSettingsChange, entrie
   };
 
   return (
-    <Section title="Lembrete de registro">
+    <div role="group" aria-label="Lembrete de registro">
       <Card className="divide-y divide-white/6 overflow-hidden p-0!" data-log-reminder>
         <label className={cx(rowClass, 'cursor-pointer')}>
           <RowIcon Icon={NotebookPen} className={reminder.enabled ? 'bg-gold-400/15 text-gold-300' : GOLD_ICON} />
@@ -103,7 +98,7 @@ export default function LogReminderSettings({ settings, onSettingsChange, entrie
             hint={
               reminder.enabled
                 ? `Todo dia às ${reminder.time}, se o dia ainda não tiver registro`
-                : 'Um aviso à noite, só nos dias ainda sem registro'
+                : 'Só nos dias ainda sem registro'
             }
           />
           {asking ? (
@@ -115,17 +110,20 @@ export default function LogReminderSettings({ settings, onSettingsChange, entrie
           )}
         </label>
 
-        <TimeRow value={reminder.time} iconClass={GOLD_ICON} onChange={(time) => save({ time })} />
-
-        <NextLogReminder
-          reminder={reminder}
-          now={now}
-          weighInDay={settings.weighInDay ?? 0}
-          loggedToday={loggedToday}
-          isNative={isNative}
-          notifications={notifications}
-        />
+        {reminder.enabled && (
+          <>
+            <TimeRow value={reminder.time} iconClass={GOLD_ICON} onChange={(time) => save({ time })} />
+            <NextLogReminder
+              reminder={reminder}
+              now={now}
+              weighInDay={settings.weighInDay ?? 0}
+              loggedToday={loggedToday}
+              isNative={isNative}
+              notifications={notifications}
+            />
+          </>
+        )}
       </Card>
-    </Section>
+    </div>
   );
 }

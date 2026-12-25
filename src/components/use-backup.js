@@ -1,4 +1,4 @@
-// As exportações em .zip (backup-export.js) para a seção Dados dos Ajustes, com o estado da tela.
+// As exportações em .zip (backup-export.js) para a página Backup e fotos dos Ajustes, com o estado da tela.
 import { useState } from 'react';
 import { isSinkBusy } from '../lib/file-sink.js';
 import { formatBytes } from '../lib/photos.js';

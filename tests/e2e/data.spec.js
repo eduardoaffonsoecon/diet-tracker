@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { MOCK, expect, mock, openApp, showWeightField, test } from './fixtures.js';
+import { MOCK, expect, mock, openApp, openSettingsPage, showWeightField, test } from './fixtures.js';
 
 // Integridade dos dados: registros malformados, duplicados e regras únicas entre as telas.
 
@@ -137,7 +137,7 @@ test('importa um backup com dois registros no mesmo dia: fica o mais recente', a
   const newer = { id: `${date}-1600000999999`, date, diet: true, updatedAt: `${date}T21:00:00.000Z` };
   const backup = { app: 'diet-tracker', version: 1, entries: [older, newer] };
 
-  await page.getByRole('button', { name: 'Ajustes' }).click();
+  await openSettingsPage(page, 'backup');
   await page.getByLabel(/^Importar backup/).setInputFiles({
     name: 'duplicado.json',
     mimeType: 'application/json',
@@ -264,7 +264,7 @@ test('importar não move um registro para outro dia quando o id do arquivo é de
   const fromFile = { ...yesterday, date, diet: !yesterday.diet, updatedAt: `${date}T21:00:00.000Z` };
   const backup = { app: 'diet-tracker', version: 1, entries: [fromFile] };
 
-  await page.getByRole('button', { name: 'Ajustes' }).click();
+  await openSettingsPage(page, 'backup');
   await page.getByLabel(/^Importar backup/).setInputFiles({
     name: 'ids-trocados.json',
     mimeType: 'application/json',

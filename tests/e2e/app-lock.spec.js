@@ -1,4 +1,4 @@
-import { expect, openApp, test } from './fixtures.js';
+import { expect, openApp, openSettingsPage, test } from './fixtures.js';
 import { fakeAndroid, nativeState } from './native-fake.js';
 import { addDays, seedPhotos, todayIn } from './photos-helpers.js';
 
@@ -16,7 +16,7 @@ const unlockButton = (page) => page.getByRole('button', { name: 'Desbloquear' })
 const lockStatus = (page) => lockScreen(page).getByRole('status');
 const cover = (page) => page.locator('dialog[data-app-lock-screen]');
 const syncButton = (page) => page.getByRole('button', { name: /Sincronizar agora/ });
-const security = (page) => page.getByRole('region', { name: 'Segurança' });
+const security = (page) => page.getByRole('group', { name: 'Bloqueio do app' });
 const lockSwitch = (page) => security(page).getByRole('switch', { name: 'Bloquear o app' });
 const recentsSwitch = (page) => security(page).getByRole('switch', { name: 'Ocultar nos apps recentes' });
 const relock = (page) => security(page).getByRole('radiogroup', { name: 'Bloquear de novo' });
@@ -42,8 +42,7 @@ const lockEnabled = (page, prefs = {}) =>
   );
 
 async function openSettings(page) {
-  await page.getByRole('button', { name: 'Ajustes' }).click();
-  await expect(page.getByRole('heading', { name: 'Ajustes' })).toBeVisible();
+  await openSettingsPage(page, 'seguranca');
 }
 
 // Fica fora do app por `ms` e volta.
@@ -85,7 +84,7 @@ test.describe('no site', () => {
     await expect(page.locator('html')).not.toHaveAttribute('data-app-locked');
 
     await openSettings(page);
-    await expect(page.getByRole('region', { name: 'Preferências' })).toBeVisible();
+    await expect(page.locator('[data-private-settings]')).toBeVisible();
     await expect(security(page)).toHaveCount(0);
     await expect(page.getByText('Bloquear o app')).toHaveCount(0);
   });
@@ -359,7 +358,7 @@ test.describe('ao voltar para o app', () => {
     await page.clock.fastForward(59_000);
     await resumeApp(page);
     await expect(cover(page)).toHaveCount(0);
-    await expect(page.getByRole('heading', { name: 'Ajustes' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Segurança e privacidade' })).toBeVisible();
     expect(await prompts(page)).toHaveLength(1);
 
     // Um minuto fora: bloqueado, com o aviso do sistema.
@@ -380,7 +379,7 @@ test.describe('ao voltar para o app', () => {
     await resumeApp(page);
     await expect(cover(page)).toHaveCount(0);
     // O app continuou montado por baixo: a pessoa volta para onde estava, e o foco também.
-    await expect(page.getByRole('heading', { name: 'Ajustes' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Segurança e privacidade' })).toBeVisible();
     await expect(relock(page).getByRole('radio', { name: '1 minuto' })).toBeFocused();
     expect(await prompts(page)).toHaveLength(2);
 
@@ -514,7 +513,7 @@ test.describe('ao voltar para o app', () => {
     await page.clock.install();
     await page.goto('/');
     await expect(syncButton(page)).toBeVisible();
-    await openSettings(page);
+    await openSettingsPage(page, 'backup');
 
     // O seletor de arquivos do Android tira o app da tela; o arquivo chega e o app volta.
     await pauseApp(page);

@@ -3,8 +3,8 @@ import { useId, useState } from 'react';
 import { cx } from '../lib/cx.js';
 import DrivePlace from './DrivePlace.jsx';
 import { PRIVATE_LABEL_MAX, normalizeLabel, privatePrefs } from '../lib/private-prefs.js';
-import { IconPicker, LabelInput, LockNote } from './private-ui.jsx';
-import { GOLD_ICON, RowIcon, RowText, Section, rowClass } from './settings-ui.jsx';
+import { IconPicker, LabelInput } from './private-ui.jsx';
+import { GOLD_ICON, LearnMore, RowIcon, RowText, rowClass } from './settings-ui.jsx';
 import { Card, Switch } from './ui.jsx';
 import { usePrivatePrefs } from './use-private-log.js';
 
@@ -27,7 +27,7 @@ function NameField({ label }) {
         Nome do registro
       </label>
       <p id={hintId} className="mt-0.5 text-xs leading-snug text-zinc-400">
-        Até {PRIVATE_LABEL_MAX} caracteres. Aparece no Registrar, no relatório e no calendário.
+        Até {PRIVATE_LABEL_MAX} caracteres
       </p>
       <LabelInput
         id={fieldId}
@@ -42,20 +42,23 @@ function NameField({ label }) {
   );
 }
 
-// Grupo "Privado" de Ajustes: liga e desliga o registro privado, dá nome e ícone a ele e esconde
-// os números do relatório. Tudo aqui fica neste aparelho (lib/private-prefs.js): não entra nos
-// ajustes sincronizados.
+// Registro privado, nos Ajustes: liga e desliga, dá nome e ícone a ele e esconde os números do
+// relatório. Tudo aqui fica neste aparelho (lib/private-prefs.js): não entra nos ajustes
+// sincronizados.
 export default function PrivateSettings() {
   const iconLabelId = useId();
   const prefs = usePrivatePrefs();
 
   return (
-    <Section title="Privado">
+    <div>
       <Card data-private-settings className="divide-y divide-white/6 overflow-hidden p-0!">
         {/* O rótulo cobre a linha inteira: tocar em qualquer ponto alterna o switch. */}
         <label className={cx(rowClass, 'cursor-pointer')}>
           <RowIcon Icon={Lock} className={GOLD_ICON} />
-          <RowText title="Registro privado" hint="Cartão no Registrar, resumo no relatório e marcas no calendário" />
+          <RowText
+            title="Registro privado"
+            hint={prefs.enabled ? 'No Registrar, no relatório e no calendário' : 'Os dias marcados continuam guardados'}
+          />
           <Switch
             label="Registro privado"
             checked={prefs.enabled}
@@ -63,39 +66,49 @@ export default function PrivateSettings() {
           />
         </label>
 
-        <div className="space-y-4 px-3.5 py-3.5">
-          <NameField key={prefs.label} label={prefs.label} />
-          <div>
-            <p id={iconLabelId} className="font-semibold leading-tight text-zinc-100">
-              Ícone
-            </p>
-            <IconPicker
-              label="Ícone do registro"
-              value={prefs.icon}
-              onChange={(icon) => privatePrefs.setIcon(icon)}
-              className="mt-2.5"
-            />
-          </div>
-        </div>
+        {prefs.enabled && (
+          <>
+            <div className="space-y-4 px-3.5 py-3.5">
+              <NameField key={prefs.label} label={prefs.label} />
+              <div>
+                <p id={iconLabelId} className="font-semibold leading-tight text-zinc-100">
+                  Ícone
+                </p>
+                <IconPicker
+                  label="Ícone do registro"
+                  value={prefs.icon}
+                  onChange={(icon) => privatePrefs.setIcon(icon)}
+                  className="mt-2.5"
+                />
+              </div>
+            </div>
 
-        <label className={cx(rowClass, 'cursor-pointer')}>
-          <RowIcon Icon={EyeOff} className={GOLD_ICON} />
-          <RowText title="Ocultar números no relatório" hint="Só aparecem ao tocar em Mostrar" />
-          <Switch
-            label="Ocultar números no relatório"
-            checked={prefs.hideNumbers}
-            onChange={(hideNumbers) => privatePrefs.set({ hideNumbers })}
-          />
-        </label>
+            <label className={cx(rowClass, 'cursor-pointer')}>
+              <RowIcon Icon={EyeOff} className={GOLD_ICON} />
+              <RowText title="Ocultar números no relatório" hint="Só aparecem ao tocar em Mostrar" />
+              <Switch
+                label="Ocultar números no relatório"
+                checked={prefs.hideNumbers}
+                onChange={(hideNumbers) => privatePrefs.set({ hideNumbers })}
+              />
+            </label>
+          </>
+        )}
       </Card>
-      <LockNote className="mt-2 px-1">
-        <DrivePlace
-          off="Os dias marcados, o nome e o ícone ficam neste aparelho, fora do banco de dados. O backup leva junto."
-          on="Os dias marcados, o nome e o ícone ficam neste aparelho e na cópia do seu Google Drive."
-        />{' '}
-        Não entram no resumo compartilhado nem no CSV.
-      </LockNote>
-    </Section>
+      <LearnMore
+        Icon={Lock}
+        className="mt-1"
+        summary={
+          <DrivePlace
+            off="Fica só neste aparelho e se perde sem backup."
+            on="Fica neste aparelho e na cópia do seu Google Drive."
+          />
+        }
+      >
+        Os dias marcados, o nome e o ícone ficam fora do banco de dados e não entram no resumo compartilhado nem no CSV.
+        O backup completo leva junto.
+      </LearnMore>
+    </div>
   );
 }
 

@@ -1,3 +1,4 @@
+import { openSettingsPage } from './fixtures.js';
 import { API_KEY } from './auth-constants.js';
 import {
   ACCOUNT,
@@ -270,11 +271,10 @@ test('depois de entrar: salva um registro, muda um ajuste e vê o relatório, tu
   await expect(toast(page, 'Registro salvo')).toBeVisible();
   expect((await mock.entries())[today]).toMatchObject({ date: today, diet: false });
 
-  await openSettings(page);
+  await openSettingsPage(page, 'metas');
   await page.getByRole('button', { name: 'Aumentar refeições livres por semana' }).click();
   await expect.poll(async () => (await mock.settings())?.cheatLimitPerWeek).toBe(3);
 
-  await page.getByRole('button', { name: 'Voltar' }).click();
   await page.getByRole('button', { name: 'Relatório', exact: true }).click();
   await expect(page.getByText('limite: 3 por semana')).toBeVisible();
 
@@ -405,7 +405,7 @@ test('banco recusando a conta (401): o registro fica na fila, o app avisa e envi
 
   // O botão do aviso leva a Ajustes → Conta, que explica e traz as regras com o UID desta conta.
   await banner(page).getByRole('button', { name: 'Ver em Ajustes → Conta' }).click();
-  await expect(page.locator('[data-account-title]')).toBeFocused();
+  await expect(page.getByRole('heading', { level: 2, name: 'Conta' })).toBeFocused();
   const denied = protection(page, 'denied');
   await expect(denied).toContainText('O banco recusou o acesso desta conta');
   await expect(denied.locator('[data-rules]')).toContainText(`auth.uid === '${ACCOUNT.uid}'`);
@@ -418,7 +418,12 @@ test('banco recusando a conta (401): o registro fica na fila, o app avisa e envi
   await expect.poll(() => pendingQueue(page)).toEqual({});
   await expect(protection(page, 'denied')).toHaveCount(0);
   await expect(protection(page, 'locked')).toContainText('Seus dados estão protegidos');
+  // "Voltar" passa pelo menu, na linha da conta, e volta para a aba de onde a pessoa veio.
   await page.getByRole('button', { name: 'Voltar' }).click();
+  await expect(page.locator('[data-settings-row="conta"]')).toBeFocused();
+  await expect(page.locator('[data-settings-row="conta"]')).toContainText(ACCOUNT.email);
+  await page.getByRole('button', { name: 'Voltar' }).click();
+  await expect(page).toHaveTitle('Registrar · Áureo');
   await expect(banner(page)).toHaveCount(0);
 });
 
@@ -517,6 +522,26 @@ test('banco aberto: Ajustes avisa, mostra o passo a passo e as regras com o UID,
   await expect(protection(page, 'locked')).toContainText('Seus dados estão protegidos');
   await expect(toast(page, 'Pronto: seus dados estão protegidos')).toBeVisible();
   await expect(protection(page, 'open')).toHaveCount(0);
+});
+
+test('o menu de Ajustes diz a situação da conta, com uma conferência do banco só', async ({ page }) => {
+  await authMock.unlock();
+  await signIn(page);
+  await page.getByRole('button', { name: 'Ajustes' }).click();
+  const row = page.locator('[data-settings-row="conta"]');
+  await expect(row).toHaveAccessibleDescription('Banco aberto: proteja seus dados');
+  await expect(row).toHaveAttribute('data-tone', 'warn');
+  await row.click();
+  await expect(protection(page, 'open').first()).toBeVisible();
+  // O menu e a página usam a mesma resposta: um único GET sem token.
+  expect((await mock.log()).filter((line) => line === 'GET /users/teste.json')).toHaveLength(1);
+
+  await authMock.lock();
+  await page.getByRole('button', { name: 'Já publiquei: conferir de novo' }).click();
+  await expect(protection(page, 'locked')).toBeVisible();
+  await page.getByRole('button', { name: 'Voltar' }).click();
+  await expect(row).toHaveAccessibleDescription(ACCOUNT.email);
+  await expect(row).toHaveAttribute('data-tone', 'calm');
 });
 
 test('banco protegido: estado calmo, com a dica de desativar novos cadastros', async ({ page }) => {

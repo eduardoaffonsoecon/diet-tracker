@@ -1,6 +1,7 @@
 import {
   ArchiveRestore,
   BellRing,
+  ChevronDown,
   ChevronRight,
   CircleCheck,
   DatabaseBackup,
@@ -36,7 +37,7 @@ import { exportBackupJSON, exportCSV as exportCSVFile, exportFailure } from './d
 import { clearExportCache } from './export-sink.js';
 import { photoStore, usePhotos } from './photos/photo-store.js';
 import { PrivateImportNote } from './PrivateSettings.jsx';
-import { GOLD_ICON, RowIcon, RowText, Section, pressableRow } from './settings-ui.jsx';
+import { GOLD_ICON, RowIcon, RowText, pressableRow } from './settings-ui.jsx';
 import { useSteps } from './steps-context.js';
 import { BUTTON } from './theme.js';
 import { Card, Spinner, Switch } from './ui.jsx';
@@ -292,11 +293,12 @@ function restoreFailure(failure, applied) {
   return `A importação falhou antes de gravar. ${UNCHANGED}`;
 }
 
-// Seção "Dados" dos Ajustes. A ação principal é o backup completo: um .zip com os registros, os
-// passos, as metas, o registro privado e as fotos, para guardar fora do aparelho (no app Android,
-// pela folha de compartilhamento: "Salvar no Drive"). "Importar backup" abre esse arquivo, o
-// backup em JSON antigo e o zip só das fotos, mostra o que vai mudar e só então aplica.
-// As exportações separadas (JSON, fotos, CSV) continuam aqui, em segundo plano.
+// O backup, na página Backup e fotos dos Ajustes. A ação principal é o backup completo: um .zip
+// com os registros, os passos, as metas, o registro privado e as fotos, para guardar fora do
+// aparelho (no app Android, pela folha de compartilhamento: "Salvar no Drive"). "Importar backup"
+// abre esse arquivo, o backup em JSON antigo e o zip só das fotos, mostra o que vai mudar e só
+// então aplica.
+// As exportações separadas (JSON, fotos, CSV) ficam recolhidas em "Outras exportações".
 // `cloudCovered`: true quando o backup no Google Drive está ligado e em dia (vem dos Ajustes).
 export default function BackupSection({ settings, entries, onImport, notify, userId, cloudCovered = false }) {
   const titleId = useId();
@@ -465,7 +467,7 @@ export default function BackupSection({ settings, entries, onImport, notify, use
       .join(' · ');
 
   return (
-    <Section title="Dados">
+    <div>
       <Card highlight aria-labelledby={titleId} data-backup-card className="relative overflow-hidden">
         <span
           aria-hidden
@@ -476,9 +478,9 @@ export default function BackupSection({ settings, entries, onImport, notify, use
             <DatabaseBackup size={20} strokeWidth={2.2} aria-hidden />
           </span>
           <div className="min-w-0 flex-1">
-            <h4 id={titleId} className="font-bold leading-tight text-zinc-100">
+            <h3 id={titleId} className="font-bold leading-tight text-zinc-100">
               Backup completo
-            </h4>
+            </h3>
             <p className="mt-0.5 text-sm leading-snug text-zinc-400">
               Tudo em um arquivo .zip: registros, passos, metas, fotos e registro privado.
             </p>
@@ -530,8 +532,7 @@ export default function BackupSection({ settings, entries, onImport, notify, use
           </label>
         </div>
         <p className="relative mt-3 text-xs leading-snug text-zinc-400">
-          Importar junta o arquivo com o que já está aqui, sem apagar nada. Aceita o backup completo, o backup em JSON e
-          o zip só das fotos.
+          Importar aceita .zip e .json e junta com o que já está aqui, sem apagar nada.
         </p>
       </Card>
 
@@ -554,7 +555,7 @@ export default function BackupSection({ settings, entries, onImport, notify, use
               hint={
                 reminder.interval === 'never'
                   ? 'Sem aviso no Registrar'
-                  : 'Aviso no Registrar quando houver fotos ou registro privado novos'
+                  : 'No Registrar, quando houver algo novo só neste aparelho'
               }
             />
           </div>
@@ -574,43 +575,58 @@ export default function BackupSection({ settings, entries, onImport, notify, use
         </div>
       </Card>
 
-      <h4 className="mb-2 mt-5 px-1 text-xs font-semibold text-zinc-400">Outras exportações</h4>
-      <Card className="divide-y divide-white/6 overflow-hidden p-0!" data-other-exports>
-        <button type="button" onClick={exportJSON} className={pressableRow}>
-          <RowIcon Icon={FileDown} className={GOLD_ICON} />
-          <RowText title="Exportar backup (JSON)" hint="Registros, passos, metas e registro privado, sem as fotos" />
-          <ChevronRight size={18} className="shrink-0 text-zinc-600" aria-hidden />
-        </button>
+      <Card className="mt-3 overflow-hidden p-0!" data-other-exports>
+        <details className="group">
+          <summary className={cx(pressableRow, 'cursor-pointer list-none [&::-webkit-details-marker]:hidden')}>
+            <RowIcon Icon={FileDown} className={GOLD_ICON} />
+            <RowText title="Outras exportações" hint="Só os registros (JSON), só as fotos ou planilha (CSV)" />
+            <ChevronDown
+              size={18}
+              className="shrink-0 text-zinc-600 transition-transform group-open:rotate-180 motion-reduce:transition-none"
+              aria-hidden
+            />
+          </summary>
+          <div className="divide-y divide-white/6 border-t border-white/6">
+            <button type="button" onClick={exportJSON} className={pressableRow}>
+              <RowIcon Icon={FileDown} className={GOLD_ICON} />
+              <RowText
+                title="Exportar backup (JSON)"
+                hint="Registros, passos, metas e registro privado, sem as fotos"
+              />
+              <ChevronRight size={18} className="shrink-0 text-zinc-600" aria-hidden />
+            </button>
 
-        <button
-          type="button"
-          onClick={!canExportPhotos || busy ? undefined : photosExport.run}
-          aria-disabled={!canExportPhotos || busy}
-          className={cx(pressableRow, (!canExportPhotos || busy) && 'opacity-60')}
-        >
-          <RowIcon Icon={FolderArchive} className={GOLD_ICON} />
-          <RowText
-            title="Exportar fotos (.zip)"
-            hint={
-              photosExport.busy
-                ? `Preparando ${photosExport.progress.done} de ${photosExport.progress.total}…`
-                : canExportPhotos
-                  ? 'Só as fotos de progresso, sem os registros'
-                  : 'Ainda não há fotos para exportar'
-            }
-          />
-          {photosExport.busy ? (
-            <Spinner size={18} className="shrink-0 text-gold-300" />
-          ) : (
-            <ChevronRight size={18} className="shrink-0 text-zinc-600" aria-hidden />
-          )}
-        </button>
+            <button
+              type="button"
+              onClick={!canExportPhotos || busy ? undefined : photosExport.run}
+              aria-disabled={!canExportPhotos || busy}
+              className={cx(pressableRow, (!canExportPhotos || busy) && 'opacity-60')}
+            >
+              <RowIcon Icon={FolderArchive} className={GOLD_ICON} />
+              <RowText
+                title="Exportar fotos (.zip)"
+                hint={
+                  photosExport.busy
+                    ? `Preparando ${photosExport.progress.done} de ${photosExport.progress.total}…`
+                    : canExportPhotos
+                      ? 'Só as fotos de progresso, sem os registros'
+                      : 'Ainda não há fotos para exportar'
+                }
+              />
+              {photosExport.busy ? (
+                <Spinner size={18} className="shrink-0 text-gold-300" />
+              ) : (
+                <ChevronRight size={18} className="shrink-0 text-zinc-600" aria-hidden />
+              )}
+            </button>
 
-        <button type="button" onClick={exportCSV} className={pressableRow}>
-          <RowIcon Icon={FileSpreadsheet} className={GOLD_ICON} />
-          <RowText title="Exportar CSV" hint="Todo o histórico, para abrir em planilhas" />
-          <ChevronRight size={18} className="shrink-0 text-zinc-600" aria-hidden />
-        </button>
+            <button type="button" onClick={exportCSV} className={pressableRow}>
+              <RowIcon Icon={FileSpreadsheet} className={GOLD_ICON} />
+              <RowText title="Exportar CSV" hint="Todo o histórico, para abrir em planilhas" />
+              <ChevronRight size={18} className="shrink-0 text-zinc-600" aria-hidden />
+            </button>
+          </div>
+        </details>
       </Card>
 
       {photosExport.error && <ErrorNote id="photos-error">{photosExport.error}</ErrorNote>}
@@ -654,6 +670,6 @@ export default function BackupSection({ settings, entries, onImport, notify, use
           </div>
         )}
       </ConfirmDialog>
-    </Section>
+    </div>
   );
 }

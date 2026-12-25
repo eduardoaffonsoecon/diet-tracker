@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { devices } from '@playwright/test';
 import { openBackupFile } from '../../src/lib/full-backup.js';
 import { bytesSource, openZip, zipSync } from '../../src/lib/zip.js';
-import { MOCK, openApp, showWeightField } from './fixtures.js';
+import { MOCK, openApp, openOtherExports, openSettingsPage, showWeightField } from './fixtures.js';
 import { fakeAndroid } from './native-fake.js';
 import {
   addDays,
@@ -21,7 +21,7 @@ import {
 } from './photos-helpers.js';
 
 // Backup completo: um .zip com os registros, os passos, as metas, o registro privado e as fotos
-// (Ajustes > Dados), a restauração dele num aparelho limpo e o lembrete de backup no Registrar.
+// (Ajustes > Backup e fotos), a restauração dele num aparelho limpo e o lembrete de backup no Registrar.
 //
 // Em todos os testes, a fixture `network` (photos-helpers.js) confere que nenhuma requisição levou
 // dados de foto, e a fixture `privateWatch`, daqui, confere o mesmo para o registro privado: o
@@ -111,8 +111,7 @@ const fullBackupButton = (page) => backupCard(page).getByRole('button', { name: 
 const writes = (lines) => lines.filter((line) => !line.startsWith('GET'));
 
 async function openSettings(page) {
-  await page.getByRole('button', { name: 'Ajustes' }).click();
-  await expect(page.getByRole('heading', { name: 'Ajustes' })).toBeVisible();
+  await openSettingsPage(page, 'backup');
   await expect(backupCard(page)).toBeVisible();
 }
 
@@ -153,7 +152,7 @@ async function cleanDevice(browser, baseURL) {
   };
 }
 
-test('Ajustes > Dados: o backup completo baixa um .zip com registros, passos, fotos e registro privado', async ({
+test('Ajustes > Backup e fotos: o backup completo baixa um .zip com registros, passos, fotos e registro privado', async ({
   page,
 }) => {
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
@@ -177,8 +176,8 @@ test('Ajustes > Dados: o backup completo baixa um .zip com registros, passos, fo
   await expect(lastBackup(page)).toContainText('Nenhum backup completo feito neste aparelho');
   await expect(lastBackup(page)).toContainText('As fotos e o registro privado só existem neste aparelho.');
   await expect(page.getByLabel(/^Importar backup/)).toHaveAttribute('accept', /\.zip.*\.json/);
-  await expect(page.getByRole('heading', { name: 'Outras exportações' })).toBeVisible();
-  await expect(page.locator('[data-other-exports]').getByRole('button')).toHaveText([
+  await expect(page.locator('[data-other-exports]').getByRole('button')).toHaveCount(0); // recolhidas
+  await expect((await openOtherExports(page)).getByRole('button')).toHaveText([
     /^Exportar backup \(JSON\)/,
     /^Exportar fotos \(\.zip\)/,
     /^Exportar CSV/,
@@ -208,7 +207,7 @@ test('Ajustes > Dados: o backup completo baixa um .zip com registros, passos, fo
   ]);
   expect(execFileSync('unzip', ['-t', zipPath]).toString()).toMatch(/No errors detected/);
   const readme = new TextDecoder().decode(await zip.read(zip.entries[5]));
-  expect(readme).toContain('Ajustes > Dados > Importar backup');
+  expect(readme).toContain('Ajustes > Backup e fotos > Importar backup');
 
   const backup = JSON.parse(new TextDecoder().decode(await zip.read(zip.entries[0])));
   expect(backup).toMatchObject({ app: 'diet-tracker', version: 1 });
@@ -331,8 +330,9 @@ test('app Android: o backup em JSON e o CSV saem pela folha de compartilhamento,
     files: [`file:///cache/${path}`],
   });
 
-  // ---- Ajustes > Dados > Exportar backup (JSON) ----
+  // ---- Ajustes > Backup e fotos > Outras exportações > Exportar backup (JSON) ----
   await openSettings(page);
+  await openOtherExports(page);
   // A pessoa fecha a folha sem escolher: não é erro, e nada é avisado.
   await page.evaluate(() => {
     window.__nativeFiles.cancelShare = true;
@@ -359,7 +359,7 @@ test('app Android: o backup em JSON e o CSV saem pela folha de compartilhamento,
   expect(Object.fromEntries(opened.backup.entries.map((entry) => [entry.id, entry]))).toEqual(entries);
   expect(Object.keys(opened.backup.privateLog.records)).toEqual(['2026-01-10']);
 
-  // ---- Ajustes > Dados > Exportar CSV ----
+  // ---- Ajustes > Backup e fotos > Outras exportações > Exportar CSV ----
   await others.getByRole('button', { name: /^Exportar CSV/ }).click();
   const csvPath = `fotos-exportadas/dieta_teste_${today}.csv`;
   await expect.poll(async () => (await nativeFiles(page)).shares.length).toBe(3);
@@ -599,7 +599,7 @@ test('lembrete de backup: aparece no Registrar, "Depois" adia por 3 dias e um ba
   await expect(card.getByRole('button')).toHaveText(['Fazer backup agora', 'Depois']);
   // O aviso fica na primeira tela do app: não diz o que é que só existe no aparelho.
   await expect(card).not.toContainText(LEAK);
-  // Só no Registrar; nos Ajustes, a situação aparece na seção Dados.
+  // Só no Registrar; nos Ajustes, a situação aparece na página Backup e fotos.
   await tab(page, 'Histórico').click();
   await expect(card).toHaveCount(0);
   await openSettings(page);
@@ -667,7 +667,7 @@ test('lembrete de backup: aparece no Registrar, "Depois" adia por 3 dias e um ba
 
   // O intervalo é da pessoa: com "A cada 15 dias" ainda não é hora (passaram 8); uma semana depois, é.
   await interval.selectOption({ label: 'A cada 15 dias' });
-  await expect(page.getByText('Aviso no Registrar quando houver fotos ou registro privado novos')).toBeVisible();
+  await expect(page.getByText('No Registrar, quando houver algo novo só neste aparelho')).toBeVisible();
   await tab(page, 'Registrar').click();
   await expect(page.locator('[data-private-card]')).toBeVisible();
   await expect(card).toHaveCount(0);
