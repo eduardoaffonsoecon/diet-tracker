@@ -32,7 +32,7 @@ function averageHint(overview) {
 // Cartão "{nome} em {ano}" do Relatório (o nome é o que a pessoa deu ao registro privado): total
 // de dias marcados no ano, doze barras mensais, média por mês e o último dia marcado, com a porta
 // de entrada para o histórico completo.
-// Conta o ano-calendário inteiro: não segue o período escolhido no topo do relatório.
+// Conta o ano-calendário inteiro: não segue o período do relatório.
 // Tudo é calculado neste aparelho, a partir do registro privado (lib/private-log.js); nada daqui
 // entra no resumo compartilhado, na versão para imprimir nem no CSV.
 export default function PrivateYearCard({ today }) {
@@ -64,9 +64,7 @@ export default function PrivateYearCard({ today }) {
           <h3 id={titleId} className="font-bold leading-tight text-zinc-100 [overflow-wrap:anywhere]">
             {label} em {year}
           </h3>
-          <p className="mt-0.5 text-xs leading-snug text-zinc-400">
-            Dias marcados no ano inteiro, de janeiro a dezembro. Não segue o período acima.
-          </p>
+          <p className="mt-0.5 text-xs leading-snug text-zinc-400">Dias marcados de janeiro a dezembro.</p>
         </div>
         {visible && years.length > 1 && <YearSwitcher years={years} year={year} onChange={setPicked} />}
       </div>

@@ -354,7 +354,7 @@ function GoalChart({ chart, projection }) {
 // De onde vem a previsão, em uma linha.
 function basis(fit) {
   const weeks = Math.max(1, Math.round(fit.days / 7));
-  return `Previsão pela tendência das ${fit.n} pesagens ${weeks === 1 ? 'da última semana' : `das últimas ${weeks} semanas`}. A faixa (80% e 50%) vem da variação entre elas e se ajusta a cada pesagem.`;
+  return `Previsão pela tendência das ${fit.n} pesagens ${weeks === 1 ? 'da última semana' : `das últimas ${weeks} semanas`}. A faixa é de 80%, e a parte mais forte, de 50%.`;
 }
 
 // Cartão "Meta de peso" do relatório: a meta, o progresso desde o ponto de partida, a previsão de
@@ -381,26 +381,26 @@ export default function WeightGoalCard({ entries, today, onSettingsChange }) {
   if (!hasGoal) {
     return (
       <Card aria-labelledby={titleId} data-goal-card>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-gold-400/10 text-gold-300 ring-1 ring-inset ring-gold-400/15">
             <Target size={22} strokeWidth={2} aria-hidden />
           </span>
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 basis-24">
             <h3 id={titleId} className="font-bold text-zinc-100">
               Meta de peso
             </h3>
             <p className="text-xs leading-snug text-zinc-400">
-              Diga aonde quer chegar e veja o progresso e uma previsão pelo seu ritmo.
+              Diga aonde quer chegar e veja a previsão pelo seu ritmo.
             </p>
           </div>
+          <button
+            type="button"
+            onClick={() => setEditing(true)}
+            className={cx(BUTTON.secondary, 'min-h-11 shrink-0 rounded-2xl px-4 text-sm font-bold transition-colors')}
+          >
+            Definir<span className="sr-only"> meta</span>
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={() => setEditing(true)}
-          className={cx(BUTTON.secondary, 'mt-3 h-11 w-full rounded-2xl text-sm font-bold transition-colors')}
-        >
-          Definir meta
-        </button>
         {sheet}
       </Card>
     );
@@ -413,7 +413,7 @@ export default function WeightGoalCard({ entries, today, onSettingsChange }) {
 
   return (
     <Card highlight aria-labelledby={titleId} data-goal-card data-goal-status={status}>
-      <div className="mb-3 flex items-center justify-between gap-3">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <h3 id={titleId} className="flex items-center gap-2 font-bold text-zinc-100">
           <Target size={18} strokeWidth={2.2} className="text-gold-300" aria-hidden />
           Meta de peso
@@ -428,7 +428,7 @@ export default function WeightGoalCard({ entries, today, onSettingsChange }) {
         </button>
       </div>
 
-      <div className="flex items-end justify-between gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-3xl font-extrabold tracking-tight text-zinc-50">
             {formatWeight(goal.target)}

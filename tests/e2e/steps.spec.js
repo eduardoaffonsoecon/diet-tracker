@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { addDays } from '../../src/lib/dates.js';
 import { formatSteps, normalizeSteps, stepsChartData, summarizeSteps } from '../../src/lib/steps.js';
-import { MOCK, expect, mock, openApp, test } from './fixtures.js';
+import { expect, mock, MOCK, openApp, openReportTab, test } from './fixtures.js';
 import { fakeAndroid, nativeState } from './native-fake.js';
 
 // Passos (lidos do Samsung Health pelo app Android) e plano de caminhada.
@@ -122,7 +122,7 @@ test('Relatório mostra os passos por dia, a média e os dias na meta', async ({
   const today = await todayIn(page);
   const steps = await seedSteps();
 
-  await page.getByRole('button', { name: 'Relatório', exact: true }).click();
+  await openReportTab(page, 'Dia a dia');
   for (const [range, button] of [
     [14, '14d'],
     ['all', 'Tudo'],
@@ -135,7 +135,7 @@ test('Relatório mostra os passos por dia, a média e os dias na meta', async ({
     const figure = page.getByRole('figure', { name: /^Passos por dia/ });
     await expect(figure).toBeVisible();
     await expect(figure).toContainText('meta: 8.000');
-    await expect(figure.getByRole('definition').first()).toHaveText(`${formatSteps(summary.average)}passos`);
+    await expect(figure.getByRole('definition').first()).toHaveText(`${formatSteps(summary.average)} passos`);
     await expect(figure.getByRole('definition').nth(1)).toHaveText(`${summary.atGoal}de ${summary.days}`);
     // Tabela para leitores de tela: um dia por linha, com a meta batida dita por extenso.
     const table = figure.getByRole('table');

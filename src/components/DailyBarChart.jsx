@@ -98,7 +98,7 @@ export default function DailyBarChart({
 
   return (
     <figure>
-      <figcaption id={captionId} className="mb-3 flex items-center justify-between gap-3">
+      <figcaption id={captionId} className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <h3 className="font-bold text-zinc-100">{title}</h3>
         {aside}
       </figcaption>

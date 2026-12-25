@@ -48,6 +48,16 @@ export async function openApp(page) {
   await expect(page.getByRole('button', { name: /Sincronizar agora/ })).toBeVisible();
 }
 
+// Abre o Relatório numa das abas dele: 'Resumo' (a primeira), 'Dia a dia', 'Corpo' ou 'Longo prazo'.
+export async function openReportTab(page, name) {
+  await page.getByRole('button', { name: 'Relatório', exact: true }).click();
+  await page.getByRole('tab', { name, exact: true }).click();
+  await expect(page.getByRole('tabpanel', { name, exact: true })).toBeVisible();
+}
+
+// Linha "Exportar dados" do Resumo: aberta, mostra a prévia e o botão do CSV.
+export const openExport = (page) => page.getByRole('button', { name: 'Exportar dados', exact: true }).click();
+
 // "Hoje" no fuso dos testes (o mesmo do mock).
 const todaySP = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
 

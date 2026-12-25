@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { devices } from '@playwright/test';
 import { openBackupFile } from '../../src/lib/full-backup.js';
 import { bytesSource, openZip, zipSync } from '../../src/lib/zip.js';
-import { MOCK, openApp, showWeightField } from './fixtures.js';
+import { MOCK, openApp, openExport, showWeightField } from './fixtures.js';
 import { fakeAndroid } from './native-fake.js';
 import {
   addDays,
@@ -378,7 +378,8 @@ test('app Android: o backup em JSON e o CSV saem pela folha de compartilhamento,
   // ---- Relatório > Exportar CSV (o período escolhido) ----
   await tab(page, 'Relatório').click();
   await page.getByRole('button', { name: 'Tudo', exact: true }).click();
-  await expect(page.getByText(`${count} de ${count} registros no período`)).toBeVisible();
+  await expect(page.getByText(`${count} de ${count} registros`)).toBeVisible();
+  await openExport(page);
   await expect(page.getByRole('button', { name: 'Baixar CSV' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Exportar CSV' }).click();
   await expect.poll(async () => (await nativeFiles(page)).shares.length).toBe(4);

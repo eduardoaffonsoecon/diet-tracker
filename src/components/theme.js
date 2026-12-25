@@ -120,7 +120,7 @@ export const EXERCISE_ICONS = {
 };
 
 // Tipos de exercício nos gráficos: tons de azul e, como a cor sozinha não basta (WCAG 1.4.1), uma
-// textura por tipo (ReportView): Caminhada com listras diagonais, Musculação lisa, Pilates com
+// textura por tipo (report/DaysTab): Caminhada com listras diagonais, Musculação lisa, Pilates com
 // pontos e Fisioterapia com linhas horizontais.
 export const EXERCISE_TONES = {
   Caminhada: '#bae6fd',

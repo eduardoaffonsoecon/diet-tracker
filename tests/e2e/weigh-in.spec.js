@@ -1,4 +1,4 @@
-import { MOCK, expect, mock, openApp, setWeekday, test } from './fixtures.js';
+import { expect, mock, MOCK, openApp, openReportTab, setWeekday, test } from './fixtures.js';
 
 // Pesagem semanal: o peso aparece em destaque no dia da pesagem (domingo, por padrão), fica
 // atrás de um link nos outros dias, e o relatório se adapta a pesagens espaçadas.
@@ -83,7 +83,7 @@ test('no dia de pesagem, o peso aparece em destaque no topo do formulário', asy
   await expect(weightField(page)).not.toBeFocused();
   // Antes dos hábitos: o cartão de pesagem vem acima do da dieta.
   const cardBox = await card.boundingBox();
-  const dietBox = await page.getByRole('heading', { name: 'Dieta' }).boundingBox();
+  const dietBox = await page.getByRole('heading', { name: 'Dieta', exact: true }).boundingBox();
   expect(cardBox.y + cardBox.height).toBeLessThanOrEqual(dietBox.y);
   // Só há um campo de peso: o cartão do fim do formulário cuida só da anotação.
   await expect(weightField(page)).toHaveCount(1);
@@ -235,7 +235,7 @@ test('o dia da pesagem dos Ajustes fica salvo na nuvem e muda o dia em que o cam
   await page.evaluate(() => localStorage.clear());
   await openApp(page);
   await expect(weighInCard(page).getByText('Dia de pesagem', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Relatório', exact: true }).click();
+  await openReportTab(page, 'Corpo');
   await expect(weightSection(page).getByText('Próxima pesagem: hoje')).toBeVisible();
 
   // De volta ao domingo: a quarta volta a ter só o link.
@@ -266,7 +266,7 @@ test('pesagem atrasada: o lembrete aparece no dia seguinte e pode ser dispensado
   // Uma linha só no celular.
   expect((await banner.locator('p').boundingBox()).height).toBeLessThan(24);
   // Acima dos hábitos, onde é visto ao abrir o app.
-  const dietBox = await page.getByRole('heading', { name: 'Dieta' }).boundingBox();
+  const dietBox = await page.getByRole('heading', { name: 'Dieta', exact: true }).boundingBox();
   expect((await banner.boundingBox()).y).toBeLessThan(dietBox.y);
 
   // Dispensar vale para esta semana de pesagem, neste aparelho, e não grava nada na nuvem.
@@ -365,7 +365,7 @@ test('relatório com pesagens só semanais: pontos ligados, tendência, ritmo e 
   await putEntries(entries);
 
   await openApp(page);
-  await page.getByRole('button', { name: 'Relatório', exact: true }).click();
+  await openReportTab(page, 'Corpo');
   const section = weightSection(page);
   const tile = (label) =>
     section
@@ -439,7 +439,7 @@ test('relatório: o histórico diário que virou semanal troca a média móvel p
   await putEntries(entries);
 
   await openApp(page);
-  await page.getByRole('button', { name: 'Relatório', exact: true }).click();
+  await openReportTab(page, 'Corpo');
   const section = weightSection(page);
 
   // Últimos 30 dias: só as pesagens semanais.
