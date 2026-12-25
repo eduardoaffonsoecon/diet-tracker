@@ -60,7 +60,7 @@ function Pages({ pages }) {
           onScroll={onScroll}
           tabIndex={0}
           aria-label="Páginas do PDF"
-          className="-mx-5 [scrollbar-width:none] flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold-300/85"
+          className="-mx-5 -mb-3 flex snap-x [scrollbar-width:none] snap-mandatory overflow-x-auto overscroll-x-contain pb-5 outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold-300/85"
         >
           {pages.map((page, i) => (
             <li key={i} className="flex w-full shrink-0 snap-center justify-center px-5">
