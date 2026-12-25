@@ -156,4 +156,19 @@ test.describe('em 320 px', () => {
     await sheet.getByRole('button', { name: /PDF$/ }).scrollIntoViewIfNeeded();
     await expect(sheet.getByRole('button', { name: /PDF$/ })).toBeInViewport();
   });
+
+  test('com o texto no dobro do tamanho, nada passa da largura', async ({ page }) => {
+    await openApp(page);
+    await page.addStyleTag({ content: 'html { font-size: 200% }' });
+    await openPdf(page);
+    const sheet = dialog(page);
+    const wider = await sheet.evaluate((node) =>
+      [...node.querySelectorAll('h2, h3, p, span, button')]
+        .filter((el) => !el.closest('ul') && el.getClientRects().length)
+        .filter((el) => el.getBoundingClientRect().right > node.getBoundingClientRect().right + 0.5)
+        .map((el) => el.textContent.slice(0, 40)),
+    );
+    expect(wider).toEqual([]);
+    expect(await sheet.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0);
+  });
 });

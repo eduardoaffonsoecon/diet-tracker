@@ -59,7 +59,7 @@ export function RowIcon({ Icon, className }) {
 
 export function RowText({ title, hint, id, hintId }) {
   return (
-    <span className="min-w-0 flex-1">
+    <span className="min-w-0 flex-1 wrap-break-word hyphens-auto">
       <span id={id} className="block font-semibold leading-tight text-zinc-100">
         {title}
       </span>

@@ -64,9 +64,10 @@ function CsvPreview({ entries }) {
   );
 }
 
-// Fim do Resumo: o que serve para levar os dados para fora do app, sem ocupar a tela de todo dia. O
-// PDF para nutricionista (com o seu próprio período) e o resumo para o médico não dependem do período do topo; o CSV leva os registros dele, por isso some
-// quando não há nenhum. O registro privado fica em outra aba (Longo prazo), longe daqui.
+// Fim do Resumo: o que serve para levar os dados para fora do app, sem ocupar a tela de todo dia. O PDF
+// para nutricionista e o resumo para o médico têm o seu próprio período; o CSV leva os registros do
+// período do topo, por isso some quando não há nenhum. O registro privado fica em outra aba (Longo
+// prazo), longe daqui.
 export default function TakeAwayCard({ entries, periodEntries, today, userId, notify }) {
   const titleId = useId();
   const { steps } = useSteps();
