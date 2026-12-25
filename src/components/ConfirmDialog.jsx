@@ -119,7 +119,7 @@ export default function ConfirmDialog({
               <Icon size={20} strokeWidth={2.2} aria-hidden />
             </span>
           )}
-          <div className="min-w-0 flex-1 pt-0.5">
+          <div className="min-w-0 flex-1 wrap-break-word hyphens-auto pt-0.5">
             <h2 id={titleId} className="text-lg font-extrabold leading-tight tracking-tight text-zinc-50">
               {title}
             </h2>
