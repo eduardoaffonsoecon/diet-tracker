@@ -74,3 +74,6 @@ export async function showWeightField(page) {
   await expect(field).toBeVisible();
   return field;
 }
+
+// Histórico em lista: "Editar" mostra as lixeiras, uma por dia.
+export const editHistory = (page) => page.getByRole('button', { name: 'Editar a lista' }).click();

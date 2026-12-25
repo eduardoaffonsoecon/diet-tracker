@@ -1,4 +1,4 @@
-import { expect, mock, openApp, test } from './fixtures.js';
+import { editHistory, expect, mock, openApp, test } from './fixtures.js';
 
 // Sincronização: fila de envios, recargas no meio do caminho e respostas do servidor.
 
@@ -80,6 +80,7 @@ test('na fila, um envio recusado não impede os seguintes', async ({ page }) => 
   await page.getByRole('button', { name: 'Salvar registro' }).click();
   await expect(page.getByRole('status')).toContainText('Sem conexão');
   await page.getByRole('button', { name: 'Histórico', exact: true }).click();
+  await editHistory(page);
   await page.getByRole('button', { name: `Excluir registro de ${fullDate(yesterday.date)}` }).click();
   await expect(page.getByRole('button', { name: /2 envios pendentes/ })).toBeVisible();
 
@@ -111,6 +112,7 @@ test('excluir um dia enquanto outro está sendo salvo não traz o excluído de v
   await page.getByRole('button', { name: 'Salvar registro' }).click();
   await expect(page.getByRole('button', { name: 'Salvando…' })).toBeVisible();
   await page.getByRole('button', { name: 'Histórico', exact: true }).click();
+  await editHistory(page);
   await page.getByRole('button', { name: `Excluir registro de ${fullDate(yesterday.date)}` }).click();
   await expect(page.getByText(`${total - 1} dias registrados`)).toBeVisible();
 

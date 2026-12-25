@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { MOCK, expect, mock, openApp, test } from './fixtures.js';
+import { editHistory, expect, MOCK, mock, openApp, test } from './fixtures.js';
 
 // Nó do usuário de teste no Firebase falso (registros e ajustes).
 const userNode = async () => (await (await fetch(`${MOCK}/__db`)).json()).users.teste;
@@ -264,6 +264,7 @@ test('exclui e desfaz: o registro volta igual, com o mesmo id', async ({ page })
   const latest = byDate(before).at(-1);
   await openHistory(page);
 
+  await editHistory(page);
   await page
     .getByRole('button', { name: /^Excluir registro de/ })
     .first()
@@ -293,6 +294,7 @@ test('exclui sem desfazer: o aviso some e o registro não volta', async ({ page 
   const latest = byDate(before).at(-1);
   await openHistory(page);
 
+  await editHistory(page);
   await page
     .getByRole('button', { name: /^Excluir registro de/ })
     .first()
@@ -316,6 +318,7 @@ test('duas exclusões seguidas: desfazer restaura só a última', async ({ page 
   const [second, first] = byDate(before).slice(-2);
   await openHistory(page);
 
+  await editHistory(page);
   const deleteButtons = page.getByRole('button', { name: /^Excluir registro de/ });
   await deleteButtons.first().click();
   await deleteButtons.first().click();
@@ -336,6 +339,7 @@ test('sem conexão, excluir e desfazer deixa a nuvem como estava', async ({ page
   await openHistory(page);
 
   await mock.offline(true);
+  await editHistory(page);
   await page
     .getByRole('button', { name: /^Excluir registro de/ })
     .first()

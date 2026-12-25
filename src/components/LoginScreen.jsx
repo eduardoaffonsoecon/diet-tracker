@@ -28,7 +28,7 @@ const MODES = {
   },
   signup: {
     title: 'Criar conta',
-    lead: 'Só quem tem esta conta vê os seus registros.',
+    lead: 'A mesma conta vale no celular e no site.',
     submit: 'Criar conta',
     busy: 'Criando conta…',
   },
@@ -212,7 +212,7 @@ export default function LoginScreen({ auth, notice = null }) {
       <header className="flex flex-col items-center text-center motion-safe:animate-fade-up">
         <AppMark className="h-18 w-18" />
         <h1 className="mt-4 text-[1.75rem] font-extrabold leading-tight tracking-tight text-zinc-50">{APP_NAME}</h1>
-        <p className="mt-1 text-sm text-zinc-400">Seus hábitos, dia a dia. Bom ter você aqui.</p>
+        <p className="mt-1 text-sm text-zinc-400">Seus hábitos, dia a dia</p>
       </header>
 
       <Card highlight className="mt-6 p-5! motion-safe:animate-fade-up motion-safe:[animation-delay:60ms]">
@@ -424,23 +424,30 @@ export default function LoginScreen({ auth, notice = null }) {
         )}
       </Card>
 
+      {/* Quem abre o app pela primeira vez precisa achar isto sem procurar: um botão inteiro, não um link. */}
       {!sentTo && (
-        <p className="mt-2 flex flex-wrap items-center justify-center gap-x-1 text-sm text-zinc-400 motion-safe:animate-fade-up motion-safe:[animation-delay:120ms]">
-          {mode === 'signin' ? 'Primeira vez aqui?' : mode === 'signup' ? 'Já tem conta?' : 'Lembrou a senha?'}
+        <div className="mt-5 text-center motion-safe:animate-fade-up motion-safe:[animation-delay:120ms]">
+          <p id={`${id}-switch`} className="text-sm text-zinc-400">
+            {mode === 'signin' ? 'Primeira vez aqui?' : mode === 'signup' ? 'Já tem conta?' : 'Lembrou a senha?'}
+          </p>
           <button
             type="button"
+            aria-describedby={`${id}-switch`}
             onClick={() => switchMode(mode === 'signin' ? 'signup' : 'signin')}
-            className="flex min-h-11 items-center rounded-xl px-2 font-bold text-gold-300 transition-colors motion-reduce:transition-none hover:text-gold-200"
+            className={cx(
+              BUTTON.secondary,
+              'mt-2 flex h-12 w-full items-center justify-center rounded-2xl text-sm font-bold transition active:scale-[0.98] motion-reduce:transition-none',
+            )}
           >
             {mode === 'signin' ? 'Criar conta' : 'Entrar'}
           </button>
-        </p>
+        </div>
       )}
 
       <p className="mt-4 flex items-start justify-center gap-1.5 text-center text-xs leading-relaxed text-zinc-400">
         <ShieldCheck size={14} className="mt-0.5 shrink-0 text-gold-400" aria-hidden />
         <span>
-          Login pelo Firebase Authentication.{' '}
+          A senha não fica guardada neste aparelho.{' '}
           <a
             href="/privacidade.html"
             className="font-semibold text-zinc-300 underline decoration-zinc-600 underline-offset-2 hover:text-zinc-100"

@@ -1,4 +1,4 @@
-import { expect, mock, openApp, test } from './fixtures.js';
+import { editHistory, expect, mock, openApp, test } from './fixtures.js';
 
 // Foco, títulos, avisos, validação e faixa da semana (acessibilidade da casca do app).
 
@@ -128,6 +128,7 @@ test('aviso de exclusão: tom neutro, anúncio com "Desfazer disponível" e bot�
   await openApp(page);
   const total = Object.keys(await mock.entries()).length;
   await page.getByRole('button', { name: 'Histórico', exact: true }).click();
+  await editHistory(page);
   await page
     .getByRole('button', { name: /^Excluir registro de/ })
     .first()

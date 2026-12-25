@@ -1,4 +1,4 @@
-import { expect, mock, openApp, test } from './fixtures.js';
+import { editHistory, expect, mock, openApp, test } from './fixtures.js';
 
 const formStatus = (page) => page.locator('form').getByText(/^(Novo registro|Alterações não salvas|Registro salvo)$/);
 
@@ -99,6 +99,7 @@ test('exclui um registro pelo histórico', async ({ page }) => {
   await openApp(page);
   const count = Object.keys(await mock.entries()).length;
   await page.getByRole('button', { name: 'Histórico', exact: true }).click();
+  await editHistory(page);
   await page
     .getByRole('button', { name: /^Excluir registro de/ })
     .first()

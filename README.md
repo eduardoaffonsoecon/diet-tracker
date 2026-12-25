@@ -10,7 +10,7 @@ O app se chamava Diet Tracker. O repositório, o `appId` do Android e os nomes d
   <img src="docs/screenshots/calendario.png" alt="Histórico em calendário, colorido pela dieta" width="250" />
 </p>
 <p align="center">
-  <img src="docs/screenshots/historico.png" alt="Histórico em lista, com etiquetas por hábito, peso e anotação" width="250" />
+  <img src="docs/screenshots/historico.png" alt="Histórico em lista, com os hábitos, o peso e a anotação de cada dia" width="250" />
   <img src="docs/screenshots/longo-prazo.png" alt="Longo prazo no relatório: o mês a mês de cada hábito" width="250" />
   <img src="docs/screenshots/ajustes.png" alt="Tela de ajustes com metas, backup e sincronização" width="250" />
 </p>
@@ -72,9 +72,9 @@ A navegação fica na parte de baixo da tela, com três abas. A engrenagem no to
 
 ### 📋 Histórico
 
-Registros do mais recente para o mais antigo, agrupados por mês, com etiquetas coloridas por hábito. Tocar em um registro abre o dia para edição; a lixeira exclui o registro na hora e mostra um aviso com **Desfazer** por cerca de 9 segundos (o tempo pausa com o ponteiro ou o foco no aviso), que restaura o registro exatamente como era (também offline).
+Registros do mais recente para o mais antigo, em um cartão por mês, com o ícone de cada hábito na cor dele. Tocar em um registro abre o dia para edição. **Editar**, no alto, mostra uma lixeira por dia; ela exclui o registro na hora e mostra um aviso com **Desfazer** por cerca de 9 segundos (o tempo pausa com o ponteiro ou o foco no aviso), que restaura o registro exatamente como era (também offline).
 
-Os passos do dia aparecem como uma etiqueta azul logo depois da dieta (com ✓ quando a meta foi batida). O peso aparece como mais uma etiqueta, e a anotação do dia fica embaixo do registro, em até duas linhas; quando não cabe, um toque nela mostra o texto inteiro.
+Os passos do dia aparecem logo depois da dieta (com ✓ quando a meta foi batida). O peso vem por último, e a anotação do dia fica embaixo do registro, em até duas linhas; quando não cabe, um toque nela mostra o texto inteiro.
 
 O seletor **Lista | Calendário** troca a lista por um **calendário do mês**: dourado quando seguiu a dieta, rosa com ✕ quando não, ponto coral nos dias com refeição livre e anel no dia de hoje. Tocar num dia mostra os hábitos registrados e os passos (também nos dias sem registro), com os botões **Editar** ou **Registrar este dia**. Abaixo da grade fica o resumo do mês (ex.: "Dieta cumprida em 18 de 25 dias", com as refeições livres e os dias sem registro). A grade também funciona pelo teclado (setas, Home/End e Page Up/Page Down).
 

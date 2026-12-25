@@ -1,5 +1,5 @@
 import { filterByRange, toChartData } from '../../src/lib/stats.js';
-import { expect, MOCK, mock, openApp, test } from './fixtures.js';
+import { editHistory, expect, MOCK, mock, openApp, test } from './fixtures.js';
 
 // Histórico em lista e relatório: nomes acessíveis, gráficos com alternativa em tabela,
 // prévia do CSV pelo teclado e estado vazio. Valores esperados saem do seed do mock.
@@ -48,12 +48,19 @@ test('linha do histórico: nome vem do conteúdo, faixas faladas e sem lápis', 
   await expect(row.getByText('< 6 h', { exact: true })).toBeVisible();
   await expect(row.getByRole('button', { name: /sono menos de 6h/ })).toHaveCount(1);
 
-  // Sem o lápis redundante; a lixeira é um alvo de 44×44.
-  await expect(page.locator('main .lucide-pencil')).toHaveCount(0);
-  const trash = page.getByRole('button', { name: /^Excluir registro de/ }).first();
+  // As lixeiras só aparecem depois de "Editar", com alvos de 44×44, e somem em "Concluir".
+  const bins = page.getByRole('button', { name: /^Excluir registro de/ });
+  await expect(bins).toHaveCount(0);
+  await editHistory(page);
+  await expect(bins).toHaveCount(entries.length);
+  const trash = bins.first();
   const box = await trash.boundingBox();
   expect(Math.round(box.width)).toBe(44);
   expect(Math.round(box.height)).toBe(44);
+  const done = page.getByRole('button', { name: 'Concluir a edição' });
+  await expect(done).toBeFocused();
+  await done.click();
+  await expect(bins).toHaveCount(0);
 });
 
 test('seletor Lista | Calendário não perde o foco ao trocar de visualização', async ({ page }) => {
