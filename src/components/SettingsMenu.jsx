@@ -2,7 +2,6 @@ import { ChevronRight, DatabaseBackup, Footprints, Info, ShieldCheck, SunMoon, T
 import { useId, useSyncExternalStore } from 'react';
 import { appLock } from '../app-lock.js';
 import { auth, cloud } from '../cloud.js';
-import { lastBackupAge } from '../lib/backup-reminder.js';
 import { cx } from '../lib/cx.js';
 import { hapticsEnabled } from '../lib/haptics.js';
 import { formatSteps } from '../lib/steps.js';
@@ -15,7 +14,6 @@ import { SETTINGS_PAGES } from './settings-pages.js';
 import { GOLD_ICON, RowIcon, pressableRow } from './settings-ui.jsx';
 import { useSteps } from './steps-context.js';
 import { Card } from './ui.jsx';
-import { useBackupReminder } from './use-backup-reminder.js';
 import { usePrivatePrefs } from './use-private-log.js';
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -85,16 +83,6 @@ function useSecurityState() {
   return { hint: lock.supported ? `Bloqueio do app ${onOff(lock.enabled)}` : `Registro privado ${onOff(enabled)}` };
 }
 
-// `drive`: a situação do backup no Google Drive (describeDriveStatus), ou null com ele desligado.
-function useBackupState(drive, cloudCovered) {
-  const { lastBackupAt, now, unsaved } = useBackupReminder({ cloudCovered });
-  if (drive?.tone === 'warn') return { hint: 'Reconecte o Google Drive', tone: 'warn' };
-  if (drive?.tone === 'error') return { hint: 'O backup no Drive precisa de atenção', tone: 'error' };
-  if (drive) return { hint: drive.text };
-  const age = lastBackupAge(lastBackupAt, now);
-  return { hint: age ? `Último backup: ${age}` : 'Nenhum backup feito ainda', tone: unsaved ? 'warn' : 'calm' };
-}
-
 function useAboutState({ sync, pendingCount, version }) {
   const { supported, installed, update } = useAppUpdate();
   if (supported && update) return { hint: 'Nova versão disponível', tone: 'good' };
@@ -134,23 +122,15 @@ function MenuRow({ page, state, onOpen }) {
 }
 
 // O menu de Ajustes: uma linha por página (settings-pages.js), com a situação atual de cada uma.
-export default function SettingsMenu({
-  settings,
-  protection,
-  drive,
-  driveCovered,
-  sync,
-  pendingCount,
-  version,
-  onOpen,
-}) {
+// `backup`: onde os dados estão guardados, em uma linha (summarizeSafety, em lib/data-safety.js).
+export default function SettingsMenu({ settings, protection, backup, sync, pendingCount, version, onOpen }) {
   const states = {
     conta: useAccountState(protection),
     metas: describeGoals(settings),
     passos: useStepsState(settings),
     aparencia: describeAppearance(),
     seguranca: useSecurityState(),
-    backup: useBackupState(drive, driveCovered),
+    backup,
     sobre: useAboutState({ sync, pendingCount, version }),
   };
   const groups = [

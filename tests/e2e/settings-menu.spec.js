@@ -41,7 +41,7 @@ test.describe('em um celular de 390 x 844', () => {
     await expect(row(page, 'passos')).toHaveAccessibleDescription('8.000 passos por dia · sem lembretes');
     await expect(row(page, 'aparencia')).toHaveAccessibleDescription('Tema escuro · vibração ligada');
     await expect(row(page, 'seguranca')).toHaveAccessibleDescription('Registro privado ligado');
-    await expect(row(page, 'backup')).toHaveAccessibleDescription('Nenhum backup feito ainda');
+    await expect(row(page, 'backup')).toHaveAccessibleDescription('Tudo guardado na nuvem');
     await expect(row(page, 'sobre')).toHaveAccessibleDescription(/^Tudo sincronizado · versão \d/);
 
     expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(

@@ -24,8 +24,13 @@ export const authMock = {
 // Todo teste de login: mock zerado (pela página base), banco trancado e nenhuma requisição aos
 // serviços reais do Google (qualquer tentativa é bloqueada e faz o teste falhar).
 export const test = base.extend({
-  page: async ({ page }, use) => {
+  // "Seus dados voltaram": as boas-vindas de um aparelho novo cobririam a tela logo depois do
+  // login. Ficam dispensadas (a marca do aparelho já gravada), a não ser nos testes delas, que
+  // pedem test.use({ welcomeBack: true }).
+  welcomeBack: [false, { option: true }],
+  page: async ({ page, welcomeBack }, use) => {
     await authMock.lock();
+    if (!welcomeBack) await page.addInitScript(() => localStorage.setItem('diet-welcome-back', 'seen'));
     const realGoogle = [];
     await page.route(/googleapis\.com|firebaseapp\.com|google\.com/, (route) => {
       realGoogle.push(route.request().url());
