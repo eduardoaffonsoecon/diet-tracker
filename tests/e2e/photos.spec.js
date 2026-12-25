@@ -859,9 +859,9 @@ test('em um dia passado as fotos são daquele dia; o Histórico ganha "Fotos" ao
   ).toBeVisible();
   expect(Object.keys(await storedPhotos(page))).toEqual([`${weekAgo}|front`]);
 
-  // De volta a hoje, o cartão está vazio: cada dia tem as suas fotos.
+  // De volta a hoje, o cartão não mostra as de lá: cada dia tem as suas fotos, e as próximas têm data.
   await page.getByRole('button', { name: 'Hoje', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Tirar foto de frente' })).toBeVisible();
+  await expect(card(page)).toContainText(`Próximas em ${formatDayMonth(nextPhotoDate(weekAgo, 0))}`);
   await expect(card(page).getByRole('img')).toHaveCount(0);
 
   // Os três modos do Histórico, sem perder o foco ao trocar.

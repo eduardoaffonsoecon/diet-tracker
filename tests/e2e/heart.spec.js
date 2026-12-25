@@ -275,7 +275,7 @@ test('backup: o JSON leva os batimentos, e a importação não volta um dia mais
   expect(await mock.heart()).toEqual({ [daysAgo(1)]: recent, [daysAgo(2)]: cloudOnly, [daysAgo(40)]: old });
 });
 
-test('CSV do relatório: a coluna dos batimentos vem por último, só quando há dado', async ({ page }) => {
+test('CSV do relatório: as colunas dos batimentos vêm por último, só quando há dado', async ({ page }) => {
   const header = async () => {
     const [download] = await Promise.all([
       page.waitForEvent('download'),
@@ -293,7 +293,7 @@ test('CSV do relatório: a coluna dos batimentos vem por último, só quando há
   await expect(card(page)).toBeVisible();
   await openReportTab(page, 'Resumo');
   await openExport(page);
-  expect(await header()).toMatch(/"Passos","Batimentos \(média\)"$/);
+  expect(await header()).toMatch(/"Passos","Batimentos \(média\)","Batimentos \(pico\)","Hora do pico"$/);
 });
 
 test.describe('em 320 px', () => {
