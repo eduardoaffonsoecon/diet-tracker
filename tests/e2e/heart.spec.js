@@ -10,6 +10,7 @@ import {
   openOtherExports,
   openReportTab,
   openSettingsPage,
+  reloadSettled,
   test,
 } from './fixtures.js';
 import { fakeAndroid, nativeState } from './native-fake.js';
@@ -219,7 +220,7 @@ test.describe('no site', () => {
     await page.keyboard.press('Escape');
 
     // Daí em diante, com a cópia no aparelho, o Registrar também mostra.
-    await page.reload();
+    await reloadSettled(page);
     await expect(line(page)).toHaveText('72 bpm em média hoje');
   });
 });

@@ -10,6 +10,7 @@ import {
   openExport,
   openOtherExports,
   openSettingsPage,
+  reloadSettled,
   showNoteField,
   showWeightField,
 } from './fixtures.js';
@@ -586,8 +587,8 @@ test('trocar de celular: o backup completo devolve registros, fotos e registro p
   await expect(dialog).toBeHidden();
   expect(writes((await mock.log()).slice(requestsBefore))).toEqual([]);
 
-  // Depois de recarregar, continua tudo no aparelho novo.
-  await other.reload();
+  // Depois de recarregar, continua tudo no aparelho novo (a página Backup segue aberta: profundidade 2).
+  await reloadSettled(other, 2);
   await expect(other.locator('[data-photo-slot="front"]').getByRole('img')).toBeVisible();
   expect(Object.keys(await storedPhotos(other)).sort()).toEqual(Object.keys(photos).sort());
   expect(await storedRecords(other)).toEqual(privateDays);

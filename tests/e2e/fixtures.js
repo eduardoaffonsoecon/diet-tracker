@@ -49,6 +49,15 @@ export async function openApp(page) {
   await expect(page.getByRole('button', { name: /Sincronizar agora/ })).toBeVisible();
 }
 
+// Recarrega a página depois de fechar uma tela (diálogo, tela cheia, página de Ajustes). Ao fechar
+// pela interface, o app desfaz a entrada dela no histórico logo em seguida (components/back-stack.js),
+// e recarregar no meio disso aborta a navegação (net::ERR_ABORTED). Espera o histórico chegar à
+// profundidade das telas que continuam abertas: 0 sem nenhuma, 1 no menu de Ajustes, 2 numa página dele.
+export async function reloadSettled(page, depth = 0) {
+  await page.waitForFunction((expected) => (window.history.state?.backDepth ?? 0) === expected, depth);
+  await page.reload();
+}
+
 // Abre uma página de Ajustes pelo menu (os ids estão em src/components/settings-pages.js), de
 // qualquer aba ou de outra página de Ajustes (nela, a engrenagem volta para o menu).
 export async function openSettingsPage(page, id) {
