@@ -123,7 +123,7 @@ A engrenagem do cabeçalho abre um **menu curto**, com sete linhas. Cada linha m
 - **Metas e peso:** refeições livres por semana (0 a 7, padrão 2), usada no relatório, e dias de exercício por semana (0 a 7, padrão sem meta). Com uma meta de exercício, a faixa da semana mostra o progresso da semana. As metas ficam no Firebase, valem em todos os aparelhos e também funcionam offline. Na mesma página fica o **dia da pesagem**, escolhido nos botões D S T Q Q S S (um só; padrão domingo). É o dia em que o peso aparece em destaque em Registrar e o que o relatório mostra como próxima pesagem. Fica no Firebase, como as metas. A linha **Meta de peso** mostra a meta atual e abre a mesma folha de Registrar e do Relatório para definir, editar ou remover.
 - **Passos e lembretes:** meta diária de passos (1.000 a 30.000, de 500 em 500, padrão 8.000) e o **Lembrete de caminhada** (desligado por padrão). Ligado, ele mostra o plano: dias da semana (botões D S T Q Q S S; padrão segunda, quarta e sexta), horário (padrão 18:00) e **Só se eu ainda não bati a meta** (ligado por padrão), com a linha "Próximo lembrete: quarta, 18:00". Meta e plano ficam no Firebase, como as outras metas, e o app Android reagenda os lembretes sempre que eles mudam. No app, ligar o lembrete pede antes a permissão de notificações, e a página mostra a situação do Health Connect e das notificações, com os botões para conceder ou abrir os ajustes. No site, um cartão convida a instalar o app Android (os passos e os lembretes só funcionam nele). No app, a linha **Dados do relógio** mostra quais dados do Samsung Health estão conectados (sono, exercício, batimentos e, opcional, peso) e o botão **Conectar**, que pede só o que falta; a linha do Samsung Health lista os tipos conectados ("Conectado · passos, sono, exercício e batimentos").
   - **Lembrar de registrar o dia** (desligado por padrão): ligado, mostra o horário (padrão 21:00) e a linha "Próximo lembrete: hoje, 21:00" (ou "amanhã… · hoje já está registrado"; no dia da pesagem, "· dia de pesagem"). Fica no Firebase, sincronizado campo a campo como o plano de caminhada. No app, ligar pede antes a permissão de notificações.
-- **Aparência:** o **tema** (escuro, preto e dourado, que é o padrão; claro, branco e dourado; ou automático, que acompanha o aparelho) e a **vibração ao tocar** (ligada por padrão), ao salvar, excluir e alternar opções. Os dois valem só para o aparelho, e a vibração só funciona em navegadores com suporte (Android).
+- **Aparência:** o **tema** (escuro, preto e dourado, que é o padrão; claro, branco e dourado; ou automático, que acompanha o aparelho) e a **vibração ao tocar** (ligada por padrão), ao salvar, excluir e alternar opções. Os dois valem só para o aparelho. No app Android a vibração é o retorno tátil do sistema, que segue o ajuste de vibração do celular; no site, só funciona em navegadores com suporte (Android).
 - **Segurança e privacidade:** no app Android, **Bloquear o app** com a digital, o rosto ou o bloqueio de tela do celular, o tempo para **bloquear de novo** (imediatamente, 1 minuto ou 5 minutos) e **Ocultar nos apps recentes**, que também bloqueia capturas de tela. Vale só para o aparelho. Veja [Bloqueio do app](#bloqueio-do-app). A mesma página, também no site, tem o [registro privado](#-registro-privado).
 - **Backup e fotos:** o **backup completo** em um arquivo .zip (registros, passos, metas, fotos e registro privado), **Importar backup**, o **lembrete de backup** e, recolhidas em **Outras exportações**, o backup só em JSON, o zip só das fotos e o CSV de todo o histórico. Veja [Backup completo](#-backup-completo). A importação valida o arquivo (tipos, faixas, peso de 30 a 300 kg, medidas de 10 a 300 cm, anotação de até 280 caracteres e nomes de campo aceitos pelo Firebase), mostra uma prévia (novos, que vão substituir e iguais), pede confirmação e grava registro a registro, **sem nunca excluir** o que não está no arquivo. Como há um registro por dia, a correspondência é pela data: um registro do backup substitui o do mesmo dia (que mantém o seu `id`), a menos que o daqui tenha sido alterado depois do backup, e nunca move um registro para outro dia. Se o arquivo tiver dois registros no mesmo dia, entra só o mais recente, e a prévia avisa. Os passos do backup também voltam pela data: entram só os dias novos ou com outro total, e um total lido depois do backup fica. Com os batimentos é igual.
   - **Backup no Google Drive:** guarda sozinho uma cópia das fotos de progresso e do registro privado numa pasta oculta do app no seu Google Drive. Tem **Conectar**, a situação em palavras simples ("Tudo salvo no Drive · há 2 min", "Enviando 3 de 12 fotos", "Sem conexão: tento de novo depois", "Toque para reconectar"), **Sincronizar agora** e **Desconectar**, que pergunta se a cópia do Drive fica ou é apagada. Vem desligado: enquanto o projeto no Google Cloud não estiver configurado, a seção mostra só o que falta. Veja [Backup no Google Drive](#backup-no-google-drive).
@@ -240,6 +240,7 @@ diet-tracker/
     │   ├── LockOffer.jsx      # App Android: "Abrir com a digital?", logo depois de entrar
     │   ├── lock-toggle.js     # Ligar e desligar o bloqueio do app (Ajustes, primeiros passos e a pergunta do login)
     │   ├── use-log-reminder-toggle.js # Ligar e desligar o lembrete de registro (Ajustes e primeiros passos)
+    │   ├── app-shortcuts.js   # App Android: atalhos do ícone (Registrar hoje, Foto do dia e Relatório)
     │   ├── AccessBanner.jsx   # Aviso de que o banco recusou o acesso da conta
     │   ├── OwnerGate.jsx      # Outra conta neste aparelho só entra se o banco a aceitar
     │   ├── HeldBanner.jsx     # Aviso de registros que sumiram da nuvem: enviar de novo ou excluir
@@ -343,7 +344,8 @@ diet-tracker/
         ├── drive-sync.js      # Sincronização com o Drive: quando roda, o que baixa, envia e apaga, e o estado para a tela
         ├── drive-status.js    # Textos da situação do backup no Drive
         ├── drive-prefs.js     # O que o aparelho lembra do backup no Drive: ligado e a última sincronização
-        ├── haptics.js         # Vibração ao tocar (preferência do aparelho)
+        ├── haptics.js         # Vibração ao tocar (preferência do aparelho): retorno tátil do Android no app, navigator.vibrate no site
+        ├── widget-data.js     # Dias recentes da dieta que o app manda ao widget Semana
         ├── app-lock.js        # Bloqueio do app: preferências do aparelho e regras de quando bloquear
         ├── photos.js          # Fotos de progresso: acervo no IndexedDB do aparelho, índice por dia e pose, comparação
         ├── photo-image.js     # Redução, JPEG e miniatura das fotos (canvas)
@@ -722,6 +724,8 @@ O Áureo também é um app Android (APK), feito com [Capacitor 9](https://capaci
 - agenda **lembretes de caminhada** nos dias da semana e no horário escolhidos, que podem tocar só quando a meta de passos do dia ainda não foi batida;
 - agenda o **lembrete de registro**, que só toca nos dias ainda sem registro;
 - **bloqueia o app** com a digital, o rosto ou o bloqueio de tela do celular (opcional);
+- põe dois **widgets** na tela inicial (Hoje e Semana) e **atalhos no ícone** do app (Registrar hoje, Foto do dia e Relatório);
+- responde aos toques com o **retorno tátil** do Android, sem pedir permissão;
 - pede ao **Google Play services** a permissão do [backup no Google Drive](#backup-no-google-drive) (opcional), só para a pasta oculta do app.
 
 O site na Vercel continua igual. Dentro do app, o _service worker_ do PWA não é registrado (os arquivos já vêm no APK) e o aviso de "Pronto para usar offline" não aparece.
@@ -791,6 +795,8 @@ Sono, exercício, peso e batimentos são pedidos só quando você toca em **Cone
 
 O [backup no Google Drive](#backup-no-google-drive) não pede nenhuma permissão do Android: a autorização é da sua conta do Google, na tela do próprio Google, e vale só para a pasta oculta do app no Drive. Ela depende do Google Play services; sem ele, **Conectar** avisa que não é possível.
 
+A **vibração ao tocar** também não pede permissão: o app usa o retorno tátil do Android (`View.performHapticFeedback`), que segue o ajuste de vibração de toque do celular (nas configurações de som e vibração do Android). Com esse ajuste desligado, nada vibra, mesmo com a opção ligada no app. Por isso o app não declara `VIBRATE`; sem ela, o `navigator.vibrate` usado no site não faz nada dentro do app.
+
 O Health Connect exige uma política de privacidade: ela aparece numa tela do próprio app (aberta a partir das permissões do Health Connect) e no site, em [`/privacidade.html`](public/privacidade.html).
 
 ### Lembretes de caminhada
@@ -830,15 +836,26 @@ Logo depois de criar a conta ou de entrar, o app pergunta "**Abrir com a digital
 
 O bloqueio protege contra quem pega o celular já desbloqueado; ele não criptografa os dados guardados no aparelho. No site, a seção não aparece. As regras ficam em [`src/lib/app-lock.js`](src/lib/app-lock.js), a tela em [`src/components/AppLock.jsx`](src/components/AppLock.jsx) e a parte nativa em `lock/AppLock.kt`.
 
-### Widget da tela inicial
+### Atalhos do ícone
 
-Segure um ponto vazio da tela inicial, toque em **Widgets** e procure por **Áureo → Hoje**. No tamanho pequeno (2×2) ele mostra os **passos de hoje** em um anel dourado que se completa na meta e se o dia **já tem registro**; esticado para os lados, mostra também a porcentagem da meta e a **sequência na dieta**. Tocar em qualquer ponto abre o **Registrar** de hoje.
+Toque e segure o ícone do Áureo na tela inicial: aparecem **Registrar hoje**, **Foto do dia** (abre o Registrar de hoje com o cartão das fotos à vista) e **Relatório**. Na maioria das telas iniciais, dá para arrastar um atalho para fora do menu e deixá-lo fixo. Funcionam com o app fechado ou aberto, e o [bloqueio do app](#bloqueio-do-app) continua vindo antes de qualquer tela.
 
-- Os passos são lidos do Health Connect pelo próprio app nativo. Ele se atualiza quando o app é aberto ou salva um registro, na virada do dia e, sozinho, a cada 30 minutos (a leitura com o app fechado depende da [leitura em segundo plano](#limitações); sem ela, fica o último número lido hoje).
-- Passos de ontem nunca aparecem como de hoje, e uma sequência que já se quebrou some.
-- O widget fica à vista mesmo com o [bloqueio do app](#bloqueio-do-app) ligado. Por isso só recebe a sequência, a meta de passos e os dias com registro: peso, fotos, anotações e o registro privado nunca chegam a ele. Ele não consulta a internet.
+São atalhos estáticos (`res/xml/shortcuts.xml`), que existem desde a instalação. O toque passa por uma activity sem tela (`shortcuts/AppShortcuts.kt`), que traz o app de volta sem recarregá-lo; o plugin avisa a interface com o evento `appShortcut`, e [`src/components/app-shortcuts.js`](src/components/app-shortcuts.js) troca de tela.
 
-As regras e os textos ficam em `widget/TodayWidgetState.kt` (testados em `TodayWidgetStateTest`), o desenho em `widget/TodayWidget.kt` e o envio dos dados em [`src/components/widget-sync.js`](src/components/widget-sync.js).
+### Widgets da tela inicial
+
+Segure um ponto vazio da tela inicial, toque em **Widgets** e procure por **Áureo**. São dois, e tocar em qualquer ponto deles abre o **Registrar** de hoje:
+
+- **Hoje** (2×2): os **passos de hoje** em um anel dourado que se completa na meta e se o dia **já tem registro**; esticado para os lados, mostra também a porcentagem da meta e a **sequência na dieta**.
+- **Semana** (4×1, estica para os lados): os **sete dias da semana**, de domingo a sábado, cada um com a sua marca (dieta cumprida em dourado, não cumprida em rosa, sem registro vazio, hoje com um anel em volta), a **sequência na dieta** e os **passos de hoje**. Estreito, os textos encurtam; baixo (tela inicial deitada), ficam só os dias, com a sequência e os passos ao lado quando há largura.
+
+Os dois usam os mesmos dados e são redesenhados juntos:
+
+- Os passos são lidos do Health Connect pelo próprio app nativo. Os widgets se atualizam quando o app é aberto ou salva um registro, na virada do dia e, sozinhos, a cada 30 minutos (a leitura com o app fechado depende da [leitura em segundo plano](#limitações); sem ela, fica o último número lido hoje).
+- Passos de ontem nunca aparecem como de hoje, e uma sequência que já se quebrou some. Um registro feito em outro aparelho só aparece nos widgets depois de abrir o app neste.
+- Os widgets ficam à vista mesmo com o [bloqueio do app](#bloqueio-do-app) ligado. Por isso só recebem a sequência, a meta de passos, os dias com registro e, dos últimos 14 dias, se a dieta foi cumprida: peso, fotos, anotações e o registro privado nunca chegam a eles. Eles não consultam a internet.
+
+As regras e os textos ficam em `widget/TodayWidgetState.kt` e `widget/WeekWidgetState.kt` (testados em `TodayWidgetStateTest` e `WeekWidgetStateTest`), o desenho em `widget/TodayWidget.kt` e `widget/WeekWidget.kt` e o envio dos dados em [`src/components/widget-sync.js`](src/components/widget-sync.js). `WidgetResourcesTest` e `AppShortcutsTest` conferem o que o Android só leria no aparelho: o manifesto, os arquivos de `res/xml` e os layouts dos widgets.
 
 ### Backup automático do Android
 
@@ -855,6 +872,7 @@ Os dados do app entram no backup automático do Google, na conta de quem usa o a
 - **Sono, exercício e peso são lidos com o app aberto** (ao abrir um dia no Registrar e ao voltar para a tela). O relógio sincroniza com o Samsung Health, e o Samsung Health com o Health Connect, de tempos em tempos: um treino recém-terminado pode levar alguns minutos para aparecer.
 - **Os batimentos também só são lidos com o app aberto**, os dos últimos 30 dias. O Samsung Health não envia a medição contínua ao Health Connect na hora: a média de hoje pode ficar algumas horas atrás da que aparece no relógio, e um dia só tem número depois que alguma medida chega. A frequência de repouso não é lida, porque o envio dela não é garantido.
 - Um registro salvo antes de o relógio sincronizar fica como está; ao abrir o dia de novo, os campos que ficaram vazios são preenchidos (e o botão vira **Atualizar registro**).
+- **O tamanho dos widgets depende da tela inicial** (a grade de cada launcher é diferente): o Semana escolhe o desenho pelo espaço que recebe, e em uma grade apertada pode aparecer na forma estreita ou só com os dias.
 - Em celulares Samsung, se o Áureo estiver em **Apps em suspensão profunda** (Ajustes → Bateria → Limites de uso em segundo plano), os lembretes podem não tocar. Coloque o app em **Apps que nunca são suspensos** ou deixe a bateria dele como **Irrestrita** (Ajustes → Apps → Áureo → Bateria). "Forçar parada" também cancela os alarmes até o app ser aberto de novo.
 
 ### Desenvolvimento
@@ -866,7 +884,7 @@ npm run android:sync           # build do site e cópia para o projeto Android (
 npm run android:build          # sync + APK de debug em android/app/build/outputs/apk/debug/
 npm run android:build:release  # sync + APK de release (assinado só com as variáveis abaixo)
 npx cap open android           # abre o projeto no Android Studio
-(cd android && ./gradlew :app:testDebugUnitTest)  # testes JVM dos lembretes, das regras de sono/exercício, do bloqueio e da autorização do Drive
+(cd android && ./gradlew :app:testDebugUnitTest)  # testes JVM dos lembretes, das regras de sono/exercício, do bloqueio, da autorização do Drive, dos widgets e dos atalhos
 node scripts/generate-icons.js                    # refaz ícones e splash a partir de assets/icon.svg
 ```
 
@@ -888,6 +906,10 @@ A interface fala com o Android só por [`src/native/index.js`](src/native/index.
 | `lock/AppLock.kt`                 | Bloqueio do app: situação do aparelho, aviso do sistema e tela protegida  |
 | `update/AppUpdate.kt`             | Aviso de atualização: assinatura do app instalado e links no navegador    |
 | `drive/DriveAuth.kt`              | Backup no Drive: autorização pelo Google Play services e entrega do token |
+| `widget/TodayWidget.kt`           | Widget Hoje, e a leitura dos dados e a atualização dos dois widgets       |
+| `widget/WeekWidget.kt`            | Widget Semana: os sete dias, a sequência e os passos de hoje              |
+| `shortcuts/AppShortcuts.kt`       | Atalhos do ícone: destinos e a activity que repassa o toque ao app        |
+| `haptics/Haptics.kt`              | Vibração ao tocar: o retorno tátil do Android para cada tipo de toque     |
 
 ### Assinatura do APK
 
@@ -950,6 +972,7 @@ Sem os dois primeiros _secrets_, cada build é assinado com uma chave temporári
 - [x] Registrar mais curto, cartão de primeiros passos (fechar o banco, digital e lembrete) e a pergunta "Abrir com a digital?" depois do login.
 - [x] Aviso de atualização dentro do app Android, com download pelo navegador e alerta quando a assinatura do APK novo é diferente da instalada.
 - [x] Média diária dos batimentos medidos pelo relógio, no Registrar, no relatório, no resumo para o médico e nos backups.
+- [x] App Android: atalhos no ícone (Registrar hoje, Foto do dia e Relatório), widget Semana e vibração pelo retorno tátil do sistema.
 
 ### A fazer
 
