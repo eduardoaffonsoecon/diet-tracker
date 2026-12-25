@@ -26,6 +26,13 @@ const panel = (page) => page.locator('[data-safety]');
 const row = (page, id) => panel(page).locator(`[data-safety-row="${id}"]`);
 const sheet = (page) => page.getByRole('dialog', { name: 'Trocar de celular' });
 const synced = (page) => page.getByRole('button', { name: /^Sincronizado/ });
+// Fechar uma folha desfaz a entrada dela no histórico (back-stack.js); recarregar antes disso
+// aborta a navegação.
+const closeWelcome = async (page) => {
+  await welcome(page).getByRole('button', { name: 'Agora não' }).click();
+  await expect(welcome(page)).toHaveCount(0);
+  await page.waitForFunction(() => (window.history.state?.backDepth ?? 0) === 0);
+};
 const seen = (page) => page.evaluate(() => localStorage.getItem('diet-welcome-back'));
 const toast = (page, text) => page.getByRole('status').filter({ hasText: text });
 
@@ -129,7 +136,7 @@ test.describe('num aparelho novo', () => {
 
   test('sem conexão na primeira abertura, as boas-vindas esperam a nuvem responder', async ({ page }) => {
     await enter(page);
-    await welcome(page).getByRole('button', { name: 'Agora não' }).click();
+    await closeWelcome(page);
     await appIsOpen(page);
     // Como um aparelho novo que entra e perde a conexão antes de carregar: nada de festa sem dados.
     await page.evaluate(() => {
@@ -195,7 +202,7 @@ test.describe('aparelho que já usava o app', () => {
     await page.goto('/');
     await submitLogin(page);
     await expect(welcome(page)).toBeVisible();
-    await welcome(page).getByRole('button', { name: 'Agora não' }).click();
+    await closeWelcome(page);
     // Como num aparelho que já usava o app antes de a folha existir: sem a marca, mas com os
     // registros já carregados uma vez. Não é um aparelho novo.
     await page.evaluate(() => localStorage.removeItem('diet-welcome-back'));
