@@ -1,4 +1,4 @@
-import { MOCK, expect, openApp, test } from './fixtures.js';
+import { expect, MOCK, openApp, openReportTab, test } from './fixtures.js';
 
 // Índice de rotina no Relatório: base 100, leituras no mês, no ano e em 12 meses, e a metodologia.
 
@@ -34,8 +34,7 @@ async function openReport(page, entries) {
     body: JSON.stringify(Object.fromEntries(entries.map((e) => [e.id, e]))),
   });
   await openApp(page);
-  await page.getByRole('button', { name: 'Relatório' }).click();
-  await expect(page.getByRole('heading', { name: 'Relatório' })).toBeVisible();
+  await openReportTab(page, 'Longo prazo');
 }
 
 test('mostra o índice, a base e as variações no mês, no ano e em 12 meses', async ({ page }) => {

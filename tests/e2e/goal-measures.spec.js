@@ -2,11 +2,12 @@ import { readFile } from 'node:fs/promises';
 import { openBackupFile } from '../../src/lib/full-backup.js';
 import { bytesSource } from '../../src/lib/zip.js';
 import {
-  MOCK,
   expect,
+  MOCK,
   mock,
   openApp,
   openOtherExports,
+  openReportTab,
   openSettingsPage,
   setWeekday,
   showWeightField,
@@ -81,8 +82,7 @@ const measuresCard = (page) => page.locator('[data-measures-card]');
 const measure = (page, label) => measuresFields(page).getByLabel(label, { exact: true });
 const tab = (page, name) => page.getByRole('button', { name, exact: true });
 const openReport = async (page) => {
-  await tab(page, 'Relatório').click();
-  await expect(page.getByRole('heading', { name: 'Relatório' })).toBeVisible();
+  await openReportTab(page, 'Corpo');
 };
 
 // ---- Meta de peso --------------------------------------------------------------------------------
@@ -326,7 +326,7 @@ test('meta de peso nos Ajustes: editar a data, recomeçar e remover', async ({ p
   await expect(row).toContainText('Definir');
   await expect.poll(async () => (await mock.settings()).weightGoal ?? {}).toEqual({});
   await openApp(page);
-  await tab(page, 'Relatório').click();
+  await openReport(page);
   await expect(goalCard(page).getByRole('button', { name: 'Definir meta' })).toBeVisible();
   await expect(goalCard(page)).not.toHaveAttribute('data-goal-status');
 });
@@ -350,7 +350,7 @@ test('meta de peso definida sem conexão fica pendente e chega à nuvem depois',
   // Ainda sem conexão, o app é reaberto: a meta continua no aparelho.
   await page.reload();
   await expect(page.getByRole('button', { name: /Sincronizar agora/ })).toBeVisible();
-  await tab(page, 'Relatório').click();
+  await openReport(page);
   await expect(goalCard(page)).toContainText('faltam 2,5 kg');
   expect((await mock.settings())?.weightGoal).toBeUndefined();
 
@@ -503,10 +503,8 @@ test('medidas no relatório: cada medida ao longo do tempo, desde o registro ant
   await expect(detail).toContainText(`Atual · ${dayMonth(third)}`);
   await expect(detail).toContainText(`−1,5 cm`);
   await expect(detail).toContainText(`Desde o registro de ${dayMonth(second)}`);
-  await expect(detail.getByRole('definition')).toHaveText([
-    `−1,5 cmera 92,5 em ${dayMonth(second)}`,
-    `−3,0 cmera 94,0 em ${dayMonth(first)}`,
-  ]);
+  await expect(detail.getByRole('term')).toHaveText(['Desde o primeiro']);
+  await expect(detail.getByRole('definition')).toHaveText([`era 94,0 em ${dayMonth(first)} −3,0 cm`]);
   await expect(detail.getByRole('img', { name: /^Gráfico de / })).toHaveAccessibleName(
     `Gráfico de cintura: 3 registros de ${dayMonth(first)} a ${dayMonth(third)}, de 94,0 cm a 91,0 cm.`,
   );
@@ -571,8 +569,7 @@ test('sem medidas e sem meta, o relatório e o formulário ficam como antes', as
   await putEntries(entries);
   await openApp(page);
   await openReport(page);
-  await tab(page, 'Tudo').click();
-  await expect(page.getByText(/registros no período/)).toBeVisible();
+  await expect(page.locator('[data-body-empty]')).toBeVisible();
   await expect(goalCard(page)).toHaveCount(0);
   expect(today).toMatch(/^\d{4}-\d{2}-\d{2}$/);
 });

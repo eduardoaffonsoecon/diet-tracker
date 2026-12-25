@@ -173,10 +173,10 @@ export default function ShareReport({ entries, range, today, notify = () => {} }
         aria-haspopup="dialog"
         className={cx(
           'flex h-11 shrink-0 items-center gap-2 rounded-2xl px-4 text-sm font-bold transition active:scale-[0.98] motion-reduce:transition-none',
-          BUTTON.primary,
+          BUTTON.secondary,
         )}
       >
-        <Share2 size={17} strokeWidth={2.4} aria-hidden /> Compartilhar
+        <Share2 size={17} strokeWidth={2.4} className="text-gold-300" aria-hidden /> Compartilhar
       </button>
 
       <ConfirmDialog

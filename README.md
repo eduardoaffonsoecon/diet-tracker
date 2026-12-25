@@ -81,23 +81,39 @@ O seletor **Lista | Calendário** troca a lista por um **calendário do mês**: 
 
 ### 📊 Relatório
 
-- **Período:** 7, 14, 30 ou 60 dias, ou todo o histórico.
+Quatro abas, que também trocam pelo teclado (setas, Home e End) e ficam à vista ao rolar: **Resumo**, **Dia a dia**, **Corpo** e **Longo prazo**. O **período** (7, 14, 30 ou 60 dias, ou todo o histórico) aparece só nas abas em que muda alguma coisa. A aba e o período escolhidos continuam os mesmos ao sair do Relatório e voltar, até o app ser aberto de novo. Uma aba sem nada para mostrar diz o que falta registrar.
+
+**Resumo**
+
 - **Aderência às metas:** anéis com o percentual de dias na dieta, com sono ≥ 6 h, com exercício e com estudo.
 - **Destaques:** sequência atual comparada ao recorde (com comemoração quando ela o iguala), dieta por dia da semana e até 4 padrões automáticos do período, em frases curtas (ex.: "Nos dias com exercício você cumpre a dieta 82% das vezes, contra 54% sem."). Com passos sincronizados, um dos padrões compara a dieta nos dias em que a meta de passos foi batida com os outros.
 - **Números principais:** dias registrados no período, exercício médio, estudo médio e refeições livres por semana ("—" quando o período não tem dados para a conta).
-- **Distribuições** de sono e de estudo por faixa.
-- **Gráficos por dia** de sono e de exercício, com cores por categoria e rolagem horizontal.
 - **Refeições livres por semana:** últimas 6 semanas, com destaque quando o limite (2 por padrão, ajustável) é ultrapassado.
+- **Levar daqui**, no fim da aba:
+  - **Resumo para o médico:** 3, 6 ou 12 meses só em números (peso, medidas, atividade física, passos, média dos batimentos medida pelo relógio, sono e alimentação), na tela e como texto para compartilhar ou copiar. Ficam de fora as anotações, a descrição das refeições livres, as fotos e o registro privado; testes automáticos conferem que esse código não tem acesso às fotos nem ao registro privado.
+  - **Exportar dados:** o CSV do período, com prévia dos 5 registros mais recentes. Veja [Exportação CSV](#exportação-csv).
+
+**Dia a dia**
+
+- **Sono por dia:** gráfico com cores por faixa e rolagem horizontal, com a distribuição das noites por faixa no mesmo cartão.
+- **Estudo:** a distribuição dos dias por faixa de horas.
+- **Exercício por dia:** os minutos de cada dia, com cor e textura por tipo.
 - **Passos por dia:** barras em azul claro nos dias com a meta batida e em azul escuro nos outros, com a meta numa linha tracejada dourada, a média por dia e os dias na meta (ex.: "8 de 14"). Só aparece quando há passos no período.
+
+**Corpo**
+
 - **Peso:** peso atual, variação desde a pesagem anterior, variação no período, **ritmo** (ex.: "−0,3 kg por semana"), mínimo, máximo e a **próxima pesagem** (ex.: "domingo"). O gráfico de linha se adapta à frequência das pesagens do período: com pesagens semanais ou espaçadas, mostra os pontos ligados e uma reta de **tendência**; com pesagens quase diárias, mantém a **média móvel de 7 dias**. Só aparece quando há alguma pesagem no período; com uma só, mostra os números sem o gráfico.
 - **Batimentos:** a média do período, a menor e a maior média diária e um gráfico de linha por dia, com o que o relógio mediu (só no app Android, com a permissão conectada; depois de sincronizados, aparecem também no site). São só os números: o app não diz se um valor é bom ou ruim. Só aparece quando há medida no período.
 - **Meta de peso:** o peso desejado, quanto falta, o progresso desde o ponto de partida e a **previsão** de quando a meta seria alcançada no ritmo recente, sempre como um período ("por volta do fim de março de 2027", "Faixa provável: entre 12/03 e 03/04"), nunca um dia exato. O gráfico mostra as pesagens, a tendência, o caminho previsto com a **faixa provável** abrindo em leque, a linha da meta e as marcas de hoje e da data desejada. O app diz cada situação como ela é: poucas pesagens ("Ainda sem previsão", com o que falta), peso parado, peso se afastando da meta, meta atingida, pesagens antigas demais. Com data desejada, diz se o ritmo chega a tempo e, se não, o **ritmo que seria preciso**; um ritmo acima de 1% do peso por semana ganha um aviso curto, sem sermão. Usa todas as pesagens, não só as do período escolhido. Sem meta, o cartão convida a definir uma. Veja [as regras da previsão](#regras-de-cálculo-dos-relatórios).
-- **Índice de rotina:** um número por mês em **base 100**, como um índice econômico: 100 é a média dos 3 primeiros meses fechados. Combina dieta (40%), exercício (20%), sono (20%), passos (10%) e estudo (10%); o peso corporal não entra. Mostra a variação no mês, no ano e em 12 meses, o gráfico, quanto cada hábito puxou o índice e, em **Como é calculado**, a metodologia. Não segue o período escolhido no topo. O mês corrente é uma prévia, e um mês com menos de 10 dias registrados (ou menos da metade dos dias) fica sem índice: nada é interpolado.
-- **Longo prazo:** todo o histórico, sem seguir o período do topo. **Meses** compara mês com mês (dieta, exercício, sono, passos, estudo, refeições livres ou peso), **Anos** põe o mesmo período de dois anos lado a lado, e **Retrospectiva** resume cada ano: totais, maior sequência, evolução do peso, melhor mês e mês mais difícil. Períodos com poucos registros aparecem, mas não são comparados.
-- **Resumo para o médico:** 3, 6 ou 12 meses só em números (peso, medidas, atividade física, passos, média dos batimentos medida pelo relógio, sono e alimentação), na tela e como texto para compartilhar ou copiar. Ficam de fora as anotações, a descrição das refeições livres, as fotos e o registro privado; testes automáticos conferem que esse código não tem acesso às fotos nem ao registro privado.
 - **Medidas:** o valor atual de cada medida corporal, a variação **desde o registro anterior** e **desde o primeiro**, e o gráfico da medida escolhida (um toque na lista troca a medida). Também usa todos os registros. Só aparece quando há alguma medida.
-- **Exportação CSV**, com prévia dos 5 últimos registros.
-- **Compartilhar com o(a) nutricionista:** o botão **Compartilhar**, ao lado do título, abre uma folha com a prévia de uma **imagem do resumo** do período escolhido (PNG preto e dourado, 1080 × 1350, pronta para o WhatsApp) e as opções **Copiar texto** (um resumo curto, com emojis e quebras de linha) e **PDF / imprimir** (versão em fundo branco com a tabela dos dias e as anotações). Detalhes em [Compartilhar o resumo](#compartilhar-o-resumo).
+
+**Longo prazo**, sempre com o histórico inteiro
+
+- **Índice de rotina:** um número por mês em **base 100**, como um índice econômico: 100 é a média dos 3 primeiros meses fechados. Combina dieta (40%), exercício (20%), sono (20%), passos (10%) e estudo (10%); o peso corporal não entra. Mostra a variação no mês, no ano e em 12 meses, o gráfico, quanto cada hábito puxou o índice e, em **Como é calculado**, a metodologia. O mês corrente é uma prévia, e um mês com menos de 10 dias registrados (ou menos da metade dos dias) fica sem índice: nada é interpolado.
+- **Evolução:** todo o histórico. **Meses** compara mês com mês (dieta, exercício, sono, passos, estudo, refeições livres ou peso), **Anos** põe o mesmo período de dois anos lado a lado, e **Retrospectiva** resume cada ano: totais, maior sequência, evolução do peso, melhor mês e mês mais difícil. Períodos com poucos registros aparecem, mas não são comparados.
+- **Registro privado:** o resumo do ano. Fica só nesta aba, longe do que se mostra numa consulta. Veja [Registro privado](#-registro-privado).
+
+**Compartilhar com o(a) nutricionista:** o botão **Compartilhar**, ao lado do título, abre uma folha com a prévia de uma **imagem do resumo** do período escolhido (PNG preto e dourado, 1080 × 1350, pronta para o WhatsApp) e as opções **Copiar texto** (um resumo curto, com emojis e quebras de linha) e **PDF / imprimir** (versão em fundo branco com a tabela dos dias e as anotações). Detalhes em [Compartilhar o resumo](#compartilhar-o-resumo).
 
 ### ⚙️ Ajustes
 
@@ -131,7 +147,7 @@ Duas fotos por dia, **de frente** e **de lado**, sempre nas mesmas poses, para c
 Um registro à parte, com o nome e o ícone que você escolhe (padrão: "Privado"), para marcar os dias de algo que só interessa a você. **Fica só neste aparelho. O backup leva junto.** Não vai para o Firebase e não entra no resumo compartilhado, na versão para imprimir nem no CSV. Com o [backup no Google Drive](#backup-no-google-drive) ligado (opcional), uma cópia fica também na pasta oculta do app no seu Drive, e as telas passam a dizer isso.
 
 - **Registrar:** uma linha depois dos hábitos (ícone, nome e interruptor) marca ou desmarca o dia escolhido (nunca um dia futuro). Grava na hora, sem depender do botão de salvar. No primeiro uso, pergunta uma vez o nome e o ícone.
-- **Relatório:** o cartão "{nome} em {ano}" mostra os dias marcados no ano inteiro (não segue o período escolhido), as barras por mês, a média por mês e o último dia, e abre o **Histórico privado**: a grade do ano (toque num dia para marcar ou desmarcar, com Desfazer), os dias por mês e por dia da semana, o ritmo (médias, maior sequência de semanas seguidas, maior intervalo), a comparação com o ano anterior e os totais desde o início.
+- **Relatório → Longo prazo:** o cartão "{nome} em {ano}" mostra os dias marcados no ano inteiro (não segue o período escolhido), as barras por mês, a média por mês e o último dia, e abre o **Histórico privado**: a grade do ano (toque num dia para marcar ou desmarcar, com Desfazer), os dias por mês e por dia da semana, o ritmo (médias, maior sequência de semanas seguidas, maior intervalo), a comparação com o ano anterior e os totais desde o início.
 - **Calendário:** uma marca pequena nos dias marcados e uma linha no detalhe do dia.
 - **Ajustes → Segurança e privacidade:** liga ou desliga o registro (desligado, ele some das telas e os dias continuam guardados), muda o nome e o ícone e tem a opção **Ocultar números no relatório** (os números só aparecem ao tocar em **Mostrar**).
 - **Backup:** o backup completo (e o backup só em JSON) leva o registro numa seção própria do `backup.json` (`privateLog`), com um registro por data (`{ "on": true, "at": "…" }`, inclusive os dias desmarcados) e o nome e o ícone com a hora da escolha. Ao importar, vale o mais novo de cada dia e de cada escolha; nada é apagado, e os backups antigos, sem a seção, continuam valendo.
@@ -246,14 +262,24 @@ diet-tracker/
     │   ├── HistoryView.jsx    # Histórico em lista
     │   ├── EntryNote.jsx      # Anotação do dia no histórico (expande ao tocar)
     │   ├── CalendarHeatmap.jsx # Histórico em calendário mensal
-    │   ├── ReportView.jsx     # Aba Relatório (carregada sob demanda)
+    │   ├── ReportView.jsx     # Aba Relatório (carregada sob demanda): título, período e as quatro abas
+    │   ├── report/            # As abas do relatório
+    │   │   ├── ReportTabs.jsx # Barra de abas (tablist) e os painéis
+    │   │   ├── report-choice.js # Aba e período escolhidos, guardados enquanto o app está aberto
+    │   │   ├── SummaryTab.jsx # Resumo: aderência, destaques, números e refeições livres
+    │   │   ├── DaysTab.jsx    # Dia a dia: sono, estudo, exercício e passos
+    │   │   ├── BodyTab.jsx    # Corpo: peso, meta de peso e medidas
+    │   │   ├── LongTermTab.jsx # Longo prazo: índice de rotina, evolução e registro privado
+    │   │   ├── TakeAwayCard.jsx # "Levar daqui": resumo para o médico e exportação em CSV
+    │   │   ├── EmptyReport.jsx # Relatório sem nenhum registro
+    │   │   └── report-ui.jsx  # Peças comuns das abas (legendas, distribuição, linhas que abrem)
     │   ├── InsightsCard.jsx   # Card "Destaques" do relatório
     │   ├── DailyBarChart.jsx  # Gráfico de barras por dia
     │   ├── WeightChart.jsx    # Seção de peso do relatório
     │   ├── WeightGoalCard.jsx # Meta de peso no relatório: progresso, previsão e gráfico em leque
     │   ├── RoutineIndexCard.jsx # Índice de rotina (base 100) no relatório: variações, gráfico e metodologia
-    │   ├── LongHistoryCard.jsx # Longo prazo no relatório: mês a mês, ano contra ano e retrospectiva
-    │   ├── DoctorSummaryCard.jsx # Resumo para o médico no relatório (3, 6 ou 12 meses)
+    │   ├── LongHistoryCard.jsx # Evolução no relatório: mês a mês, ano contra ano e retrospectiva
+    │   ├── DoctorSummaryCard.jsx # Resumo para o médico, em Levar daqui (3, 6 ou 12 meses)
     │   ├── MeasuresCard.jsx   # Medidas corporais no relatório: histórico e variação de cada medida
     │   ├── ShareReport.jsx    # Botão "Compartilhar" do relatório e a folha com a prévia da imagem
     │   ├── PrintReport.jsx    # Versão do resumo para imprimir ou salvar em PDF
@@ -653,7 +679,7 @@ Ajustes, em `/users/{id}/settings` (cada campo é opcional; o que falta usa o pa
 
 ## Exportação CSV
 
-O botão **Baixar CSV**, no fim do relatório, baixa os registros do período selecionado no arquivo `dieta_{USER_ID}_{AAAA-MM-DD}.csv` (no app Android, o botão se chama **Exportar CSV** e entrega o arquivo pela folha de compartilhamento), com as colunas:
+O botão **Baixar CSV**, em **Relatório → Resumo → Levar daqui → Exportar dados**, baixa os registros do período selecionado no arquivo `dieta_{USER_ID}_{AAAA-MM-DD}.csv` (no app Android, o botão se chama **Exportar CSV** e entrega o arquivo pela folha de compartilhamento), com as colunas:
 
 `Data, Dieta, Exercício, Minutos, Sono, Estudou, Horas Estudo, Cheat Meal, Descrição, Peso (kg), Anotação, Passos[, Batimentos (média)]`
 

@@ -144,7 +144,7 @@ export function ChoiceGroup({
 // contêiner e completa a área de toque de 44px.
 export function Segmented({ options, value, onChange, label }) {
   return (
-    <div role="group" aria-label={label} className="flex rounded-2xl bg-white/5 p-1">
+    <div role="group" aria-label={label} className="flex flex-wrap gap-y-2 rounded-2xl bg-white/5 p-1">
       {options.map((option) => {
         const selected = value === option.value;
         return (

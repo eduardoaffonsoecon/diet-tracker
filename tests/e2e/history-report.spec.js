@@ -1,5 +1,5 @@
 import { filterByRange, toChartData } from '../../src/lib/stats.js';
-import { editHistory, expect, MOCK, mock, openApp, test } from './fixtures.js';
+import { editHistory, expect, MOCK, mock, openApp, openExport, openReportTab, test } from './fixtures.js';
 
 // Histórico em lista e relatório: nomes acessíveis, gráficos com alternativa em tabela,
 // prévia do CSV pelo teclado e estado vazio. Valores esperados saem do seed do mock.
@@ -90,7 +90,7 @@ test('gráficos por dia: figure com legenda, tabela para leitores de tela e dias
   const expected = toChartData(filterByRange(entries, 14, today));
   const gap = expected.find((d) => !d.recorded);
 
-  await page.getByRole('button', { name: 'Relatório', exact: true }).click();
+  await openReportTab(page, 'Dia a dia');
   const sleep = page.getByRole('figure', { name: /^Sono por dia/ });
   const exercise = page.getByRole('figure', { name: /^Exercício por dia/ });
   await expect(sleep).toBeVisible();
@@ -109,10 +109,17 @@ test('gráficos por dia: figure com legenda, tabela para leitores de tela e dias
   // Uma barra (ou trilha) por dia no eixo, sem pular datas.
   await expect(sleep.locator('.recharts-bar-background-rectangle')).toHaveCount(expected.length);
 
+  // Quantos dias em cada faixa de sono, no mesmo cartão: a barra é uma imagem com nome.
+  await expect(
+    sleep.getByRole('img', { name: /^Sono: < 6 h, \d+ dias?; 6–8 h, \d+ dias?; > 8 h, \d+ dias?$/ }),
+  ).toBeVisible();
+
   // O Recharts não expõe mais um SVG "application" sem nome, focável pelo Tab.
-  await expect(page.locator('main svg[role="application"], main .recharts-wrapper [tabindex="0"]')).toHaveCount(0);
+  const application = page.locator('main svg[role="application"], main .recharts-wrapper [tabindex="0"]');
+  await expect(application).toHaveCount(0);
 
   // Peso: imagem nomeada pela legenda da figure, com os valores numa tabela.
+  await page.getByRole('tab', { name: 'Corpo' }).click();
   const weight = page.getByRole('region', { name: 'Peso', exact: true });
   const image = weight.getByRole('img', { name: /^Gráfico do peso de / });
   await expect(image).toBeVisible();
@@ -120,6 +127,7 @@ test('gráficos por dia: figure com legenda, tabela para leitores de tela e dias
   await expect(weight.locator('figcaption')).toHaveAttribute('id', captionId);
   const weighed = filterByRange(entries, 14, today).filter((e) => typeof e.weight === 'number');
   await expect(weight.getByRole('table').getByRole('row')).toHaveCount(weighed.length + 1);
+  await expect(application).toHaveCount(0);
 });
 
 test('números do relatório: dias registrados, médias sem "~" e travessão sem dados', async ({ page }) => {
@@ -130,12 +138,16 @@ test('números do relatório: dias registrados, médias sem "~" e travessão sem
   await page.getByRole('button', { name: 'Tudo', exact: true }).click();
 
   const tile = (label) =>
-    page.locator('section').filter({ has: page.locator('p', { hasText: new RegExp(`^${label}$`) }) });
-  await expect(tile('Dias registrados')).toContainText(
-    `${entries.length}de ${daysBetween(entries[0].date, today)}Dias registradosno período`,
+    page
+      .locator('dl > div')
+      .filter({ has: page.getByRole('term').filter({ hasText: new RegExp(`^${label}$`) }) })
+      .getByRole('definition');
+  await expect(tile('Dias registrados')).toHaveText(
+    `${entries.length}de ${daysBetween(entries[0].date, today)}no período`,
   );
+  await expect(tile('Estudo médio')).toContainText('h');
   await expect(tile('Estudo médio')).not.toContainText('~');
-  await expect(tile('Refeições livres')).toContainText(/\/semRefeições livres\d+ de \d+ semanas? no limite/);
+  await expect(tile('Refeições livres')).toHaveText(/^[\d,]+\/sem\d+ de \d+ semanas? no limite$/);
 
   // Sem exercício no período: travessão e uma dica, nunca "0 min".
   const noExercise = Object.fromEntries(
@@ -152,12 +164,15 @@ test('números do relatório: dias registrados, médias sem "~" e travessão sem
 test('prévia do CSV é uma região rolável pelo teclado', async ({ page }) => {
   await openApp(page);
   await page.getByRole('button', { name: 'Relatório', exact: true }).click();
-  const toggle = page.getByRole('button', { name: 'Prévia' });
-  await toggle.click();
+  const toggle = page.getByRole('button', { name: 'Exportar dados' });
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   const region = page.getByRole('region', { name: 'Prévia do CSV' });
+  await expect(region).toHaveCount(0);
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   await expect(region).toBeVisible();
   await expect(region).toHaveAttribute('tabindex', '0');
-  await expect(toggle).toHaveAttribute('aria-controls', await region.getAttribute('id'));
+  await expect(page.locator(`[id="${await toggle.getAttribute('aria-controls')}"]`).getByRole('region')).toBeVisible();
 
   await toggle.focus();
   await page.keyboard.press('Tab');
@@ -180,18 +195,19 @@ test('relatório vazio mostra o convite sem período, e o subtítulo usa singula
 
   await expect(page.getByRole('heading', { name: 'Seu relatório começa no primeiro registro' })).toBeVisible();
   await expect(page.getByRole('group', { name: 'Período' })).toHaveCount(0);
-  await expect(page.getByText(/registros? no período/)).toHaveCount(0);
+  await expect(page.getByRole('tab')).toHaveCount(0);
+  await expect(page.getByText(/\d registros?/)).toHaveCount(0);
   // "Registrar hoje" leva ao formulário de hoje, como "Registrar este dia" no calendário.
   await page.getByRole('button', { name: 'Registrar hoje' }).click();
   await expect(page.getByRole('button', { name: 'Registrar', exact: true })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('heading', { level: 2, name: 'Hoje' })).toBeFocused();
 
-  // Com um só registro: "1 de 1 registro no período".
+  // Com um só registro: "1 de 1 registro".
   const only = entries.at(-1);
   await putEntries({ [only.id]: only });
   await openApp(page);
   await page.getByRole('button', { name: 'Relatório', exact: true }).click();
-  await expect(page.getByText('1 de 1 registro no período', { exact: true })).toBeVisible();
+  await expect(page.getByText('1 de 1 registro', { exact: true })).toBeVisible();
 });
 
 test('anéis do relatório não animam com "reduzir movimento"', async ({ page }) => {
@@ -232,13 +248,19 @@ test.describe('na largura do iPhone SE (320 px)', () => {
     await expect(page.getByRole('button', { name: 'Editar', exact: true })).toBeVisible();
     expect(await overflow()).toBeLessThanOrEqual(0);
 
-    await page.getByRole('button', { name: 'Relatório', exact: true }).click();
-    for (const range of ['14d', 'Tudo']) {
-      await page.getByRole('button', { name: range, exact: true }).click();
-      await expect(page.getByRole('figure').first()).toBeVisible();
-      expect(await overflow(), range).toBeLessThanOrEqual(0);
+    for (const name of ['Dia a dia', 'Corpo']) {
+      await openReportTab(page, name);
+      for (const range of ['14d', 'Tudo']) {
+        await page.getByRole('button', { name: range, exact: true }).click();
+        await expect(page.getByRole('figure').first()).toBeVisible();
+        expect(await overflow(), `${name}, ${range}`).toBeLessThanOrEqual(0);
+      }
     }
-    await page.getByRole('button', { name: 'Prévia' }).click();
+    await openReportTab(page, 'Longo prazo');
+    expect(await overflow()).toBeLessThanOrEqual(0);
+    await openReportTab(page, 'Resumo');
+    expect(await overflow()).toBeLessThanOrEqual(0);
+    await openExport(page);
     await expect(page.getByRole('region', { name: 'Prévia do CSV' })).toBeVisible();
     expect(await overflow()).toBeLessThanOrEqual(0);
     expect(await page.evaluate(() => innerWidth)).toBe(320);

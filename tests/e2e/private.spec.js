@@ -1,5 +1,15 @@
 import { readFile } from 'node:fs/promises';
-import { MOCK, expect, mock, openApp, openOtherExports, openSettingsPage, test } from './fixtures.js';
+import {
+  expect,
+  MOCK,
+  mock,
+  openApp,
+  openExport,
+  openOtherExports,
+  openReportTab,
+  openSettingsPage,
+  test,
+} from './fixtures.js';
 
 // Registro privado: dias marcados num registro que fica no aparelho, com o nome e o ícone que a
 // pessoa escolhe. O relógio do navegador fica parado numa segunda-feira, 15 de junho de 2026, e os
@@ -123,7 +133,7 @@ const total = (n, year) =>
 const writes = (lines) => lines.filter((line) => !line.startsWith('GET'));
 
 async function openReport(page) {
-  await tab(page, 'Relatório').click();
+  await openReportTab(page, 'Longo prazo');
   await expect(reportCard(page)).toBeVisible();
   return reportCard(page);
 }
@@ -205,7 +215,7 @@ test('marca hoje e um dia passado; o relatório acompanha e continua depois de r
   // Relatório: total do ano, barras por mês (com texto) e os dois fatos.
   const report = await openReport(page);
   await expect(report.getByRole('heading', { name: `Privado em ${YEAR}` })).toBeVisible();
-  await expect(report).toContainText('Não segue o período acima');
+  await expect(report).toContainText('Dias marcados de janeiro a dezembro');
   await expect(report.locator('[data-year-total]')).toHaveText(total(3, YEAR));
   await expect(report.getByRole('list', { name: `Dias por mês em ${YEAR}` }).getByRole('listitem')).toHaveCount(12);
   await expect(monthBar(report, 5)).toHaveText('maio: nenhum dia');
@@ -218,7 +228,9 @@ test('marca hoje e um dia passado; o relatório acompanha e continua depois de r
   // Um ano só com dados: sem seletor de ano.
   await expect(report.getByRole('button', { name: 'Ano anterior' })).toHaveCount(0);
   // O período do relatório não muda o cartão.
+  await page.getByRole('tab', { name: 'Resumo' }).click();
   await page.getByRole('button', { name: '7d', exact: true }).click();
+  await openReport(page);
   await expect(report.locator('[data-year-total]')).toHaveText(total(3, YEAR));
 
   // Depois de recarregar, continua tudo lá.
@@ -416,8 +428,8 @@ test('Ajustes: desligar o registro esconde tudo e mantém os dias', async ({ pag
   await tab(page, 'Registrar').click();
   await expect(page.getByRole('heading', { name: 'Hoje' })).toBeVisible();
   await expect(dayCard(page)).toHaveCount(0);
-  await tab(page, 'Relatório').click();
-  await expect(page.getByRole('button', { name: 'Baixar CSV' })).toBeVisible();
+  await openReportTab(page, 'Longo prazo');
+  await expect(page.getByRole('region', { name: 'Evolução' })).toBeVisible();
   await expect(reportCard(page)).toHaveCount(0);
   await openCalendar(page);
   await expect(page.locator('[data-private-mark]')).toHaveCount(0);
@@ -1057,6 +1069,8 @@ test.describe('nada vai para a rede', () => {
 
     // Relatório e resumo compartilhado: o texto, a descrição da imagem e a versão para imprimir.
     await expect(reportCard(page).locator('[data-year-total]')).toHaveText(total(2, YEAR));
+    await page.getByRole('tab', { name: 'Resumo' }).click();
+    await expect(reportCard(page)).toHaveCount(0);
     const leak = new RegExp(`${LABEL}|privad|private`, 'i');
     await page.getByRole('button', { name: 'Compartilhar', exact: true }).click();
     const sheet = page.getByRole('dialog', { name: 'Compartilhar resumo' });
@@ -1080,7 +1094,9 @@ test.describe('nada vai para a rede', () => {
     await page.keyboard.press('Escape');
     await expect(print).toHaveCount(0);
 
-    // CSV do relatório.
+    // CSV do relatório: a prévia na tela e o arquivo.
+    await openExport(page);
+    expect(await page.getByRole('region', { name: 'Prévia do CSV' }).innerText()).not.toMatch(leak);
     const [download] = await Promise.all([
       page.waitForEvent('download'),
       page.getByRole('button', { name: 'Baixar CSV' }).click(),

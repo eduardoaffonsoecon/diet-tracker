@@ -1,8 +1,8 @@
-import { MOCK, expect, openApp, test } from './fixtures.js';
+import { expect, MOCK, openApp, openReportTab, test } from './fixtures.js';
 
-// Longo prazo no Relatório: mês a mês, ano contra ano e a retrospectiva do ano.
+// Cartão Evolução, na aba Longo prazo do Relatório: mês a mês, ano contra ano e a retrospectiva do ano.
 
-const card = (page) => page.getByRole('region', { name: 'Longo prazo' });
+const card = (page) => page.getByRole('region', { name: 'Evolução' });
 const pad = (n) => String(n).padStart(2, '0');
 
 // Todos os dias de um mês até `until`; os primeiros `kept` com dieta, exercício, sono bom e estudo.
@@ -38,6 +38,7 @@ async function openReport(page, entries) {
     body: JSON.stringify(Object.fromEntries(entries.map((e) => [e.id, e]))),
   });
   await openApp(page);
+  if (entries.length) return openReportTab(page, 'Longo prazo');
   await page.getByRole('button', { name: 'Relatório' }).click();
   await expect(page.getByRole('heading', { name: 'Relatório', exact: true })).toBeVisible();
 }
@@ -58,9 +59,8 @@ test('mês a mês: troca a medida e mostra a variação sobre o mês anterior', 
   await expect(row('2026-06')).toContainText('−25 p.p.');
   await expect(row('2026-05')).toContainText('+50 p.p.');
   // Os meses sem registro não somem: viram uma linha só.
-  await expect(card(page).locator('[data-history-gap]')).toHaveText(
-    'Julho de 2025 a março de 2026: 9 meses sem registros',
-  );
+  const gap = card(page).locator('[data-history-gap]');
+  await expect(gap).toHaveText('Janeiro de 2026 a março de 2026: 3 meses sem registros');
 
   await expect(card(page).getByRole('combobox', { name: 'O que ver' }).locator('option')).toHaveText([
     'Dieta',
@@ -74,11 +74,14 @@ test('mês a mês: troca a medida e mostra a variação sobre o mês anterior', 
   await expect(row('2026-06')).toContainText('82,6 kg');
   await expect(row('2026-06')).toContainText('−0,4 kg');
 
-  // 14 meses no total, 12 à vista (3 com registro e o intervalo vazio).
+  // 14 meses no total, 6 à vista (3 com registro e o intervalo vazio).
   const list = card(page).getByRole('list', { name: 'Peso, mês a mês' });
   await expect(list.getByRole('listitem')).toHaveCount(4);
   await card(page).getByRole('button', { name: 'Ver todos os 14 meses' }).click();
   await expect(list.getByRole('listitem')).toHaveCount(6);
+  await expect(gap).toHaveText('Julho de 2025 a março de 2026: 9 meses sem registros');
+  await card(page).getByRole('button', { name: 'Ver só os últimos 6' }).click();
+  await expect(list.getByRole('listitem')).toHaveCount(4);
 });
 
 test('ano contra ano: o mesmo período dos dois anos, com a variação', async ({ page }) => {

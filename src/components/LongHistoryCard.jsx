@@ -33,7 +33,7 @@ const VIEWS = [
   { value: 'review', label: 'Retrospectiva' },
 ];
 // Meses mostrados antes de "Ver todos".
-const FIRST_MONTHS = 12;
+const FIRST_MONTHS = 6;
 
 const BAR_COLORS = {
   diet: tone(HABITS.diet.hex),
@@ -91,7 +91,10 @@ function GapRow({ row }) {
 function MonthRow({ row, color }) {
   const days = `${row.recorded} de ${plural(row.days, 'dia', 'dias')}`;
   return (
-    <li className="grid grid-cols-[4.25rem_1fr_5.25rem] items-center gap-3 py-2.5" data-history-month={row.key}>
+    <li
+      className="grid grid-cols-[minmax(0,4.25rem)_minmax(0,1fr)_minmax(0,5.25rem)] items-center gap-3 py-2.5"
+      data-history-month={row.key}
+    >
       <span className="leading-tight">
         <span className="block text-sm font-semibold text-zinc-200">
           <span aria-hidden>{monthShortLabel(row.key)}</span>
@@ -141,9 +144,7 @@ function MonthsView({ months }) {
           </option>
         ))}
       </Picker>
-      <p className="mt-2 text-xs text-zinc-400">
-        {metric.note}. Abaixo de cada valor, a variação sobre o mês anterior.
-      </p>
+      <p className="mt-2 text-xs text-zinc-400">{metric.note}, com a variação sobre o mês anterior.</p>
       <ul aria-label={`${metric.label}, mês a mês`} className="mt-1 divide-y divide-white/6">
         {visible.map((row) =>
           row.gap ? (
@@ -160,7 +161,7 @@ function MonthsView({ months }) {
           onClick={() => setAll(!all)}
           className="mt-1 min-h-11 w-full rounded-2xl text-sm font-semibold text-gold-300 hover:bg-white/4"
         >
-          {all ? 'Ver só os últimos 12' : `Ver todos os ${rows.length} meses`}
+          {all ? `Ver só os últimos ${FIRST_MONTHS}` : `Ver todos os ${rows.length} meses`}
         </button>
       )}
     </>
@@ -398,9 +399,8 @@ function ReviewView({ data, months, series }) {
   );
 }
 
-// Histórico de longo prazo no relatório: mês a mês, ano contra ano e a retrospectiva do ano. As
-// contas estão em lib/long-term.js e lib/retrospective.js. Não segue o período escolhido no topo: é
-// sempre a série inteira.
+// Cartão "Evolução" da aba Longo prazo: mês a mês, ano contra ano e a retrospectiva do ano. As contas
+// estão em lib/long-term.js e lib/retrospective.js. É sempre a série inteira, sem período.
 export default function LongHistoryCard({ entries, today }) {
   const titleId = useId();
   const settings = useSettings();
@@ -414,7 +414,7 @@ export default function LongHistoryCard({ entries, today }) {
   return (
     <Card aria-labelledby={titleId} data-long-history>
       <h3 id={titleId} className="font-bold text-zinc-100">
-        Longo prazo
+        Evolução
       </h3>
       <p className="mb-3 text-xs text-zinc-400">Todo o seu histórico, desde {monthLabel(months[0].key)}</p>
       <Segmented label="Visão do histórico" options={VIEWS} value={view} onChange={setView} />

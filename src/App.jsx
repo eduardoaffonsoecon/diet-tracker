@@ -131,12 +131,15 @@ function markLoaded() {
   }
 }
 
-// Parte da tela livre das barras fixas (cabeçalho, barra de salvar, navegação e avisos).
+// Parte da tela livre das barras fixas (cabeçalho, abas do relatório, barra de salvar, navegação e avisos).
 function unobscuredArea() {
   let top = 0;
   let bottom = window.innerHeight;
   const header = document.querySelector('header');
   if (header && getComputedStyle(header).position !== 'static') top = header.getBoundingClientRect().bottom;
+  // As abas só cobrem alguma coisa quando estão grudadas no cabeçalho.
+  const tabs = document.querySelector('[data-report-tabs]')?.getBoundingClientRect();
+  if (tabs && top > 0 && tabs.top <= top) top = Math.max(top, tabs.bottom);
   for (const el of document.querySelectorAll('nav, [data-save-bar], [data-toast-stack] > *')) {
     const rect = el.getBoundingClientRect();
     const position = getComputedStyle(el).position;
@@ -151,7 +154,7 @@ function unobscuredArea() {
 function revealFocused(event) {
   const el = event.target;
   if (!(el instanceof HTMLElement) || !el.matches(':focus-visible')) return;
-  if (el.closest('header, nav, [data-save-bar], [data-toast-stack], [role="dialog"]')) return;
+  if (el.closest('header, nav, [data-report-tabs], [data-save-bar], [data-toast-stack], [role="dialog"]')) return;
   requestAnimationFrame(() => {
     if (document.activeElement !== el) return;
     // Campo escondido (sr-only) dentro de um rótulo: o que importa é o rótulo.

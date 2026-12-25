@@ -1,11 +1,13 @@
 import { readFile } from 'node:fs/promises';
 import {
-  MOCK,
   expect,
+  MOCK,
   mock,
   noteAction,
   noteField,
   openApp,
+  openExport,
+  openReportTab,
   setWeekday,
   showNoteField,
   showWeightField,
@@ -228,7 +230,7 @@ test('relatório mostra a seção de peso com resumo, média móvel e CSV', asyn
   const min = points.reduce((a, b) => (b.weight <= a.weight ? b : a));
   const max = points.reduce((a, b) => (b.weight >= a.weight ? b : a));
 
-  await page.getByRole('button', { name: 'Relatório', exact: true }).click();
+  await openReportTab(page, 'Corpo');
   const section = weightSection(page);
   // Números do resumo, pelo rótulo: "No período", "Ritmo", "Mínimo" e "Máximo".
   const tile = (label) =>
@@ -280,6 +282,8 @@ test('relatório mostra a seção de peso com resumo, média móvel e CSV', asyn
   await expect(section.getByText('Tendência', { exact: true })).toHaveCount(0);
 
   // CSV: colunas novas no final, com a anotação escapada.
+  await page.getByRole('tab', { name: 'Resumo' }).click();
+  await openExport(page);
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.getByRole('button', { name: 'Baixar CSV' }).click(),
@@ -298,7 +302,7 @@ test('relatório com uma só pesagem mostra os números sem gráfico, e sem pesa
   await putEntries(entries);
 
   await openApp(page);
-  await page.getByRole('button', { name: 'Relatório', exact: true }).click();
+  await openReportTab(page, 'Corpo');
   await page.getByRole('button', { name: '7d', exact: true }).click();
   const section = weightSection(page);
   await expect(section).toContainText('1 pesagem no período');
@@ -313,12 +317,15 @@ test('relatório com uma só pesagem mostra os números sem gráfico, e sem pesa
     /^79,5 kg/,
   ]);
 
-  // Registros antigos, sem nenhum peso: o relatório segue igual, sem a seção.
+  // Registros antigos, sem nenhum peso: o relatório segue igual, sem a seção, e diz o que falta.
   delete sorted.at(-1).weight;
   await putEntries(entries);
   await openApp(page);
-  await page.getByRole('button', { name: 'Relatório', exact: true }).click();
-  await expect(page.getByText('Aderência às metas')).toBeVisible();
-  await expect(page.getByText('Sono por dia')).toBeVisible();
+  await openReportTab(page, 'Corpo');
+  await expect(page.getByText('Registre seu peso ou suas medidas em Registrar')).toBeVisible();
   await expect(weightSection(page)).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Dia a dia' }).click();
+  await expect(page.getByText('Sono por dia')).toBeVisible();
+  await page.getByRole('tab', { name: 'Resumo' }).click();
+  await expect(page.getByText('Aderência às metas')).toBeVisible();
 });

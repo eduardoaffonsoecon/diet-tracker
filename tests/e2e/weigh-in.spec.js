@@ -1,12 +1,13 @@
 import {
   expect,
   leaveSettings,
-  mock,
   MOCK,
+  mock,
   noteAction,
   noteArea,
   noteField,
   openApp,
+  openReportTab,
   openSettingsPage,
   setWeekday,
   showNoteField,
@@ -254,7 +255,7 @@ test('o dia da pesagem dos Ajustes fica salvo na nuvem e muda o dia em que o cam
   await page.evaluate(() => localStorage.clear());
   await openApp(page);
   await expect(weighInCard(page).getByText('Dia de pesagem', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Relatório', exact: true }).click();
+  await openReportTab(page, 'Corpo');
   await expect(weightSection(page).getByText('Próxima pesagem: hoje')).toBeVisible();
 
   // De volta ao domingo: a quarta volta a ter só o link.
@@ -384,7 +385,7 @@ test('relatório com pesagens só semanais: pontos ligados, tendência, ritmo e 
   await putEntries(entries);
 
   await openApp(page);
-  await page.getByRole('button', { name: 'Relatório', exact: true }).click();
+  await openReportTab(page, 'Corpo');
   const section = weightSection(page);
   const tile = (label) =>
     section
@@ -458,7 +459,7 @@ test('relatório: o histórico diário que virou semanal troca a média móvel p
   await putEntries(entries);
 
   await openApp(page);
-  await page.getByRole('button', { name: 'Relatório', exact: true }).click();
+  await openReportTab(page, 'Corpo');
   const section = weightSection(page);
 
   // Últimos 30 dias: só as pesagens semanais.

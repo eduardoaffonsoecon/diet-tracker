@@ -1,6 +1,17 @@
 import { readFile } from 'node:fs/promises';
 import { addDays, formatDayMonth } from '../../src/lib/dates.js';
-import { expect, leaveSettings, mock, MOCK, openApp, openOtherExports, openSettingsPage, test } from './fixtures.js';
+import {
+  expect,
+  leaveSettings,
+  mock,
+  MOCK,
+  openApp,
+  openExport,
+  openOtherExports,
+  openReportTab,
+  openSettingsPage,
+  test,
+} from './fixtures.js';
 import { fakeAndroid, nativeState } from './native-fake.js';
 
 // Batimentos medidos pelo relógio (Samsung Health → Health Connect → app Android): a linha do Registrar,
@@ -20,6 +31,8 @@ const heartLog = async () => (await mock.log()).filter((entry) => entry.includes
 const seedHeart = (days) =>
   fetch(`${MOCK}/users/teste/heart.json`, { method: 'PUT', body: JSON.stringify(days) }).then(() => undefined);
 const tab = (page, name) => page.getByRole('navigation').getByRole('button', { name }).click();
+// O cartão dos batimentos fica na aba Corpo do Relatório.
+const body = (page) => openReportTab(page, 'Corpo');
 const stripDay = (page, index) => page.getByRole('group', { name: 'Escolher dia' }).getByRole('button').nth(index);
 
 const openSettings = (page) => openSettingsPage(page, 'passos');
@@ -50,8 +63,8 @@ test('com a permissão: a média no Registrar, no relatório e na nuvem, só com
   expect(puts).toHaveLength(1);
   expect(puts[0]).toContain(`/heart/${today}.json`);
 
-  // Relatório: 14 dias, sem o dia de fora; o gráfico tem a tabela com cada dia.
-  await tab(page, 'Relatório');
+  // Relatório → Corpo: 14 dias, sem o dia de fora; o gráfico tem a tabela com cada dia.
+  await body(page);
   await expect(card(page).getByRole('heading', { name: 'Batimentos' })).toBeVisible();
   await expect(card(page)).toContainText('3 dias com medida');
   await expect(card(page)).toContainText('73bpm');
@@ -85,10 +98,11 @@ test('sem permissão e sem dado: nenhuma requisição ao abrir e nada na tela', 
   await tab(page, 'Relatório');
   await expect(page.getByRole('heading', { name: 'Aderência às metas' })).toBeVisible();
   await expect.poll(async () => (await heartLog()).length).toBe(1);
-  await expect(card(page)).toHaveCount(0);
   await tab(page, 'Registrar');
   await tab(page, 'Relatório');
   await expect(page.getByRole('heading', { name: 'Aderência às metas' })).toBeVisible();
+  await body(page);
+  await expect(card(page)).toHaveCount(0);
   expect((await heartLog()).length).toBe(1);
 });
 
@@ -167,6 +181,7 @@ test('com a permissão e sem nenhuma medida: nada é mostrado nem gravado', asyn
   await expect(line(page)).toHaveCount(0);
   await tab(page, 'Relatório');
   await expect(page.getByRole('heading', { name: 'Aderência às metas' })).toBeVisible();
+  await body(page);
   await expect(card(page)).toHaveCount(0);
   expect(await mock.heart()).toEqual({});
 });
@@ -182,12 +197,13 @@ test.describe('no site', () => {
     await openApp(page);
     await expect(page.locator('[data-steps-card]')).toBeVisible();
     expect((await heartLog()).length).toBe(seeded); // ainda não se sabe que há algo: nenhuma requisição
-    await tab(page, 'Relatório');
+    await body(page);
     await expect(card(page)).toContainText('72bpm');
 
-    // Resumo para o médico.
+    // Resumo para o médico, no fim da aba Resumo.
+    await openReportTab(page, 'Resumo');
     const doctor = page.locator('[data-doctor-summary]');
-    await doctor.getByRole('button', { name: 'Ver o resumo para o médico' }).click();
+    await doctor.getByRole('button', { name: 'Resumo para o médico' }).click();
     await expect(doctor).toContainText('Média de 77 bpm, medida pelo relógio (4 dias com dado)');
 
     // Texto e versão para imprimir.
@@ -250,11 +266,14 @@ test('CSV do relatório: a coluna dos batimentos vem por último, só quando há
   };
   await openApp(page);
   await tab(page, 'Relatório');
+  await openExport(page);
   expect(await header()).toMatch(/"Passos"$/);
   await seedHeart(WATCH);
   await page.reload();
-  await tab(page, 'Relatório');
+  await body(page);
   await expect(card(page)).toBeVisible();
+  await openReportTab(page, 'Resumo');
+  await openExport(page);
   expect(await header()).toMatch(/"Passos","Batimentos \(média\)"$/);
 });
 
@@ -267,7 +286,7 @@ test.describe('em 320 px', () => {
     const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     await expect(line(page)).toBeVisible();
     expect(await overflow()).toBeLessThanOrEqual(0);
-    await tab(page, 'Relatório');
+    await body(page);
     await expect(card(page)).toBeVisible();
     expect(await overflow()).toBeLessThanOrEqual(0);
     await openSettings(page);

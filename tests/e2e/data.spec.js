@@ -1,10 +1,11 @@
 import { readFile } from 'node:fs/promises';
 import {
   expect,
-  mock,
   MOCK,
+  mock,
   noteField,
   openApp,
+  openExport,
   openSettingsPage,
   showNoteField,
   showWeightField,
@@ -120,7 +121,7 @@ test('dois registros no mesmo dia aparecem como um só, e salvar o dia exclui o 
   await expect(page.getByRole('button', { name: editName(last.date) })).toHaveCount(1);
   await page.getByRole('button', { name: 'Relatório', exact: true }).click();
   await page.getByRole('button', { name: 'Tudo', exact: true }).click();
-  await expect(page.getByText(`${total} de ${total} registros no período`)).toBeVisible();
+  await expect(page.getByText(`${total} de ${total} registros`)).toBeVisible();
   expect(Object.keys(await mock.entries())).toHaveLength(total + 1); // carregar não exclui nada
 
   // O dia abre com o registro mais recente; ao salvar, a cópia antiga é excluída.
@@ -182,6 +183,7 @@ test('o CSV exportado protege o texto livre que a planilha leria como fórmula',
   await openApp(page);
   await page.getByRole('button', { name: 'Relatório', exact: true }).click();
   await page.getByRole('button', { name: '7d', exact: true }).click();
+  await openExport(page);
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.getByRole('button', { name: 'Baixar CSV' }).click(),

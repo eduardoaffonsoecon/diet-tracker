@@ -1,4 +1,4 @@
-import { expect, openApp, openSettingsPage, test } from './fixtures.js';
+import { expect, openApp, openReportTab, openSettingsPage, test } from './fixtures.js';
 import { fakeAndroid, nativeState } from './native-fake.js';
 import { addDays, seedPhotos, todayIn } from './photos-helpers.js';
 
@@ -483,7 +483,7 @@ test.describe('ao voltar para o app', () => {
     await page.goto('/');
     await expect(syncButton(page)).toBeVisible();
 
-    await page.getByRole('button', { name: 'Relatório', exact: true }).click();
+    await openReportTab(page, 'Longo prazo');
     await page.locator('[data-private-report]').getByRole('button', { name: 'Ver histórico' }).click();
     const history = page.getByRole('dialog', { name: 'Histórico privado' });
     await expect(history).toBeVisible();

@@ -131,9 +131,11 @@
     --glow: rgba(225, 180, 70, 0.11);
     --glow-x: 28%;
   }
+  /* No Relatório, a barra de abas fica grudada embaixo do cabeçalho. */
   html[data-tab='report'] {
     --glow: rgba(240, 201, 103, 0.13);
     --glow-x: 72%;
+    scroll-padding-top: calc(8rem + env(safe-area-inset-top));
   }
   html[data-tab='settings'] {
     --glow: rgba(225, 180, 70, 0.07);
@@ -156,6 +158,7 @@
   /* Telas muito baixas (ex.: 320×256 com zoom): cabeçalho e barra de salvar deixam de ser fixos. */
   @media (max-height: 32rem) {
     html,
+    html[data-tab='report'],
     html[data-tab='input'],
     html[data-tab='input']:has(#entry-form-error) {
       --bottom-bars: 5rem;
