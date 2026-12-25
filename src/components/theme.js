@@ -1,4 +1,15 @@
-import { BookOpen, Dumbbell, Footprints, HandHeart, Moon, PersonStanding, Pizza, Salad, Weight } from 'lucide-react';
+import {
+  Activity,
+  BookOpen,
+  Dumbbell,
+  Footprints,
+  HandHeart,
+  Moon,
+  PersonStanding,
+  Pizza,
+  Salad,
+  Weight,
+} from 'lucide-react';
 
 // Tema preto e dourado. Os tokens do Tailwind (gold-*, coral-*, ink, surface, btn-primary…) ficam
 // em src/theme.css; aqui estão os mesmos valores em hexadecimal, para gráficos e SVGs.
@@ -111,6 +122,11 @@ export const BODY = {
   badge: 'bg-slate-300/12 text-slate-200',
   solid: 'bg-slate-300 text-zinc-950',
 };
+
+// Batimentos medidos pelo relógio: da família do corpo (não são meta nem alerta), num prata mais fechado
+// no gráfico. Longe do rosa de "não cumprida", que pareceria um julgamento do valor, e da pérola do
+// registro privado, a que a platina do peso se parece mais.
+export const HEART = { ...BODY, label: 'Batimentos', Icon: Activity, hex: '#94a3b8' };
 
 export const EXERCISE_ICONS = {
   Caminhada: Footprints,

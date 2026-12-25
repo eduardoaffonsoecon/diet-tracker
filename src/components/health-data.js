@@ -2,12 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { addHealthEdited, loadHealthEdited, saveHealthEdited } from '../lib/health-edited.js';
 
 // Sono, exercício e peso do Samsung Health (gravados no Health Connect e lidos pelo app Android),
-// para o preenchimento automático do Registrar e a linha de permissões dos Ajustes. Faz parte do valor de
+// para o preenchimento automático do Registrar, e as permissões de todos os tipos extras (os
+// batimentos também, lidos por heart-sync.js), para a linha dos Ajustes. Faz parte do valor de
 // StepsContext (useStepsSync chama este hook): os componentes usam useSteps().
 //
-// - healthPermissions: { steps, sleep, exercise, weight }, ou null enquanto não se sabe (e no site).
-// - connectHealthData(): pede ao Health Connect só os tipos extras que faltam (sono, exercício e
-//   peso; o pedido incremental: os passos continuam funcionando sozinhos). Devolve as permissões
+// - healthPermissions: { steps, sleep, exercise, weight, heart }, ou null enquanto não se sabe (e no site).
+// - connectHealthData(): pede ao Health Connect só os tipos extras que faltam (sono, exercício,
+//   peso e batimentos; o pedido incremental: os passos continuam funcionando sozinhos). Devolve as permissões
 //   depois do pedido.
 // - daySummaries: { 'AAAA-MM-DD': resumo | null } já lidos (null: erro na leitura).
 // - loadDaySummary(date): lê o dia, uma vez por data até o app voltar para a tela ou as
@@ -15,13 +16,16 @@ import { addHealthEdited, loadHealthEdited, saveHealthEdited } from '../lib/heal
 // - healthEdited: { 'AAAA-MM-DD': ['sleep' | 'exercise' | 'weight'] } que a pessoa mexeu no
 //   Registrar; markHealthEdited(date, keys) anota. Esses campos nunca mais são preenchidos sozinhos,
 //   nem depois de salvar, de trocar de dia ou de reabrir o app (lib/health-edited.js).
-export const EXTRA_HEALTH_TYPES = ['sleep', 'exercise', 'weight'];
-// Os que importam para quem só tem o relógio (Galaxy Watch): sono e exercício. O peso é opcional:
+export const EXTRA_HEALTH_TYPES = ['sleep', 'exercise', 'weight', 'heart'];
+// Os que preenchem o Registrar.
+const DAY_HEALTH_TYPES = ['sleep', 'exercise', 'weight'];
+// Os que o relógio (Galaxy Watch) mede sozinho: sono, exercício e batimentos. O peso é opcional:
 // é lido quando existe (uma medição de composição corporal ou um registro manual no Samsung
 // Health), mas a falta dele nunca faz o app pedir de novo.
-export const CORE_HEALTH_TYPES = ['sleep', 'exercise'];
+export const CORE_HEALTH_TYPES = ['sleep', 'exercise', 'heart'];
 
-export const canReadHealthDay = (permissions) => EXTRA_HEALTH_TYPES.some((type) => permissions?.[type]);
+export const canReadHealthDay = (permissions) => DAY_HEALTH_TYPES.some((type) => permissions?.[type]);
+export const hasExtraHealth = (permissions) => EXTRA_HEALTH_TYPES.some((type) => permissions?.[type]);
 
 export function useHealthData({ native, isNative, health }) {
   const [healthPermissions, setHealthPermissions] = useState(null);

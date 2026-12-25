@@ -29,17 +29,23 @@ async function exportFile({ filename, title, write }) {
   }
 }
 
-// Backup completo: registros, passos, metas e registro privado (backup.json) mais as fotos.
+// Backup completo: registros, passos, batimentos, metas e registro privado (backup.json) mais as fotos.
 // Quando o arquivo sai, a hora fica guardada no aparelho: é o que cala o lembrete de backup.
 // Vale a hora em que a exportação começou: o que mudar depois dela já é mais novo do que o backup.
 // Devolve { shared, photos, bytes }.
-export async function exportFullBackup({ entries, settings, steps, onProgress }) {
+export async function exportFullBackup({ entries, settings, steps, heart, onProgress }) {
   const now = new Date();
   const result = await exportFile({
     filename: fullBackupFilename,
     title: 'Backup do Áureo',
     write: (sink) =>
-      writeFullBackup({ backup: createBackup(entries, settings, now, steps), photoStore, sink, now, onProgress }),
+      writeFullBackup({
+        backup: createBackup(entries, settings, now, steps, undefined, heart),
+        photoStore,
+        sink,
+        now,
+        onProgress,
+      }),
   });
   if (result.shared) backupReminder.recordBackup(now.toISOString());
   return result;

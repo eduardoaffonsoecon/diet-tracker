@@ -15,6 +15,7 @@ export const mock = {
     fetch(`${MOCK}/__reject?status=${status ?? ''}&match=${encodeURIComponent(match)}`, { method: 'POST' }),
   entries: async () => (await (await fetch(`${MOCK}/__db`)).json()).users.teste.entries ?? {},
   steps: async () => (await (await fetch(`${MOCK}/__db`)).json()).users.teste.steps ?? {},
+  heart: async () => (await (await fetch(`${MOCK}/__db`)).json()).users.teste.heart ?? {},
   settings: async () => (await (await fetch(`${MOCK}/__db`)).json()).users.teste.settings,
   log: async () => (await fetch(`${MOCK}/__log`)).json(),
 };

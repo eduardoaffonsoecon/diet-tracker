@@ -2,12 +2,14 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { PRIVATE_TONE } from './private-theme.js';
 import {
   BODY,
   BRAND,
   CHART,
   EXERCISE_TONES,
   HABITS,
+  HEART,
   MISSED,
   SLEEP_TONES,
   STEP_TONES,
@@ -84,7 +86,7 @@ function classColor(classes, prefix) {
   return { hex: TOKENS[token], alpha: alpha ? Number(alpha) / 100 : 1 };
 }
 
-const ALL = { ...HABITS, missed: MISSED, body: BODY };
+const ALL = { ...HABITS, missed: MISSED, body: BODY, heart: HEART };
 
 test('BRAND e SURFACE repetem os tokens de theme.css', () => {
   assert.equal(BRAND.gold, TOKENS['gold-400']);
@@ -183,6 +185,19 @@ test('refeição livre não se confunde com o dourado nem com o rosa de "não cu
   }
   // O dourado (dieta) e o rosa (não cumprida) também se separam com deuteranopia.
   assert.ok(distance(deutan(HABITS.diet.hex), deutan(MISSED.hex)) >= 10);
+});
+
+test('batimentos não se confundem com o alerta nem com o registro privado, e se destacam no tema claro', () => {
+  assert.equal(HEART.hex, TOKENS['slate-400']);
+  for (const [name, other] of [
+    ['não cumprida', MISSED.hex],
+    ['registro privado', PRIVATE_TONE.hex],
+  ]) {
+    assert.ok(distance(HEART.hex, other) >= 15, `${name}: ΔE ${distance(HEART.hex, other).toFixed(1)}`);
+    const gap = distance(deutan(HEART.hex), deutan(other));
+    assert.ok(gap >= 9, `${name} (deuteranopia): ΔE ${gap.toFixed(1)}`);
+  }
+  assert.ok(contrast(LIGHT[`tone-${HEART.hex.slice(1)}`], LIGHT['color-surface']) >= 3);
 });
 
 test('faixas de sono e de estudo se distinguem também pela luminância', () => {

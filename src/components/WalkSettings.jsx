@@ -16,7 +16,7 @@ import { SETTINGS_FIELDS } from '../lib/settings.js';
 import { describeHealthTypes } from '../lib/health.js';
 import { formatSteps, stepsOf } from '../lib/steps.js';
 import { WALK_WEEKDAYS, describeDays, describeReminder, nextReminder } from '../lib/walk.js';
-import { canReadHealthDay } from './health-data.js';
+import { hasExtraHealth } from './health-data.js';
 import HealthDataRow from './HealthDataRow.jsx';
 import { RowAction, RowIcon, RowText, Section, TimeRow, rowClass } from './settings-ui.jsx';
 import Stepper from './Stepper.jsx';
@@ -67,8 +67,8 @@ function DeviceStatus() {
   const healthRow = {
     checking: { hint: 'Verificando…' },
     granted: {
-      // Com sono, exercício ou peso também permitidos, a lista dos tipos conectados.
-      hint: `Conectado · ${canReadHealthDay(healthPermissions) ? describeHealthTypes(healthPermissions) : 'passos lidos pelo Health Connect'}`,
+      // Com sono, exercício, peso ou batimentos também permitidos, a lista dos tipos conectados.
+      hint: `Conectado · ${hasExtraHealth(healthPermissions) ? describeHealthTypes(healthPermissions) : 'passos lidos pelo Health Connect'}`,
       ok: true,
       action: { label: 'Permissões', run: openHealthSettings, spoken: 'Permissões no Health Connect' },
     },

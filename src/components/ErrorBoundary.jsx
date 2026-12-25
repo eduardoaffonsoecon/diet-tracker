@@ -1,6 +1,7 @@
 import { Download, RefreshCw, TriangleAlert } from 'lucide-react';
 import { Component, useState } from 'react';
 import { createBackup } from '../lib/backup.js';
+import { readCachedHeart } from '../lib/heart.js';
 import { SETTINGS_KEY } from '../lib/settings.js';
 import { readCachedSteps } from '../lib/steps.js';
 import { readCachedEntries } from '../lib/storage.js';
@@ -15,7 +16,9 @@ function exportLocalData() {
   } catch {
     // Sem ajustes legíveis: o backup sai com os padrões.
   }
-  return exportBackupJSON(createBackup(readCachedEntries(), settings, new Date(), readCachedSteps()));
+  return exportBackupJSON(
+    createBackup(readCachedEntries(), settings, new Date(), readCachedSteps(), undefined, readCachedHeart()),
+  );
 }
 
 function ErrorScreen({ error }) {

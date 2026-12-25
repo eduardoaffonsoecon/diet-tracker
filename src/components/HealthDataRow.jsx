@@ -1,30 +1,31 @@
 import { Check, ClipboardCheck } from 'lucide-react';
 import { useId, useState } from 'react';
 import { cx } from '../lib/cx.js';
-import { CORE_HEALTH_TYPES, EXTRA_HEALTH_TYPES, canReadHealthDay } from './health-data.js';
+import { CORE_HEALTH_TYPES, EXTRA_HEALTH_TYPES, hasExtraHealth } from './health-data.js';
 import { RowAction, RowIcon, rowClass } from './settings-ui.jsx';
 import { useSteps } from './steps-context.js';
-import { BODY, HABITS } from './theme.js';
+import { BODY, HABITS, HEART } from './theme.js';
 
 const TYPES = {
   sleep: { habit: HABITS.sleep, name: 'Sono' },
   exercise: { habit: HABITS.exercise, name: 'Exercício' },
   weight: { habit: BODY, name: 'Peso' },
+  heart: { habit: HEART, name: 'Batimentos' },
 };
 
-// Linha "Sono e exercício" na situação do celular (Ajustes, só no app Android): mostra quais dados
-// do Samsung Health (sono, exercício e, opcional, peso) o app pode ler e oferece conectar os que
-// faltam. O pedido é incremental: só esses tipos, só quando a pessoa toca no botão; os passos
-// continuam funcionando sozinhos. O botão some quando sono e exercício estão conectados (sem peso
-// também: quem não tem balança nunca é cobrado). Se o pedido não mudar nada (o Android para de
-// mostrá-lo depois de duas recusas), o botão passa a abrir o Health Connect.
+// Linha "Dados do relógio" na situação do celular (Ajustes, só no app Android): mostra quais dados do
+// Samsung Health (sono, exercício, batimentos e, opcional, peso) o app pode ler e oferece conectar os
+// que faltam. O pedido é incremental: só esses tipos, só quando a pessoa toca no botão; os passos
+// continuam funcionando sozinhos. O botão some quando sono, exercício e batimentos estão conectados
+// (sem peso também: quem não tem balança nunca é cobrado). Se o pedido não mudar nada (o Android para
+// de mostrá-lo depois de duas recusas), o botão passa a abrir o Health Connect.
 export default function HealthDataRow() {
   const { isNative, health, healthPermissions, connectHealthData, openHealthSettings } = useSteps();
   const titleId = useId();
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState(false);
   if (!isNative || !healthPermissions) return null;
-  if (health !== 'granted' && !canReadHealthDay(healthPermissions)) return null;
+  if (health !== 'granted' && !hasExtraHealth(healthPermissions)) return null;
 
   const missing = CORE_HEALTH_TYPES.filter((type) => !healthPermissions[type]);
   const none = missing.length === CORE_HEALTH_TYPES.length;
@@ -46,12 +47,12 @@ export default function HealthDataRow() {
   };
 
   const hint = !missing.length
-    ? 'Preenchem sozinhos os campos vazios do Registrar'
+    ? 'Usados no Registrar e no Relatório'
     : refused
       ? 'Permita em Health Connect → Permissões de apps'
       : none
-        ? 'Do relógio, pelo Samsung Health, para preencher o Registrar'
-        : 'Conecte o que falta para completar o Registrar';
+        ? 'Sono, exercício e batimentos, pelo Samsung Health'
+        : 'Conecte o que falta';
 
   return (
     <div className={cx(rowClass, 'items-start')} data-status-row="health-data">
@@ -63,7 +64,7 @@ export default function HealthDataRow() {
         <div className="flex items-start gap-2.5">
           <p className="min-w-0 flex-1">
             <span id={titleId} className="block font-semibold leading-tight text-zinc-100">
-              Sono e exercício
+              Dados do relógio
             </span>
             <span className="mt-0.5 block text-xs leading-snug text-zinc-400">{hint}</span>
           </p>
