@@ -9,11 +9,12 @@
   --font-sans: 'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 
   /*
-    Movimento: só transform, opacity e traço de SVG, nada que mexa no layout, e nenhuma animação
-    passa de 350 ms. Nas telas, sempre com motion-safe: (ou dentro de prefers-reduced-motion:
-    no-preference, mais abaixo): com "reduzir movimento", tudo aparece já no estado final.
+    Movimento: só transform, opacity, recorte (clip-path) e traço de SVG, nada que mexa no layout, e
+    nenhuma animação passa de 350 ms. Nas telas, sempre com motion-safe: (ou dentro de
+    prefers-reduced-motion: no-preference, mais abaixo): com "reduzir movimento", tudo aparece já
+    no estado final.
   */
-  /* Mola suave (passa 4,5% do ponto e assenta): o indicador da navegação e o do controle segmentado. */
+  /* Mola suave (passa 4,5% do ponto e assenta): o indicador da aba ativa, na navegação. */
   --ease-spring: linear(
     0,
     0.04,

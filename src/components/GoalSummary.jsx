@@ -13,7 +13,7 @@ export function GoalProgress({ value, className }) {
   return (
     <span aria-hidden className={cx('block h-1.5 overflow-hidden rounded-full bg-white/8', className)}>
       <span
-        className="block h-full rounded-full bg-linear-to-r from-gold-600 via-gold-400 to-gold-200 transition-[width] duration-500 motion-reduce:transition-none"
+        className="block h-full rounded-full bg-linear-to-r from-gold-600 via-gold-400 to-gold-200 transition-[width] duration-300 motion-reduce:transition-none"
         style={{ width: `${Math.round(value * 100)}%` }}
       />
     </span>
