@@ -1,3 +1,4 @@
+import { nextWeighInDate } from '../../src/lib/weighin.js';
 import { MOCK, expect, leaveSettings, mock, openApp, openSettingsPage, test } from './fixtures.js';
 import { fakeAndroid, nativeState } from './native-fake.js';
 
@@ -226,7 +227,7 @@ test.describe('Lembrete de registro', () => {
     await expect.poll(async () => (await nativeState(page)).syncTarget).toEqual({ databaseUrl: MOCK, userId: 'teste' });
     await expect
       .poll(async () => (await nativeState(page)).logPlans.at(-1))
-      .toEqual({ enabled: false, time: '21:00', weighInDay: 0 });
+      .toEqual({ enabled: false, time: '21:00', weighInDay: 0, photosFrom: nextWeighInDate(todaySP(), 0) });
     const days = (await nativeState(page)).loggedDays;
     expect(days.length).toBeGreaterThan(0);
     expect(days).toEqual([...days].sort());
@@ -252,7 +253,7 @@ test.describe('Lembrete de registro', () => {
     await expect.poll(async () => (await mock.settings())?.logReminder).toEqual({ enabled: true, time: '22:15' });
     await expect
       .poll(async () => (await nativeState(page)).logPlans.at(-1))
-      .toEqual({ enabled: true, time: '22:15', weighInDay: 0 });
+      .toEqual({ enabled: true, time: '22:15', weighInDay: 0, photosFrom: nextWeighInDate(todaySP(), 0) });
     const patches = (await mock.log()).filter((line) => line.startsWith('PATCH') && line.includes('settings'));
     expect(patches.length).toBeGreaterThan(0);
 
@@ -263,7 +264,7 @@ test.describe('Lembrete de registro', () => {
     await expect(weighInDays.getByRole('radio', { name: 'quarta-feira' })).toBeChecked();
     await expect
       .poll(async () => (await nativeState(page)).logPlans.at(-1))
-      .toEqual({ enabled: true, time: '22:15', weighInDay: 3 });
+      .toEqual({ enabled: true, time: '22:15', weighInDay: 3, photosFrom: nextWeighInDate(todaySP(), 3) });
 
     // Recarregar mantém (vem da nuvem).
     await page.reload();

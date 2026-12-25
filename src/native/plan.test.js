@@ -8,6 +8,7 @@ import {
   normalizePlan,
   normalizeTime,
   sanitizeDailyHeart,
+  sanitizeHeartPeaks,
   sanitizeDailySteps,
   sanitizeDietDays,
   sanitizeHealthTypes,
@@ -79,9 +80,12 @@ test('normalizePlan recusa horário inválido só quando há lembretes para agen
 });
 
 test('normalizeLogPlan: ligado exige horário válido; desligado usa 21:00; pesagem no domingo', () => {
-  assert.deepEqual(normalizeLogPlan({ enabled: true, time: '9:05' }), { enabled: true, time: '09:05', weighInDay: 0 });
-  assert.deepEqual(normalizeLogPlan({ enabled: false, time: 'x' }), { enabled: false, time: '21:00', weighInDay: 0 });
-  assert.deepEqual(normalizeLogPlan(), { enabled: false, time: '21:00', weighInDay: 0 });
+  const off = { enabled: false, time: '21:00', weighInDay: 0, photosFrom: null };
+  assert.deepEqual(normalizeLogPlan({ enabled: true, time: '9:05' }), { ...off, enabled: true, time: '09:05' });
+  assert.deepEqual(normalizeLogPlan({ enabled: false, time: 'x' }), off);
+  assert.deepEqual(normalizeLogPlan(), off);
+  assert.equal(normalizeLogPlan({ photosFrom: '2027-01-10' }).photosFrom, '2027-01-10');
+  for (const bad of ['10/01', '', 5, undefined]) assert.equal(normalizeLogPlan({ photosFrom: bad }).photosFrom, null);
   assert.equal(normalizeLogPlan({ enabled: true, time: '21:00', weighInDay: 3 }).weighInDay, 3);
   for (const day of [7, -1, 1.5, '3', null]) assert.equal(normalizeLogPlan({ weighInDay: day }).weighInDay, 0);
   assert.throws(() => normalizeLogPlan({ enabled: true, time: '24:00' }), TypeError);
@@ -131,6 +135,17 @@ test('normalizeHealthPermissions e sanitizeHealthTypes aceitam só os tipos conh
   assert.deepEqual(sanitizeHealthTypes(['heart', 'weight', 'sleep', 'outro', 'sleep']), ['sleep', 'weight', 'heart']);
   assert.deepEqual(sanitizeHealthTypes('sleep'), []);
   assert.deepEqual(HEALTH_TYPES, ['steps', 'sleep', 'exercise', 'weight', 'heart']);
+});
+
+test('sanitizeHeartPeaks só deixa datas e horários válidos', () => {
+  assert.deepEqual(
+    sanitizeHeartPeaks({ '2026-12-20': '18:42', '2026-12-19': '7:05', ontem: '10:00', '2026-12-18': 9 }),
+    {
+      '2026-12-20': '18:42',
+      '2026-12-19': '07:05',
+    },
+  );
+  assert.deepEqual(sanitizeHeartPeaks(null), {});
 });
 
 test('sanitizeDailyHeart só deixa datas e batimentos válidos; dia sem medida não vira zero', () => {

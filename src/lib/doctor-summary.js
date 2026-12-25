@@ -103,7 +103,12 @@ export function buildDoctorSummary({ entries = [], steps = {}, heart = {}, today
   const beats = summarizeHeart(heart, from, today);
   add(
     'Batimentos',
-    beats ? [`Média de ${beats.average} bpm, medida pelo relógio (${plural(beats.days, 'dia', 'dias')} com dado)`] : [],
+    beats
+      ? [
+          `Média de ${beats.average} bpm, medida pelo relógio (${plural(beats.days, 'dia', 'dias')} com dado)`,
+          `Maior pico: ${beats.peak.max} bpm em ${formatFull(beats.peak.date)}${beats.peak.at ? `, às ${beats.peak.at}` : ''}`,
+        ]
+      : [],
   );
   add(
     'Sono',

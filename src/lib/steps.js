@@ -12,7 +12,7 @@
 // errado é descartado em vez de derrubar a interface.
 import { sanitizeDailySteps } from '../native/plan.js';
 import { addDays, formatDayMonth, isISODate, toISODate, todayISO } from './dates.js';
-import { createDayStore, planDaysImport } from './day-store.js';
+import { createDayStore, planDaysImport, syncStart } from './day-store.js';
 
 export const STEPS_KEY = 'diet-steps';
 export const STEPS_UNSENT_KEY = `${STEPS_KEY}-unsent`;
@@ -96,7 +96,7 @@ export const createStepsStore = (options) =>
     partial: (day, current) => day.count < current.count,
   });
 
-// Lê os passos dos últimos dias no Health Connect e grava os que mudaram. `native` traz as funções
+// Lê os passos dos últimos dias no Health Connect (e os dias em que o app ficou fechado) e grava os que mudaram. `native` traz as funções
 // de src/native/index.js (injetadas, para os testes). Fora do app Android, ou sem permissão, não
 // lê nada. Devolve { health, changed, synced?, error? }.
 export async function syncHealthSteps({ store, native, today = todayISO(), days = STEPS_SYNC_DAYS }) {
@@ -105,7 +105,7 @@ export async function syncHealthSteps({ store, native, today = todayISO(), days 
   if (health !== 'granted') return { health, changed: [] };
   let readings;
   try {
-    readings = await native.readDailySteps(addDays(today, -(days - 1)), today);
+    readings = await native.readDailySteps(syncStart(store.checkedAt(), today, days), today);
   } catch (error) {
     return { health, changed: [], error }; // ex.: limite de consultas do Health Connect
   }

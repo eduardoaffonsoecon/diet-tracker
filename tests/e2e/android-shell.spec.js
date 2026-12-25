@@ -33,7 +33,7 @@ test.describe('atalhos do ícone', () => {
     await expect(page.locator('form')).toHaveCount(0);
   });
 
-  test('com o app fechado, Foto do dia abre o Registrar de hoje com as fotos à vista', async ({ page }) => {
+  test('com o app fechado, Fotos de progresso abre o Registrar de hoje com as fotos à vista', async ({ page }) => {
     await fakeAndroid(page, { launchShortcut: 'photo' });
     await page.goto('/');
     await expect(formDay(page)).toHaveText('Hoje');

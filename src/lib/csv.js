@@ -6,7 +6,7 @@ const HEADERS = ['Data', 'Dieta', 'Exercício', 'Minutos', 'Sono', 'Estudou', 'H
 // Campos opcionais que vieram depois: ficam no final, para não deslocar as colunas antigas.
 HEADERS.push('Peso (kg)', 'Anotação', 'Passos');
 // Só entra quando algum dia exportado tem batimentos: sem eles, o arquivo continua igual ao de sempre.
-const HEART_HEADER = 'Batimentos (média)';
+const HEART_HEADERS = ['Batimentos (média)', 'Batimentos (pico)', 'Hora do pico'];
 
 const yesNo = (value) => (value ? 'Sim' : 'Não');
 
@@ -23,16 +23,19 @@ export const neutralizeFormula = (value) => {
 // Como todo campo vai entre aspas, vírgulas e quebras de linha (comuns nas anotações) ficam no campo.
 const quote = (value) => `"${String(value ?? '').replace(/"/g, '""')}"`;
 
-// `steps`: passos por dia ({ 'AAAA-MM-DD': { count } }); `heart`: batimentos por dia ({ avg }), em bpm.
+// `steps`: passos por dia ({ 'AAAA-MM-DD': { count } }); `heart`: batimentos por dia ({ avg, max, maxAt }), em bpm.
 // Dia sem o dado fica com a coluna vazia. `habits`: os hábitos personalizados dos ajustes
 // (lib/habits.js); cada um que tiver algum valor nos dias exportados ganha uma coluna, no fim.
 export function entriesToCSV(entries, steps = {}, heart = {}, habits = {}) {
-  const beats = (e) => heart?.[e.date]?.avg ?? '';
-  const withHeart = entries.some((e) => beats(e) !== '');
+  const beats = (e) => {
+    const day = heart?.[e.date];
+    return [day?.avg ?? '', day?.max ?? '', day?.maxAt ?? ''];
+  };
+  const withHeart = entries.some((e) => heart?.[e.date]);
   const custom = habitColumns(habits, entries);
   const headers = [
     ...HEADERS,
-    ...(withHeart ? [HEART_HEADER] : []),
+    ...(withHeart ? HEART_HEADERS : []),
     ...custom.map((column) => neutralizeFormula(column.header)),
   ];
   const rows = entries.map((e) => [
@@ -48,7 +51,7 @@ export function entriesToCSV(entries, steps = {}, heart = {}, habits = {}) {
     hasWeight(e) ? formatWeight(e.weight) : '',
     neutralizeFormula(e.note),
     stepsOf(steps, e.date) ?? '',
-    ...(withHeart ? [beats(e)] : []),
+    ...(withHeart ? beats(e) : []),
     ...custom.map((column) => column.value(e)),
   ]);
   return [headers, ...rows].map((row) => row.map(quote).join(',')).join('\n');

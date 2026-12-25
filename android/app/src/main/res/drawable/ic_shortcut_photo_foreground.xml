@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Desenho do atalho "Foto do dia": a câmera do cartão de fotos, em traço dourado. O desenho (24 x 24) fica
+<!-- Desenho do atalho "Fotos de progresso": a câmera do cartão de fotos, em traço dourado. O desenho (24 x 24) fica
      no centro da área de 108 dp do ícone adaptável, com 40 dp, dentro da zona que nenhuma máscara corta. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"

@@ -33,6 +33,10 @@
  *     Batimentos por minuto de cada dia local (média, mínima e máxima do que o relógio mediu), nas mesmas regras de
  *     readDailySteps. Um dia sem medida falta no resultado: nunca vem zerado. Sem a permissão 'heart', devolve {}.
  *
+ *   readHeartPeaks(dates): Promise<Record<'AAAA-MM-DD', 'HH:MM'>>
+ *     A que horas foi o pico dos batimentos em cada um dos dias pedidos (a primeira vez, se repetiu). Lê todas as
+ *     medidas do dia, então só se pede para os dias que mudaram. Um dia sem medida falta no resultado.
+ *
  *   getHealthPermissions(): Promise<{ steps: boolean, sleep: boolean, exercise: boolean, weight: boolean, heart: boolean }>
  *     Quais tipos de dado o app pode ler no Health Connect agora (todos false sem o Health Connect pronto).
  *   requestHealthPermissions(types): Promise<mesmo formato>
@@ -72,8 +76,9 @@
  *     com onlyIfBelowGoal só aparece se a meta ainda não foi batida; sem isso, o lembrete sempre aparece).
  *
  *   scheduleLogReminder(plan): Promise<{ scheduled: boolean }>
- *     plan = { enabled: boolean, time: 'HH:MM', weighInDay: 0–6 (0 = domingo; padrão 0) }. Lembrete diário de
- *     registro ("Como foi seu dia? 📝"; no dia da pesagem, o texto fala do peso), com
+ *     plan = { enabled: boolean, time: 'HH:MM', weighInDay: 0–6 (0 = domingo; padrão 0), photosFrom: 'AAAA-MM-DD' | null }.
+ *     Lembrete diário de registro ("Como foi seu dia? 📝"; no dia da pesagem, o texto fala do peso; a partir de
+ *     photosFrom, das fotos de progresso, que são a cada duas semanas; null = não fala delas), com
  *     alarme e reagendamento iguais aos da caminhada, num canal de notificação próprio ("Lembrete de registro").
  *     Substitui o anterior; enabled=false cancela. Na hora, não avisa se o dia já tiver registro: confere os dias
  *     de setLoggedDays e, com setSyncTarget, o registro de hoje na nuvem. Tocar na notificação abre o app e
@@ -98,7 +103,7 @@
  *
  *   onAppShortcut(callback): () => void
  *     Chama callback(destino) quando a pessoa toca em um atalho do ícone do app (tocar e segurar o ícone, na
- *     tela inicial): 'register' (Registrar hoje), 'photo' (Foto do dia) ou 'report' (Relatório). Vale também
+ *     tela inicial): 'register' (Registrar hoje), 'photo' (Fotos de progresso) ou 'report' (Relatório). Vale também
  *     quando o atalho abriu o app (o evento espera o primeiro callback). Devolve a função que cancela.
  *
  *   onAppResume(callback): () => void
@@ -163,7 +168,7 @@
  *     permissão na conta do Google. Nunca rejeita.
  *
  * Fora do app Android (navegador): isNativeApp() é false, os status são 'unavailable', readDailySteps e
- * readDailyHeartRate devolvem {}, as permissões de saúde são todas false, readDaySummary devolve { sleepMinutes: null, exercises: [],
+ * readDailyHeartRate devolvem {} (readHeartPeaks também), as permissões de saúde são todas false, readDaySummary devolve { sleepMinutes: null, exercises: [],
  * weightKg: null }, scheduleWalkReminders devolve { scheduled: 0, conditional: false }, scheduleLogReminder
  * devolve { scheduled: false }, openHealthSettings, setLoggedDays, setWidgetData, setSyncTarget e setCloudAuth não fazem nada,
  * onOpenRegister e onAppShortcut nunca chamam o callback, performHaptic devolve false e getNativeInfo devolve null. O bloqueio do app não existe:
@@ -185,6 +190,7 @@ import {
   sanitizeDailySteps,
   sanitizeDietDays,
   sanitizeHealthTypes,
+  sanitizeHeartPeaks,
   sanitizeLoggedDays,
   toDateRange,
   toLocalDay,
@@ -264,6 +270,13 @@ export async function readDailyHeartRate(startISO, endISO) {
   if (!range) throw new TypeError(`Período inválido para os batimentos: ${startISO} a ${endISO}`);
   const { days } = await DietNative.readDailyHeartRate(range);
   return sanitizeDailyHeart(days);
+}
+
+export async function readHeartPeaks(dates) {
+  const valid = Array.isArray(dates) ? dates.filter(isISODate) : [];
+  if (!isNativeApp() || valid.length === 0) return {};
+  const { peaks } = await DietNative.readHeartPeaks({ dates: valid });
+  return sanitizeHeartPeaks(peaks);
 }
 
 export async function getHealthPermissions() {

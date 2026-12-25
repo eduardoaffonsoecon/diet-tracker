@@ -2,7 +2,7 @@ import { useId, useMemo } from 'react';
 import { CartesianGrid, Line, LineChart, Tooltip, XAxis, YAxis } from 'recharts';
 import { cx } from '../lib/cx.js';
 import { addDays, formatDayMonth, formatFull, formatWeekdayName, todayISO } from '../lib/dates.js';
-import { heartAxis, heartChartData, summarizeHeart } from '../lib/heart.js';
+import { heartAxis, heartChartData, peakPattern, summarizeHeart } from '../lib/heart.js';
 import { dayTicks, fromDayNumber } from '../lib/weight.js';
 import { useHeart } from './steps-context.js';
 import { CHART, HEART, tone } from './theme.js';
@@ -27,29 +27,29 @@ function HeartTooltip({ active, payload }) {
         <span className="font-semibold tabular-nums text-zinc-200">{point.avg} bpm</span>
       </p>
       <p className="tabular-nums text-zinc-400">
-        De {point.min} a {point.max} bpm
+        De {point.min} a {point.max} bpm{point.maxAt && ` (pico às ${point.maxAt})`}
       </p>
     </div>
   );
 }
 
-function Tile({ label, day }) {
+function Tile({ label, value, when, className }) {
   return (
-    <div className="rounded-2xl bg-white/4 px-3 py-2.5">
+    <div className={cx('rounded-2xl bg-white/4 px-3 py-2.5', className)}>
       <dt className="text-xs font-medium text-zinc-400">{label}</dt>
       <dd className="mt-0.5 flex flex-wrap items-baseline justify-between gap-x-2">
         <span className="whitespace-nowrap text-lg font-bold tabular-nums text-zinc-100">
-          {day.avg}
+          {value}
           <span className="ml-0.5 text-xs font-semibold text-zinc-400"> bpm</span>
         </span>{' '}
-        <span className="text-xs tabular-nums text-zinc-400">{formatDayMonth(day.date)}</span>
+        <span className="text-xs tabular-nums text-zinc-400">{when}</span>
       </dd>
     </div>
   );
 }
 
 // Batimentos do período (medidos pelo relógio, sincronizados pelo app Android): a média, a menor e a
-// maior média diária e a linha dia a dia, interrompida nos dias sem medida. Só os números: nada aqui diz
+// maior média diária, o maior pico (com o dia e a hora) e a linha dia a dia, interrompida nos dias sem medida. Só os números: nada aqui diz
 // se um valor é bom ou ruim. Sem dado no período, não aparece. `range`: número de dias ou 'all'.
 export default function HeartCard({ range, today = todayISO() }) {
   const titleId = useId();
@@ -58,9 +58,10 @@ export default function HeartCard({ range, today = todayISO() }) {
   const from = range === 'all' ? null : addDays(today, -(range - 1));
   const summary = useMemo(() => summarizeHeart(heart, from, today), [heart, from, today]);
   const points = useMemo(() => heartChartData(heart, from, today), [heart, from, today]);
+  const pattern = useMemo(() => peakPattern(heart, from, today), [heart, from, today]);
   if (!summary) return null;
 
-  const { days, average, lowest, highest } = summary;
+  const { days, average, lowest, highest, peak } = summary;
   const [first, last] = [points[0], points.at(-1)];
   const axis = heartAxis(points);
   const dot = ({ key, cx: x, cy: y, payload }) =>
@@ -146,6 +147,7 @@ export default function HeartCard({ range, today = todayISO() }) {
                     <th scope="col">Média</th>
                     <th scope="col">Mínima</th>
                     <th scope="col">Máxima</th>
+                    <th scope="col">Hora do pico</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -159,17 +161,33 @@ export default function HeartCard({ range, today = todayISO() }) {
                         <td>{point.avg} bpm</td>
                         <td>{point.min} bpm</td>
                         <td>{point.max} bpm</td>
+                        <td>{point.maxAt ?? 'sem informação'}</td>
                       </tr>
                     ))}
                 </tbody>
               </table>
             </div>
           </figure>
-          <dl className="mt-3 grid grid-cols-2 gap-2">
-            <Tile label="Menor média" day={lowest} />
-            <Tile label="Maior média" day={highest} />
-          </dl>
         </>
+      )}
+      <dl className="mt-3 grid grid-cols-2 gap-2">
+        {days > 1 && (
+          <>
+            <Tile label="Menor média" value={lowest.avg} when={formatDayMonth(lowest.date)} />
+            <Tile label="Maior média" value={highest.avg} when={formatDayMonth(highest.date)} />
+          </>
+        )}
+        <Tile
+          label="Maior pico"
+          value={peak.max}
+          when={`${formatDayMonth(peak.date)}${peak.at ? ` às ${peak.at}` : ''}`}
+          className="col-span-2"
+        />
+      </dl>
+      {pattern && (
+        <p className="mt-2.5 text-xs text-zinc-400" data-peak-pattern>
+          O pico costuma vir {pattern.label}: {pattern.count} de {pattern.days} dias.
+        </p>
       )}
     </Card>
   );

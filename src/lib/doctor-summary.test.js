@@ -95,12 +95,19 @@ test('texto livre nunca entra: anotações e descrição das refeições', () =>
   assert.match(text, /^Resumo para consulta\nPeríodo: 13\/12\/2026 a 22\/12\/2026 \(5 de 10 dias com registro\)/);
 });
 
-test('batimentos: uma linha com a média do período, dita como medida do relógio e sem julgamento', () => {
+test('batimentos: a média do período e o maior pico, ditos como medida do relógio e sem julgamento', () => {
   const entries = [entry('2026-12-10'), entry('2026-12-15')];
   const beats = (avg) => ({ avg, min: avg - 20, max: avg + 60 });
   const heart = { '2026-12-14': beats(70), '2026-12-15': beats(75), '2026-01-01': beats(200) };
   const summary = buildDoctorSummary({ entries, heart, today: TODAY, months: 3 });
-  assert.deepEqual(section(summary, 'Batimentos'), ['Média de 73 bpm, medida pelo relógio (2 dias com dado)']);
+  assert.deepEqual(section(summary, 'Batimentos'), [
+    'Média de 73 bpm, medida pelo relógio (2 dias com dado)',
+    'Maior pico: 135 bpm em 15/12/2026',
+  ]);
+  heart['2026-12-14'].max = 140;
+  heart['2026-12-14'].maxAt = '18:42';
+  const timed = buildDoctorSummary({ entries, heart, today: TODAY, months: 3 });
+  assert.equal(section(timed, 'Batimentos')[1], 'Maior pico: 140 bpm em 14/12/2026, às 18:42');
   assert.match(formatDoctorSummary(summary), /BATIMENTOS\n- Média de 73 bpm, medida pelo relógio/);
   assert.equal(section(buildDoctorSummary({ entries, today: TODAY, months: 3 }), 'Batimentos'), undefined);
 });

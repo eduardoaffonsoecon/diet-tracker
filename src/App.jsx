@@ -51,6 +51,7 @@ import { useLogReminderSync } from './components/log-reminder-sync.js';
 import { SettingsContext } from './components/settings-context.js';
 import { SETTINGS_PAGES } from './components/settings-pages.js';
 import { StepsContext, useStepsSync } from './components/steps-context.js';
+import { usePhotos } from './components/photos/photo-store.js';
 import { useToday } from './components/use-today.js';
 import { useWidgetSync } from './components/widget-sync.js';
 import { Card, EmptyState, PageTitle, Spinner } from './components/ui.jsx';
@@ -61,6 +62,7 @@ import { cx } from './lib/cx.js';
 import { formatDayMonth, formatFull, todayISO } from './lib/dates.js';
 import { haptic, tap, tapOnToggle } from './lib/haptics.js';
 import { createHeartStore, planHeartImport } from './lib/heart.js';
+import { photoReminderDate } from './lib/photo-schedule.js';
 import { createSettingsStore } from './lib/settings.js';
 import { dietStreak } from './lib/stats.js';
 import { createStepsStore } from './lib/steps.js';
@@ -868,12 +870,21 @@ export default function App() {
     goTo('input');
   };
 
+  // O lembrete só fala das fotos no dia delas (a cada duas semanas). undefined: o acervo ainda não foi lido.
+  const photos = usePhotos();
+  const photosFrom = useMemo(() => {
+    if (!photos.ready) return undefined;
+    if (!photos.available) return null;
+    return photoReminderDate([...photos.byDate.keys()], today, settings.weighInDay ?? 0);
+  }, [photos, today, settings.weighInDay]);
+
   // Lembrete de registro no app Android; tocar nele abre o Registrar no dia do lembrete. No dia da
   // pesagem (settings.weighInDay, domingo por padrão) o texto fala do peso.
   useLogReminderSync({
     native,
     reminder: settings.logReminder,
     weighInDay: settings.weighInDay ?? 0,
+    photosFrom,
     entries,
     today,
     loaded,

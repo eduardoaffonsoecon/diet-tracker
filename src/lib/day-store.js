@@ -11,8 +11,24 @@
 // leitura seguinte manda de novo o que estiver diferente. Com o login ligado, um 401/403 (o banco
 // negou o acesso à conta) deixa os dias pendentes, com `denied: true` no resultado.
 import { createDatabase, isAccessDenied } from './database.js';
-import { isNewer } from './dates.js';
+import { addDays, isNewer, toISODate } from './dates.js';
 import { isRetryable } from './http.js';
+
+// Até onde a leitura volta para cobrir o tempo em que o app ficou fechado.
+export const MAX_SYNC_DAYS = 366;
+
+// O primeiro dia a ler no Health Connect: normalmente os últimos `days` (com hoje); se a última leitura
+// neste aparelho (`checkedAt`) é mais antiga que isso, desde a véspera dela. Assim, passar meses sem abrir
+// o app não deixa um buraco no histórico.
+export function syncStart(checkedAt, today, days) {
+  const usual = addDays(today, -(days - 1));
+  const last = checkedAt ? new Date(checkedAt) : null;
+  if (!last || Number.isNaN(last.getTime())) return usual;
+  const since = addDays(toISODate(last), -1);
+  const oldest = addDays(today, -(MAX_SYNC_DAYS - 1));
+  if (since >= usual) return usual;
+  return since < oldest ? oldest : since;
+}
 
 // Plano de importação dos dias de um backup, pela data: novo, diferente do atual ou igual. Um dia lido
 // aqui depois do backup não volta atrás (conta como igual: nada a fazer). `equal(dia, atual)` compara

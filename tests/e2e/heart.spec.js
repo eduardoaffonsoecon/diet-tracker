@@ -24,7 +24,14 @@ const beats = (avg, min = avg - 20, max = avg + 60) => ({ avg, min, max });
 const ALL = { sleep: true, exercise: true, weight: true, heart: true };
 // Hoje, ontem e, depois de um dia sem medida, três dias atrás; um dia fora dos 14 do relatório.
 const WATCH = { [today]: beats(72), [daysAgo(1)]: beats(76), [daysAgo(3)]: beats(68), [daysAgo(20)]: beats(90) };
-const watch = (options = {}) => ({ health: 'granted', permissions: ALL, heartDays: WATCH, ...options });
+const PEAKS = { [today]: '18:42', [daysAgo(1)]: '07:10', [daysAgo(3)]: '19:05', [daysAgo(20)]: '20:30' };
+const watch = (options = {}) => ({
+  health: 'granted',
+  permissions: ALL,
+  heartDays: WATCH,
+  heartPeaks: PEAKS,
+  ...options,
+});
 
 const line = (page) => page.locator('[data-heart-line]');
 const card = (page) => page.locator('[data-heart-card]');
@@ -41,15 +48,19 @@ const openSettings = (page) => openSettingsPage(page, 'passos');
 test('com a permissão: a média no Registrar, no relatório e na nuvem, só com os dias que mudaram', async ({ page }) => {
   await fakeAndroid(page, watch());
   await openApp(page);
-  await expect(line(page)).toHaveText('72 bpm em média hoje');
+  await expect(line(page)).toHaveText('72 bpm em média hoje · pico de 132 às 18:42');
   await expect.poll(mock.heart).toMatchObject(WATCH);
-  expect(Object.keys((await mock.heart())[today]).sort()).toEqual(['avg', 'max', 'min', 'updatedAt']);
+  expect(Object.keys((await mock.heart())[today]).sort()).toEqual(['avg', 'max', 'maxAt', 'min', 'updatedAt']);
   const calls = (await nativeState(page)).calls.filter((call) => call.startsWith('readDailyHeartRate'));
   expect(new Set(calls)).toEqual(new Set([`readDailyHeartRate ${daysAgo(29)} ${today}`]));
 
+  // A hora do pico é pedida uma vez, para os quatro dias de uma vez só.
+  const peakCalls = (await nativeState(page)).calls.filter((call) => call.startsWith('readHeartPeaks'));
+  expect(peakCalls).toEqual([`readHeartPeaks ${Object.keys(WATCH).join(',')}`]);
+
   // Outros dias: a média sem o "hoje"; no dia sem medida, a linha some.
   await stripDay(page, 5).click();
-  await expect(line(page)).toHaveText('76 bpm em média');
+  await expect(line(page)).toHaveText('76 bpm em média · pico de 136 às 07:10');
   await stripDay(page, 4).click();
   await expect(line(page)).toHaveCount(0);
 
@@ -57,6 +68,7 @@ test('com a permissão: a média no Registrar, no relatório e na nuvem, só com
   const before = (await heartLog()).filter((entry) => entry.startsWith('PUT')).length;
   await page.evaluate((date) => {
     window.__native.heartDays[date] = { avg: 74, min: 50, max: 140 };
+    window.__native.heartPeaks[date] = '20:15';
     window.__native.resume();
   }, today);
   await expect.poll(async () => (await mock.heart())[today].avg).toBe(74);
@@ -74,13 +86,19 @@ test('com a permissão: a média no Registrar, no relatório e na nuvem, só com
   await expect(card(page).getByText('Maior média').locator('..')).toContainText(`76 bpm ${formatDayMonth(daysAgo(1))}`);
   await expect(card(page).getByRole('img').first()).toHaveAccessibleName(/^Gráfico da média diária dos batimentos de/);
   await expect(card(page).locator('tbody tr')).toHaveCount(3);
-  await expect(card(page).locator('tbody tr').last()).toContainText('74 bpm50 bpm140 bpm');
+  await expect(card(page).locator('tbody tr').last()).toContainText('74 bpm50 bpm140 bpm20:15');
+  await expect(card(page).getByText('Maior pico').locator('..')).toContainText(
+    `140 bpm ${formatDayMonth(today)} às 20:15`,
+  );
   // Nada de classificar os valores.
   await expect(card(page)).not.toContainText(/normal|alt[ao]|baix[ao]|bom|boa|ruim|ideal/i);
 
   // Período maior: entra o dia de fora.
   await page.getByRole('button', { name: '30d', exact: true }).click();
   await expect(card(page)).toContainText('4 dias com medida');
+  await expect(card(page).getByText('Maior pico').locator('..')).toContainText(
+    `150 bpm ${formatDayMonth(daysAgo(20))} às 20:30`,
+  );
 });
 
 test('sem permissão e sem dado: nenhuma requisição ao abrir e nada na tela', async ({ page }) => {
@@ -145,7 +163,7 @@ test('conectar só os batimentos nos Ajustes: aparecem na hora, sem reabrir o ap
   );
   await expect(row.getByRole('button')).toHaveCount(0);
   await leaveSettings(page);
-  await expect(line(page)).toHaveText('72 bpm em média hoje');
+  await expect(line(page)).toHaveText('72 bpm em média hoje · pico de 132 às 18:42');
 });
 
 test('offline: a leitura aparece, fica pendente e sobe quando a conexão volta', async ({ page }) => {
@@ -158,13 +176,13 @@ test('offline: a leitura aparece, fica pendente e sobe quando a conexão volta',
     window.__native.heartDays = days;
     window.__native.resume();
   }, WATCH);
-  await expect(line(page)).toHaveText('72 bpm em média hoje');
+  await expect(line(page)).toHaveText('72 bpm em média hoje · pico de 132 às 18:42');
   await expect
     .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('diet-heart-unsent') ?? '[]').length))
     .toBe(4);
   // Reaberto ainda sem conexão, continua tudo no aparelho.
   await page.reload();
-  await expect(line(page)).toHaveText('72 bpm em média hoje');
+  await expect(line(page)).toHaveText('72 bpm em média hoje · pico de 132 às 18:42');
 
   await mock.offline(false);
   expect(await mock.heart()).toEqual({});
@@ -193,7 +211,7 @@ test.describe('no site', () => {
   test('os batimentos que o celular gravou aparecem no relatório e nos resumos, e depois no Registrar', async ({
     page,
   }) => {
-    await seedHeart(WATCH);
+    await seedHeart(Object.fromEntries(Object.entries(WATCH).map(([date, d]) => [date, { ...d, maxAt: PEAKS[date] }])));
     const seeded = (await heartLog()).length;
     await openApp(page);
     await expect(page.locator('[data-steps-card]')).toBeVisible();
@@ -221,7 +239,7 @@ test.describe('no site', () => {
 
     // Daí em diante, com a cópia no aparelho, o Registrar também mostra.
     await reloadSettled(page);
-    await expect(line(page)).toHaveText('72 bpm em média hoje');
+    await expect(line(page)).toHaveText('72 bpm em média hoje · pico de 132 às 18:42');
   });
 });
 

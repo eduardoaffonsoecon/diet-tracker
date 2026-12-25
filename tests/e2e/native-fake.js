@@ -7,6 +7,7 @@
 //   health, notifications: status atuais; grantHealth/grantNotifications: o que o pedido devolve;
 //   days: passos por dia no Health Connect; conditional: leitura em segundo plano;
 //   heartDays: batimentos por dia no Health Connect ({ 'AAAA-MM-DD': { avg, min, max } });
+//   heartPeaks: a hora do pico de cada dia ({ 'AAAA-MM-DD': 'HH:MM' });
 //   permissions: { sleep, exercise, weight, heart } permitidos (os passos seguem `health`);
 //   grantTypes: os tipos que o pedido de permissões concede (os outros continuam negados);
 //   summaries: { 'AAAA-MM-DD': { sleepMinutes, exercises, weightKg } } no Health Connect;
@@ -44,6 +45,7 @@ function install(options) {
     grantNotifications: 'granted',
     days: {},
     heartDays: {},
+    heartPeaks: {},
     conditional: true,
     permissions: { sleep: false, exercise: false, weight: false, heart: false },
     grantTypes: ['sleep', 'exercise', 'weight', 'heart'],
@@ -114,6 +116,9 @@ function install(options) {
       days: permissions().heart
         ? Object.fromEntries(Object.entries(state.heartDays).filter(([date]) => date >= start && date <= end))
         : {},
+    }),
+    readHeartPeaks: ({ dates }) => ({
+      peaks: Object.fromEntries(dates.filter((date) => state.heartPeaks[date]).map((d) => [d, state.heartPeaks[d]])),
     }),
     // logChannelBlocked: só o canal do lembrete de registro bloqueado nos ajustes do Android.
     getNotificationStatus: ({ channel } = {}) => ({
@@ -219,6 +224,7 @@ function install(options) {
           'openHealthSettings',
           'readDailySteps',
           'readDailyHeartRate',
+          'readHeartPeaks',
           'getNotificationStatus',
           'requestNotificationPermission',
           'scheduleWalkReminders',
@@ -254,6 +260,7 @@ function install(options) {
       const detail = {
         readDailySteps: () => ` ${args.start} ${args.end}`,
         readDailyHeartRate: () => ` ${args.start} ${args.end}`,
+        readHeartPeaks: () => ` ${args.dates.join(',')}`,
         readDaySummary: () => ` ${args.date}`,
         requestHealthPermissions: () => ` ${args.types.join(',')}`,
         setSecureScreen: () => ` ${args.enabled}`,

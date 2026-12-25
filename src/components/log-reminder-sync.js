@@ -6,7 +6,7 @@ import { normalizeLogPlan } from '../native/plan.js';
 // - Ao abrir, diz ao app onde conferir na nuvem se o registro de hoje já existe (setSyncTarget).
 // - Agenda o lembrete ao abrir e sempre que ele ou o dia da pesagem mudam (o app nativo guarda só
 //   a última versão; depois de reinstalar, ela volta daqui). No dia da pesagem (weighInDay,
-//   0 = domingo), o texto do lembrete fala do peso.
+//   0 = domingo), o texto do lembrete fala do peso; a partir de `photosFrom`, das fotos de progresso.
 // - Depois de cada carga e de cada gravação, manda os dias recentes com registro (setLoggedDays):
 //   na hora do lembrete, o app não avisa se hoje já está registrado.
 // - Tocar na notificação chama onOpen(dia do lembrete), que abre o Registrar nesse dia.
@@ -15,6 +15,7 @@ export function useLogReminderSync({
   native,
   reminder,
   weighInDay,
+  photosFrom,
   entries,
   today,
   loaded,
@@ -31,15 +32,17 @@ export function useLogReminderSync({
   // A string evita reagendar sem mudança.
   const planKey = useMemo(() => {
     try {
-      return JSON.stringify(normalizeLogPlan({ ...reminder, weighInDay }));
+      return JSON.stringify(normalizeLogPlan({ ...reminder, weighInDay, photosFrom }));
     } catch {
       return null; // horário inválido: os ajustes já normalizam, então não deve acontecer
     }
-  }, [reminder, weighInDay]);
+  }, [reminder, weighInDay, photosFrom]);
 
+  // `photosFrom` é undefined enquanto o acervo de fotos não foi lido: espera por ele para agendar uma vez só.
   useEffect(() => {
-    if (isNative && planKey) native.scheduleLogReminder(JSON.parse(planKey)).catch(() => {});
-  }, [isNative, native, planKey]);
+    if (isNative && planKey && photosFrom !== undefined)
+      native.scheduleLogReminder(JSON.parse(planKey)).catch(() => {});
+  }, [isNative, native, photosFrom, planKey]);
 
   // Só depois da primeira carga: antes dela a lista está vazia e apagaria a que o app já tem.
   const days = useMemo(() => loggedDays(entries, today).join(','), [entries, today]);

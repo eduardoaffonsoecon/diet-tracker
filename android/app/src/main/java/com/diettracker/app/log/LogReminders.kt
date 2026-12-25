@@ -128,7 +128,7 @@ object LogNotifier {
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
         }
-        val text = LogSchedule.message(today, plan.weighInDay)
+        val text = LogSchedule.message(today, plan.weighInDay, plan.photosFrom)
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_log)
             .setColor(GOLD)

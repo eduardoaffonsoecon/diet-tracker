@@ -1,10 +1,12 @@
 import { Camera, Check, CircleHelp, Lock } from 'lucide-react';
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { cx } from '../../lib/cx.js';
-import { todayISO } from '../../lib/dates.js';
+import { formatDayMonth, todayISO } from '../../lib/dates.js';
+import { photoPlan } from '../../lib/photo-schedule.js';
 import { POSES, POSE_LABELS, POSE_PHRASES, photoAlt } from '../../lib/photos.js';
 import { Card } from '../ui.jsx';
 import DrivePlace from '../DrivePlace.jsx';
+import { useSettings } from '../settings-context.js';
 import { photoOverlays } from './overlays.js';
 import { usePhotoURL, usePhotos } from './photo-store.js';
 import PoseFigure from './PoseFigure.jsx';
@@ -119,25 +121,61 @@ function Slot({ pose, meta, date, today, compact, disabled, loading }) {
   );
 }
 
-// Cartão "Fotos do dia" da aba Registrar: frente e lado do dia escolhido.
+// "Próximas em 10/01", para um dia entre um par de fotos e o seguinte: uma linha baixa, com "Tirar agora"
+// para quem quiser uma foto extra.
+function WaitingRow({ titleId, next, onOpen }) {
+  return (
+    <div className="flex items-center gap-3">
+      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-gold-400/15 text-gold-300">
+        <Camera size={20} strokeWidth={2.2} aria-hidden />
+      </span>
+      <div className="min-w-0 flex-1">
+        <h3 id={titleId} className="font-bold leading-tight text-zinc-100">
+          Fotos de progresso
+        </h3>
+        <p className="text-sm leading-snug text-zinc-400">Próximas em {formatDayMonth(next)}</p>
+      </div>
+      <button
+        type="button"
+        onClick={onOpen}
+        className="flex h-11 shrink-0 items-center rounded-full border border-white/8 bg-white/4 px-3.5 text-xs font-bold text-zinc-200 transition-colors hover:bg-white/8"
+      >
+        Tirar agora
+      </button>
+    </div>
+  );
+}
+
+// Cartão "Fotos de progresso" da aba Registrar: frente e lado do dia escolhido, uma vez a cada duas
+// semanas (lib/photo-schedule.js). Entre um par e outro, só a linha com a próxima data.
 // As fotos são gravadas na hora, no acervo deste aparelho (lib/photos.js): não fazem parte do registro,
 // não dependem do botão Salvar e não deixam o formulário "com alterações".
 export default function PhotosCard({ date, today = todayISO() }) {
   const titleId = useId();
   const photos = usePhotos();
+  const { weighInDay } = useSettings();
+  const [asked, setAsked] = useState(null); // o dia em que a pessoa tocou em "Tirar agora"
   const day = photos.byDate.get(date);
   const taken = POSES.filter((pose) => day?.[pose]).length;
   const future = date > today;
   const blocked = future || !photos.available;
 
-  // Sem foto, os dois quadros já dizem tudo: o resumo só aparece quando tem o que contar.
   const summary = !photos.ready
     ? null
     : !photos.available
       ? 'Indisponível neste navegador'
       : future
         ? 'Só de hoje ou de dias que já passaram'
-        : [null, '1 de 2 fotos', 'Frente e lado prontas'][taken];
+        : ['Uma vez a cada duas semanas', '1 de 2 fotos', 'Frente e lado prontas'][taken];
+
+  const plan = photoPlan([...photos.byDate.keys()], date, weighInDay);
+  if (photos.ready && !blocked && taken === 0 && !plan.due && asked !== date) {
+    return (
+      <Card aria-labelledby={titleId} data-photos-card data-photos-waiting>
+        <WaitingRow titleId={titleId} next={plan.next} onOpen={() => setAsked(date)} />
+      </Card>
+    );
+  }
 
   return (
     <Card highlight aria-labelledby={titleId} data-photos-card>
@@ -147,7 +185,7 @@ export default function PhotosCard({ date, today = todayISO() }) {
         </span>
         <div className="min-w-0 flex-1">
           <h3 id={titleId} className="font-bold leading-tight text-zinc-100">
-            Fotos do dia
+            Fotos de progresso
           </h3>
           {summary && (
             <p className={cx('text-sm leading-snug', taken > 0 && !blocked ? 'text-gold-400' : 'text-zinc-400')}>

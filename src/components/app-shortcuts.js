@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react';
 
 // Atalhos do ícone do app Android: tocar e segurar o ícone na tela inicial mostra "Registrar hoje",
-// "Foto do dia" e "Relatório" (res/xml/shortcuts.xml; contrato em src/native/index.js). App.jsx chama
+// "Fotos de progresso" e "Relatório" (res/xml/shortcuts.xml; contrato em src/native/index.js). App.jsx chama
 // este hook.
-// - 'register' abre o Registrar de hoje; 'photo' faz o mesmo e deixa o cartão "Fotos do dia" à vista;
+// - 'register' abre o Registrar de hoje; 'photo' faz o mesmo e deixa o cartão das fotos à vista;
 //   'report' abre o Relatório.
 // - O toque vale com o app fechado (o evento espera este hook existir) e com ele aberto.
 // - Com o bloqueio do app ligado, a tela muda por baixo da cobertura: a pessoa só a vê depois de

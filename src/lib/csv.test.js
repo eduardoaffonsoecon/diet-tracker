@@ -118,14 +118,17 @@ test('entriesToCSV traz os passos do dia na última coluna', () => {
   );
 });
 
-test('entriesToCSV: a coluna dos batimentos vem depois de todas e só quando há algum', () => {
-  const heart = { '2026-01-10': { avg: 72, min: 50, max: 140 }, '2026-02-01': { avg: 80, min: 60, max: 120 } };
+test('entriesToCSV: as colunas dos batimentos vêm depois de todas e só quando há algum', () => {
+  const heart = {
+    '2026-01-10': { avg: 72, min: 50, max: 140, maxAt: '18:42' },
+    '2026-02-01': { avg: 80, min: 60, max: 120 },
+  };
   const [header, first, second] = parseCSV(
     entriesToCSV([oldEntry, { ...oldEntry, date: '2026-01-11' }], { '2026-01-10': { count: 8240 } }, heart),
   );
-  assert.deepEqual(header.slice(-2), ['Passos', 'Batimentos (média)']);
-  assert.deepEqual(first.slice(-2), ['8240', '72']);
-  assert.deepEqual(second.slice(-2), ['', '']);
+  assert.deepEqual(header.slice(-4), ['Passos', 'Batimentos (média)', 'Batimentos (pico)', 'Hora do pico']);
+  assert.deepEqual(first.slice(-4), ['8240', '72', '140', '18:42']);
+  assert.deepEqual(second.slice(-4), ['', '', '', '']);
   // Nenhum dos dias exportados tem batimentos: o arquivo é o mesmo de antes.
   const other = [{ ...oldEntry, date: '2026-01-11' }];
   assert.equal(entriesToCSV(other, {}, heart), entriesToCSV(other, {}));

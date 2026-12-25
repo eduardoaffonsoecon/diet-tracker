@@ -5,6 +5,8 @@ import { join } from 'node:path';
 import { bytesSource, openZip } from '../../src/lib/zip.js';
 import { openApp, openOtherExports, openSettingsPage } from './fixtures.js';
 import { fakeAndroid } from './native-fake.js';
+import { formatDayMonth } from '../../src/lib/dates.js';
+import { nextPhotoDate } from '../../src/lib/photo-schedule.js';
 import {
   addDays,
   denyCamera,
@@ -107,6 +109,33 @@ const storedColorAt = (page, key, at) =>
     { key, at },
   );
 
+test('uma vez a cada duas semanas: no meio do caminho, só a data das próximas e "Tirar agora"', async ({ page }) => {
+  await openApp(page);
+  const today = await todayIn(page);
+  const last = addDays(today, -5);
+  await seedPhotos(page, [
+    { date: last, pose: 'front' },
+    { date: last, pose: 'side' },
+  ]);
+  const waiting = page.locator('[data-photos-waiting]');
+  await expect(waiting).toContainText(`Próximas em ${formatDayMonth(nextPhotoDate(last, 0))}`);
+  await expect(slot(page, 'front')).toHaveCount(0);
+  expect((await waiting.boundingBox()).height).toBeLessThan(90);
+
+  // Quem quiser uma foto extra ainda pode.
+  await waiting.getByRole('button', { name: 'Tirar agora' }).click();
+  await expect(page.getByRole('button', { name: 'Tirar foto de frente' })).toBeVisible();
+  await expect(waiting).toHaveCount(0);
+});
+
+test('passadas as duas semanas, o cartão volta a convidar', async ({ page }) => {
+  await openApp(page);
+  const today = await todayIn(page);
+  await seedPhotos(page, [{ date: addDays(today, -20), pose: 'front' }]);
+  await expect(card(page)).toContainText('Uma vez a cada duas semanas');
+  await expect(page.getByRole('button', { name: 'Tirar foto de frente' })).toBeVisible();
+});
+
 test('câmera do app: guia, contagem de 3 s, foto guardada na hora e espelhada como na prévia', async ({ page }) => {
   await trackCameraStreams(page);
   await openApp(page);
@@ -114,7 +143,7 @@ test('câmera do app: guia, contagem de 3 s, foto guardada na hora e espelhada c
   await expect(formStatus(page)).toHaveText('Novo registro');
 
   // Cartão vazio: as duas silhuetas e um botão por pose.
-  await expect(card(page).getByRole('heading', { name: 'Fotos do dia' })).toBeVisible();
+  await expect(card(page).getByRole('heading', { name: 'Fotos de progresso' })).toBeVisible();
   await expect(card(page).locator('[data-pose-figure]')).toHaveCount(2);
   await expect(card(page).getByText('Ficam neste aparelho. O backup leva junto.')).toBeVisible();
   const frontSlot = page.getByRole('button', { name: 'Tirar foto de frente' });
