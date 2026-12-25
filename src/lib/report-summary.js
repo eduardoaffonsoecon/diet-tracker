@@ -4,6 +4,7 @@
 import { SLEEP_OPTIONS, STUDY_OPTIONS } from './constants.js';
 import { addDays, formatDayMonth, formatFull, parseISODate, todayISO } from './dates.js';
 import { exerciseName, hasExercise } from './entries.js';
+import { summarizeHeart } from './heart.js';
 import { bestStreak, buildInsights, formatDayRange } from './insights.js';
 import { dietStreak, filterByRange, summarize, weeklyCheats } from './stats.js';
 import { formatSteps, stepsOf, summarizeSteps } from './steps.js';
@@ -42,8 +43,9 @@ export function reportPeriod(entries, range, today = todayISO()) {
 }
 
 // Todos os números do resumo. `entries` são todos os registros (a sequência, o recorde, as semanas
-// inteiras de refeições livres e a média móvel do peso olham para trás); `steps` são os passos por dia.
-export function buildReportSummary({ entries, steps = {}, settings = {}, range, today = todayISO() }) {
+// inteiras de refeições livres e a média móvel do peso olham para trás); `steps` e `heart` são os
+// passos e os batimentos por dia.
+export function buildReportSummary({ entries, steps = {}, heart = {}, settings = {}, range, today = todayISO() }) {
   const { cheatLimitPerWeek: cheatLimit = 2, stepGoal = 0 } = settings;
   const period = reportPeriod(entries, range, today);
   const filtered = filterByRange(entries, range, today);
@@ -104,6 +106,7 @@ export function buildReportSummary({ entries, steps = {}, settings = {}, range, 
     exercise: { days: stats.exerciseDays, minutes: exerciseMinutes, avgMinutes: stats.avgExerciseMinutes },
     study: { days: stats.studyDays, avgHours: stats.avgStudyHours },
     steps: stepSummary.days ? { ...stepSummary, goal: stepGoal } : null,
+    heart: summarizeHeart(heart, period.from, today),
     weight: weight
       ? { count: weight.count, first: weight.first.weight, current: weight.current.weight, change: weight.change }
       : null,
@@ -118,7 +121,7 @@ const habitOf = (summary, key) => summary.adherence.find((h) => h.key === key);
 
 // Frases curtas reaproveitadas no texto, na descrição da imagem e na versão para imprimir.
 export function summaryParts(summary) {
-  const { cheats, exercise, study, steps, weight, measures, streak } = summary;
+  const { cheats, exercise, study, steps, heart, weight, measures, streak } = summary;
   return {
     recorded: `${summary.recorded} de ${days(summary.period.days)} registrados`,
     exercise: exercise.days
@@ -137,6 +140,7 @@ export function summaryParts(summary) {
     steps: steps
       ? `média de ${formatSteps(steps.average)} por dia · meta de ${formatSteps(steps.goal)} batida em ${steps.atGoal} de ${days(steps.days)}`
       : null,
+    heart: heart ? `média de ${heart.average} bpm em ${days(heart.days)}, medida pelo relógio` : null,
     // Pesagens são semanais (ou avulsas): variação entre a primeira e a última do período.
     weight: weight
       ? weight.count > 1
@@ -174,6 +178,7 @@ export function formatSummaryText(summary) {
     `🍕 Refeições livres: ${parts.cheats}`,
   ];
   if (parts.steps) lines.push(`👟 Passos: ${parts.steps}`);
+  if (parts.heart) lines.push(`Batimentos: ${parts.heart}`);
   if (parts.weight) lines.push(`⚖️ Peso: ${parts.weight}`);
   if (parts.measures) lines.push(`📏 Medidas: ${parts.measures}`);
   if (summary.highlights.length) {
