@@ -689,7 +689,7 @@ test('Ajustes: exporta só as fotos em .zip e importa de volta, mesclando sem ap
 
   await openSettingsPage(page, 'backup');
   const block = page.locator('[data-photos-settings]');
-  await expect(page.getByRole('heading', { name: 'Fotos de progresso' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Fotos', exact: true })).toBeVisible();
   await expect(block.getByText(/^3 fotos em 2 dias · \d+(,\d)? (kB|MB)$/)).toBeVisible();
   // O aviso de que elas se perdem sem backup fica à vista; o detalhe, em "Saiba mais".
   const warning = page.getByText('As fotos ficam só neste aparelho e se perdem sem backup.');

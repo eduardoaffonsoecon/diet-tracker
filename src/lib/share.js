@@ -28,11 +28,11 @@ export function isShareCancel(error) {
 // Imagem: no app Android, grava o PNG no cache e abre o compartilhamento do sistema (o WebView não
 // tem navigator.share). No navegador, usa o compartilhamento com arquivos quando existe (celulares)
 // e, sem ele ou se ele falhar, baixa o PNG.
-export async function shareImage({ blob, filename, title = SHARE_TITLE }, platform) {
+export async function shareImage({ blob, filename, title = SHARE_TITLE, dialogTitle = SHARE_DIALOG_TITLE }, platform) {
   if (platform.isNative()) {
     try {
       const uri = await platform.writeCacheFile(filename, await platform.toBase64(blob));
-      await platform.nativeShare({ title, files: [uri], dialogTitle: SHARE_DIALOG_TITLE });
+      await platform.nativeShare({ title, files: [uri], dialogTitle });
       return 'shared';
     } catch (error) {
       if (isShareCancel(error)) return 'cancelled';

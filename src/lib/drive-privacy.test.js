@@ -1,8 +1,8 @@
 // Backup no Google Drive: as travas de privacidade da camada nova.
 //
-// As fotos de progresso e o registro privado só saem deste aparelho por um caminho além dos
-// arquivos de backup: a sincronização com o Drive da própria pessoa (lib/drive-sync.js, ligada ao
-// app em src/drive.js). Estes testes falham se:
+// As fotos de progresso, as do diário de refeições e o registro privado só saem deste aparelho por
+// um caminho além dos arquivos de backup: a sincronização com o Drive da própria pessoa
+// (lib/drive-sync.js, ligada ao app em src/drive.js). Estes testes falham se:
 //   1. outro módulo passar a usar o cliente do Drive, a autorização ou a sincronização;
 //   2. a camada do Drive passar a carregar o que fala com o Firebase (ou o contrário);
 //   3. o cliente do Drive ou a autorização passarem a conhecer as fotos ou o registro;
@@ -54,7 +54,9 @@ const DRIVE_CLIENT = ['lib/drive-api.js', 'lib/drive-auth.js'];
 // O formato de um ID de cliente OAuth da Web (público), ou vazio.
 const PUBLIC_CLIENT_ID = /^$|^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/;
 
-const DRIVE_LAYER = [...DRIVE_CLIENT, 'lib/drive-merge.js', 'lib/drive-sync.js', 'drive.js'];
+// lib/meals-drive.js é o passo das refeições na sincronização: regras e o que envia e baixa, sempre
+// pelo cliente que o motor entrega.
+const DRIVE_LAYER = [...DRIVE_CLIENT, 'lib/drive-merge.js', 'lib/meals-drive.js', 'lib/drive-sync.js', 'drive.js'];
 // Quem fala com o Firebase (o banco do app e o login), e a cópia em JSON.
 const FIREBASE_SIDE = [
   'lib/http.js',
@@ -69,7 +71,9 @@ const FIREBASE_SIDE = [
   'cloud.js',
 ];
 const isPhotoOrPrivate = (file) =>
-  /(^|\/)(photos|photo-[^/]+|private-[^/]+)\.js$/.test(file) || file.startsWith('components/photos/');
+  /(^|\/)(photos|photo-[^/]+|private-[^/]+|meals|meals-[^/]+)\.js$/.test(file) ||
+  file.startsWith('components/photos/') ||
+  file.startsWith('components/meals/');
 
 test('os arquivos que este teste vigia existem', () => {
   for (const file of [...DRIVE_LAYER, ...FIREBASE_SIDE, 'lib/drive-prefs.js', 'lib/photos.js', 'lib/private-log.js']) {
@@ -83,6 +87,9 @@ test('só a camada do Drive usa o cliente, a autorização e a sincronização',
   assert.deepEqual(importersOf('lib/drive-auth.js'), ['drive.js', 'lib/drive-sync.js']);
   assert.deepEqual(importersOf('lib/drive-sync.js'), ['drive.js']);
   assert.deepEqual(importersOf('lib/drive-merge.js'), ['lib/drive-sync.js']);
+  // O passo das refeições só roda dentro do motor, e não traz um cliente próprio.
+  assert.deepEqual(importersOf('lib/meals-drive.js'), ['lib/drive-sync.js']);
+  assert.deepEqual(importsOf('lib/meals-drive.js').sort(), ['lib/meals.js', 'lib/photos.js']);
   // A instância do app: quem a liga ao abrir (main.jsx) e a seção de Ajustes.
   assert.deepEqual(importersOf('drive.js'), [
     'components/DriveBackupSection.jsx',
@@ -198,6 +205,8 @@ test('as travas reconhecem um vazamento (controle do teste)', () => {
   assert.ok(importersOf('lib/photos.js').length >= 3);
   assert.ok(importersOf('drive.js').every((file) => !isPhotoOrPrivate(file)));
   assert.ok(isPhotoOrPrivate('components/photos/PhotosCard.jsx') && isPhotoOrPrivate('lib/private-log.js'));
+  assert.ok(isPhotoOrPrivate('lib/meals.js') && isPhotoOrPrivate('components/meals/MealsRow.jsx'));
+  assert.ok(isPhotoOrPrivate('lib/meals-drive.js') && !isPhotoOrPrivate('lib/drive-merge.js'));
   assert.ok(!isPhotoOrPrivate('lib/drive-api.js'));
   // E quem carrega o Firebase seria apanhado: o próprio banco está na lista.
   assert.ok(closure('cloud.js').has('lib/database.js'));

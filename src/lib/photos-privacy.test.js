@@ -27,6 +27,14 @@ const photoComponents = () =>
   readdirSync(join(SRC, 'components/photos'))
     .filter((file) => /\.jsx?$/.test(file) && !file.endsWith('.test.js'))
     .map((file) => `components/photos/${file}`);
+// O diário de refeições usa o mesmo tipo de acervo, em outro banco (lib/meals.js). As travas dele
+// estão em meals-privacy.test.js; aqui, os módulos dele entram na lista do que nenhum módulo de
+// rede ou de compartilhamento pode carregar.
+const MEAL_LIBS = ['lib/meals.js', 'lib/meals-image.js', 'lib/meals-archive.js', 'lib/meals-drive.js'];
+const mealComponents = () =>
+  readdirSync(join(SRC, 'components/meals'))
+    .filter((file) => /\.jsx?$/.test(file) && !file.endsWith('.test.js'))
+    .map((file) => `components/meals/${file}`);
 
 // Módulos que o código das fotos não pode importar: os que gravam no Firebase; o backup completo
 // (quem junta as fotos com o resto é ele, e não o contrário); e a camada do backup no Drive (o
@@ -154,13 +162,22 @@ test('o backup completo não acessa a rede nem importa a camada de rede ou de co
     assert.doesNotMatch(source, /googleapis|drive\.google|oauth/i, `${file} não fala com serviços de fora`);
   }
   // As bibliotecas do backup completo só dependem do que este teste já vigia: o backup em JSON,
-  // o acervo de fotos, o zip e os utilitários de data.
+  // o acervo de fotos, a seção das refeições, o zip e os utilitários de data.
   assert.deepEqual(importsOf('lib/full-backup.js').sort(), [
     'lib/backup.js',
+    'lib/meals-archive.js',
     'lib/photo-archive.js',
     'lib/photos.js',
     'lib/zip.js',
   ]);
+  // A seção das refeições no zip só conhece o acervo delas, o das fotos (o mesmo tipo de banco) e o zip.
+  assert.deepEqual(importsOf('lib/meals-archive.js').sort(), ['lib/meals.js', 'lib/photos.js', 'lib/zip.js']);
+  assert.deepEqual(importsOf('lib/meals.js').sort(), ['lib/dates.js', 'lib/photos.js']);
+  for (const file of ['lib/meals-archive.js', 'lib/meals.js']) {
+    const source = code(file);
+    assert.doesNotMatch(source, NETWORK, `${file} não pode acessar a rede`);
+    assert.doesNotMatch(source, networkLayer, `${file} não pode importar a camada de rede`);
+  }
   assert.deepEqual(importsOf('lib/backup-reminder.js').sort(), ['lib/dates.js', 'lib/device-store.js']);
 });
 
@@ -197,8 +214,19 @@ test('nenhum módulo que acessa a rede ou monta o que é compartilhado carrega o
     'components/LongHistoryCard.jsx',
     'components/steps-context.js',
     'components/settings-context.js',
+    // Desenha a imagem de "Compartilhar o dia" do diário de refeições: recebe as fotos já lidas e
+    // não pode alcançar nenhum acervo.
+    'lib/meals-share.js',
   ]);
-  const guarded = new Set([...BACKUP_FILE_MODULES, ...PHOTO_LIBS, ...photoComponents()]);
+  const guarded = new Set([
+    ...BACKUP_FILE_MODULES,
+    ...PHOTO_LIBS,
+    ...photoComponents(),
+    ...MEAL_LIBS,
+    ...mealComponents(),
+  ]);
+  for (const file of MEAL_LIBS) assert.ok(sourceFiles.includes(file), `${file} não existe mais: atualize a lista`);
+  assert.ok(mealComponents().length >= 5);
   for (const file of outbound) {
     assert.ok(sourceFiles.includes(file), `${file} não existe mais: atualize a lista deste teste`);
     assert.ok(!guarded.has(file), `${file} não pode ser, ao mesmo tempo, módulo de rede e do backup`);

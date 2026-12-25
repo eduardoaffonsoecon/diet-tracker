@@ -51,7 +51,7 @@ export default function BackupReminder({ entries, settings, notify, cloudCovered
       });
       if (result.shared) {
         leave();
-        notify?.(fullBackupNotice(entries.length, result.photos));
+        notify?.(fullBackupNotice(entries.length, result.photos, result.meals));
       }
     } catch (failure) {
       const { FULL_BACKUP_FAILURE } = await import('./backup-export.js').catch(() => ({}));

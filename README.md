@@ -142,6 +142,19 @@ Duas fotos por dia, **de frente** e **de lado**, sempre nas mesmas poses, para c
 - **As fotos ficam no aparelho.** São fotos do corpo, e o banco do app é aberto: por isso elas não vão para o Firebase e não entram no registro do dia, nos ajustes, no backup em JSON nem no CSV. Ficam no IndexedDB do navegador (banco `diet-photos`), reduzidas para até 1600 px no maior lado (JPEG), com uma miniatura de 320 px. No app Android, as fotos ficam fora do backup automático do Google na nuvem, que tem limite de 25 MB por app (veja [Backup automático do Android](#backup-automático-do-android)). Um teste unitário e os testes de ponta a ponta conferem que o código das fotos não fala com a rede e que nenhuma requisição leva dados de foto. Para guardá-las em outro lugar, faça o [backup completo](#-backup-completo) ou ligue o [backup no Google Drive](#backup-no-google-drive), que é opcional, vem desligado e envia as fotos só para o Drive da sua própria conta.
 - **Backup das fotos:** as fotos vão no **backup completo** de **Ajustes → Backup e fotos**, junto de todo o resto. **Se o app for desinstalado ou os dados dele forem limpos, as fotos se perdem**, a menos que o [backup no Google Drive](#backup-no-google-drive) esteja ligado: faça o backup de vez em quando e guarde o arquivo em outro lugar. Na mesma página ficam a quantidade de fotos e o espaço usado. Quem quiser só as fotos tem **Exportar fotos (.zip)** em **Outras exportações**: um JPEG por foto (`AAAA-MM-DD_frente.jpg`, `AAAA-MM-DD_lado.jpg`), que abre em qualquer descompactador. A importação **só acrescenta** as fotos que faltam: nunca apaga nem substitui.
 
+### Diário de refeições
+
+Fotos do que você comeu, sem digitar nada, para rever depois e mostrar à nutricionista. O app só guarda e mostra as fotos: não conta calorias nem lê o que está no prato.
+
+- **Um toque:** a linha **Refeições** do Registrar tem a câmera e as miniaturas do dia. A câmera traseira abre direto; fotografou, a foto fica guardada com a hora e a tela fecha, sem formulário e sem depender do botão de salvar. Também dá para escolher da galeria. São até 8 fotos por dia, de hoje ou de dias que já passaram.
+- **Depois, se quiser:** tocar na miniatura abre a foto inteira, com o tipo (**Café**, **Almoço**, **Lanche** ou **Jantar**, já sugerido pela hora), uma legenda curta opcional e **Excluir**, que não pergunta e oferece **Desfazer**.
+- **Histórico:** o cartão do dia mostra quantas refeições têm foto. Em **Fotos**, o seletor **Corpo | Refeições** troca entre as fotos de progresso e o diário: os dias em ordem, as fotos de cada um em grade e um visualizador que passa de uma refeição à outra (botões, setas do teclado ou deslize).
+- **Compartilhar o dia:** no visualizador ou no dia, monta uma imagem só com as refeições daquele dia (hora, tipo e legenda) e abre o compartilhamento do sistema; no navegador sem compartilhamento de arquivos, a imagem é baixada. É o único caminho pelo qual essas fotos saem do app sem ser por um backup, e só acontece por um toque seu.
+- **Onde ficam:** só no aparelho, em um banco só delas no IndexedDB (`diet-meals`, separado do das fotos de progresso), reduzidas para até 1280 px no maior lado (JPEG), com uma miniatura. Não vão para o Firebase e não entram no registro do dia, no backup em JSON nem no CSV.
+- **Backup:** vão no [backup completo](#-backup-completo), na pasta `refeicoes/`, e, com ele ligado, no [backup no Google Drive](#backup-no-google-drive). A importação só acrescenta as que faltam. Um backup feito antes de existir o diário continua sendo importado. Um backup **com refeições** precisa de uma versão do app que tenha o diário: uma versão anterior recusa o arquivo inteiro na conferência, sem alterar nada no aparelho.
+- **Ajustes → Backup e fotos:** quantas fotos são de progresso, quantas são de refeições e o espaço usado. **Apagar fotos de refeições** tem confirmação e não mexe nas fotos de progresso.
+- **Travas:** [`src/lib/meals-privacy.test.js`](src/lib/meals-privacy.test.js) falha se o código das refeições passar a falar com a rede, se o que fala com o Firebase passar a conhecê-las ou se o compartilhamento do dia alcançar as fotos de progresso ou o registro privado. Os testes de ponta a ponta conferem que nenhuma requisição leva dados do diário.
+
 ### 🔒 Registro privado
 
 Um registro à parte, com o nome e o ícone que você escolhe (padrão: "Privado"), para marcar os dias de algo que só interessa a você. **Fica só neste aparelho. O backup leva junto.** Não vai para o Firebase e não entra no resumo compartilhado, na versão para imprimir nem no CSV. Com o [backup no Google Drive](#backup-no-google-drive) ligado (opcional), uma cópia fica também na pasta oculta do app no seu Drive, e as telas passam a dizer isso.
@@ -177,10 +190,12 @@ Um arquivo só com tudo o que o app guarda, para trocar de celular ou reinstalar
   | `backup.json`                                               | Registros, passos, batimentos, metas e registro privado (JSON)   |
   | `fotos/AAAA-MM-DD_frente.jpg` e `fotos/AAAA-MM-DD_lado.jpg` | As fotos de progresso, um JPEG por foto                          |
   | `fotos/manifest.json`                                       | O índice das fotos (data, pose, hora em que foi tirada, tamanho) |
+  | `refeicoes/AAAA-MM-DD_HHMMSS_xxxx.jpg`                      | As fotos do diário de refeições, só quando há alguma             |
+  | `refeicoes/manifest.json`                                   | O índice das refeições (dia, hora, tipo, legenda, tamanho)       |
   | `LEIA-ME.txt`                                               | Como restaurar                                                   |
 
 - **Restaurar:** **Ajustes → Backup e fotos → Importar backup**. Uma importação só aceita o backup completo, o backup em JSON de versões anteriores e o zip só das fotos. Antes de gravar, o app mostra em um diálogo tudo o que vai mudar (registros novos, atualizados e iguais; fotos novas e fotos que já estão no aparelho; o que muda no registro privado) e só aplica depois da confirmação. As regras de sempre continuam: importar **nunca exclui** fotos nem registros, e o registro privado é mesclado dia a dia, valendo o mais novo.
-- **Arquivo quebrado ou adulterado:** o arquivo vem de fora, então é conferido inteiro antes de qualquer mudança. Só entram os nomes que o app escreve (nada de `..`, caminho absoluto, outra pasta ou outro tipo de arquivo), há limite para a quantidade de itens (20.000) e para o tamanho de cada um (40 MB por foto, 5 MB para o `backup.json`), o CRC de cada item é verificado e cada foto precisa ser um JPEG. Qualquer problema recusa o arquivo inteiro, com uma mensagem que diz o motivo, e **nada é alterado no aparelho**. Se uma foto falhar no meio da gravação, as que já tinham entrado são desfeitas. Por isso, um zip de fotos remontado à mão, com outros nomes ou pastas, não é aceito: use o arquivo como o app exportou.
+- **Arquivo quebrado ou adulterado:** o arquivo vem de fora, então é conferido inteiro antes de qualquer mudança. Só entram os nomes que o app escreve (nada de `..`, caminho absoluto, outra pasta ou outro tipo de arquivo), há limite para a quantidade de itens (60.000) e para o tamanho de cada um (40 MB por foto, 5 MB para o `backup.json`), o CRC de cada item é verificado e cada foto precisa ser um JPEG. Qualquer problema recusa o arquivo inteiro, com uma mensagem que diz o motivo, e **nada é alterado no aparelho**. Se uma foto falhar no meio da gravação, as que já tinham entrado são desfeitas. Por isso, um zip de fotos remontado à mão, com outros nomes ou pastas, não é aceito: use o arquivo como o app exportou.
 - **Memória:** um ano de fotos pode passar de 200 MB. O zip é montado em partes, lendo uma foto por vez, e a importação lê um item por vez; o arquivo nunca é carregado inteiro.
 - **Lembrete de backup** (só dentro do app, sem notificação do sistema): o aparelho guarda quando foi o último backup completo. Quando há fotos ou registro privado mais novos do que ele e o intervalo escolhido já passou, aparece um aviso no alto do **Registrar**, com **Fazer backup agora** e **Depois** (volta em 3 dias). Em **Ajustes → Backup e fotos**, a linha "Último backup completo: há 9 dias" mostra a situação, e **Lembrete de backup** escolhe o intervalo: toda semana (padrão), a cada 15 dias, todo mês ou nunca. Sem nada novo no aparelho, o aviso não aparece.
 - **No app Android, toda exportação sai pela folha de compartilhamento:** a WebView do Android não baixa arquivos, então o backup completo, o zip só das fotos, o backup em JSON, o CSV (dos Ajustes e do Relatório) e os dados exportados pela tela de erro vão para a pasta de cache do app e, dali, para a folha de compartilhamento do sistema. No navegador, todos são um download. Como as exportações do app usam a mesma pasta, esvaziada no começo de cada uma, vale uma por vez: uma segunda, no meio da primeira, é recusada com um aviso.
@@ -331,6 +346,7 @@ diet-tracker/
     │   ├── Skeleton.jsx       # Silhueta da tela enquanto os dados ou uma aba carregam
     │   ├── photos/            # Fotos de progresso: cartão do Registrar, câmera, visualizador, linha do tempo, antes e depois
     │   ├── habits/            # Hábitos personalizados: chips do Registrar, seção e folha dos Ajustes, cartão do Relatório
+    │   ├── meals/             # Diário de refeições: linha do Registrar, câmera, visualizador, linha do tempo e imagem do dia
     │   ├── ui.jsx             # Componentes visuais reutilizáveis (cartões, botões, anéis…)
     │   ├── theme.js           # Cores da marca, dos gráficos e de cada hábito, e ícones
     │   └── theme.test.js      # Contraste e distinção das cores (inclusive para daltonismo)
@@ -364,6 +380,11 @@ diet-tracker/
         ├── photos.js          # Fotos de progresso: acervo no IndexedDB do aparelho, índice por dia e pose, comparação
         ├── photo-image.js     # Redução, JPEG e miniatura das fotos (canvas)
         ├── photo-archive.js   # Fotos dentro de um .zip: exportação, manifesto e importação que só acrescenta
+        ├── meals.js           # Diário de refeições: acervo no IndexedDB (banco próprio), tipo sugerido pela hora, limite por dia
+        ├── meals-image.js     # Redução das fotos de refeição (1280 px, JPEG) e miniatura
+        ├── meals-archive.js   # Refeições dentro do backup completo: pasta refeicoes/, manifesto e importação
+        ├── meals-drive.js     # Refeições no backup do Google Drive: índice refeicoes.json e o passo da sincronização
+        ├── meals-share.js     # Imagem de "Compartilhar o dia": grade com hora, tipo e legenda (canvas)
         ├── zip.js             # Gravador de ZIP sem compressão e leitor com limites, com CRC-32
         ├── file-sink.js       # Destino de um arquivo gerado: download no navegador, compartilhamento no app Android (um por vez)
         ├── stats.js           # Filtros por período, médias, semanas, sequência, dados dos gráficos
@@ -489,9 +510,9 @@ As fotos de progresso e o registro privado não vão para o Firebase. Para que n
 
 ### O que é guardado e onde
 
-- **O que vai:** as fotos de progresso (o JPEG inteiro de cada uma) e o registro privado (os dias marcados, o nome e o ícone). **Só isso.** Os registros do dia, os passos e as metas continuam no Firebase e não vão para o Drive.
+- **O que vai:** as fotos de progresso e as do diário de refeições (o JPEG inteiro de cada uma) e o registro privado (os dias marcados, o nome e o ícone). **Só isso.** Os registros do dia, os passos e as metas continuam no Firebase e não vão para o Drive.
 - **Onde fica:** na **pasta oculta do app** no seu Drive (`appDataFolder`). Ela não aparece na lista de arquivos do Drive e só este app a lê. O app pede ao Google um único escopo, `https://www.googleapis.com/auth/drive.appdata`, que dá acesso só a essa pasta: ele **não enxerga os seus outros arquivos**. O espaço usado conta na cota da sua conta; dá para ver e apagar esses dados em drive.google.com → **Configurações → Gerenciar apps**.
-- **Formato:** um arquivo por foto (`AAAA-MM-DD_frente.jpg`, `AAAA-MM-DD_lado.jpg`) e um `manifest.json` pequeno, com o índice das fotos (inclusive as excluídas, para a exclusão chegar aos outros aparelhos) e o registro privado, no mesmo formato da seção `privateLog` do backup em JSON. As miniaturas não vão: cada aparelho refaz as suas ao baixar.
+- **Formato:** um arquivo por foto (`AAAA-MM-DD_frente.jpg`, `AAAA-MM-DD_lado.jpg`) e um `manifest.json` pequeno, com o índice das fotos (inclusive as excluídas, para a exclusão chegar aos outros aparelhos) e o registro privado, no mesmo formato da seção `privateLog` do backup em JSON. As miniaturas não vão: cada aparelho refaz as suas ao baixar. As refeições têm os seus próprios arquivos (`AAAA-MM-DD_HHMMSS_xxxx.jpg`) e um índice à parte, `refeicoes.json`, que só existe quando há refeições; uma versão do app anterior ao diário não mexe neles.
 - **Sem criptografia extra:** os arquivos ficam protegidos pela sua conta do Google, como qualquer arquivo do Drive. Quem entra na sua conta do Google e autoriza este app consegue baixá-los.
 - **O token de acesso** (a permissão temporária que o Google entrega) fica só na memória do app: não é gravado no aparelho, não aparece em mensagens de erro nem no manifesto e só é enviado ao endereço da API do Drive. Não há chave secreta de cliente em lugar nenhum do app.
 
@@ -1011,6 +1032,7 @@ Sem os dois primeiros _secrets_, cada build é assinado com uma chave temporári
 - [x] Média diária dos batimentos medidos pelo relógio, no Registrar, no relatório, no resumo para o médico e nos backups.
 - [x] App Android: atalhos no ícone (Registrar hoje, Foto do dia e Relatório), widget Semana e vibração pelo retorno tátil do sistema.
 - [x] Hábitos personalizados (sim ou não, ou contagem com meta), marcados com um toque no Registrar.
+- [x] Diário de refeições por foto: um toque no Registrar, Histórico → Fotos → Refeições, imagem do dia para compartilhar e as fotos no backup completo e no do Google Drive.
 
 ### A fazer
 

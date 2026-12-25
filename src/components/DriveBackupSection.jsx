@@ -28,7 +28,7 @@ import { useDriveBackup, useNow } from './use-drive-backup.js';
 
 const README_URL = 'https://github.com/eduardoaffonsoecon/diet-tracker#backup-no-google-drive';
 
-const COVERED = 'Fotos de progresso e registro privado';
+const COVERED = 'Fotos (progresso e refeições) e registro privado';
 
 // A cor do texto e o ícone da linha de situação, por tom (lib/drive-status.js).
 const TONES = {
@@ -92,7 +92,7 @@ function StatusText({ described, id }) {
   );
 }
 
-// Linha da seção "Fotos de progresso": a situação do backup, para quem olha as fotos.
+// Linha da seção "Fotos": a situação do backup, para quem olha as fotos.
 export function DrivePhotosHint() {
   const status = useDriveBackup();
   const now = useNow(status.connected);

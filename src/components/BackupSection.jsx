@@ -24,6 +24,8 @@ import { cx } from '../lib/cx.js';
 import { todayISO } from '../lib/dates.js';
 import { planHeartImport } from '../lib/heart.js';
 import { isBackupFileError, openBackupFile, restoreBackup } from '../lib/full-backup.js';
+import { planMealImport } from '../lib/meals-archive.js';
+import { mealFromBytes } from '../lib/meals-image.js';
 import { planPhotoImport } from '../lib/photo-archive.js';
 import { photoFromBytes } from '../lib/photo-image.js';
 import { activeHabits, newHabitsPatch } from '../lib/habits.js';
@@ -36,6 +38,7 @@ import { blobSource } from '../lib/zip.js';
 import ConfirmDialog from './ConfirmDialog.jsx';
 import { exportBackupJSON, exportCSV as exportCSVFile, exportFailure } from './data-export.js';
 import { clearExportCache } from './export-sink.js';
+import { mealStore, useMeals } from './meals/meal-store.js';
 import { photoStore, usePhotos } from './photos/photo-store.js';
 import { PrivateImportNote } from './PrivateSettings.jsx';
 import { GOLD_ICON, RowIcon, RowText, pressableRow } from './settings-ui.jsx';
@@ -222,6 +225,26 @@ function PhotosPreview({ plan }) {
   );
 }
 
+// Fotos do diário de refeições que vêm no arquivo. `note`: a frase de que nada é apagado (ela já
+// aparece junto das fotos de progresso, quando o arquivo traz as duas).
+function MealsPreview({ plan, note }) {
+  return (
+    <div data-meals-import-plan>
+      <ul
+        aria-label="Fotos de refeições do arquivo"
+        className="divide-y divide-white/6 rounded-2xl border border-white/6 bg-white/3"
+      >
+        <PlanLine label="Refeições novas, que serão adicionadas" value={plan.fresh.length} tone="text-gold-300" />
+        <PlanLine label="Refeições que já estão no aparelho (ficam como estão)" value={plan.existing.length} />
+        {plan.future.length > 0 && (
+          <PlanLine label="Refeições de datas futuras (ignoradas)" value={plan.future.length} />
+        )}
+      </ul>
+      {note && <p className="mt-2 px-1 text-xs text-zinc-400">Nenhuma foto do aparelho é apagada ou substituída.</p>}
+    </div>
+  );
+}
+
 function ImportProgress({ progress }) {
   const label =
     progress.phase === 'photos'
@@ -311,7 +334,7 @@ function BackupStatus({ reminder: state, cloudCovered }) {
 
 // Mensagem de uma restauração que falhou. `applied` diz se alguma parte já tinha entrado.
 function restoreFailure(failure, applied) {
-  if (failure?.name === 'PhotoRollbackError') {
+  if (failure?.name === 'PhotoRollbackError' || failure?.name === 'MealRollbackError') {
     return 'A importação das fotos parou no meio e não foi possível desfazer. As fotos que entraram foram mantidas; importe o arquivo de novo.';
   }
   if (applied) return 'A importação parou no meio. O que já entrou foi mantido; importe o arquivo de novo.';
@@ -333,6 +356,7 @@ export default function BackupSection({ settings, entries, onImport, notify, use
   const reminderHintId = useId();
   const { steps, heart, loadHeart } = useSteps();
   const photos = usePhotos();
+  const meals = useMeals();
   const reminder = useBackupReminder({ cloudCovered });
   const fullExport = useFullBackupExport({ entries, settings, notify });
   const photosExport = usePhotosExport({ notify });
@@ -353,10 +377,17 @@ export default function BackupSection({ settings, entries, onImport, notify, use
   const heartPlan = useMemo(() => backup && planHeartImport(backup.heart ?? {}, heart), [backup, heart]);
   const privateImport = usePrivateImport(backup?.privateLog); // registro privado: fica neste aparelho
   // Sem onde guardar fotos (o navegador bloqueou o armazenamento), as do arquivo ficam de fora.
-  const photosBlocked = Boolean(preview?.photos?.photos.length) && !photos.available;
+  const photosBlocked =
+    (Boolean(preview?.photos?.photos.length) && !photos.available) ||
+    (Boolean(preview?.meals?.meals.length) && !meals.available);
   const photoPlan = useMemo(
     () => (preview?.photos && photos.available ? planPhotoImport(preview.photos, photos, todayISO()) : null),
     [preview, photos],
+  );
+  // As fotos do diário de refeições, que só vêm no backup completo.
+  const mealPlan = useMemo(
+    () => (preview?.meals && meals.available ? planMealImport(preview.meals, meals, todayISO()) : null),
+    [preview, meals],
   );
 
   const busy = fullExport.busy || photosExport.busy || Boolean(reading) || Boolean(progress);
@@ -402,7 +433,7 @@ export default function BackupSection({ settings, entries, onImport, notify, use
     setReading({ done: 0, total: 0 });
     try {
       // Os batimentos daqui, para a prévia comparar (num aparelho que ainda não os tem, vêm da nuvem).
-      await Promise.all([photoStore.load(), loadHeart()]);
+      await Promise.all([photoStore.load(), mealStore.load(), loadHeart()]);
       const opened = await openBackupFile(blobSource(file), {
         onProgress: (done, total) => setReading({ done, total }),
       });
@@ -418,7 +449,8 @@ export default function BackupSection({ settings, entries, onImport, notify, use
     }
   };
 
-  const freshPhotos = photoPlan?.fresh.length ?? 0;
+  const freshMeals = mealPlan?.fresh.length ?? 0;
+  const freshPhotos = (photoPlan?.fresh.length ?? 0) + freshMeals;
   const newHabits = useMemo(
     () => (backup ? newHabitsPatch(backup.settings?.habits, settings.habits) : null),
     [backup, settings.habits],
@@ -441,17 +473,21 @@ export default function BackupSection({ settings, entries, onImport, notify, use
         photoStore,
         photoPlan,
         prepare: photoFromBytes,
+        mealStore,
+        mealPlan,
+        prepareMeal: mealFromBytes,
         onPhotoProgress: (done, total) => setProgress({ phase: 'photos', done, total }),
         // O registro privado é mesclado aqui mesmo, no aparelho: não passa pela importação da nuvem.
-        importDevice: (imported) => {
-          applied = imported.added > 0;
+        importDevice: (imported, importedMeals) => {
+          applied = imported.added > 0 || importedMeals.added > 0;
           const changed = privateImport.apply();
           applied ||= changed;
           return changed;
         },
-        importCloud: async (imported, privateChanged) => {
+        importCloud: async (imported, privateChanged, importedMeals) => {
           const also = [
             imported.added > 0 && plural(imported.added, 'foto', 'fotos'),
+            importedMeals.added > 0 && plural(importedMeals.added, 'refeição', 'refeições'),
             privateChanged && 'registro privado atualizado',
             !applySettings && newHabits && plural(Object.keys(newHabits.habits).length, 'hábito novo', 'hábitos novos'),
           ].filter(Boolean);
@@ -499,6 +535,7 @@ export default function BackupSection({ settings, entries, onImport, notify, use
       preview.photos &&
         (preview.photos.photos.length > 0 || !plan) &&
         plural(preview.photos.photos.length, 'foto', 'fotos'),
+      preview.meals?.meals.length > 0 && plural(preview.meals.meals.length, 'refeição', 'refeições'),
       exportedOn && `exportado em ${exportedOn}`,
     ]
       .filter(Boolean)
@@ -698,6 +735,7 @@ export default function BackupSection({ settings, entries, onImport, notify, use
               />
             )}
             {photoPlan && photoPlan.total > 0 && <PhotosPreview plan={photoPlan} />}
+            {mealPlan && mealPlan.total > 0 && <MealsPreview plan={mealPlan} note={!photoPlan?.total} />}
             {photosBlocked && (
               <p className="flex gap-2 rounded-2xl bg-orange-400/8 px-3 py-2.5 text-xs leading-snug text-orange-100/90">
                 <Info size={16} className="mt-px shrink-0 text-orange-400" aria-hidden />
