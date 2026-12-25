@@ -5,6 +5,7 @@
 // campo com tipo errado nunca derrube a interface. Ela não grava nada: o formato na nuvem só
 // muda quando o registro é salvo de novo.
 import { isISODate } from './dates.js';
+import { normalizeHabitValues } from './habits.js';
 import { normalizeMeasures } from './measures.js';
 import { WEIGHT_MAX, WEIGHT_MIN } from './weight.js';
 
@@ -28,7 +29,8 @@ export const isValidWeight = (value) =>
 // - textos que não são texto (número, objeto, lista) são descartados;
 // - minutos de exercício viram número (≥ 0) ou são descartados;
 // - peso fora da faixa ou que não é número e anotação que não é texto são descartados;
-// - das medidas corporais (lib/measures.js) ficam só as válidas; sem nenhuma, o campo some.
+// - das medidas corporais (lib/measures.js) ficam só as válidas; sem nenhuma, o campo some;
+// - dos hábitos personalizados (lib/habits.js) ficam só os valores válidos; sem nenhum, o campo some.
 // null continua null (o Firebase trata null como ausência); campos desconhecidos são mantidos.
 export function normalizeEntry(raw, id = raw?.id) {
   if (!isPlainObject(raw) || typeof id !== 'string' || id === '' || !isISODate(raw.date)) return null;
@@ -50,6 +52,11 @@ export function normalizeEntry(raw, id = raw?.id) {
     const measures = normalizeMeasures(entry.measures);
     if (measures) entry.measures = measures;
     else delete entry.measures;
+  }
+  if ('habits' in entry) {
+    const habits = normalizeHabitValues(entry.habits);
+    if (habits) entry.habits = habits;
+    else delete entry.habits;
   }
   return entry;
 }

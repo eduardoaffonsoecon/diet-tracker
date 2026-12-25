@@ -10,7 +10,10 @@
 // 'walkPlan/days'…, a atualização em vários caminhos do Firebase): mudar o horário num aparelho
 // não desfaz os dias escolhidos em outro. O lembrete de registro e a meta de peso seguem o mesmo
 // caminho ('logReminder/enabled', 'weightGoal/target'…); na meta de peso, uma parte null apaga
-// aquele caminho na nuvem (é assim que a meta é removida). Os campos ainda não confirmados pela nuvem ficam em
+// aquele caminho na nuvem (é assim que a meta é removida). Os hábitos personalizados (lib/habits.js)
+// vão um por caminho ('habits/{id}', o hábito inteiro): criar ou arquivar um hábito aqui não desfaz
+// outro, editado em outro aparelho, e salvar junta por id, sem remover nenhum.
+// Os campos ainda não confirmados pela nuvem ficam em
 // 'diet-settings-pending' (também offline) e são reenviados na próxima sincronização; enquanto
 // estiverem pendentes, o valor local prevalece sobre o da nuvem. Com o login ligado, um 401/403
 // (o banco negou o acesso à conta) também deixa os campos pendentes, com `denied: true` no resultado.
@@ -19,6 +22,7 @@
 import { normalizeTime } from '../native/plan.js';
 import { CHEAT_LIMIT_PER_WEEK } from './constants.js';
 import { createDatabase, isAccessDenied } from './database.js';
+import { habitsCovered, hasHabits, isHabitId, mergeHabits, normalizeHabits } from './habits.js';
 import { isRetryable } from './http.js';
 import { EMPTY_WEIGHT_GOAL, hasWeightGoal, normalizeWeightGoal } from './weight-goal.js';
 
@@ -51,9 +55,10 @@ export const DEFAULT_WALK_PLAN = Object.freeze({
 // Lembrete diário para registrar o dia (no app Android), no horário escolhido. Desligado por padrão.
 export const DEFAULT_LOG_REMINDER = Object.freeze({ enabled: false, time: '21:00' });
 
-// Todos os ajustes guardados na nuvem: os numéricos, o plano de caminhada, o lembrete de registro
-// e a meta de peso (lib/weight-goal.js; sem meta, todas as partes são null).
-export const SETTINGS_KEYS = [...Object.keys(SETTINGS_FIELDS), 'walkPlan', 'logReminder', 'weightGoal'];
+// Todos os ajustes guardados na nuvem: os numéricos, o plano de caminhada, o lembrete de registro,
+// a meta de peso (lib/weight-goal.js; sem meta, todas as partes são null) e os hábitos
+// personalizados (lib/habits.js; sem nenhum, um objeto vazio).
+export const SETTINGS_KEYS = [...Object.keys(SETTINGS_FIELDS), 'walkPlan', 'logReminder', 'weightGoal', 'habits'];
 
 // Ajustes com partes (objetos), cada parte sincronizada pelo seu caminho no Firebase ('walkPlan/time').
 const GROUPS = { walkPlan: DEFAULT_WALK_PLAN, logReminder: DEFAULT_LOG_REMINDER, weightGoal: EMPTY_WEIGHT_GOAL };
@@ -65,8 +70,17 @@ const GROUP_KEYS = Object.entries(GROUPS).flatMap(([group, defaults]) =>
 );
 const FIELD_KEYS = [...Object.keys(SETTINGS_FIELDS), ...GROUP_KEYS];
 const isWalkKey = (key) => key.startsWith(WALK_PREFIX);
+// Os hábitos não têm uma lista fixa de campos: cada um é um campo, 'habits/{id}'. Um hábito que não
+// existe mais vale null, que apaga o caminho na nuvem.
+const HABIT_PREFIX = 'habits/';
+const isHabitKey = (key) => key.startsWith(HABIT_PREFIX) && isHabitId(key.slice(HABIT_PREFIX.length));
+const habitKeys = (...sources) => [
+  ...new Set(sources.flatMap((settings) => Object.keys(settings.habits).map((id) => `${HABIT_PREFIX}${id}`))),
+];
+const isFieldKey = (key) => FIELD_KEYS.includes(key) || isHabitKey(key);
 const fieldValue = (settings, key) => {
   const [group, part] = key.split('/');
+  if (group === 'habits') return settings.habits[part] ?? null;
   return part === undefined ? settings[group] : settings[group][part];
 };
 
@@ -118,18 +132,22 @@ export function normalizeSettings(raw) {
   settings.walkPlan = normalizeWalkPlan(source.walkPlan);
   settings.logReminder = normalizeLogReminder(source.logReminder);
   settings.weightGoal = normalizeWeightGoal(source.weightGoal);
+  settings.habits = normalizeHabits(source.habits);
   return settings;
 }
 
 // Só os ajustes presentes em `raw`, já validados (ou null se não houver nenhum). Serve para o
 // backup: um arquivo de antes de um ajuste existir não traz de volta o valor padrão dele. Pelo
 // mesmo motivo, um arquivo sem meta de peso (de antes dela, ou exportado sem meta definida) não
-// apaga a meta atual: importar nunca exclui nada.
+// apaga a meta atual: importar nunca exclui nada. Os hábitos só entram quando o arquivo tem algum.
 export function pickSettings(raw) {
   if (!isPlainObject(raw)) return null;
   const settings = normalizeSettings(raw);
-  const present = (key) =>
-    key === 'weightGoal' ? hasWeightGoal(settings.weightGoal) : raw[key] !== undefined && raw[key] !== null;
+  const present = (key) => {
+    if (key === 'weightGoal') return hasWeightGoal(settings.weightGoal);
+    if (key === 'habits') return hasHabits(settings.habits);
+    return raw[key] !== undefined && raw[key] !== null;
+  };
   const keys = SETTINGS_KEYS.filter(present);
   return keys.length ? Object.fromEntries(keys.map((key) => [key, settings[key]])) : null;
 }
@@ -139,8 +157,11 @@ export const DEFAULT_SETTINGS = Object.freeze(normalizeSettings());
 // Os números se comparam direto; os ajustes com partes, pelo conteúdo.
 const sameValue = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
 
-// Compara os ajustes nas chaves dadas (por padrão, em todas).
-export const sameSettings = (a, b, keys = SETTINGS_KEYS) => keys.every((key) => sameValue(a?.[key], b?.[key]));
+// Compara os ajustes nas chaves dadas (por padrão, em todas). `a` é o que chega (um backup, um
+// formulário) e `b`, o que há aqui. Nos hábitos, que são juntados por id ao salvar, `a` é igual
+// quando cada hábito dele já está assim em `b`: um hábito que só existe aqui não faz diferença.
+export const sameSettings = (a, b, keys = SETTINGS_KEYS) =>
+  keys.every((key) => (key === 'habits' ? habitsCovered(a?.habits, b?.habits) : sameValue(a?.[key], b?.[key])));
 
 // `db` é o cliente do banco (lib/database.js), dividido com os outros stores; sem ele, o store
 // cria o seu a partir de baseUrl, userId, fetchImpl, timeoutMs e auth.
@@ -168,20 +189,23 @@ export function createSettingsStore({
       const raw = storage.getItem(SETTINGS_PENDING_KEY);
       if (!raw) return new Set();
       const fields = raw === '1' ? LEGACY_FIELDS : JSON.parse(raw);
-      return new Set(Array.isArray(fields) ? fields.filter((key) => FIELD_KEYS.includes(key)) : FIELD_KEYS);
+      return new Set(Array.isArray(fields) ? fields.filter(isFieldKey) : allKeys());
     } catch {
-      return new Set(FIELD_KEYS);
+      return new Set(allKeys());
     }
   };
 
   const cached = readCache();
   let settings = normalizeSettings(cached);
+  // Todos os campos sincronizados: os fixos e um por hábito deste aparelho.
+  const allKeys = () => [...FIELD_KEYS, ...habitKeys(settings)];
   let updatedAt = typeof cached?.updatedAt === 'string' ? cached.updatedAt : null;
   // A nuvem já tem um plano de caminhada? Até ter, ele vai inteiro: um plano só com o horário
   // seria lido como "nenhum dia escolhido".
   let walkPlanInCloud = cached?.walkPlanInCloud === true;
   const dirty = readDirty(); // campos alterados aqui que a nuvem ainda não confirmou
-  // Sobe a cada alteração local do campo, para saber se o envio levou o valor mais novo.
+  // Sobe a cada alteração local do campo, para saber se o envio levou o valor mais novo. Os campos
+  // dos hábitos entram na primeira alteração (até lá, sem versão).
   const versions = Object.fromEntries(FIELD_KEYS.map((key) => [key, 0]));
   let flushing = null;
   let again = false;
@@ -260,7 +284,7 @@ export function createSettingsStore({
   // Valores da nuvem, menos os campos em que `keepLocal` diz que a versão local é mais nova.
   const applyRemote = (data, keepLocal) => {
     const remote = normalizeSettings(data);
-    const kept = FIELD_KEYS.filter(keepLocal);
+    const kept = [...FIELD_KEYS, ...habitKeys(settings, remote)].filter(keepLocal);
     const pick = (key) => fieldValue(kept.includes(key) ? settings : remote, key);
     const next = normalizeSettings({
       ...Object.fromEntries(Object.keys(SETTINGS_FIELDS).map((key) => [key, pick(key)])),
@@ -270,8 +294,10 @@ export function createSettingsStore({
           Object.fromEntries(Object.keys(defaults).map((part) => [part, pick(`${group}/${part}`)])),
         ]),
       ),
+      // Cada hábito vem da nuvem, a não ser que a versão daqui seja mais nova (null: não existe).
+      habits: Object.fromEntries(habitKeys(settings, remote).map((key) => [key.slice(HABIT_PREFIX.length), pick(key)])),
     });
-    if (!sameSettings(next, settings)) settings = next;
+    if (JSON.stringify(next) !== JSON.stringify(settings)) settings = next;
     walkPlanInCloud = isPlainObject(data?.walkPlan);
     if (!kept.length) updatedAt = typeof data?.updatedAt === 'string' ? data.updatedAt : null;
     persist();
@@ -299,7 +325,7 @@ export function createSettingsStore({
         // eles voltam para lá, em vez de tudo virar o padrão. Mesmo cuidado dos registros e dos passos.
         if (!isPlainObject(data) && updatedAt) {
           walkPlanInCloud = false;
-          for (const key of FIELD_KEYS) dirty.add(key);
+          for (const key of allKeys()) dirty.add(key);
           persistDirty();
           const pushed = await push();
           return { settings, status: status(), ...(pushed.denied && { denied: true }) };
@@ -313,8 +339,12 @@ export function createSettingsStore({
 
     // A cópia local muda na hora (antes do primeiro await); o envio acontece em seguida.
     save(patch) {
-      const next = normalizeSettings({ ...settings, ...patch });
-      const changed = FIELD_KEYS.filter((key) => !sameValue(fieldValue(next, key), fieldValue(settings, key)));
+      // Os hábitos do patch se juntam aos daqui, por id (lib/habits.js): salvar um não remove os outros.
+      const habits = patch?.habits ? mergeHabits(settings.habits, patch.habits) : settings.habits;
+      const next = normalizeSettings({ ...settings, ...patch, habits });
+      const changed = [...FIELD_KEYS, ...habitKeys(settings, next)].filter(
+        (key) => !sameValue(fieldValue(next, key), fieldValue(settings, key)),
+      );
       if (!changed.length) return Promise.resolve({ settings, synced: !dirty.size });
       // Meta de peso criada ou removida: vão todas as partes, para a nuvem não guardar o prazo da meta antiga.
       if (hasWeightGoal(next.weightGoal) !== hasWeightGoal(settings.weightGoal)) {
@@ -325,7 +355,7 @@ export function createSettingsStore({
       settings = next;
       updatedAt = now().toISOString();
       for (const key of changed) {
-        versions[key]++;
+        versions[key] = (versions[key] ?? 0) + 1;
         dirty.add(key);
       }
       persist();
