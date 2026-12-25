@@ -26,6 +26,7 @@ import { planHeartImport } from '../lib/heart.js';
 import { isBackupFileError, openBackupFile, restoreBackup } from '../lib/full-backup.js';
 import { planPhotoImport } from '../lib/photo-archive.js';
 import { photoFromBytes } from '../lib/photo-image.js';
+import { activeHabits, newHabitsPatch } from '../lib/habits.js';
 import { sameSettings } from '../lib/settings.js';
 import { describeWeightGoal } from '../lib/weight-goal.js';
 import { formatSteps, planStepsImport } from '../lib/steps.js';
@@ -76,6 +77,8 @@ function describeBackupSettings(settings) {
     const { enabled, time } = settings.logReminder;
     parts.push(enabled ? `lembrete de registro às ${time}` : 'lembrete de registro desligado');
   }
+  const habits = activeHabits(settings.habits).length;
+  if (habits) parts.push(plural(habits, 'hábito personalizado', 'hábitos personalizados'));
   return parts.join(' · ');
 }
 
@@ -97,7 +100,18 @@ function DaysNote({ Icon, name, plan, className, iconClass }) {
 }
 
 // Registros, passos, batimentos e metas do arquivo (o backup.json): o que entra, o que muda e o que já é igual.
-function EntriesPreview({ plan, stepsPlan, heartPlan, backup, applySettings, onApplySettingsChange, currentSettings }) {
+// `newHabits`: os hábitos personalizados que o arquivo traz e este aparelho não tem ({ habits }, ou
+// null). Entram junto com os registros, que guardam os valores deles; a escolha das metas vale para o resto.
+function EntriesPreview({
+  plan,
+  stepsPlan,
+  heartPlan,
+  backup,
+  applySettings,
+  onApplySettingsChange,
+  currentSettings,
+  newHabits,
+}) {
   const count = (list, one, many) => ({ value: list.length, label: list.length === 1 ? one : many });
   // Mesmos termos do aviso depois da importação.
   const tiles = [
@@ -105,8 +119,11 @@ function EntriesPreview({ plan, stepsPlan, heartPlan, backup, applySettings, onA
     { key: 'replaced', ...count(plan.replaced, 'atualizado', 'atualizados'), className: 'text-orange-400' },
     { key: 'same', ...count(plan.same, 'sem mudança', 'sem mudança'), className: 'text-zinc-200' },
   ];
-  const settingsDiffer =
-    backup.settings && !sameSettings(backup.settings, currentSettings, Object.keys(backup.settings));
+  const afterImport = newHabits
+    ? { ...currentSettings, habits: { ...currentSettings.habits, ...newHabits.habits } }
+    : currentSettings;
+  const settingsDiffer = backup.settings && !sameSettings(backup.settings, afterImport, Object.keys(backup.settings));
+  const newHabitNames = Object.values(newHabits?.habits ?? {}).map((habit) => habit.name);
 
   return (
     <div className="space-y-3">
@@ -153,6 +170,16 @@ function EntriesPreview({ plan, stepsPlan, heartPlan, backup, applySettings, onA
           <Info size={16} className="mt-px shrink-0 text-orange-400" aria-hidden />
           {plural(backup.duplicates, 'registro repetido', 'registros repetidos')} no mesmo dia{' '}
           {backup.duplicates === 1 ? 'ficou' : 'ficaram'} de fora: vale só o mais recente de cada dia.
+        </p>
+      )}
+
+      {newHabitNames.length > 0 && (
+        <p className="flex gap-2 rounded-2xl bg-white/5 px-3 py-2.5 text-xs leading-snug text-zinc-300" data-new-habits>
+          <Info size={16} className="mt-px shrink-0 text-gold-300" aria-hidden />
+          <span className="min-w-0 break-words">
+            {newHabitNames.length === 1 ? 'Hábito novo' : 'Hábitos novos'} do arquivo: {newHabitNames.join(', ')}.{' '}
+            {newHabitNames.length === 1 ? 'Entra' : 'Entram'} em Meus hábitos.
+          </span>
         </p>
       )}
 
@@ -356,7 +383,10 @@ export default function BackupSection({ settings, entries, onImport, notify, use
 
   const exportCSV = async () => {
     try {
-      await exportCSVFile(`dieta_${userId}_${todayISO()}.csv`, entriesToCSV(entries, steps, await loadHeart()));
+      await exportCSVFile(
+        `dieta_${userId}_${todayISO()}.csv`,
+        entriesToCSV(entries, steps, await loadHeart(), settings.habits),
+      );
     } catch (error) {
       notify(exportFailure(error), 'error');
     }
@@ -389,8 +419,15 @@ export default function BackupSection({ settings, entries, onImport, notify, use
   };
 
   const freshPhotos = photoPlan?.fresh.length ?? 0;
+  const newHabits = useMemo(
+    () => (backup ? newHabitsPatch(backup.settings?.habits, settings.habits) : null),
+    [backup, settings.habits],
+  );
   const cloudWrites = plan
-    ? plan.writes.length + Object.keys(stepsPlan.writes).length + Object.keys(heartPlan.writes).length
+    ? plan.writes.length +
+      Object.keys(stepsPlan.writes).length +
+      Object.keys(heartPlan.writes).length +
+      (newHabits ? 1 : 0)
     : 0;
   const nothingToImport = cloudWrites === 0 && freshPhotos === 0 && !privateImport.pending;
 
@@ -416,6 +453,7 @@ export default function BackupSection({ settings, entries, onImport, notify, use
           const also = [
             imported.added > 0 && plural(imported.added, 'foto', 'fotos'),
             privateChanged && 'registro privado atualizado',
+            !applySettings && newHabits && plural(Object.keys(newHabits.habits).length, 'hábito novo', 'hábitos novos'),
           ].filter(Boolean);
           if (cloudWrites === 0 && !applySettings) {
             notify(also.length ? `Backup importado: ${also.join(', ')}` : 'Nada a importar', 'success');
@@ -426,7 +464,7 @@ export default function BackupSection({ settings, entries, onImport, notify, use
           await onImport(
             {
               entries: writes,
-              settings: applySettings ? backup.settings : null,
+              settings: applySettings ? backup.settings : newHabits,
               steps: stepsPlan.writes,
               heart: heartPlan.writes,
               added: plan.added.length,
@@ -656,6 +694,7 @@ export default function BackupSection({ settings, entries, onImport, notify, use
                 applySettings={applySettings}
                 onApplySettingsChange={setApplySettings}
                 currentSettings={settings}
+                newHabits={newHabits}
               />
             )}
             {photoPlan && photoPlan.total > 0 && <PhotosPreview plan={photoPlan} />}

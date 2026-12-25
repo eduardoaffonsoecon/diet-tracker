@@ -22,6 +22,8 @@ import { NOTE_MAX_LENGTH, lastWeightBefore, parseWeightInput, weightError, weigh
 import BodyNotesCard from './BodyNotesCard.jsx';
 import DayRing from './DayRing.jsx';
 import GoalSummary from './GoalSummary.jsx';
+import HabitsCard from './habits/HabitsCard.jsx';
+import { useHabitDay } from './habits/use-habit-day.js';
 import { HealthNote, HealthTag } from './HealthAutofill.jsx';
 import { useHealthAutofill } from './health-autofill.js';
 import MeasuresSection from './MeasuresSection.jsx';
@@ -129,12 +131,16 @@ export default function EntryForm({
   existing,
   entriesByDate,
   onSave,
+  onSaveHabits,
   onUnsavedChange,
   onSettingsChange,
+  onOpenSettings,
   saving,
   justSaved = false,
 }) {
   const [fields, setFields] = useState(() => fieldsFrom(existing));
+  // Hábitos personalizados: gravam na hora num dia já salvo; num dia novo, sobem com o registro.
+  const habitDay = useHabitDay({ date, existing, onSaveHabits });
   const saved = fieldsFrom(existing);
   // No app Android, sono, exercício e peso do Samsung Health entram sozinhos nos campos vazios.
   const health = useHealthAutofill({ date, today, fields, setFields, saved });
@@ -218,7 +224,7 @@ export default function EntryForm({
     event.preventDefault();
     if (saving) return;
     if (error) focusFirstInvalid();
-    else if (dirty) onSave(toEntryFields(fields));
+    else if (dirty) onSave({ ...toEntryFields(fields), ...habitDay.forSave() });
   };
 
   return (
@@ -406,6 +412,9 @@ export default function EntryForm({
           </HabitRow>
         </div>
       </Card>
+
+      {/* Hábitos personalizados: um chip por hábito (ou o convite para criar o primeiro). */}
+      <HabitsCard day={habitDay} onOpenSettings={onOpenSettings} />
 
       {/* Peso e anotação (opcionais) */}
       <BodyNotesCard

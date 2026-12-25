@@ -4,9 +4,11 @@ import { SLEEP_OPTIONS, STUDY_OPTIONS } from '../lib/constants.js';
 import { cx } from '../lib/cx.js';
 import { formatMonth, parseISODate, relativeDayLabel, todayISO } from '../lib/dates.js';
 import { exerciseName, hasExercise } from '../lib/entries.js';
+import { dayHabitItems } from '../lib/habits.js';
 import { formatSteps, stepsOf } from '../lib/steps.js';
 import { formatWeight, hasWeight } from '../lib/weight.js';
 import EntryNote from './EntryNote.jsx';
+import { HABIT_TONE, habitIcon } from './habits/habit-icons.js';
 import { useSettings } from './settings-context.js';
 import { useSteps } from './steps-context.js';
 import { BODY, BUTTON, EXERCISE_ICONS, HABITS, MISSED, SLEEP_TONES } from './theme.js';
@@ -37,7 +39,8 @@ function Item({ iconClass, Icon, spoken, children }) {
 
 // Itens do registro, na ordem da tela, com o texto falado de cada um.
 // `steps`: passos do dia (Samsung Health), ou null; meta batida, com ✓ depois do número.
-function itemsOf(entry, steps, stepGoal) {
+// `habits`: os hábitos personalizados dos ajustes; entram os que o dia tem (lib/habits.js).
+function itemsOf(entry, steps, stepGoal, habits) {
   const items = [];
   if (steps !== null) {
     const reached = steps >= stepGoal;
@@ -93,6 +96,22 @@ function itemsOf(entry, steps, stepGoal) {
       spoken: entry.cheatMealDesc ? `refeição livre: ${entry.cheatMealDesc}` : 'refeição livre',
     });
   }
+  for (const habit of dayHabitItems(habits, entry)) {
+    items.push({
+      key: `habit-${habit.id}`,
+      iconClass: HABIT_TONE.icon,
+      Icon: habitIcon(habit.icon),
+      text: habit.reached ? (
+        <>
+          {habit.text}
+          <Check size={13} strokeWidth={2.8} className="mb-0.5 ml-0.5 inline text-gold-300" />
+        </>
+      ) : (
+        habit.text
+      ),
+      spoken: habit.spoken,
+    });
+  }
   if (hasWeight(entry)) {
     items.push({
       key: 'weight',
@@ -107,11 +126,11 @@ function itemsOf(entry, steps, stepGoal) {
 
 function EntryRow({ entry, today, onEdit, onDelete, editing }) {
   const { steps } = useSteps();
-  const { stepGoal } = useSettings();
+  const { stepGoal, habits } = useSettings();
   const date = parseISODate(entry.date);
   const relative = relativeDayLabel(entry.date, today);
   const month = date.toLocaleDateString('pt-BR', { month: 'long' });
-  const items = itemsOf(entry, stepsOf(steps, entry.date), stepGoal);
+  const items = itemsOf(entry, stepsOf(steps, entry.date), stepGoal, habits);
 
   return (
     <li className="@container flex flex-wrap items-center transition-colors hover:bg-white/3">

@@ -628,6 +628,31 @@ export default function App() {
     return true;
   };
 
+  // Hábitos personalizados (lib/habits.js): num dia já salvo, o toque grava na hora, só o campo
+  // `habits` do registro, pela mesma fila. O formulário aberto não é montado de novo por isso (a key
+  // dele continua a de antes do toque), então o que estiver por salvar nos outros campos não se perde.
+  const [habitSave, setHabitSave] = useState(null);
+  const formStamp = existing?.updatedAt ?? existing?.id ?? 'novo';
+  const formKey = habitSave?.date === date && habitSave.updatedAt === existing?.updatedAt ? habitSave.key : formStamp;
+  const saveHabits = async (habits) => {
+    // O registro como está no store agora: um salvamento em andamento já entrou nele.
+    const current = store.entries().find((e) => e.date === date);
+    if (!current) return;
+    // Sem nenhum valor, o campo some do registro (undefined não vai para o JSON gravado).
+    const entry = {
+      ...current,
+      habits: Object.keys(habits).length ? habits : undefined,
+      updatedAt: new Date().toISOString(),
+    };
+    setHabitSave({ date, updatedAt: entry.updatedAt, key: formKey });
+    const saving = store.save(entry);
+    setEntries(store.entries());
+    const result = await saving;
+    setEntries(store.entries());
+    setStatus(result.status);
+    if (reportRejected(result.rejected)) sync();
+  };
+
   // Desfaz uma exclusão: grava de novo o registro exatamente como era (mesmo id e campos).
   const undoDelete = async (entry) => {
     tap();
@@ -999,14 +1024,16 @@ export default function App() {
                   {/* No dia da pesagem: como foram os 7 dias anteriores. */}
                   {date === today && <WeekSummaryCard entriesByDate={entriesByDate} today={today} />}
                   <EntryForm
-                    key={`${date}|${existing?.updatedAt ?? existing?.id ?? 'novo'}`}
+                    key={`${date}|${formKey}`}
                     date={date}
                     today={today}
                     existing={existing}
                     entriesByDate={entriesByDate}
                     onSave={submitEntry}
+                    onSaveHabits={saveHabits}
                     onUnsavedChange={trackUnsavedForm}
                     onSettingsChange={changeSettings}
+                    onOpenSettings={openSettings}
                     saving={saving}
                     justSaved={celebration?.date === date}
                   />
