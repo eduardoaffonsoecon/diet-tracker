@@ -21,6 +21,7 @@ import {
   openHealthSettings,
   performHaptic,
   readDailyHeartRate,
+  readHeartPeaks,
   readDailySteps,
   readDaySummary,
   requestHealthPermission,
@@ -73,6 +74,7 @@ test('sem o app, nenhum dado de saúde: permissões false e o dia vazio', async 
   assert.deepEqual(await readDaySummary('2026-12-21'), empty);
   assert.deepEqual(await readDaySummary('ontem'), empty);
   assert.deepEqual(await readDailyHeartRate('2026-12-01', '2026-12-21'), {});
+  assert.deepEqual(await readHeartPeaks(['2026-12-21']), {});
 });
 
 test('lembrete de registro: nada é agendado, guardado ou ouvido fora do app', async () => {

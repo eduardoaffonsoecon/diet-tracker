@@ -6,6 +6,7 @@ import {
   createHeartStore,
   heartAxis,
   heartChartData,
+  peakPattern,
   normalizeHeart,
   normalizeHeartDay,
   planHeartImport,
@@ -47,8 +48,14 @@ function memoryStorage() {
   };
 }
 
-const fakeNative = (days, fail) => ({
+const fakeNative = (days, fail, peaks = {}) => ({
   calls: [],
+  peakCalls: [],
+  async readHeartPeaks(dates) {
+    this.peakCalls.push(dates.join(' '));
+    if (peaks instanceof Error) throw peaks;
+    return Object.fromEntries(dates.filter((date) => peaks[date]).map((date) => [date, peaks[date]]));
+  },
   async readDailyHeartRate(start, end) {
     this.calls.push(`${start} ${end}`);
     if (fail) throw fail;
@@ -73,6 +80,8 @@ test('normalizeHeartDay aceita de 30 a 230 bpm, com mínima <= média <= máxima
   assert.deepEqual(normalizeHeartDay(day(72)), day(72));
   assert.deepEqual(normalizeHeartDay({ avg: 71.6, min: 30, max: 230, extra: 1, updatedAt: 3 }), beats(72, 30, 230));
   assert.deepEqual(normalizeHeartDay(beats(64, 64, 64)), beats(64, 64, 64));
+  assert.deepEqual(normalizeHeartDay({ ...day(72), maxAt: '18:42' }), { ...day(72), maxAt: '18:42' });
+  assert.deepEqual(normalizeHeartDay({ ...day(72), maxAt: '25:00' }), day(72));
   for (const bad of [
     null,
     72,
@@ -141,6 +150,68 @@ test('com a permissão, lê os últimos 30 dias e grava só os que mudaram', asy
   firebase.calls.length = 0;
   await syncHeart({ store, native, allowed: true, today: '2026-12-20' });
   assert.deepEqual(firebase.calls, [`GET ${PATH}.json`]);
+});
+
+test('a hora do pico é lida uma vez por dia novo e volta a ser quando o pico muda', async () => {
+  firebase.heart = { '2026-12-18': day(72) };
+  const store = open();
+  const days = { '2026-12-18': beats(72), '2026-12-20': beats(68) };
+  const peaks = { '2026-12-18': '07:10', '2026-12-20': '18:42' };
+  const native = fakeNative(days, null, peaks);
+  const sync = () => syncHeart({ store, native, allowed: true, today: '2026-12-20' });
+  // O dia antigo, gravado sem a hora, também ganha a dele.
+  assert.deepEqual((await sync()).changed, ['2026-12-18', '2026-12-20']);
+  assert.equal(firebase.heart['2026-12-20'].maxAt, '18:42');
+  assert.equal(firebase.heart['2026-12-18'].maxAt, '07:10');
+  assert.deepEqual(native.peakCalls, ['2026-12-18 2026-12-20']);
+
+  // Nada mudou: nem pergunta, nem grava. A média muda com o mesmo pico: a hora continua, sem perguntar.
+  assert.deepEqual((await sync()).changed, []);
+  days['2026-12-20'] = beats(70, 48, 128);
+  assert.deepEqual((await sync()).changed, ['2026-12-20']);
+  assert.equal(store.get()['2026-12-20'].maxAt, '18:42');
+  assert.equal(native.peakCalls.length, 1);
+
+  // Pico novo: pergunta só por esse dia.
+  days['2026-12-20'] = beats(75, 48, 150);
+  peaks['2026-12-20'] = '20:05';
+  await sync();
+  assert.deepEqual(native.peakCalls.slice(1), ['2026-12-20']);
+  assert.equal(firebase.heart['2026-12-20'].maxAt, '20:05');
+});
+
+test('sem a hora do pico, os números valem: não se pergunta de novo à toa, mas um erro é tentado outra vez', async () => {
+  const days = { '2026-12-20': beats(68) };
+  const store = open();
+  const silent = fakeNative(days);
+  for (let i = 0; i < 2; i++) await syncHeart({ store, native: silent, allowed: true, today: '2026-12-20' });
+  assert.deepEqual(silent.peakCalls, ['2026-12-20']);
+  assert.equal('maxAt' in firebase.heart['2026-12-20'], false);
+
+  const other = open();
+  const failing = fakeNative(days, null, new Error('limite de consultas'));
+  for (let i = 0; i < 2; i++) await syncHeart({ store: other, native: failing, allowed: true, today: '2026-12-20' });
+  assert.equal(failing.peakCalls.length, 2);
+  assert.equal(other.get()['2026-12-20'].avg, 68);
+});
+
+test('meses sem abrir o app: a leitura seguinte começa onde a última parou', async () => {
+  const native = fakeNative({});
+  await syncHeart({ store: open(new Date('2026-09-10T15:00:00.000Z')), native, allowed: true, today: '2026-09-10' });
+  await syncHeart({ store: open(), native, allowed: true, today: '2026-12-20' });
+  await syncHeart({ store: open(), native, allowed: true, today: '2026-12-20' });
+  assert.deepEqual(native.calls, ['2026-08-12 2026-09-10', '2026-09-09 2026-12-20', '2026-11-21 2026-12-20']);
+});
+
+test('peakPattern diz em que parte do dia o pico mais acontece, com dias suficientes', () => {
+  const at = (...times) =>
+    Object.fromEntries(times.map((maxAt, i) => [`2026-12-${String(i + 1).padStart(2, '0')}`, { ...day(70), maxAt }]));
+  const pattern = (heart) => peakPattern(heart, null, '2026-12-20');
+  assert.deepEqual(pattern(at('18:00', '19:30', '23:59', '07:00', '20:10')), { label: 'à noite', count: 4, days: 5 });
+  assert.equal(pattern(at('05:00', '06:00', '11:59', '12:00', '04:59')).label, 'de manhã');
+  assert.equal(pattern(at('18:00', '19:30', '20:10', '21:00')), null); // só 4 dias
+  assert.equal(pattern(at('18:00', '19:30', '07:00', '08:00', '13:00', '14:00')), null); // sem maioria
+  assert.equal(pattern({ ...at('18:00', '19:30', '20:10', '21:00'), '2026-12-10': day(70) }), null); // um sem hora
 });
 
 test('um dia sem medida nunca vira zero nem apaga o que já existe', async () => {
@@ -217,6 +288,10 @@ test('planHeartImport compara pela data e não volta no tempo', () => {
   );
   assert.equal(plan.total, 4);
   assert.deepEqual(plan.writes, { '2026-12-16': day(66), '2026-12-18': later(day(73)) });
+  // Um backup de antes da hora do pico não a apaga; um com a hora a traz.
+  const timed = { ...day(70), maxAt: '18:42' };
+  assert.deepEqual(planHeartImport({ '2026-12-17': day(70) }, { '2026-12-17': timed }).replaced, []);
+  assert.deepEqual(planHeartImport({ '2026-12-17': timed }, { '2026-12-17': day(70) }).writes, { '2026-12-17': timed });
 });
 
 test('summarizeHeart: a média das médias diárias e os dias de menor e maior média', () => {
@@ -226,6 +301,14 @@ test('summarizeHeart: a média das médias diárias e os dias de menor e maior m
     average: 71,
     lowest: { date: '2026-12-20', avg: 68 },
     highest: { date: '2026-12-18', avg: 75 },
+    peak: { date: '2026-12-18', max: 135, at: null },
+  });
+  // O maior pico do período é uma medida: nem sempre é do dia de maior média.
+  const calm = { ...heart, '2026-12-17': { ...day(70, 50, 171), maxAt: '18:42' } };
+  assert.deepEqual(summarizeHeart(calm, '2026-12-14', '2026-12-20').peak, {
+    date: '2026-12-17',
+    max: 171,
+    at: '18:42',
   });
   assert.equal(summarizeHeart(heart, null, '2026-12-20').days, 4);
   assert.equal(summarizeHeart(heart, '2026-12-02', '2026-12-16'), null);

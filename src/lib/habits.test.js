@@ -457,7 +457,7 @@ test('CSV: uma coluna por hábito com dado, depois das de sempre', () => {
   const header = entriesToCSV(entries, {}, { '2026-03-01': { avg: 70 } }, habits)
     .split('\n')[0]
     .split(',');
-  assert.deepEqual(header.slice(-3), ['"Batimentos (média)"', '"Água (copos)"', '"Meditação"']);
+  assert.deepEqual(header.slice(-3), ['"Hora do pico"', '"Água (copos)"', '"Meditação"']);
   assert.deepEqual(
     habitColumns({ ...HABITS, hagua0001: { ...WATER, archived: true } }, entries).map((c) => c.id),
     ['hmedita02', 'hagua0001'],

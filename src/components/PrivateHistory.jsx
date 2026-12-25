@@ -321,7 +321,7 @@ export default function PrivateHistory({ today, initialYear, onClose }) {
     }
   });
 
-  // Mesmo comportamento dos outros diálogos do app (ConfirmDialog, PrintReport).
+  // Mesmo comportamento dos outros diálogos do app (ConfirmDialog).
   useEffect(() => {
     const previous = document.activeElement;
     const root = document.getElementById('root');

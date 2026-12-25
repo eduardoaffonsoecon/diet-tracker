@@ -60,7 +60,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- Atalhos do ícone do app (tocar e segurar): Registrar hoje, Foto do dia e Relatório. -->
+            <!-- Atalhos do ícone do app (tocar e segurar): Registrar hoje, Fotos de progresso e Relatório. -->
             <meta-data
                 android:name="android.app.shortcuts"
                 android:resource="@xml/shortcuts" />

@@ -23,7 +23,7 @@
     <string name="shortcut_register_short">Registrar</string>
     <string name="shortcut_register_long">Registrar hoje</string>
     <string name="shortcut_photo_short">Foto</string>
-    <string name="shortcut_photo_long">Foto do dia</string>
+    <string name="shortcut_photo_long">Fotos de progresso</string>
     <string name="shortcut_report">Relatório</string>
 
     <!-- Política de privacidade (mesmo texto de public/privacidade.html). -->

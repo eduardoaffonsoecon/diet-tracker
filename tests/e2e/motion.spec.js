@@ -187,8 +187,13 @@ test('números contam até o valor na primeira vez, e o texto é sempre o valor 
   await expect(diet).toHaveText(/^\d+$/);
   await expect.poll(() => page.evaluate(() => window.counted.length)).toBeGreaterThan(0);
   await expect(diet).not.toHaveAttribute('data-count');
-  // Os números que estão mais abaixo esperam aparecer na tela para contar.
-  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  // Os números que estão mais abaixo esperam aparecer na tela para contar: desce a página aos poucos.
+  await page.evaluate(async () => {
+    for (let y = 0; y < document.body.scrollHeight; y += window.innerHeight / 2) {
+      window.scrollTo(0, y);
+      await new Promise((done) => setTimeout(done, 60));
+    }
+  });
   await expect(page.locator('.count-up[data-count]')).toHaveCount(0);
   const final = await diet.textContent();
 

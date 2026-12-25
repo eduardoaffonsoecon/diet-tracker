@@ -308,6 +308,20 @@ class DietNativePlugin : Plugin() {
         }
     }
 
+    @PluginMethod
+    fun readHeartPeaks(call: PluginCall) {
+        val array = call.getArray("dates")
+        val dates = (0 until (array?.length() ?: 0)).mapNotNull { parseDate(array?.optString(it)) }.distinct()
+        launch(call) {
+            val peaks = JSObject()
+            val client = HealthSteps.clientOrNull(context)
+            if (client != null && HealthHeart.READ_HEART_RATE in client.permissionController.getGrantedPermissions()) {
+                HealthHeart.readPeakTimes(client, dates).forEach { (date, time) -> peaks.put(date, time) }
+            }
+            call.resolve(JSObject().put("peaks", peaks))
+        }
+    }
+
     // ---- Notificações ---------------------------------------------------------------------------
 
     @PluginMethod

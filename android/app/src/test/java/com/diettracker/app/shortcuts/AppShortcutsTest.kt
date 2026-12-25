@@ -78,7 +78,7 @@ class AppShortcutsTest {
         }
         // O menu do ícone mostra o rótulo longo; o curto fica sob o atalho fixado na tela inicial.
         val long = shortcuts.map { AppFiles.string(it.android("shortcutLongLabel")!!.removePrefix("@string/")) }
-        assertEquals(listOf("Registrar hoje", "Foto do dia", "Relatório"), long)
+        assertEquals(listOf("Registrar hoje", "Fotos de progresso", "Relatório"), long)
     }
 
     @Test

@@ -89,7 +89,10 @@ test('alterações na fila: o painel e o menu dizem quantas esperam, e "Enviar a
 
   // Ainda sem conexão, o botão tenta e a linha continua avisando.
   const send = row(page, 'cloud').getByRole('button', { name: 'Enviar agora' });
+  // (Espera a tentativa acabar: se a conexão voltasse no meio dela, ela mesma enviaria.)
+  const failed = page.waitForEvent('requestfailed', (request) => request.method() === 'PUT');
   await send.click();
+  await failed;
   await expect(detail(page, 'cloud')).toHaveText('1 alteração esperando internet');
 
   await mock.offline(false);

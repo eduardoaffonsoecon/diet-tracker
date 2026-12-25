@@ -3,6 +3,7 @@ package com.diettracker.app.health
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import java.time.LocalTime
 
 class HealthHeartTest {
     @Test
@@ -20,6 +21,18 @@ class HealthHeartTest {
         assertNull(HealthHeart.dayOrNull(null, 51, 138))
         assertNull(HealthHeart.dayOrNull(72, 51, null))
         assertNull(HealthHeart.dayOrNull(0, 0, 0))
+    }
+
+    @Test
+    fun peakTimeIsTheFirstHighestSample() {
+        val sample = { bpm: Long, time: String -> HealthHeart.Sample(bpm, LocalTime.parse(time)) }
+        assertEquals("18:42", HealthHeart.peakTime(listOf(sample(72, "08:00"), sample(141, "18:42:30"), sample(90, "19:00"))))
+        // Empate: vale a primeira vez no dia, mesmo que as medidas cheguem fora de ordem.
+        assertEquals("07:05", HealthHeart.peakTime(listOf(sample(120, "20:10"), sample(120, "07:05"))))
+        // Uma medida absurda do relógio não vira o pico.
+        assertEquals("08:00", HealthHeart.peakTime(listOf(sample(72, "08:00"), sample(250, "09:00"))))
+        assertNull(HealthHeart.peakTime(emptyList()))
+        assertNull(HealthHeart.peakTime(listOf(sample(0, "08:00"))))
     }
 
     @Test

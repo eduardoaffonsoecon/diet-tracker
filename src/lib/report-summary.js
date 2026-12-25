@@ -1,5 +1,5 @@
 // Resumo do período do relatório para compartilhar com o(a) nutricionista: os números da imagem
-// (lib/share-card.js), o texto para o WhatsApp e as linhas da versão para imprimir.
+// (lib/share-card.js), o texto para o WhatsApp e as linhas da tabela do PDF (lib/nutrition-report.js).
 // Tudo aqui é puro e reaproveita as contas do relatório (stats, insights, steps e weight).
 import { SLEEP_OPTIONS, STUDY_OPTIONS } from './constants.js';
 import { addDays, formatDayMonth, formatFull, parseISODate, todayISO } from './dates.js';
@@ -11,7 +11,7 @@ import { formatSteps, stepsOf, summarizeSteps } from './steps.js';
 import { formatMeasure, formatMeasureChange, measureHistory } from './measures.js';
 import { formatWeight, formatWeightChange, hasWeight, weightReport } from './weight.js';
 
-// Destaques que entram na imagem (o texto e a versão para imprimir levam todos).
+// Destaques que entram na imagem (o resto fica no relatório do app).
 export const CARD_INSIGHTS = 2;
 
 const percent = (part, total) => (total ? Math.round((part / total) * 100) : 0);
@@ -36,7 +36,7 @@ export function reportPeriod(entries, range, today = todayISO()) {
     from,
     to: today,
     days: daysBetween(from, today),
-    // "7 a 20 de dezembro" e, para imprimir, sempre com o ano: "7 a 20 de dezembro de 2026".
+    // "7 a 20 de dezembro" e, no PDF, sempre com o ano: "7 a 20 de dezembro de 2026".
     label,
     fullLabel: /\d{4}$/.test(label) ? label : `${label} de ${today.slice(0, 4)}`,
   };
@@ -119,7 +119,7 @@ export function buildReportSummary({ entries, steps = {}, heart = {}, settings =
 
 const habitOf = (summary, key) => summary.adherence.find((h) => h.key === key);
 
-// Frases curtas reaproveitadas no texto, na descrição da imagem e na versão para imprimir.
+// Frases curtas reaproveitadas no texto, na descrição da imagem.
 export function summaryParts(summary) {
   const { cheats, exercise, study, steps, heart, weight, measures, streak } = summary;
   return {
@@ -213,8 +213,8 @@ const weekdayShort = (date) => parseISODate(date).toLocaleDateString('pt-BR', { 
 export const formatRowDate = (date) => `${weekdayShort(date)}, ${formatDayMonth(date)}`;
 
 // Uma linha por dia do período (também os dias sem registro), do mais antigo para o mais recente,
-// já com os textos da tabela para imprimir. Campo vazio ('') = sem informação.
-export function buildPrintRows(entries, steps, period) {
+// já com os textos da tabela do PDF. Campo vazio ('') = sem informação.
+export function buildDayRows(entries, steps, period) {
   const byDate = new Map(entries.map((e) => [e.date, e]));
   const rows = [];
   for (let date = period.from; date <= period.to; date = addDays(date, 1)) {

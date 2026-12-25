@@ -142,7 +142,8 @@ export default function PhotosTimeline({ today }) {
       <Card highlight className="text-center" data-photos-empty>
         <h3 className="text-lg font-bold text-zinc-100">Suas fotos de progresso</h3>
         <p className="mx-auto mt-1 max-w-[19rem] text-sm text-zinc-400">
-          Uma de frente e uma de lado por dia, sempre nas mesmas poses. Depois é só comparar o antes e o depois.
+          Uma de frente e uma de lado a cada duas semanas, sempre nas mesmas poses. Depois é só comparar o antes e o
+          depois.
         </p>
         <PoseGuide compact hints={false} className="mt-4" />
         <button

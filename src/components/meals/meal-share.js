@@ -6,7 +6,7 @@ import { formatDayMonthLong, formatFull, formatWeekdayName } from '../../lib/dat
 import { MEAL_KIND_LABELS, formatMealCount, mealTime } from '../../lib/meals.js';
 import { mealCardFileName, renderMealCard } from '../../lib/meals-share.js';
 import { sharePlatform } from '../../lib/share-platform.js';
-import { shareImage } from '../../lib/share.js';
+import { shareFile } from '../../lib/share.js';
 import { mealStore } from './meal-store.js';
 
 // "12:30 · Almoço"
@@ -40,5 +40,5 @@ export async function shareMealDay(
   const day = await buildMealDay(date, meals, (id) => store.getBlob(id, 'full'));
   const blob = await render(day);
   const title = `Refeições de ${formatFull(date)}`;
-  return shareImage({ blob, filename: mealCardFileName(date), title, dialogTitle: 'Compartilhar refeições' }, platform);
+  return shareFile({ blob, filename: mealCardFileName(date), title, dialogTitle: 'Compartilhar refeições' }, platform);
 }

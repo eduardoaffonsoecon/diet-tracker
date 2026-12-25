@@ -747,6 +747,14 @@ test('só lib/database.js monta endereços do banco e só ele e lib/auth.js faze
     // fala com a API do Drive configurada (recusa qualquer outra origem antes de enviar o token),
     // nunca com o banco, e as regras acima continuam valendo para ele. drive-api.test.js e
     // drive-privacy.test.js conferem os endereços e quem pode usá-lo.
+    // E lib/pdf/font-files.js, que lê do próprio app as fontes do PDF: só arquivos importados com ?url,
+    // sem nenhum endereço escrito nele.
+    if (file === 'lib/pdf/font-files.js') {
+      const imports = [...code.matchAll(/from\s*'([^']+)'/g)].map((match) => match[1]);
+      if (!imports.every((path) => /^\.\/fonts\/[\w-]+\.ttf\?url$/.test(path))) flag('importa algo além das fontes');
+      if (/https?:|import\s*\(/.test(code)) flag('busca algo além das fontes do app');
+      continue;
+    }
     if (!['lib/http.js', 'lib/database.js', 'lib/auth.js', 'lib/app-update.js', 'lib/drive-api.js'].includes(file)) {
       if (/\bfetch\s*\(/.test(code)) flag('chama fetch direto');
       if (/import\s*\{[^}]*\brequest\b[^}]*\}\s*from\s*['"][^'"]*http\.js['"]/.test(code)) {

@@ -37,12 +37,17 @@ export function sanitizeDailySteps(days) {
 export const HEART_MIN = 30;
 export const HEART_MAX = 230;
 
-/** Batimentos de um dia ({ avg, min, max }, em bpm inteiros), ou null fora da faixa ou sem min <= avg <= max. */
+/**
+ * Batimentos de um dia ({ avg, min, max }, em bpm inteiros, e maxAt, a hora 'HH:MM' do pico, quando se sabe),
+ * ou null fora da faixa ou sem min <= avg <= max.
+ */
 export function sanitizeHeartDay(day) {
   const values = [day?.avg, day?.min, day?.max];
   if (!values.every((value) => typeof value === 'number' && Number.isFinite(value))) return null;
   const [avg, min, max] = values.map(Math.round);
-  return min >= HEART_MIN && min <= avg && avg <= max && max <= HEART_MAX ? { avg, min, max } : null;
+  if (min < HEART_MIN || min > avg || avg > max || max > HEART_MAX) return null;
+  const maxAt = normalizeTime(day.maxAt);
+  return { avg, min, max, ...(maxAt && { maxAt }) };
 }
 
 /** Só as entradas { 'AAAA-MM-DD': { avg, min, max } } com data e batimentos válidos. */
@@ -52,6 +57,16 @@ export function sanitizeDailyHeart(days) {
   for (const [date, value] of Object.entries(days)) {
     const day = isISODate(date) ? sanitizeHeartDay(value) : null;
     if (day) result[date] = day;
+  }
+  return result;
+}
+
+/** Hora do pico por dia ({ 'AAAA-MM-DD': 'HH:MM' }), só com datas e horários válidos. */
+export function sanitizeHeartPeaks(peaks) {
+  const result = {};
+  for (const [date, value] of Object.entries(peaks && typeof peaks === 'object' ? peaks : {})) {
+    const time = isISODate(date) ? normalizeTime(value) : null;
+    if (time) result[date] = time;
   }
   return result;
 }
@@ -85,9 +100,10 @@ export function normalizePlan(plan = {}) {
 }
 
 /**
- * Lembrete de registro no formato que o app Android espera: { enabled, time 'HH:MM', weighInDay }.
+ * Lembrete de registro no formato que o app Android espera: { enabled, time 'HH:MM', weighInDay, photosFrom }.
  * weighInDay é o dia da pesagem (0 = domingo … 6 = sábado; domingo se faltar ou for inválido):
- * nesse dia o texto do lembrete fala do peso.
+ * nesse dia o texto do lembrete fala do peso. photosFrom (AAAA-MM-DD ou null) é a partir de quando ele fala das
+ * fotos de progresso.
  * Lança TypeError se o lembrete estiver ligado e o horário for inválido.
  */
 export function normalizeLogPlan(plan = {}) {
@@ -96,7 +112,8 @@ export function normalizeLogPlan(plan = {}) {
   if (enabled && !time) throw new TypeError(`Horário inválido para o lembrete de registro: ${plan?.time}`);
   const day = plan?.weighInDay;
   const weighInDay = Number.isInteger(day) && day >= 0 && day <= 6 ? day : 0;
-  return { enabled, time: time ?? '21:00', weighInDay };
+  const photosFrom = isISODate(plan?.photosFrom) ? plan.photosFrom : null;
+  return { enabled, time: time ?? '21:00', weighInDay, photosFrom };
 }
 
 /** Dias registrados mandados ao app Android: datas AAAA-MM-DD válidas, sem repetição, em ordem e no máximo 31. */

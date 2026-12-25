@@ -63,10 +63,20 @@ class LogReminderTest {
         val sunday = LocalDate.of(2026, 12, 20)
         assertEquals(0, LogSchedule.jsDay(sunday))
         assertEquals(2, LogSchedule.jsDay(today))
-        assertEquals("Hoje é dia de pesagem ⚖️ Registre seu dia, o peso e as fotos.", LogSchedule.message(sunday, 0))
-        assertEquals("Registre seu dia e tire as fotos de hoje.", LogSchedule.message(today, 0))
-        assertTrue(LogSchedule.message(today, 2).contains("pesagem"))
+        assertEquals("Hoje é dia de pesagem ⚖️ Registre seu dia e o peso.", LogSchedule.message(sunday, 0, null))
+        assertEquals("Registre seu dia. Leva menos de um minuto.", LogSchedule.message(today, 0, null))
+        assertTrue(LogSchedule.message(today, 2, null).contains("pesagem"))
         assertEquals("Como foi seu dia? 📝", LogSchedule.TITLE)
+    }
+
+    @Test
+    fun photosEnterTheMessageOnlyFromTheirDay() {
+        val sunday = LocalDate.of(2026, 12, 20)
+        assertEquals("Hoje é dia de pesagem ⚖️ Registre seu dia, o peso e as fotos.", LogSchedule.message(sunday, 0, sunday))
+        assertEquals("Hoje é dia de pesagem ⚖️ Registre seu dia e o peso.", LogSchedule.message(sunday, 0, sunday.plusDays(7)))
+        // Passou do dia sem as fotos: continua lembrando; antes dele, não fala delas.
+        assertEquals("Registre seu dia e tire as fotos de progresso.", LogSchedule.message(today, 0, sunday))
+        assertEquals("Registre seu dia. Leva menos de um minuto.", LogSchedule.message(today, 0, today.plusDays(1)))
     }
 
     @Test
@@ -79,6 +89,12 @@ class LogReminderTest {
         assertEquals(0, LogPlan.fromJson(JSONObject("""{"enabled":true,"time":"21:00","weighInDay":9}"""))!!.weighInDay)
         assertNull(LogPlan.fromJson(JSONObject("""{"enabled":true,"time":"25:00"}""")))
         assertEquals(LogPlan.DISABLED, LogPlan.fromJson(JSONObject("""{"enabled":false,"time":"x"}""")))
+        val photos = """{"enabled":true,"time":"21:00","weighInDay":0,"photosFrom":"2027-01-10"}"""
+        assertEquals(LocalDate.of(2027, 1, 10), LogPlan.fromJson(JSONObject(photos))!!.photosFrom)
+        assertNull(LogPlan.fromJson(JSONObject("""{"enabled":true,"time":"21:00","photosFrom":null}"""))!!.photosFrom)
+        assertNull(LogPlan.fromJson(JSONObject("""{"enabled":true,"time":"21:00","photosFrom":"logo"}"""))!!.photosFrom)
+        val dated = LogPlan(enabled = true, hour = 7, minute = 5, weighInDay = 6, photosFrom = today)
+        assertEquals(dated, LogPlan.fromJson(dated.toJson()))
         val plan = LogPlan(enabled = true, hour = 7, minute = 5, weighInDay = 6)
         assertEquals(plan, LogPlan.fromJson(plan.toJson()))
         assertTrue(plan.sameAlarm(plan.copy(weighInDay = 1)))

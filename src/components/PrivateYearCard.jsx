@@ -34,7 +34,7 @@ function averageHint(overview) {
 // de entrada para o histórico completo.
 // Conta o ano-calendário inteiro: não segue o período do relatório.
 // Tudo é calculado neste aparelho, a partir do registro privado (lib/private-log.js); nada daqui
-// entra no resumo compartilhado, na versão para imprimir nem no CSV.
+// entra no resumo compartilhado, no PDF nem no CSV.
 export default function PrivateYearCard({ today }) {
   const titleId = useId();
   const bodyId = useId();

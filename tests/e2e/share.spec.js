@@ -1,13 +1,13 @@
 import { readFile } from 'node:fs/promises';
 import { normalizeEntries } from '../../src/lib/entries.js';
-import { buildPrintRows, buildReportSummary, formatSummaryText } from '../../src/lib/report-summary.js';
+import { buildReportSummary, formatSummaryText } from '../../src/lib/report-summary.js';
 import { normalizeSteps } from '../../src/lib/steps.js';
 import { addDays } from '../../src/lib/dates.js';
 import { expect, MOCK, mock, openApp, test } from './fixtures.js';
 import { fakeAndroid } from './native-fake.js';
 
 // Compartilhar o resumo do relatório: folha com a prévia da imagem, texto para o WhatsApp,
-// download do PNG, Web Share com arquivo, versão para imprimir e o app Android (Share + Filesystem).
+// download do PNG, Web Share com arquivo, o caminho para o PDF (nutrition-pdf.spec.js) e o app Android (Share + Filesystem).
 // Os valores esperados saem do seed do mock e das mesmas funções puras do app.
 
 async function todayIn(page) {
@@ -72,7 +72,7 @@ test('a folha mostra a prévia da imagem, com descrição, foco preso e Esc', as
   await page.keyboard.press('Tab');
   await expect(primary).toBeFocused();
   await expect(sheet.getByRole('button', { name: 'Copiar texto' })).toBeVisible();
-  await expect(sheet.getByRole('button', { name: 'PDF / imprimir' })).toBeVisible();
+  await expect(sheet.getByRole('button', { name: 'PDF com gráficos' })).toBeVisible();
 
   // Esc fecha e devolve o foco ao botão.
   await page.keyboard.press('Escape');
@@ -143,53 +143,7 @@ test('com Web Share de arquivos, "Compartilhar imagem" envia o PNG', async ({ pa
   ]);
 });
 
-test('PDF / imprimir: versão para imprimir com a tabela dos dias do período', async ({ page }) => {
-  await page.addInitScript(() => {
-    window.__printed = 0;
-    window.print = () => window.__printed++;
-  });
-  await openApp(page);
-  const { summary, entries, steps } = await expectedSummary(page);
-  const rows = buildPrintRows(entries, steps, summary.period);
-  const sheet = await openSheet(page);
-  await sheet.getByRole('button', { name: 'PDF / imprimir' }).click();
-
-  const view = page.getByRole('dialog', { name: `Resumo de ${summary.period.fullLabel}` });
-  await expect(view).toBeVisible();
-  await expect(sheet).toHaveCount(0);
-  const table = view.getByRole('table', { name: /um dia por linha/ });
-  await expect(table.getByRole('row')).toHaveCount(summary.period.days + 1);
-  // Um dia sem registro, um com dieta e as anotações do período.
-  const gap = rows.find((r) => !r.recorded);
-  await expect(table.getByRole('row', { name: new RegExp(`^${gap.label.replace('.', '\\.')}`) })).toContainText(
-    'sem registro',
-  );
-  const recorded = rows.find((r) => r.recorded && r.diet);
-  await expect(table.getByRole('row', { name: new RegExp(`^${recorded.label.replace('.', '\\.')}`) })).toContainText(
-    'cumprida',
-  );
-  for (const row of rows.filter((r) => r.note)) await expect(view).toContainText(row.note.split('\n')[0]);
-
-  // O botão chama a impressão do navegador; o foco começa nele.
-  const print = view.getByRole('button', { name: 'Imprimir ou salvar PDF' });
-  await expect(print).toBeFocused();
-  await print.click();
-  expect(await page.evaluate(() => window.__printed)).toBe(1);
-
-  // Na impressão, só o relatório aparece (o app some) e a barra de botões também.
-  await page.emulateMedia({ media: 'print' });
-  await expect(page.locator('#root')).toBeHidden();
-  await expect(view.getByRole('button', { name: 'Voltar' })).toBeHidden();
-  await expect(table).toBeVisible();
-  await page.emulateMedia({ media: 'screen' });
-
-  // Esc fecha e devolve o foco ao botão "Compartilhar".
-  await page.keyboard.press('Escape');
-  await expect(view).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Compartilhar', exact: true })).toBeFocused();
-});
-
-test('no app Android: imagem pelo Filesystem + Share, texto pelo Share e sem PDF', async ({ page }) => {
+test('no app Android: imagem pelo Filesystem + Share, texto pelo Share e o PDF à mão', async ({ page }) => {
   await fakeAndroid(page, { health: 'unavailable' });
   // Plugins Share e Filesystem no app simulado (os outros continuam com o native-fake).
   await page.addInitScript(() => {
@@ -214,7 +168,7 @@ test('no app Android: imagem pelo Filesystem + Share, texto pelo Share e sem PDF
   await openApp(page);
   const { summary } = await expectedSummary(page);
   const sheet = await openSheet(page);
-  await expect(sheet.getByRole('button', { name: 'PDF / imprimir' })).toHaveCount(0);
+  await expect(sheet.getByRole('button', { name: 'PDF com gráficos' })).toBeVisible();
   await expect(sheet.getByRole('img', { name: /^Resumo de/ })).toBeVisible();
 
   await sheet.getByRole('button', { name: 'Compartilhar imagem' }).click();

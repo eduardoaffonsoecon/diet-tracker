@@ -37,7 +37,7 @@ object AppShortcuts {
         /** Registrar hoje: o Registrar, no dia de hoje. */
         REGISTER("register", "com.diettracker.app.action.SHORTCUT_REGISTER", "register"),
 
-        /** Foto do dia: o Registrar de hoje, com o cartão de fotos à vista. */
+        /** Fotos de progresso: o Registrar de hoje, com o cartão de fotos à vista. */
         PHOTO("photo", "com.diettracker.app.action.SHORTCUT_PHOTO", "photo"),
 
         /** Relatório. */

@@ -539,14 +539,13 @@ test('medidas no relatório: cada medida ao longo do tempo, desde o registro ant
   await expect(detail).toContainText(`Atual · ${dayMonth(first)}`);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
-  // O resumo para o nutricionista (versão para imprimir) leva a última medida do período e a variação.
+  // O PDF para nutricionista leva a última medida do período e a variação.
   await tab(page, 'Tudo').click();
   await page.getByRole('button', { name: 'Compartilhar' }).click();
-  await page.getByRole('button', { name: /PDF \/ imprimir/ }).click();
-  const printed = page.getByRole('dialog').getByRole('region', { name: 'Medidas' });
-  await expect(printed.getByRole('term')).toHaveText(['Cintura', 'Quadril', 'Peito', 'Braço']);
-  await expect(printed).toContainText(`−3,0 cm desde ${dayMonth(first)}`);
-  await expect(printed).toContainText(`em ${dayMonth(third)}`);
+  await page.getByRole('button', { name: 'PDF com gráficos' }).click();
+  const pdf = page.locator('[data-nutrition-pdf]');
+  for (const label of ['Cintura', 'Quadril', 'Peito', 'Braço']) await expect(pdf).toContainText(label);
+  await expect(pdf).toContainText('−3,0 cm');
 });
 
 test('sem medidas e sem meta, o relatório e o formulário ficam como antes', async ({ page }) => {

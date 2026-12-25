@@ -1067,7 +1067,7 @@ test.describe('nada vai para a rede', () => {
     await history.getByRole('button', { name: 'Desfazer' }).click();
     await history.getByRole('button', { name: 'Voltar' }).click();
 
-    // Relatório e resumo compartilhado: o texto, a descrição da imagem e a versão para imprimir.
+    // Relatório e resumo compartilhado: o texto, a descrição da imagem e o PDF.
     await expect(reportCard(page).locator('[data-year-total]')).toHaveText(total(2, YEAR));
     await page.getByRole('tab', { name: 'Resumo' }).click();
     await expect(reportCard(page)).toHaveCount(0);
@@ -1085,14 +1085,14 @@ test.describe('nada vai para a rede', () => {
     expect(copied).not.toMatch(leak);
 
     if (!(await sheet.isVisible())) await page.getByRole('button', { name: 'Compartilhar', exact: true }).click();
-    await sheet.getByRole('button', { name: 'PDF / imprimir' }).click();
-    const print = page.locator('[data-print-view]');
-    await expect(print).toBeVisible();
-    const printed = await print.innerText();
-    expect(printed.length).toBeGreaterThan(100);
-    expect(printed).not.toMatch(leak);
+    await sheet.getByRole('button', { name: 'PDF com gráficos' }).click();
+    const pdf = page.locator('[data-nutrition-pdf]');
+    await expect(pdf.getByRole('img').first()).toBeVisible();
+    const inPdf = await pdf.evaluate((node) => node.textContent);
+    expect(inPdf.length).toBeGreaterThan(300);
+    expect(inPdf).not.toMatch(leak);
     await page.keyboard.press('Escape');
-    await expect(print).toHaveCount(0);
+    await expect(pdf).toHaveCount(0);
 
     // CSV do relatório: a prévia na tela e o arquivo.
     await openExport(page);

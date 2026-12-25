@@ -6,7 +6,7 @@ import { test } from 'node:test';
 // O registro privado fica neste aparelho. Além dos arquivos de backup, a única saída é o backup no
 // Google Drive da própria pessoa, que ela liga em Ajustes: uma camada à parte (lib/drive-sync.js
 // e src/drive.js), conferida em drive-privacy.test.js. Estes testes provam que:
-// 1. o resumo compartilhado (imagem, texto, versão para imprimir) e o CSV não leem o registro
+// 1. o resumo compartilhado (imagem, texto, PDF) e o CSV não leem o registro
 //    nem deixam passar um campo privado que aparecesse num registro;
 // 2. nenhum módulo que fala com a rede ou monta o que é compartilhado importa o registro,
 //    nem direta nem indiretamente;
@@ -58,7 +58,9 @@ Object.defineProperty(globalThis, 'localStorage', {
 
 const { privateLog } = await import('./private-log.js');
 const { privatePrefs } = await import('./private-prefs.js');
-const { buildPrintRows, buildReportSummary, formatSummaryText, summaryAltText, summaryFileName, summaryParts } =
+const { buildNutritionReport } = await import('./nutrition-report.js');
+const { buildNutritionPages } = await import('./pdf/nutrition-pages.js');
+const { buildDayRows, buildReportSummary, formatSummaryText, summaryAltText, summaryFileName, summaryParts } =
   await import('./report-summary.js');
 const { buildDoctorSummary, formatDoctorSummary } = await import('./doctor-summary.js');
 const { cardTiles } = await import('./share-card.js');
@@ -92,7 +94,8 @@ const SETTINGS = { cheatLimitPerWeek: 2, stepGoal: 8000 };
 
 const sharedTexts = (entries) => {
   const summary = buildReportSummary({ entries, steps: STEPS, settings: SETTINGS, range: 30, today: TODAY });
-  const rows = buildPrintRows(entries, STEPS, summary.period);
+  const rows = buildDayRows(entries, STEPS, summary.period);
+  const report = buildNutritionReport({ entries, steps: STEPS, settings: SETTINGS, range: 30, today: TODAY });
   return {
     summary: JSON.stringify(summary),
     text: formatSummaryText(summary),
@@ -100,7 +103,11 @@ const sharedTexts = (entries) => {
     parts: JSON.stringify(summaryParts(summary)),
     tiles: JSON.stringify(cardTiles(summary)),
     fileName: summaryFileName(summary),
-    printRows: JSON.stringify(rows),
+    dayRows: JSON.stringify(rows),
+    pdfData: JSON.stringify(report),
+    pdf: buildNutritionPages(report)
+      .flatMap((page) => page.ops.map((op) => op.text ?? ''))
+      .join('\n'),
     doctor: formatDoctorSummary(buildDoctorSummary({ entries, steps: STEPS, today: TODAY, months: 12 })),
     csv: entriesToCSV(entries, STEPS),
   };
@@ -237,7 +244,12 @@ const OUTBOUND = [
   'native/index.js',
   'native/plan.js',
   'components/ShareReport.jsx',
-  'components/PrintReport.jsx',
+  'components/report/NutritionPdf.jsx',
+  'components/report/PdfPage.jsx',
+  'lib/nutrition-report.js',
+  'lib/note-themes.js',
+  'lib/pdf/nutrition-pages.js',
+  'lib/pdf/writer.js',
   'components/DoctorSummaryCard.jsx',
   'components/LongHistoryCard.jsx',
   'components/steps-context.js',

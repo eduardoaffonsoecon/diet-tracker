@@ -17,14 +17,23 @@ import java.util.Locale
  *
  * @property weighInDay dia da pesagem como no JavaScript (0 = domingo … 6 = sábado): nesse dia o
  *   texto fala do peso.
+ * @property photosFrom a partir de que dia o texto fala das fotos de progresso (a cada duas semanas);
+ *   null: não fala delas.
  */
-data class LogPlan(val enabled: Boolean, val hour: Int, val minute: Int, val weighInDay: Int) {
-    /** Mesmo alarme (ligado e horário)? O dia da pesagem vale só na hora do disparo. */
+data class LogPlan(
+    val enabled: Boolean,
+    val hour: Int,
+    val minute: Int,
+    val weighInDay: Int,
+    val photosFrom: LocalDate? = null,
+) {
+    /** Mesmo alarme (ligado e horário)? O dia da pesagem e o das fotos valem só na hora do disparo. */
     fun sameAlarm(other: LogPlan): Boolean = enabled == other.enabled && hour == other.hour && minute == other.minute
 
     val time: String get() = "%02d:%02d".format(Locale.ROOT, hour, minute)
 
     fun toJson(): JSONObject = JSONObject().put("enabled", enabled).put("time", time).put("weighInDay", weighInDay)
+        .put("photosFrom", photosFrom?.toString() ?: JSONObject.NULL)
 
     companion object {
         val DISABLED = LogPlan(enabled = false, hour = 21, minute = 0, weighInDay = 0)
@@ -43,6 +52,7 @@ data class LogPlan(val enabled: Boolean, val hour: Int, val minute: Int, val wei
                 hour = match?.groupValues?.get(1)?.toInt() ?: DISABLED.hour,
                 minute = match?.groupValues?.get(2)?.toInt() ?: DISABLED.minute,
                 weighInDay = weighInDay,
+                photosFrom = if (json.isNull("photosFrom")) null else LogSchedule.parseDay(json.optString("photosFrom")),
             )
         }
     }
@@ -189,11 +199,14 @@ object LogSchedule {
 
     const val TITLE = "Como foi seu dia? 📝"
 
-    /** Texto da notificação; no dia da pesagem, fala do peso. */
-    fun message(today: LocalDate, weighInDay: Int): String =
-        if (jsDay(today) == weighInDay) {
-            "Hoje é dia de pesagem ⚖️ Registre seu dia, o peso e as fotos."
-        } else {
-            "Registre seu dia e tire as fotos de hoje."
+    /** Texto da notificação; no dia da pesagem, fala do peso e, a partir de [photosFrom], das fotos. */
+    fun message(today: LocalDate, weighInDay: Int, photosFrom: LocalDate?): String {
+        val photos = photosFrom != null && !today.isBefore(photosFrom)
+        return when {
+            jsDay(today) == weighInDay && photos -> "Hoje é dia de pesagem ⚖️ Registre seu dia, o peso e as fotos."
+            jsDay(today) == weighInDay -> "Hoje é dia de pesagem ⚖️ Registre seu dia e o peso."
+            photos -> "Registre seu dia e tire as fotos de progresso."
+            else -> "Registre seu dia. Leva menos de um minuto."
         }
+    }
 }
