@@ -105,7 +105,7 @@ export function createDayStore({
   let checkedAt = readText(checkedKey);
   let since = readText(sinceKey);
   let cloudSeen = false; // a nuvem já respondeu desde que o app abriu
-  let cloudUnknown = false; // ainda não respondeu, e a última tentativa falhou por falta de conexão
+  let cloudUnknown = false; // ainda não respondeu, e a última tentativa de ler falhou
 
   const persist = () => {
     write(key, days);
@@ -200,7 +200,7 @@ export function createDayStore({
           };
         } catch (error) {
           const refused = denied || isAccessDenied(error);
-          cloudUnknown = !refused && !cloudSeen;
+          cloudUnknown = !cloudSeen;
           return { days, status: 'offline', ...(refused && { denied: true }) };
         }
       }),

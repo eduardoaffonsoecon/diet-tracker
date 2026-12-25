@@ -142,8 +142,9 @@ async function withDetails(readings, { store, native, today, checkedAt }) {
   return days;
 }
 
-// Sincroniza os batimentos: a nuvem e, com a permissão (`allowed`), os últimos dias do Health Connect
-// (e os dias em que o app ficou fechado), dos quais só os que mudaram são gravados. `native` traz as funções de src/native/index.js.
+// Sincroniza os batimentos: a nuvem e, com a permissão (`allowed`), os últimos dias do Health Connect (e os
+// dias em que o app ficou fechado), dos quais só os que mudaram são gravados. `native` traz as funções de
+// src/native/index.js.
 //
 // Sem permissão e sem nenhum dia guardado aqui, não faz nenhuma requisição: quem nunca usou os batimentos
 // não paga por eles a cada abertura. Devolve { changed, error? }.
