@@ -494,7 +494,8 @@ test('banco aberto: Ajustes avisa, mostra o passo a passo e as regras com o UID,
     open.getByRole('link', { name: /Abrir o Firebase/ }),
     open.getByRole('button', { name: 'Conferir' }),
   ])
-    expect((await button.boundingBox()).height).toBeGreaterThanOrEqual(48);
+    // Altura do layout: a caixa na tela perde uma fração de pixel enquanto a página desliza para entrar.
+    expect(await button.evaluate((el) => el.offsetHeight)).toBeGreaterThanOrEqual(48);
   // O banco de teste não é um projeto do Firebase: o link leva à página inicial do console.
   await expect(open.getByRole('link', { name: /Abrir o Firebase/ })).toHaveAttribute(
     'href',
