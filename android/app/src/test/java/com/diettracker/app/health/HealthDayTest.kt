@@ -129,9 +129,10 @@ class HealthDayTest {
 
     @Test
     fun permissionTypesMatchTheJavaScriptContract() {
-        assertEquals(listOf("steps", "sleep", "exercise", "weight"), HealthDay.TYPES.keys.toList())
+        assertEquals(listOf("steps", "sleep", "exercise", "weight", "heart"), HealthDay.TYPES.keys.toList())
         assertEquals("android.permission.health.READ_SLEEP", HealthDay.READ_SLEEP)
         assertEquals("android.permission.health.READ_EXERCISE", HealthDay.READ_EXERCISE)
         assertEquals("android.permission.health.READ_WEIGHT", HealthDay.READ_WEIGHT)
+        assertEquals("android.permission.health.READ_HEART_RATE", HealthDay.TYPES["heart"])
     }
 }

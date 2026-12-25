@@ -88,6 +88,19 @@
         </li>
       </ul>
 
+      <h2>Batimentos</h2>
+      <ul>
+        <li>
+          No mesmo pedido, o app pergunta se pode ler os batimentos medidos pelo relógio. É opcional: sem a permissão, o
+          app só não mostra os batimentos.
+        </li>
+        <li>
+          O app lê a média, a mínima e a máxima de cada dia, apenas para mostrar a você, e grava esses três números no
+          seu banco de dados, ao lado dos passos. As medidas ao longo do dia não são gravadas.
+        </li>
+        <li>É uma medida de relógio de pulso, não um diagnóstico, e o app não avalia os valores.</li>
+      </ul>
+
       <h2>Login</h2>
       <p>
         Quando o login está ligado, o e-mail e a senha da conta são conferidos pelo Firebase Authentication, do Google.
@@ -121,8 +134,8 @@
 
       <h2>Backup completo</h2>
       <p>
-        O backup completo é um arquivo .zip com os seus registros, passos, metas, fotos e o que mais fica só neste
-        aparelho. Ele é criado no próprio aparelho, e o Áureo não o envia a lugar nenhum: é você quem escolhe onde
+        O backup completo é um arquivo .zip com os seus registros, passos, batimentos, metas, fotos e o que mais fica
+        só neste aparelho. Ele é criado no próprio aparelho, e o Áureo não o envia a lugar nenhum: é você quem escolhe onde
         guardá-lo, ao baixar o arquivo ou ao escolher um destino na tela de compartilhamento do Android (por exemplo, o
         seu Google Drive). Quem tiver o arquivo consegue ver tudo o que está nele, então guarde-o em um lugar seu. O
         lembrete de backup funciona só dentro do app e guarda no aparelho apenas a data do último backup, o intervalo
