@@ -1,5 +1,15 @@
 import { readFile } from 'node:fs/promises';
-import { editHistory, expect, MOCK, mock, openApp, test } from './fixtures.js';
+import {
+  editHistory,
+  expect,
+  leaveSettings,
+  MOCK,
+  mock,
+  openApp,
+  openOtherExports,
+  openSettingsPage,
+  test,
+} from './fixtures.js';
 
 // Nó do usuário de teste no Firebase falso (registros e ajustes).
 const userNode = async () => (await (await fetch(`${MOCK}/__db`)).json()).users.teste;
@@ -14,11 +24,6 @@ const addDays = (iso, n) => {
 
 // Os avisos são anunciados por uma região role="status"; em Ajustes, os seletores numéricos (<output>) também são.
 const toast = (page, text) => page.getByRole('status').filter({ hasText: text });
-
-async function openSettings(page) {
-  await page.getByRole('button', { name: 'Ajustes' }).click();
-  await expect(page.getByRole('heading', { name: 'Ajustes' })).toBeVisible();
-}
 
 async function openHistory(page) {
   await page.getByRole('button', { name: 'Histórico', exact: true }).click();
@@ -36,7 +41,7 @@ test('a meta de refeições livres muda o relatório e fica salva na nuvem', asy
   await expect(page.getByText('limite: 2 por semana')).toBeVisible();
   expect((await userNode()).settings).toBeUndefined();
 
-  await openSettings(page);
+  await openSettingsPage(page, 'metas');
   const stepper = page.getByRole('group', { name: 'Refeições livres por semana' });
   await expect(stepper.locator('output')).toHaveText('2');
   const plus = page.getByRole('button', { name: 'Aumentar refeições livres por semana' });
@@ -50,7 +55,7 @@ test('a meta de refeições livres muda o relatório e fica salva na nuvem', asy
   expect(new Set(await writes())).toEqual(new Set(['PATCH /users/teste/settings.json']));
 
   // "Voltar" leva de volta ao relatório, já com o novo limite.
-  await page.getByRole('button', { name: 'Voltar' }).click();
+  await leaveSettings(page);
   await expect(page.getByText('limite: 4 por semana')).toBeVisible();
   // Com o limite de 4, todas as semanas do seed ficam dentro dele ("N de N semanas no limite").
   await expect(page.getByText(/^(\d+) de \1 semanas? no limite$/)).toBeVisible();
@@ -67,7 +72,7 @@ test('mudar uma meta não desfaz a outra, alterada em outro aparelho (também of
   const otherDevice = (settings) =>
     fetch(`${MOCK}/users/teste/settings.json`, { method: 'PUT', body: JSON.stringify(settings) });
   await openApp(page);
-  await openSettings(page);
+  await openSettingsPage(page, 'metas');
   await otherDevice({ cheatLimitPerWeek: 2, exerciseDaysPerWeek: 5 });
 
   const cheat = page.getByRole('group', { name: 'Refeições livres por semana' }).locator('output');
@@ -101,7 +106,7 @@ test('a meta de dias de exercício aparece na faixa da semana', async ({ page })
   await openApp(page);
   await expect(page.getByText('Exercício na semana')).toHaveCount(0);
 
-  await openSettings(page);
+  await openSettingsPage(page, 'metas');
   await expect(page.getByRole('group', { name: 'Dias de exercício por semana' }).locator('output')).toHaveText('0');
   const plus = page.getByRole('button', { name: 'Aumentar dias de exercício por semana' });
   for (let i = 0; i < 3; i++) await plus.click();
@@ -119,14 +124,15 @@ test('a meta de dias de exercício aparece na faixa da semana', async ({ page })
   });
   const done = Object.values(await mock.entries()).filter((e) => week.includes(e.date) && e.exerciseMinutes > 0);
 
-  await page.getByRole('button', { name: 'Voltar' }).click();
+  await leaveSettings(page);
   await expect(page.getByRole('heading', { name: 'Hoje' })).toBeVisible();
   await expect(page.getByText('Exercício na semana')).toContainText(`${done.length} de 3 dias`);
 });
 
 test('exporta o backup em JSON com registros e ajustes', async ({ page }) => {
   await openApp(page);
-  await openSettings(page);
+  await openSettingsPage(page, 'backup');
+  await openOtherExports(page);
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.getByRole('button', { name: /^Exportar backup \(JSON\)/ }).click(),
@@ -172,7 +178,7 @@ test('importa um backup: novos e alterados entram, nada é excluído', async ({ 
     settings: { cheatLimitPerWeek: 3, exerciseDaysPerWeek: 0 },
   };
 
-  await openSettings(page);
+  await openSettingsPage(page, 'backup');
   await page.getByLabel(/^Importar backup/).setInputFiles({
     name: 'meu-backup.json',
     mimeType: 'application/json',
@@ -214,14 +220,13 @@ test('importa um backup: novos e alterados entram, nada é excluído', async ({ 
   expect((await userNode()).settings.cheatLimitPerWeek).toBe(3);
 
   // O histórico já mostra os registros importados.
-  await page.getByRole('button', { name: 'Voltar' }).click();
   await openHistory(page);
   await expect(page.getByText(`${Object.keys(before).length + 2} dias registrados`)).toBeVisible();
 });
 
 test('rejeita arquivo inválido e o diálogo fecha com Esc sem gravar nada', async ({ page }) => {
   await openApp(page);
-  await openSettings(page);
+  await openSettingsPage(page, 'backup');
   const input = page.getByLabel(/^Importar backup/);
 
   await input.setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"app":"outro"}') });

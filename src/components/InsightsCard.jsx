@@ -144,13 +144,13 @@ export default function InsightsCard({ entries, allEntries, today = todayISO() }
           Sequência atual: {days(current)}.{' '}
           {recordRange ? `Recorde: ${days(record.length)} — ${recordRange}.` : 'Ainda sem recorde.'}
         </p>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,max(6.5rem,40%)),1fr))] gap-3">
           <StreakStat
             Icon={Flame}
             iconClass={HABITS.diet.badge}
             label="Sequência atual"
             value={current}
-            hint="dias seguidos na dieta"
+            hint="seguidos na dieta"
           />
           <StreakStat
             Icon={Trophy}

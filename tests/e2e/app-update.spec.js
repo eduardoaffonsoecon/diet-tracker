@@ -1,4 +1,4 @@
-import { test, expect, openApp, UPDATE_API } from './fixtures.js';
+import { expect, noteArea, openApp, openSettingsPage, test, UPDATE_API } from './fixtures.js';
 import { fakeAndroid } from './native-fake.js';
 
 // Aviso de atualização do app Android (src/lib/app-update.js). O app de teste consulta UPDATE_API
@@ -55,13 +55,12 @@ const card = (page) => page.getByRole('region', { name: 'Nova versão disponíve
 const openedUrls = (page) => page.evaluate(() => window.__native.openedUrls);
 
 async function openSettings(page) {
-  await page.getByRole('button', { name: 'Ajustes' }).click();
-  await expect(page.getByRole('heading', { name: 'Ajustes' })).toBeVisible();
+  await openSettingsPage(page, 'sobre');
 }
 
 async function openRegister(page) {
   await page.getByRole('button', { name: 'Registrar', exact: true }).click();
-  await expect(page.getByLabel('Anotação do dia')).toBeVisible();
+  await expect(noteArea(page)).toBeVisible();
 }
 
 const savedUpdate = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('diet-app-update')));
@@ -132,7 +131,7 @@ test.describe('aviso de atualização no app Android', () => {
     // Reabrir o app: o aviso continua dispensado, e a consulta nem se repete (uma a cada 12 horas).
     await page.reload();
     await expect(page.getByRole('button', { name: /Sincronizar agora/ })).toBeVisible();
-    await expect(page.getByLabel('Anotação do dia')).toBeVisible();
+    await expect(noteArea(page)).toBeVisible();
     await expect(card(page)).toHaveCount(0);
     expect(requests).toHaveLength(1);
 
@@ -201,7 +200,7 @@ test.describe('aviso de atualização no app Android', () => {
     await expect(card(page)).toContainText('Desinstale o app atual antes de instalar.');
     await expect(card(page)).toContainText('Os registros sincronizados ficam na nuvem');
     await expect(card(page)).toContainText(
-      'faça antes o backup completo em Ajustes → Dados e guarde o arquivo fora do aparelho.',
+      'faça antes o backup completo em Ajustes → Backup e fotos e guarde o arquivo fora do aparelho.',
     );
     await expect(card(page)).toContainText('Chave temporária');
 
@@ -284,7 +283,7 @@ test.describe('Ajustes → Procurar atualização', () => {
     await expect(card(page)).toHaveCount(0);
 
     await openSettings(page);
-    const about = page.getByRole('region', { name: 'Sobre' });
+    const about = page.locator('[data-settings-page="sobre"]');
     await expect(about).toContainText('Versão do app');
     await expect(about).toContainText('Áureo · build 56');
     await expect(about).toContainText('1.0.0.56');
@@ -323,7 +322,7 @@ test.describe('Ajustes → Procurar atualização', () => {
     latest = release({ build: 57, size: 3_460_300 });
     await row.click();
     await expect(row).toContainText('Nova versão disponível: 1.0.0.57 · 3,3 MB');
-    await expect(page.getByRole('region', { name: 'Sobre' }).getByRole('status')).toHaveText(
+    await expect(page.locator('[data-settings-page="sobre"]').getByRole('status')).toHaveText(
       'Nova versão disponível: 1.0.0.57 · 3,3 MB',
     );
     await expect(card(page)).toBeInViewport();
@@ -345,7 +344,7 @@ test.describe('Ajustes → Procurar atualização', () => {
     await openApp(page);
     await openSettings(page);
     const row = page.getByRole('button', { name: 'Procurar atualização' });
-    const status = page.getByRole('region', { name: 'Sobre' }).getByRole('status');
+    const status = page.locator('[data-settings-page="sobre"]').getByRole('status');
     await expect(row).toContainText(/Última consulta/);
 
     answer = { status: 403, headers: { 'x-ratelimit-remaining': '0' } };
@@ -381,7 +380,7 @@ test.describe('no site', () => {
     await expect(card(page)).toHaveCount(0);
 
     await openSettings(page);
-    const about = page.getByRole('region', { name: 'Sobre' });
+    const about = page.locator('[data-settings-page="sobre"]');
     await expect(about).toContainText('Versão do app');
     await expect(about).not.toContainText('build');
     await expect(page.getByRole('button', { name: 'Procurar atualização' })).toHaveCount(0);

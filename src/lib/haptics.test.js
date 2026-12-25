@@ -98,9 +98,9 @@ test('tapOnToggle só reage a switches e botões de escolha, e diz se ligou ou d
 
 test('a linha de apoio dos Ajustes diz o que o aparelho faz', () => {
   const vibrates = { vibrate: () => true };
-  assert.match(hapticsHint({ navigator: vibrates, native: web() }), /^Ao salvar, excluir e alternar opções · só neste/);
-  assert.match(hapticsHint({ navigator: {}, native: web() }), /^Este navegador não oferece vibração/);
-  assert.match(hapticsHint({ navigator: undefined, native: web() }), /^Este navegador não oferece vibração/);
+  assert.equal(hapticsHint({ navigator: vibrates, native: web() }), 'Ao salvar, excluir e alternar opções');
+  assert.equal(hapticsHint({ navigator: {}, native: web() }), 'Este navegador não oferece vibração');
+  assert.equal(hapticsHint({ navigator: undefined, native: web() }), 'Este navegador não oferece vibração');
   // No app, o navigator.vibrate existe e não faz nada: quem manda é o ajuste do Android.
   const inApp = hapticsHint({ navigator: vibrates, native: fakeNative(true) });
   assert.match(inApp, /segue a vibração do sistema$/);

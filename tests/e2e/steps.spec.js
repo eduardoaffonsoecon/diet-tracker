@@ -1,7 +1,17 @@
 import { readFile } from 'node:fs/promises';
 import { addDays } from '../../src/lib/dates.js';
 import { formatSteps, normalizeSteps, stepsChartData, summarizeSteps } from '../../src/lib/steps.js';
-import { MOCK, expect, mock, openApp, test } from './fixtures.js';
+import {
+  expect,
+  leaveSettings,
+  MOCK,
+  mock,
+  openApp,
+  openOtherExports,
+  openReportTab,
+  openSettingsPage,
+  test,
+} from './fixtures.js';
 import { fakeAndroid, nativeState } from './native-fake.js';
 
 // Passos (lidos do Samsung Health pelo app Android) e plano de caminhada.
@@ -33,11 +43,7 @@ async function todayIn(page) {
 const stepsCard = (page) => page.locator('[data-steps-card]');
 const stripDay = (page, index) => page.getByRole('group', { name: 'Escolher dia' }).getByRole('button').nth(index);
 
-async function openSettings(page) {
-  await page.getByRole('button', { name: 'Ajustes' }).click();
-  await expect(page.getByRole('heading', { name: 'Ajustes' })).toBeVisible();
-  return page.getByRole('region', { name: 'Passos e caminhada' });
-}
+const openSettings = (page) => openSettingsPage(page, 'passos');
 
 test('Registrar mostra os passos do dia, com o progresso até a meta e a fonte', async ({ page }) => {
   await openApp(page);
@@ -53,8 +59,8 @@ test('Registrar mostra os passos do dia, com o progresso até a meta e a fonte',
   await expect(card).toContainText(
     `${Math.round((count / GOAL) * 100)}% da meta · faltam ${formatSteps(GOAL - count)}`,
   );
-  await expect(card).toContainText('Samsung Health · Health Connect');
-  await expect(card).toContainText(/Atualizado às \d\d:\d\d/);
+  // A fonte e a hora da atualização, em uma linha só.
+  await expect(card.getByText(/^Samsung Health · atualizado às \d\d:\d\d$/)).toBeVisible();
   await expect(card).not.toContainText('Meta atingida');
   // No site não há botão de ler de novo (só o app Android lê o Health Connect).
   await expect(card.getByRole('button')).toHaveCount(0);
@@ -122,7 +128,7 @@ test('Relatório mostra os passos por dia, a média e os dias na meta', async ({
   const today = await todayIn(page);
   const steps = await seedSteps();
 
-  await page.getByRole('button', { name: 'Relatório', exact: true }).click();
+  await openReportTab(page, 'Dia a dia');
   for (const [range, button] of [
     [14, '14d'],
     ['all', 'Tudo'],
@@ -135,7 +141,7 @@ test('Relatório mostra os passos por dia, a média e os dias na meta', async ({
     const figure = page.getByRole('figure', { name: /^Passos por dia/ });
     await expect(figure).toBeVisible();
     await expect(figure).toContainText('meta: 8.000');
-    await expect(figure.getByRole('definition').first()).toHaveText(`${formatSteps(summary.average)}passos`);
+    await expect(figure.getByRole('definition').first()).toHaveText(`${formatSteps(summary.average)} passos`);
     await expect(figure.getByRole('definition').nth(1)).toHaveText(`${summary.atGoal}de ${summary.days}`);
     // Tabela para leitores de tela: um dia por linha, com a meta batida dita por extenso.
     const table = figure.getByRole('table');
@@ -154,9 +160,21 @@ test('o plano de caminhada e a meta de passos ficam salvos na nuvem', async ({ p
   await openApp(page);
   const section = await openSettings(page);
 
-  // Padrões: meta de 8.000 e segunda, quarta e sexta às 18:00, com o lembrete desligado.
+  // Padrões: meta de 8.000 e o lembrete desligado, só com a linha que o liga.
   const goal = section.getByRole('group', { name: 'Meta de passos por dia' });
   await expect(goal.locator('output')).toHaveText('8.000');
+  const reminder = section.getByRole('switch', { name: 'Lembrete de caminhada' });
+  const onlyBelow = section.getByRole('switch', { name: 'Só se eu ainda não bati a meta' });
+  await expect(reminder).toHaveAttribute('aria-checked', 'false');
+  await expect(section.locator('[data-next-reminder]')).toHaveCount(0);
+  await expect(section.getByRole('group', { name: /^Dias de caminhada/ })).toHaveCount(0);
+  await expect(onlyBelow).toHaveCount(0);
+
+  // Ligado, aparece o plano: segunda, quarta e sexta às 18:00, só abaixo da meta.
+  await reminder.click();
+  await expect(reminder).toHaveAttribute('aria-checked', 'true');
+  await expect(section.getByLabel('Horário', { exact: true })).toHaveValue('18:00');
+  await expect(onlyBelow).toHaveAttribute('aria-checked', 'true');
   const days = section.getByRole('group', { name: /^Dias de caminhada/ });
   for (const [name, pressed] of [
     ['domingo', false],
@@ -169,18 +187,12 @@ test('o plano de caminhada e a meta de passos ficam salvos na nuvem', async ({ p
   ]) {
     await expect(days.getByRole('button', { name, exact: true })).toHaveAttribute('aria-pressed', String(pressed));
   }
-  const reminder = section.getByRole('switch', { name: 'Lembrete de caminhada' });
-  const onlyBelow = section.getByRole('switch', { name: 'Só se eu ainda não bati a meta' });
-  await expect(reminder).toHaveAttribute('aria-checked', 'false');
-  await expect(onlyBelow).toHaveAttribute('aria-checked', 'true');
-  await expect(section.locator('[data-next-reminder]')).toHaveText('Lembretes desligados');
 
   await section.getByRole('button', { name: 'Aumentar meta de passos por dia' }).click();
   await expect(goal.locator('output')).toHaveText('8.500');
   await days.getByRole('button', { name: 'segunda-feira' }).click();
   await days.getByRole('button', { name: 'terça-feira' }).click();
   await section.getByLabel('Horário', { exact: true }).fill('07:30');
-  await reminder.click();
   await onlyBelow.click();
 
   await expect
@@ -208,7 +220,7 @@ test('o plano de caminhada e a meta de passos ficam salvos na nuvem', async ({ p
   );
 
   // A nova meta vale no Registrar.
-  await page.getByRole('button', { name: 'Voltar' }).click();
+  await leaveSettings(page);
   const todaySteps = (await seedSteps())[await todayIn(page)].count;
   await expect(stepsCard(page)).toContainText(`faltam ${formatSteps(8500 - todaySteps)}`);
 });
@@ -217,7 +229,8 @@ test('o backup leva os passos, e importar devolve só os dias novos ou diferente
   await openApp(page);
   const today = await todayIn(page);
   const steps = await seedSteps();
-  await openSettings(page);
+  await openSettingsPage(page, 'backup');
+  await openOtherExports(page);
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.getByRole('button', { name: /^Exportar backup \(JSON\)/ }).click(),
@@ -318,6 +331,8 @@ test.describe('no app Android (simulado)', () => {
     await expect(section.locator('[data-status-row="health"]')).toContainText('Conectado');
     await expect(section.locator('[data-status-row="notifications"]')).toContainText('Ainda não permitidas');
     await expect(section.locator('[data-install-card]')).toHaveCount(0);
+    await expect(section.getByText(/Alarmes e lembretes/)).toBeHidden();
+    await section.getByText('Lembrete atrasado ou sumindo?').click();
     await expect(section.getByText(/Alarmes e lembretes/)).toBeVisible();
 
     await section.getByRole('switch', { name: 'Lembrete de caminhada' }).click();

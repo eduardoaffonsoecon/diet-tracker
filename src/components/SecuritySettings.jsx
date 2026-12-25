@@ -1,16 +1,17 @@
 import { CircleAlert, EyeOff, Fingerprint, ShieldCheck, TimerReset, TriangleAlert } from 'lucide-react';
 import { useEffect, useId, useState, useSyncExternalStore } from 'react';
 import { appLock } from '../app-lock.js';
-import { RELOCK_DELAYS, describeLockFailure } from '../lib/app-lock.js';
+import { RELOCK_DELAYS } from '../lib/app-lock.js';
 import { cx } from '../lib/cx.js';
 import { onAppResume } from '../native/index.js';
-import { GOLD_ICON, RowIcon, RowText, Section, rowClass } from './settings-ui.jsx';
+import { toggleAppLock } from './lock-toggle.js';
+import { GOLD_ICON, RowIcon, RowText, rowClass } from './settings-ui.jsx';
 import { Card, Switch } from './ui.jsx';
 
 const LOCK_LABEL = 'Bloquear o app';
 const RECENTS_LABEL = 'Ocultar nos apps recentes';
 
-// Seção "Segurança" dos Ajustes, só no app Android: bloquear o app com a digital, o rosto ou o
+// Bloqueio do app, nos Ajustes e só no app Android: bloquear o app com a digital, o rosto ou o
 // bloqueio de tela do celular (regras em lib/app-lock.js; a tela de bloqueio é AppLock.jsx).
 // As opções ficam só neste aparelho. No navegador a seção não existe.
 export default function SecuritySettings({ notify, lock = appLock }) {
@@ -34,21 +35,16 @@ export default function SecuritySettings({ notify, lock = appLock }) {
   const unsupported = state.device?.available === false && state.device.reason === 'unsupported';
   const blocked = !state.enabled && (noScreenLock || unsupported);
 
-  // Ligar e desligar pedem, cada um, uma confirmação no aviso do sistema.
+  // Ligar e desligar pedem, cada um, uma confirmação no aviso do sistema. Sem bloqueio de tela, a
+  // explicação já aparece embaixo do interruptor.
   const toggle = async (on) => {
     setProblem(null);
-    const result = await lock.setEnabled(on);
-    if (result.ok) {
-      notify?.(on ? 'Bloqueio ativado: o app pede a confirmação ao abrir' : 'Bloqueio do app desativado');
-      return;
-    }
-    // Cancelar não é erro: o interruptor só continua como estava.
-    if (result.result === 'cancelled' || result.reason === 'no_screen_lock') return;
-    setProblem(`Não foi possível ${on ? 'ativar' : 'desativar'} o bloqueio. ${describeLockFailure(result)}`);
+    const { reason, problem } = await toggleAppLock({ lock, on, notify });
+    setProblem(reason === 'no_screen_lock' ? null : problem);
   };
 
   return (
-    <Section title="Segurança">
+    <div role="group" aria-label="Bloqueio do app">
       <Card className="divide-y divide-white/6 overflow-hidden p-0!" data-security-settings>
         <label className={cx(rowClass, !blocked && 'cursor-pointer')}>
           <RowIcon Icon={Fingerprint} className={state.enabled ? 'bg-gold-400/15 text-gold-300' : GOLD_ICON} />
@@ -124,10 +120,7 @@ export default function SecuritySettings({ notify, lock = appLock }) {
         {state.enabled && (
           <label className={cx(rowClass, 'cursor-pointer')}>
             <RowIcon Icon={EyeOff} className={GOLD_ICON} />
-            <RowText
-              title={RECENTS_LABEL}
-              hint="Esconde o conteúdo na lista de apps recentes e bloqueia capturas de tela"
-            />
+            <RowText title={RECENTS_LABEL} hint="Também bloqueia capturas de tela" />
             <Switch label={RECENTS_LABEL} checked={state.hideInRecents} onChange={lock.setHideInRecents} />
           </label>
         )}
@@ -141,11 +134,9 @@ export default function SecuritySettings({ notify, lock = appLock }) {
 
         <p className="flex gap-2.5 bg-white/3 px-3.5 py-3 text-xs leading-snug text-zinc-400">
           <ShieldCheck size={15} strokeWidth={2.2} className="mt-px shrink-0 text-gold-300" aria-hidden />
-          <span>
-            Quem confere é o Android: o app nunca vê nem guarda a sua digital. Estas opções valem só neste aparelho.
-          </span>
+          <span>Quem confere é o Android: o app nunca vê nem guarda a sua digital.</span>
         </p>
       </Card>
-    </Section>
+    </div>
   );
 }

@@ -160,6 +160,7 @@ export function createAuth({
   let notice = null; // { code, message }: por que a sessão acabou
   // Muda a cada entrada, saída ou troca de conta: uma renovação que termina depois disso é descartada.
   let epoch = 0;
+  let signedInNow = false; // a pessoa entrou nesta abertura do app (a sessão não veio do aparelho)
   const listeners = new Set();
 
   const snapshot = () =>
@@ -216,6 +217,7 @@ export function createAuth({
     session = { uid: localId, email: typeof data.email === 'string' ? data.email : '', refreshToken };
     token = { value: idToken, expiresAt: now() + lifetimeMs(data.expiresIn) };
     notice = null;
+    signedInNow = true;
     persist();
     emit();
     return state.user;
@@ -227,6 +229,7 @@ export function createAuth({
     session = null;
     token = null;
     notice = reason;
+    signedInNow = false;
     persist();
     emit();
   }
@@ -281,6 +284,7 @@ export function createAuth({
       epoch++;
       token = null;
       notice = null;
+      signedInNow = false;
     }
     session = next;
     emit();
@@ -295,6 +299,10 @@ export function createAuth({
     // o estado muda (serve de snapshot para useSyncExternalStore).
     state: () => state,
     user: () => state.user,
+
+    // A pessoa acabou de criar a conta ou de entrar (signUp, signIn), e não só reabriu o app com a
+    // sessão guardada?
+    signedInNow: () => signedInNow,
 
     // Avisa das mudanças (entrar, sair, sessão encerrada, refresh token trocado, outra aba).
     // Devolve a função que cancela.

@@ -168,7 +168,7 @@ test('exporta um zip com as fotos, o manifesto e o leia-me', async () => {
       },
     ],
   });
-  assert.match(new TextDecoder().decode(await zip.read(zip.entries[4])), /Ajustes > Dados > Importar backup/);
+  assert.match(new TextDecoder().decode(await zip.read(zip.entries[4])), /Ajustes > Backup e fotos > Importar backup/);
   // A data do arquivo dentro do zip é a da foto.
   assert.equal(zip.entries[0].modified.getTime(), new Date('2026-11-02T10:00:00.000Z').getTime());
 });

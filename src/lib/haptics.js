@@ -92,6 +92,6 @@ export function hapticsHint({ navigator = globalThis.navigator, native = nativeA
   // No app quem decide é o Android: com a vibração de toque desligada no sistema, nada vibra.
   if (native.isNativeApp()) return 'Ao salvar, excluir e alternar opções · segue a vibração do sistema';
   return typeof navigator?.vibrate === 'function'
-    ? 'Ao salvar, excluir e alternar opções · só neste aparelho'
-    : 'Este navegador não oferece vibração · só neste aparelho';
+    ? 'Ao salvar, excluir e alternar opções'
+    : 'Este navegador não oferece vibração';
 }

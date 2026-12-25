@@ -33,10 +33,10 @@ export function IconBadge({ habit, Icon = habit.Icon, size = 'md' }) {
   );
 }
 
-// Cabeçalho padrão dos cartões de hábito: ícone, título, resumo e um controle à direita.
-export function HabitCard({ habit, title = habit.label, summary, summaryClass, right, children, className }) {
+// Cabeçalho padrão dos hábitos: ícone, título, resumo e um controle à direita; embaixo, o conteúdo.
+export function HabitRow({ habit, title = habit.label, summary, summaryClass, right, children }) {
   return (
-    <Card className={className}>
+    <>
       <div className="flex items-center gap-3">
         <IconBadge habit={habit} />
         <div className="min-w-0 flex-1">
@@ -46,6 +46,14 @@ export function HabitCard({ habit, title = habit.label, summary, summaryClass, r
         {right}
       </div>
       {children && <div className="mt-4 space-y-3">{children}</div>}
+    </>
+  );
+}
+
+export function HabitCard({ className, ...row }) {
+  return (
+    <Card className={className}>
+      <HabitRow {...row} />
     </Card>
   );
 }
@@ -136,7 +144,7 @@ export function ChoiceGroup({
 // contêiner e completa a área de toque de 44px.
 export function Segmented({ options, value, onChange, label }) {
   return (
-    <div role="group" aria-label={label} className="flex rounded-2xl bg-white/5 p-1">
+    <div role="group" aria-label={label} className="flex flex-wrap gap-y-2 rounded-2xl bg-white/5 p-1">
       {options.map((option) => {
         const selected = value === option.value;
         return (

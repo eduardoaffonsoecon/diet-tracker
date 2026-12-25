@@ -131,7 +131,7 @@ export default function WeightChart({ entries, periodEntries, today = todayISO()
         </span>
       </div>
 
-      <div className="flex items-end justify-between gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-3xl font-extrabold tracking-tight text-zinc-50">
             {formatWeight(current.weight)}
@@ -276,7 +276,7 @@ export default function WeightChart({ entries, periodEntries, today = todayISO()
         </p>
       )}
 
-      <dl className="mt-3 grid grid-cols-2 gap-2">
+      <dl className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(min(100%,max(6.5rem,40%)),1fr))] gap-2">
         {hasLine ? (
           <Tile
             stacked

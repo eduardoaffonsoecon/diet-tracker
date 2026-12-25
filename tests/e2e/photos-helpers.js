@@ -1,6 +1,6 @@
 // Apoio aos testes das fotos de progresso (photos*.spec.js).
 import { zipSync } from '../../src/lib/zip.js';
-import { MOCK, test as base, expect, mock } from './fixtures.js';
+import { MOCK, expect, mock, openSettingsPage, test as base } from './fixtures.js';
 
 export { expect, mock };
 
@@ -147,7 +147,7 @@ export async function storedTombstones(page) {
   });
 }
 
-// Põe fotos no aparelho pelo caminho de verdade: um .zip só de fotos importado em Ajustes > Dados.
+// Põe fotos no aparelho pelo caminho de verdade: um .zip só de fotos importado em Ajustes > Backup e fotos.
 // photos: [{ date, pose, color?, label? }]. Termina na aba Registrar.
 export async function seedPhotos(page, photos) {
   const files = [];
@@ -157,7 +157,7 @@ export async function seedPhotos(page, photos) {
       data: new Uint8Array(await makeJpeg(page, { color, label: label ?? `${date.slice(5)} ${pose}` })),
     });
   }
-  await page.getByRole('button', { name: 'Ajustes' }).click();
+  await openSettingsPage(page, 'backup');
   await page
     .locator('input[data-backup-import]')
     .setInputFiles({ name: 'fotos.zip', mimeType: 'application/zip', buffer: Buffer.from(zipSync(files)) });

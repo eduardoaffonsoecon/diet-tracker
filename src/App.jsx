@@ -16,17 +16,30 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { cloud } from './cloud.js';
 import { FIREBASE_DATABASE_URL, USER_ID } from './config.js';
 import AccessBanner from './components/AccessBanner.jsx';
 import HeldBanner from './components/HeldBanner.jsx';
 import AppUpdateCard from './components/AppUpdateCard.jsx';
+import { pushBackHandler } from './components/back-stack.js';
 import BackupReminder from './components/BackupReminder.jsx';
 import BrandGlyph from './components/BrandGlyph.jsx';
 import { useDriveCovered } from './components/use-drive-backup.js';
 import EntryForm from './components/EntryForm.jsx';
+import FirstStepsCard from './components/FirstStepsCard.jsx';
 import HistoryTab from './components/HistoryTab.jsx';
+import LockOffer from './components/LockOffer.jsx';
 import Skeleton from './components/Skeleton.jsx';
 import UpdatePrompt from './components/UpdatePrompt.jsx';
 import WeekStrip from './components/WeekStrip.jsx';
@@ -34,10 +47,12 @@ import WeekSummaryCard from './components/WeekSummaryCard.jsx';
 import { useAppShortcuts } from './components/app-shortcuts.js';
 import { useLogReminderSync } from './components/log-reminder-sync.js';
 import { SettingsContext } from './components/settings-context.js';
+import { SETTINGS_PAGES } from './components/settings-pages.js';
 import { StepsContext, useStepsSync } from './components/steps-context.js';
 import { useToday } from './components/use-today.js';
 import { useWidgetSync } from './components/widget-sync.js';
 import { Card, EmptyState, PageTitle, Spinner } from './components/ui.jsx';
+import { useFirstStepsCheck } from './first-steps.js';
 import { APP_NAME } from './lib/brand.js';
 import { cx } from './lib/cx.js';
 import { formatDayMonth, formatFull, todayISO } from './lib/dates.js';
@@ -117,12 +132,15 @@ function markLoaded() {
   }
 }
 
-// Parte da tela livre das barras fixas (cabeçalho, barra de salvar, navegação e avisos).
+// Parte da tela livre das barras fixas (cabeçalho, abas do relatório, barra de salvar, navegação e avisos).
 function unobscuredArea() {
   let top = 0;
   let bottom = window.innerHeight;
   const header = document.querySelector('header');
   if (header && getComputedStyle(header).position !== 'static') top = header.getBoundingClientRect().bottom;
+  // As abas só cobrem alguma coisa quando estão grudadas no cabeçalho.
+  const tabs = document.querySelector('[data-report-tabs]')?.getBoundingClientRect();
+  if (tabs && top > 0 && tabs.top <= top) top = Math.max(top, tabs.bottom);
   for (const el of document.querySelectorAll('nav, [data-save-bar], [data-toast-stack] > *')) {
     const rect = el.getBoundingClientRect();
     const position = getComputedStyle(el).position;
@@ -137,7 +155,7 @@ function unobscuredArea() {
 function revealFocused(event) {
   const el = event.target;
   if (!(el instanceof HTMLElement) || !el.matches(':focus-visible')) return;
-  if (el.closest('header, nav, [data-save-bar], [data-toast-stack], [role="dialog"]')) return;
+  if (el.closest('header, nav, [data-report-tabs], [data-save-bar], [data-toast-stack], [role="dialog"]')) return;
   requestAnimationFrame(() => {
     if (document.activeElement !== el) return;
     // Campo escondido (sr-only) dentro de um rótulo: o que importa é o rótulo.
@@ -150,8 +168,8 @@ function revealFocused(event) {
 
 // Título (h2) da tela atual; recebe o foco ao trocar de aba.
 const pageTitle = () => document.querySelector('main [data-page-title]');
-// Título da seção Conta dos Ajustes (components/AccountSection.jsx).
-const accountTitle = () => document.querySelector('main [data-account-title]');
+// Linha do menu de Ajustes que abre a página (components/SettingsMenu.jsx).
+const settingsRow = (page) => document.querySelector(`main [data-settings-row="${page}"]`);
 
 // Foca o elemento assim que ele existir (as abas carregadas sob demanda mostram a silhueta antes).
 // Devolve a função que cancela a espera.
@@ -160,7 +178,7 @@ function focusWhenReady(find, onFocused, timeout = 4000) {
     const el = find();
     if (!el?.isConnected) return false;
     el.focus({ preventScroll: true });
-    onFocused?.();
+    onFocused?.(el);
     return true;
   };
   if (attempt()) return () => {};
@@ -412,15 +430,21 @@ export default function App() {
   // Passos e app Android: lê ao abrir e ao voltar para a tela; agenda os lembretes de caminhada.
   const stepsState = useStepsSync({ store: stepsStore, heartStore, native, settings, today });
   const refreshSteps = stepsState.refresh;
+  useFirstStepsCheck();
   const [toast, setToast] = useState(null);
   const toastTimer = useRef(null);
   const toastDeadline = useRef(0);
   const toastRemaining = useRef(0);
   const toastSeq = useRef(0);
   const entriesRef = useRef(entries);
+  // Página de Ajustes aberta (um id de components/settings-pages.js); null é o menu.
+  const [settingsPage, setSettingsPage] = useState(null);
   const returnView = useRef('input');
+  const menuScroll = useRef(0);
+  const directPage = useRef(false);
   const settingsButtonRef = useRef(null);
-  // Para onde o foco vai depois de trocar de tela: { view, target: 'title' | elemento }.
+  // Para onde o foco vai depois de trocar de tela: { view, page, target: 'title' | elemento | função
+  // que o encontra, scroll: a rolagem da tela }.
   const focusRequest = useRef(null);
   // Comemoração do último salvamento: check no botão e no anel; chama quando a sequência aumenta.
   const [celebration, setCelebration] = useState(null);
@@ -538,22 +562,25 @@ export default function App() {
 
   // Título da aba do navegador e cor do brilho do fundo (index.css) por tela.
   useEffect(() => {
-    document.title = `${PAGE_TITLES[view]} · ${APP_NAME}`;
+    document.title = `${SETTINGS_PAGES[settingsPage] ?? PAGE_TITLES[view]} · ${APP_NAME}`;
     document.documentElement.dataset.tab = view;
-  }, [view]);
+  }, [view, settingsPage]);
 
   // Depois de trocar de tela, o foco vai para o título dela (ou para onde goTo pediu),
   // em vez de cair no <body>.
   useEffect(() => {
     const request = focusRequest.current;
-    if (request?.view !== view) return undefined;
+    if (request?.view !== view || request.page !== settingsPage) return undefined;
+    const { target, scroll } = request;
     return focusWhenReady(
-      () => (request.target === 'title' ? pageTitle() : request.target === 'account' ? accountTitle() : request.target),
-      () => {
+      () => (target === 'title' ? pageTitle() : typeof target === 'function' ? target() : target),
+      (el) => {
         if (focusRequest.current === request) focusRequest.current = null;
+        if (scroll) window.scrollTo({ top: scroll });
+        if (typeof target === 'function') el.scrollIntoView({ block: 'nearest' });
       },
     );
-  }, [view]);
+  }, [view, settingsPage]);
 
   useEffect(() => {
     if (status === 'synced') markLoaded();
@@ -767,12 +794,14 @@ export default function App() {
     setDate(day);
   };
 
-  // focus: 'title' (título da nova tela) ou um elemento.
-  const goTo = (tab, focus = 'title') => {
+  // focus: 'title' (título da nova tela), um elemento ou uma função que o encontra.
+  // page e scroll: só nos Ajustes (a página, e a rolagem do menu ao voltar para ele).
+  const goTo = (tab, focus = 'title', { page = null, scroll = 0 } = {}) => {
     setCelebration(null);
     setView(tab);
+    setSettingsPage(page);
     window.scrollTo({ top: 0 });
-    focusRequest.current = { view: tab, target: focus };
+    focusRequest.current = { view: tab, page, target: focus, scroll };
   };
 
   const editDate = (day) => {
@@ -796,19 +825,32 @@ export default function App() {
   useWidgetSync({ native, entries, today, loaded, stepGoal: settings.stepGoal });
   useAppShortcuts({ native, onRegister: () => editDate(today), onReport: () => goTo('report') });
 
-  // Ajustes é uma tela própria, aberta pela engrenagem; "Voltar" leva à aba de onde veio
-  // e devolve o foco à engrenagem.
+  // Ajustes é uma tela própria: a engrenagem abre o menu, e cada linha dele abre a sua página.
+  // openSettings('conta') vai direto a uma página, de qualquer tela (os ids estão em
+  // components/settings-pages.js); sem nada, abre o menu.
+  const openSettings = (page = null) => {
+    // Página aberta de outra tela (o aviso de acesso negado, os primeiros passos): "Voltar" devolve
+    // a pessoa para lá, sem passar pelo menu.
+    directPage.current = Boolean(page) && view !== 'settings';
+    if (view !== 'settings') returnView.current = view;
+    menuScroll.current = view === 'settings' && !settingsPage ? window.scrollY : 0;
+    goTo('settings', 'title', { page });
+  };
+  // "Voltar" (o botão da tela, a engrenagem e o voltar do Android) sai da página para o menu, na
+  // linha de onde a pessoa veio, e do menu para a aba de origem, com o foco na engrenagem. A página
+  // aberta por um atalho de outra tela volta direto para essa tela.
   const closeSettings = () => goTo(returnView.current, settingsButtonRef.current);
-  const toggleSettings = () => {
-    if (view === 'settings') return closeSettings();
-    returnView.current = view;
-    goTo('settings');
-  };
-  // Do aviso de acesso negado direto para Ajustes → Conta.
-  const openAccount = () => {
-    returnView.current = view;
-    goTo('settings', 'account');
-  };
+  const closeSettingsPage = () =>
+    directPage.current
+      ? goTo(returnView.current)
+      : goTo('settings', () => settingsRow(settingsPage), { scroll: menuScroll.current });
+  const leaveSettings = () => (settingsPage ? closeSettingsPage() : closeSettings());
+
+  const inSettings = view === 'settings';
+  const onBackFromMenu = useEffectEvent(closeSettings);
+  const onBackFromPage = useEffectEvent(closeSettingsPage);
+  useEffect(() => (inSettings ? pushBackHandler(() => onBackFromMenu()) : undefined), [inSettings]);
+  useEffect(() => (settingsPage ? pushBackHandler(() => onBackFromPage()) : undefined), [settingsPage]);
 
   const pendingCount = store.pendingCount() + settingsPending;
   const shownStatus =
@@ -895,7 +937,7 @@ export default function App() {
                   <button
                     ref={settingsButtonRef}
                     type="button"
-                    onClick={toggleSettings}
+                    onClick={() => (inSettings ? leaveSettings() : openSettings())}
                     aria-label="Ajustes"
                     aria-current={view === 'settings' ? 'page' : undefined}
                     className={cx(
@@ -922,9 +964,15 @@ export default function App() {
             {/* onClick na bolha: vibra ao alternar switches e botões de escolha (lib/haptics.js). */}
             <main
               onClick={tapOnToggle}
-              className="mx-auto max-w-md px-4 pb-[calc(7rem+var(--prompt-space,0rem)+env(safe-area-inset-bottom))] pt-5"
+              className={cx(
+                'mx-auto max-w-md px-4 pt-5',
+                // No Registrar, a barra de salvar já traz o seu respiro: no fim da página ela para onde estava.
+                view === 'input'
+                  ? 'pb-[calc(4rem+var(--prompt-space,0rem)+env(safe-area-inset-bottom))]'
+                  : 'pb-[calc(7rem+var(--prompt-space,0rem)+env(safe-area-inset-bottom))]',
+              )}
             >
-              {accessDenied && view !== 'settings' && <AccessBanner onOpenAccount={openAccount} />}
+              {accessDenied && view !== 'settings' && <AccessBanner onOpenAccount={() => openSettings('conta')} />}
               {held > 0 && view !== 'settings' && (
                 <HeldBanner count={held} onRestore={restoreHeld} onDiscard={discardHeld} />
               )}
@@ -935,6 +983,13 @@ export default function App() {
                 <div className="space-y-3">
                   {/* App Android: aviso de versão nova (no site, não aparece). */}
                   <AppUpdateCard />
+                  {/* O que falta para o app ficar pronto neste aparelho, um passo por vez. */}
+                  <FirstStepsCard
+                    settings={settings}
+                    onSettingsChange={changeSettings}
+                    onOpenSettings={openSettings}
+                    notify={showToast}
+                  />
                   {/* Há algo só neste aparelho mais novo do que o último backup completo. */}
                   <BackupReminder
                     entries={entries}
@@ -985,6 +1040,9 @@ export default function App() {
               {view === 'settings' && (
                 <Suspense fallback={<Skeleton label="Carregando ajustes…" />}>
                   <SettingsView
+                    page={settingsPage}
+                    onOpenPage={openSettings}
+                    onBack={leaveSettings}
                     settings={settings}
                     onSettingsChange={changeSettings}
                     entries={entries}
@@ -994,7 +1052,6 @@ export default function App() {
                     onSync={sync}
                     syncDisabled={status === 'syncing' || saving}
                     userId={USER_ID}
-                    onBack={closeSettings}
                     notify={showToast}
                   />
                 </Suspense>
@@ -1037,6 +1094,9 @@ export default function App() {
         ) : (
           <LoadingScreen />
         )}
+
+        {/* Logo depois do login, no app Android: "Abrir com a digital?". */}
+        {loaded && <LockOffer notify={showToast} />}
 
         {/* Avisos flutuantes. Ficam fora do layout para que o UpdatePrompt seja montado uma única vez. */}
         <div

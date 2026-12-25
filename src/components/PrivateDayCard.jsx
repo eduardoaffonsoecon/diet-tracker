@@ -72,9 +72,9 @@ function NamePrompt({ prefs }) {
   );
 }
 
-// Cartão "Registro privado" do Registrar: marca o dia escolhido num registro que fica neste
-// aparelho (o backup leva junto), com o nome e o ícone que a pessoa escolheu ("Privado", enquanto
-// não escolhe).
+// "Registro privado" do Registrar, em uma linha: o ícone, o nome e o interruptor. Marca o dia
+// escolhido num registro que fica neste aparelho (o backup leva junto; Ajustes explica), com o nome e
+// o ícone que a pessoa escolheu ("Registro privado", enquanto não escolhe).
 // Grava na hora, sem passar pelo formulário: não depende do Salvar nem deixa alterações pendentes.
 // Vale para hoje e para dias passados; em dias futuros o cartão não aparece.
 // A vibração ao alternar vem do <main> (tapOnToggle, em App.jsx), como nos outros interruptores.
@@ -86,6 +86,7 @@ export default function PrivateDayCard({ date, today }) {
 
   if (!prefs.enabled || !date || date > today) return null;
   const marked = log.has(date);
+  const name = prefs.label === DEFAULT_PRIVATE_LABEL ? 'Registro privado' : prefs.label;
   // Primeiro uso: o registro ainda não tem nome e a pessoa acabou de marcar (ou já marcou) um dia.
   const asking = !prefs.named && (used || log.dates.length > 0);
 
@@ -95,31 +96,18 @@ export default function PrivateDayCard({ date, today }) {
   };
 
   return (
-    <Card aria-labelledby={titleId} data-private-card className="print:hidden">
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5">
-        <h3 id={titleId} className="flex items-center gap-1.5 font-bold leading-tight text-zinc-100">
-          <Lock size={15} strokeWidth={2.4} className="text-zinc-400" aria-hidden />
-          Registro privado
-        </h3>
-        <p className="text-xs text-zinc-400">
-          <DrivePlace
-            off="Fica neste aparelho, fora do banco de dados. O backup leva junto."
-            on="Fica neste aparelho e no seu Google Drive."
-          />
-        </p>
-      </div>
-
-      <div className="mt-3 flex items-center gap-3">
+    <Card aria-labelledby={titleId} data-private-card className="py-3! print:hidden">
+      <div className="flex items-center gap-3">
         <MarkBadge icon={prefs.icon} filled={marked} />
-        <div className="min-w-0 flex-1">
-          <p data-private-label className="truncate font-bold leading-tight text-zinc-100">
-            {prefs.label}
-          </p>
-          <p className={cx('text-sm', marked ? PRIVATE_TONE.text : 'text-zinc-400')}>
-            {marked ? 'Marcado neste dia' : 'Não marcado'}
-          </p>
-        </div>
-        <Switch label={prefs.label} checked={marked} onChange={toggle} activeClass={PRIVATE_TONE.toggle} />
+        <h3
+          id={titleId}
+          data-private-label
+          className="flex min-w-0 flex-1 items-center gap-1.5 font-bold leading-tight text-zinc-100"
+        >
+          <span className="line-clamp-2 min-w-0 wrap-break-word">{name}</span>
+          <Lock size={13} strokeWidth={2.4} className="shrink-0 text-zinc-400" aria-hidden />
+        </h3>
+        <Switch label={name} checked={marked} onChange={toggle} activeClass={PRIVATE_TONE.toggle} />
       </div>
 
       {asking && <NamePrompt prefs={prefs} />}

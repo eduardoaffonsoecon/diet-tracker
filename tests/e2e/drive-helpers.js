@@ -1,7 +1,7 @@
 // Apoio aos testes do backup no Google Drive (drive.spec.js), contra o Drive falso do servidor de
 // testes. Nenhum teste fala com o Google de verdade.
 import { CLIENT_ID, DRIVE_PATH, DRIVE_SCOPE, GSI_PATH, GSI_TOKEN_PATH } from './drive-constants.js';
-import { MOCK, test as base, expect, mock } from './fixtures.js';
+import { MOCK, expect, mock, openSettingsPage, test as base } from './fixtures.js';
 
 export { expect, mock };
 
@@ -158,7 +158,7 @@ export const section = (page) => page.locator('[data-drive-backup]');
 export const status = (page) => page.locator('[data-drive-status]');
 
 export async function openDriveSettings(page) {
-  await page.getByRole('button', { name: 'Ajustes' }).click();
+  await openSettingsPage(page, 'backup');
   await expect(section(page)).toBeVisible();
   await section(page).scrollIntoViewIfNeeded();
 }

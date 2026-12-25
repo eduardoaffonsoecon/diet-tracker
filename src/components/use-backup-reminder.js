@@ -1,4 +1,4 @@
-// A situação do lembrete de backup deste aparelho, para a seção Dados dos Ajustes
+// A situação do lembrete de backup deste aparelho, para a página Backup e fotos dos Ajustes
 // (BackupSection.jsx) e para o aviso no topo do Registrar (BackupReminder.jsx).
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { backupReminder, deviceDataSpan, hasUnsavedDeviceData, shouldRemindBackup } from '../lib/backup-reminder.js';
