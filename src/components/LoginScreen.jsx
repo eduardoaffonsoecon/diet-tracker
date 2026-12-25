@@ -444,9 +444,10 @@ export default function LoginScreen({ auth, notice = null }) {
         </div>
       )}
 
-      <p className="mt-4 flex items-start justify-center gap-1.5 text-center text-xs leading-relaxed text-zinc-400">
+      {/* Em uma linha, fica no centro; quando quebra (320 px), o texto segue alinhado ao escudo. */}
+      <p className="mt-4 flex items-start justify-center gap-1.5 text-xs leading-relaxed text-zinc-400">
         <ShieldCheck size={14} className="mt-0.5 shrink-0 text-gold-400" aria-hidden />
-        <span>
+        <span className="min-w-0">
           A senha não fica guardada neste aparelho.{' '}
           <a
             href="/privacidade.html"

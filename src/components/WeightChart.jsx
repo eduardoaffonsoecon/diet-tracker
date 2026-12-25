@@ -15,6 +15,7 @@ import {
 } from '../lib/weight.js';
 import { describeNextWeighIn } from '../lib/weighin.js';
 import { cx } from '../lib/cx.js';
+import CountUp from './CountUp.jsx';
 import NextWeighIn from './NextWeighIn.jsx';
 import { useSettings } from './settings-context.js';
 import { BODY, CHART, tone } from './theme.js';
@@ -134,7 +135,7 @@ export default function WeightChart({ entries, periodEntries, today = todayISO()
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-3xl font-extrabold tracking-tight text-zinc-50">
-            {formatWeight(current.weight)}
+            <CountUp value={current.weight} decimals={1} fixed id="weight:current" />
             <span className="ml-1 text-base font-bold text-gold-200/70">kg</span>
           </p>
           <p className="text-xs text-zinc-400">Atual · {formatDayMonth(current.date)}</p>
@@ -171,7 +172,7 @@ export default function WeightChart({ entries, periodEntries, today = todayISO()
             {context === CONTEXT.trend && `, com a linha de tendência: ${formatWeightChange(pace)} kg por semana`}.
           </figcaption>
           {/* O gráfico é uma imagem nomeada pela legenda; os valores de cada pesagem estão na tabela. */}
-          <div className="-mx-1" role="img" aria-labelledby={captionId}>
+          <div className="-mx-1 motion-safe:animate-draw-right" role="img" aria-labelledby={captionId}>
             <LineChart
               responsive
               accessibilityLayer={false}

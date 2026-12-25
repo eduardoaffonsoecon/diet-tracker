@@ -92,12 +92,23 @@ test('cria por sugestão, marca com um toque num dia novo e o toque sobe com o r
   await page.getByRole('button', { name: 'Voltar', exact: true }).click();
   await expect(page.locator('[data-settings-menu]')).toHaveCount(0);
   await expect(card(page)).toBeVisible();
+  // Os dois entram no anel do dia, depois dos quatro fixos, e na frase do cabeçalho.
+  const arc = (id) => page.locator(`[data-day-ring] [data-arc="habit-${id}"]`);
+  await expect(page.locator('[data-day-ring] [data-arc]')).toHaveCount(6);
+  const progress = page.locator('[data-day-progress]');
+  await expect(progress).toHaveText(/^\d de 6 hábitos hoje$/);
+  const doneBefore = Number((await progress.textContent()).split(' ')[0]); // os fixos que o dia já traz
+  await expect(arc(leitura)).toHaveAttribute('data-state', 'empty');
   await expect(check(page, 'Leitura')).toHaveAttribute('aria-pressed', 'false');
   await check(page, 'Leitura').click();
   await expect(check(page, 'Leitura')).toHaveAttribute('aria-pressed', 'true');
+  await expect(arc(leitura)).toHaveAttribute('data-state', 'done');
+  await expect(progress).toHaveText(`${doneBefore + 1} de 6 hábitos hoje`);
   await expect(less(page, 'Água')).toHaveCount(0);
   for (let i = 0; i < 3; i++) await add(page, 'Água').click();
   await expect(card(page).locator(`[data-habit="${agua}"]`)).toContainText('3/8');
+  // A contagem só fecha o arco dela ao chegar à meta.
+  await expect(arc(agua)).toHaveAttribute('data-state', 'empty');
   await expect(add(page, 'Água')).toHaveAccessibleName('Água: 3 de 8 copos. Somar 1');
   // O dia ainda não tem registro: os toques esperam no aparelho, e o card avisa.
   await expect(card(page).locator('[data-habits-hint]')).toHaveText('Entra no registro ao salvar o dia.');

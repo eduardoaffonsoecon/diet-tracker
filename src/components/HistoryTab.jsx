@@ -54,7 +54,7 @@ export default function HistoryTab({ entries, today, onEdit, ...listProps }) {
   };
 
   return (
-    <div className="motion-safe:animate-fade-up">
+    <div>
       <PageTitle
         title="Histórico"
         subtitle={

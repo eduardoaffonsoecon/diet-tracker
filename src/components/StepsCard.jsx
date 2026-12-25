@@ -3,6 +3,7 @@ import { useId, useState } from 'react';
 import { cx } from '../lib/cx.js';
 import { addDays } from '../lib/dates.js';
 import { STEPS_SOURCE, STEPS_SYNC_DAYS, formatSteps, updatedLabel } from '../lib/steps.js';
+import CountUp from './CountUp.jsx';
 import HeartLine from './HeartLine.jsx';
 import { useSettings } from './settings-context.js';
 import { useSteps } from './steps-context.js';
@@ -149,7 +150,7 @@ export default function StepsCard({ date, today }) {
       <span
         aria-hidden
         className={cx(
-          'pointer-events-none absolute -left-10 -top-14 h-44 w-44 rounded-full blur-3xl transition-opacity duration-700 motion-reduce:transition-none',
+          'pointer-events-none absolute -left-10 -top-14 h-44 w-44 rounded-full blur-3xl transition-opacity duration-300 motion-reduce:transition-none',
           reached ? 'bg-sky-400/14 opacity-100' : 'bg-sky-400/8 opacity-60',
         )}
       />
@@ -186,7 +187,7 @@ export default function StepsCard({ date, today }) {
             )}
           </div>
           <p className="mt-1 text-[2rem] font-extrabold leading-none tracking-tight tabular-nums text-zinc-50">
-            {formatSteps(count)}
+            <CountUp value={Math.round(count)} id={`steps:${date}`} />
             <span className="ml-1.5 text-base font-bold tracking-normal text-gold-200/70">passos</span>
           </p>
           <p className="mt-2 text-sm leading-snug text-zinc-400">

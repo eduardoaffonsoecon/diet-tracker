@@ -1,4 +1,4 @@
-import { Check, Footprints, NotebookPen, Timer, Trash2, UtensilsCrossed, X } from 'lucide-react';
+import { Check, Footprints, NotebookPen, Plus, Timer, Trash2, UtensilsCrossed, X } from 'lucide-react';
 import { spokenRange } from '../lib/calendar.js';
 import { SLEEP_OPTIONS, STUDY_OPTIONS } from '../lib/constants.js';
 import { cx } from '../lib/cx.js';
@@ -221,8 +221,12 @@ export default function HistoryView({ entries, today = todayISO(), onEdit, onDel
         title="Nenhum registro ainda"
         text="Registre seu primeiro dia para começar a acompanhar seus hábitos."
         action={
-          <button type="button" onClick={onStart} className={cx(BUTTON.primary, 'rounded-2xl px-5 py-3 font-bold')}>
-            Registrar hoje
+          <button
+            type="button"
+            onClick={onStart}
+            className={cx(BUTTON.primary, 'flex h-12 items-center justify-center gap-2 rounded-2xl px-6 font-bold')}
+          >
+            <Plus size={18} strokeWidth={2.6} aria-hidden /> Registrar hoje
           </button>
         }
       />

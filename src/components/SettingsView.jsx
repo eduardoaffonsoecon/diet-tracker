@@ -33,7 +33,9 @@ import { GOLD_ICON, RowIcon, RowText, Section, pressableRow, rowClass } from './
 import SettingsMenu from './SettingsMenu.jsx';
 import Stepper from './Stepper.jsx';
 import { HABITS } from './theme.js';
-import { Card, Segmented, Spinner, Switch } from './ui.jsx';
+import ThemeCards from './ThemeCards.jsx';
+import { switchTheme } from './theme-switch.js';
+import { Card, Spinner, Switch } from './ui.jsx';
 import { useDriveBackup, useDriveCovered, useNow } from './use-drive-backup.js';
 import { useProtection } from './use-protection.js';
 import WalkSettings, { NotificationStatus, StepsSettings } from './WalkSettings.jsx';
@@ -52,12 +54,6 @@ const SYNC_STATES = {
   // Login ligado e o banco recusando a conta (veja a página Conta).
   denied: { label: 'Acesso negado pelo banco', className: 'text-rose-300', Icon: CloudAlert, tone: 'error' },
 };
-
-const THEME_OPTIONS = [
-  { value: 'dark', label: 'Escuro' },
-  { value: 'light', label: 'Claro' },
-  { value: 'auto', label: 'Automático' },
-];
 
 // `label` nomeia o seletor para leitores de tela ("Aumentar refeições livres por semana");
 // o título visível fica curto para caber numa linha no celular.
@@ -128,13 +124,11 @@ function AppearanceSection() {
           />
         </div>
         <div className="px-3.5 pb-3.5">
-          <Segmented
-            label="Tema"
-            options={THEME_OPTIONS}
+          <ThemeCards
             value={theme}
             onChange={(mode) => {
-              themeControl.set(mode);
               setTheme(mode);
+              switchTheme(() => themeControl.set(mode));
             }}
           />
         </div>
@@ -278,8 +272,8 @@ export default function SettingsView({
   };
 
   return (
-    // A key troca a tela inteira: o título novo recebe o foco e a entrada anima de novo.
-    <div key={page ?? 'menu'} className="space-y-5 motion-safe:animate-fade-up" data-settings-page={page ?? 'menu'}>
+    // A key troca a tela inteira: o título novo recebe o foco. Quem anima a entrada é o App.jsx.
+    <div key={page ?? 'menu'} className="space-y-5" data-settings-page={page ?? 'menu'}>
       <div className="flex items-center gap-3">
         <button
           type="button"

@@ -128,7 +128,7 @@ export function CountBars({ label, items, max, columns = 'grid-cols-12', ...prop
             >
               {item.count > 0 && (
                 <span
-                  className="absolute inset-x-0 bottom-0 rounded-full transition-[height] duration-500 ease-out motion-reduce:transition-none"
+                  className="absolute inset-x-0 bottom-0 rounded-full transition-[height] duration-300 ease-out motion-reduce:transition-none"
                   style={{ height: `${Math.max((item.count / scale) * 100, 10)}%`, ...BAR_FILL }}
                 />
               )}

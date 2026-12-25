@@ -91,7 +91,7 @@ export default function HeartCard({ range, today = todayISO() }) {
               entre {lowest.avg} e {highest.avg} bpm.
             </figcaption>
             {/* O gráfico é uma imagem nomeada pela legenda; os valores de cada dia estão na tabela. */}
-            <div className="-mx-1" role="img" aria-labelledby={captionId}>
+            <div className="-mx-1 motion-safe:animate-draw-right" role="img" aria-labelledby={captionId}>
               <LineChart
                 responsive
                 accessibilityLayer={false}

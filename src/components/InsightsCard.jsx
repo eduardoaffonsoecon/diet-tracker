@@ -17,6 +17,7 @@ import { cx } from '../lib/cx.js';
 import { todayISO } from '../lib/dates.js';
 import { bestStreak, buildInsights, formatDayRange, weekdayPattern } from '../lib/insights.js';
 import { dietStreak } from '../lib/stats.js';
+import CountUp from './CountUp.jsx';
 import { useSettings } from './settings-context.js';
 import { useSteps } from './steps-context.js';
 import { HABITS, MISSED } from './theme.js';
@@ -57,7 +58,7 @@ function StreakStat({ Icon, iconClass, label, value, hint }) {
         <span className="min-w-0 text-xs font-medium leading-tight text-zinc-400">{label}</span>
       </div>
       <p className="mt-2 text-2xl font-extrabold tabular-nums tracking-tight text-zinc-50">
-        {value}
+        <CountUp value={value} id={`streak:${label}`} />
         <span className="ml-1 text-sm font-bold text-gold-200/70">{value === 1 ? 'dia' : 'dias'}</span>
       </p>
       {hint && <p className="mt-0.5 text-balance text-xs leading-snug text-zinc-400">{hint}</p>}
@@ -89,7 +90,7 @@ function WeekdayBars({ pattern }) {
             </span>
             <span aria-hidden className="relative h-14 w-3 overflow-hidden rounded-full bg-white/6">
               <span
-                className="absolute inset-x-0 bottom-0 rounded-full transition-[height] duration-700 ease-out motion-reduce:transition-none"
+                className="absolute inset-x-0 bottom-0 origin-bottom rounded-full transition-[height] duration-300 ease-out motion-safe:animate-grow-y motion-reduce:transition-none"
                 style={{
                   height: `${d.rate ?? 0}%`,
                   backgroundColor: HABITS.diet.hex,
@@ -167,7 +168,7 @@ export default function InsightsCard({ entries, allEntries, today = todayISO() }
         {record.length > 0 && (
           <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/6" aria-hidden>
             <div
-              className="h-full rounded-full bg-linear-to-r from-gold-600 via-gold-400 to-gold-200 transition-[width] duration-700 ease-out motion-reduce:transition-none"
+              className="h-full origin-left rounded-full bg-linear-to-r from-gold-600 via-gold-400 to-gold-200 transition-[width] duration-300 ease-out motion-safe:animate-grow-x motion-reduce:transition-none"
               style={{ width: `${progress * 100}%` }}
             />
           </div>

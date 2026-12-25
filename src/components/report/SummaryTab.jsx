@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import { cx } from '../../lib/cx.js';
 import { formatDayMonth } from '../../lib/dates.js';
 import { summarize, weeklyCheats } from '../../lib/stats.js';
+import CountUp from '../CountUp.jsx';
 import InsightsCard from '../InsightsCard.jsx';
 import { useSettings } from '../settings-context.js';
 import { HABITS, MISSED } from '../theme.js';
@@ -11,7 +12,6 @@ import { CardTitle, EmptyPeriod } from './report-ui.jsx';
 import TakeAwayCard from './TakeAwayCard.jsx';
 
 const percent = (part, total) => (total ? Math.round((part / total) * 100) : 0);
-const decimal = (n) => n.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
 
 // Dias corridos de `from` até `to`, contando os dois.
 const daysBetween = (from, to) =>
@@ -42,7 +42,7 @@ function AdherenceCard({ stats }) {
           >
             <div className="leading-none">
               <p className="text-2xl font-extrabold tabular-nums tracking-tight text-zinc-50">
-                {percent(stats.dietDays, stats.total)}
+                <CountUp value={percent(stats.dietDays, stats.total)} id="report:diet" align="end" />
                 <span className="text-sm font-bold text-gold-200/70">%</span>
               </p>
               <p className="mt-1 text-[11px] font-medium text-zinc-400">dieta</p>
@@ -62,7 +62,7 @@ function AdherenceCard({ stats }) {
                   </p>
                 </div>
                 <span className={cx('text-lg font-extrabold tabular-nums', g.habit.text)}>
-                  {percent(g.days, stats.total)}%
+                  <CountUp value={percent(g.days, stats.total)} id={`report:goal:${g.key}`} align="end" />%
                 </span>
               </li>
             ))}
@@ -74,7 +74,8 @@ function AdherenceCard({ stats }) {
 }
 
 // Um número do período, em branco, com a unidade em dourado. Sem dados, mostra "—" e a dica diz por quê.
-function Metric({ Icon, iconClass, label, value, unit, hint }) {
+// `decimals`: casas depois da vírgula (a média de 2 h aparece como "2", a de 1,5 h como "1,5").
+function Metric({ Icon, iconClass, label, value, decimals = 0, unit, hint }) {
   return (
     <div className="px-3.5 py-3.5 min-[22.5rem]:px-4">
       <dt className="flex items-center gap-1.5 text-xs font-medium text-zinc-400">
@@ -90,7 +91,7 @@ function Metric({ Icon, iconClass, label, value, unit, hint }) {
             </>
           ) : (
             <>
-              {value}
+              <CountUp value={value} decimals={decimals} id={`report:metric:${label}`} />
               <span
                 className={cx(
                   'inline-block text-sm font-bold tracking-normal text-gold-200/70',
@@ -216,7 +217,8 @@ export default function SummaryTab({ entries, periodEntries, range, today, userI
               Icon={BookOpen}
               iconClass={HABITS.study.light}
               label="Estudo médio"
-              value={stats.avgStudyHours > 0 ? decimal(stats.avgStudyHours) : null}
+              value={stats.avgStudyHours > 0 ? stats.avgStudyHours : null}
+              decimals={1}
               unit="h"
               hint={stats.avgStudyHours > 0 ? 'nos dias com estudo' : 'sem estudo no período'}
             />
@@ -224,7 +226,8 @@ export default function SummaryTab({ entries, periodEntries, range, today, userI
               Icon={Pizza}
               iconClass={HABITS.cheat.light}
               label="Refeições livres"
-              value={cheats.totalWeeks > 0 ? decimal(cheats.avgPerWeek) : null}
+              value={cheats.totalWeeks > 0 ? cheats.avgPerWeek : null}
+              decimals={1}
               unit="/sem"
               hint={
                 cheats.totalWeeks > 0

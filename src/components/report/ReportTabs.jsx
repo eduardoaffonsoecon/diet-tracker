@@ -1,5 +1,11 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { cx } from '../../lib/cx.js';
+import { arrive } from '../arrive.js';
+import { boxStyle, useSelectedBox } from '../sliding.js';
+
+// Traço dourado embaixo da aba aberta.
+const UNDERLINE =
+  "after:absolute after:inset-x-1 after:bottom-0 after:h-0.5 after:rounded-full after:bg-gold-400 after:content-[''] min-[22.5rem]:after:inset-x-2 forced-colors:after:bg-[Highlight]";
 
 const KEYS = {
   ArrowRight: (index) => index + 1,
@@ -14,9 +20,12 @@ const KEYS = {
 // onde o cabeçalho também não é fixo, idem.
 // `tabs`: [{ id, label, content }]. Só a aba aberta é montada. `children`: o que fica entre a barra
 // e o conteúdo, comum às abas (o seletor de período).
+// Ao trocar de aba, o conteúdo entra do lado da aba escolhida e o traço dourado desliza até ela.
 export default function ReportTabs({ label, tabs, value, onChange, children }) {
   const base = useId();
   const barRef = useRef(null);
+  const listRef = useRef(null);
+  const underline = useSelectedBox(listRef, '[aria-selected="true"]', value);
   const contentRef = useRef(null);
   const shown = useRef(value);
   const [stuck, setStuck] = useState(false);
@@ -49,12 +58,16 @@ export default function ReportTabs({ label, tabs, value, onChange, children }) {
   // Trocar de aba com a página rolada: a barra fica onde está e o conteúdo novo começa logo abaixo
   // dela. Com o começo do conteúdo já à vista, nada se move.
   useLayoutEffect(() => {
-    if (shown.current === value) return;
+    if (shown.current === value) return undefined;
+    const panel = document.getElementById(`${base}-panel-${value}`);
+    const previous = document.getElementById(`${base}-panel-${shown.current}`);
     shown.current = value;
     const gap = parseFloat(getComputedStyle(barRef.current).marginBottom);
     const hidden = barRef.current.getBoundingClientRect().bottom + gap - contentRef.current.getBoundingClientRect().top;
     if (hidden > 1) window.scrollBy({ top: -hidden, behavior: 'instant' });
-  }, [value]);
+    const after = previous && previous.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING;
+    return arrive(panel, after ? 'forward' : 'back');
+  }, [value, base]);
 
   const onKeyDown = (event) => {
     const move = KEYS[event.key];
@@ -78,10 +91,11 @@ export default function ReportTabs({ label, tabs, value, onChange, children }) {
         )}
       >
         <div
+          ref={listRef}
           role="tablist"
           aria-label={label}
           onKeyDown={onKeyDown}
-          className="-mx-1 flex flex-wrap justify-between min-[22.5rem]:-mx-2 min-[22.5rem]:gap-x-2"
+          className="relative -mx-1 flex flex-wrap justify-between min-[22.5rem]:-mx-2 min-[22.5rem]:gap-x-2"
         >
           {tabs.map((tab) => {
             const selected = tab.id === value;
@@ -97,15 +111,24 @@ export default function ReportTabs({ label, tabs, value, onChange, children }) {
                 onClick={() => onChange(tab.id)}
                 className={cx(
                   'relative -mb-px min-h-11 rounded-t-lg px-1 text-sm font-semibold whitespace-nowrap transition-colors focus-visible:outline-offset-[-2px] motion-reduce:transition-none min-[22.5rem]:px-2',
-                  selected
-                    ? "text-gold-300 after:absolute after:inset-x-1 after:bottom-0 after:h-0.5 after:rounded-full after:bg-gold-400 after:content-[''] min-[22.5rem]:after:inset-x-2 forced-colors:after:bg-[Highlight]"
-                    : 'text-zinc-400 hover:text-zinc-200',
+                  selected ? cx('text-gold-300', !underline && UNDERLINE) : 'text-zinc-400 hover:text-zinc-200',
                 )}
               >
                 {tab.label}
               </button>
             );
           })}
+          {/* O traço da aba aberta: um só, que desliza (enquanto não foi medido, fica na própria aba). */}
+          {underline && (
+            <span
+              aria-hidden
+              style={boxStyle(underline)}
+              className={cx(
+                UNDERLINE,
+                'pointer-events-none absolute left-0 top-0 transition-[translate,width] duration-250 ease-out motion-reduce:transition-none',
+              )}
+            />
+          )}
         </div>
       </div>
       <div ref={contentRef} className="space-y-3">
@@ -117,7 +140,7 @@ export default function ReportTabs({ label, tabs, value, onChange, children }) {
             id={`${base}-panel-${tab.id}`}
             aria-labelledby={`${base}-tab-${tab.id}`}
             hidden={tab.id !== value}
-            className="space-y-3 motion-safe:animate-fade-up"
+            className="space-y-3"
           >
             {tab.id === value && tab.content}
           </div>
