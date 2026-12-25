@@ -41,6 +41,7 @@ import { APP_NAME } from './lib/brand.js';
 import { cx } from './lib/cx.js';
 import { formatDayMonth, formatFull, todayISO } from './lib/dates.js';
 import { tap, tapOnToggle } from './lib/haptics.js';
+import { createHeartStore, planHeartImport } from './lib/heart.js';
 import { createSettingsStore } from './lib/settings.js';
 import { dietStreak } from './lib/stats.js';
 import { createStepsStore } from './lib/steps.js';
@@ -57,6 +58,7 @@ const store = createEntryStore({ db: cloud });
 const settingsStore = createSettingsStore({ db: cloud });
 // Passos (Samsung Health, pelo app Android): caminho próprio, fora da fila dos registros.
 const stepsStore = createStepsStore({ db: cloud });
+const heartStore = createHeartStore({ db: cloud }); // batimentos do relógio, como os passos
 
 // Aviso com ação (ex.: "Desfazer"): fica mais tempo, com uma barra que mostra o tempo restante.
 const UNDO_TOAST_MS = 9000;
@@ -407,7 +409,7 @@ export default function App() {
   const [settings, setSettings] = useState(() => settingsStore.get());
   const [settingsPending, setSettingsPending] = useState(() => settingsStore.pendingCount());
   // Passos e app Android: lê ao abrir e ao voltar para a tela; agenda os lembretes de caminhada.
-  const stepsState = useStepsSync({ store: stepsStore, native, settings, today });
+  const stepsState = useStepsSync({ store: stepsStore, heartStore, native, settings, today });
   const refreshSteps = stepsState.refresh;
   const [toast, setToast] = useState(null);
   const toastTimer = useRef(null);
@@ -691,10 +693,11 @@ export default function App() {
 
   // Importação de backup (modo mesclar): grava registro a registro pelo store, nunca exclui.
   // Tudo entra na fila antes do primeiro envio, então uma recarga no meio não perde nada.
-  // Os passos do arquivo (só os dias novos ou diferentes) vão pelo store dos passos.
+  // Os passos do arquivo (só os dias novos ou diferentes) vão pelo store dos passos, e os batimentos,
+  // pelo deles.
   // `also`: o que a mesma importação já gravou só no aparelho ("2 fotos"), para o aviso final.
   const importBackup = async (
-    { entries: incoming, settings: imported, steps, added, replaced, also = [] },
+    { entries: incoming, settings: imported, steps, heart = {}, added, replaced, also = [] },
     onProgress,
   ) => {
     const result = await store.saveMany(incoming, onProgress);
@@ -704,10 +707,18 @@ export default function App() {
       setStatus(result.status);
     }
     const stepDays = steps ? Object.keys(steps).length : 0;
-    if (stepDays) {
-      await stepsStore.saveMany(steps);
-      refreshSteps();
+    if (stepDays) await stepsStore.saveMany(steps);
+    const heartDays = Object.keys(heart).length;
+    if (heartDays) {
+      // A cópia local pode estar atrás da nuvem: compara de novo com ela, para nenhum dia voltar no tempo.
+      await heartStore.load();
+      await heartStore.saveMany(planHeartImport(heart, heartStore.get()).writes);
     }
+    if (stepDays || heartDays) refreshSteps();
+    const measured = [
+      stepDays && `passos de ${plural(stepDays, 'dia', 'dias')}`,
+      heartDays && `batimentos de ${plural(heartDays, 'dia', 'dias')}`,
+    ].filter(Boolean);
     if (imported) await changeSettings(imported);
     else tap();
 
@@ -728,14 +739,12 @@ export default function App() {
       const parts = [
         added && plural(added, 'novo', 'novos'),
         replaced && plural(replaced, 'atualizado', 'atualizados'),
-        stepDays && `passos de ${plural(stepDays, 'dia', 'dias')}`,
+        ...measured,
         ...also,
       ].filter(Boolean);
       showToast(`Backup importado: ${parts.join(', ')}`);
-    } else if (stepDays) {
-      showToast(`Backup importado: ${[`passos de ${plural(stepDays, 'dia', 'dias')}`, ...also].join(', ')}`);
-    } else if (also.length) {
-      showToast(`Backup importado: ${also.join(', ')}`);
+    } else if (measured.length || also.length) {
+      showToast(`Backup importado: ${[...measured, ...also].join(', ')}`);
     } else {
       showToast('Metas do backup aplicadas');
     }

@@ -83,7 +83,7 @@ test('no dia de pesagem, o peso aparece em destaque no topo do formulário', asy
   await expect(weightField(page)).not.toBeFocused();
   // Antes dos hábitos: o cartão de pesagem vem acima do da dieta.
   const cardBox = await card.boundingBox();
-  const dietBox = await page.getByRole('heading', { name: 'Dieta' }).boundingBox();
+  const dietBox = await page.getByRole('heading', { name: 'Dieta', exact: true }).boundingBox();
   expect(cardBox.y + cardBox.height).toBeLessThanOrEqual(dietBox.y);
   // Só há um campo de peso: o cartão do fim do formulário cuida só da anotação.
   await expect(weightField(page)).toHaveCount(1);
@@ -266,7 +266,7 @@ test('pesagem atrasada: o lembrete aparece no dia seguinte e pode ser dispensado
   // Uma linha só no celular.
   expect((await banner.locator('p').boundingBox()).height).toBeLessThan(24);
   // Acima dos hábitos, onde é visto ao abrir o app.
-  const dietBox = await page.getByRole('heading', { name: 'Dieta' }).boundingBox();
+  const dietBox = await page.getByRole('heading', { name: 'Dieta', exact: true }).boundingBox();
   expect((await banner.boundingBox()).y).toBeLessThan(dietBox.y);
 
   // Dispensar vale para esta semana de pesagem, neste aparelho, e não grava nada na nuvem.

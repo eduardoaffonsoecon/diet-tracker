@@ -9,6 +9,7 @@ import {
   FileUp,
   FolderArchive,
   Footprints,
+  HeartPulse,
   Info,
   ShieldCheck,
   Smartphone,
@@ -20,6 +21,7 @@ import { BACKUP_INTERVALS, backupReminder, describeLastBackup } from '../lib/bac
 import { entriesToCSV } from '../lib/csv.js';
 import { cx } from '../lib/cx.js';
 import { todayISO } from '../lib/dates.js';
+import { planHeartImport } from '../lib/heart.js';
 import { isBackupFileError, openBackupFile, restoreBackup } from '../lib/full-backup.js';
 import { planPhotoImport } from '../lib/photo-archive.js';
 import { photoFromBytes } from '../lib/photo-image.js';
@@ -76,8 +78,25 @@ function describeBackupSettings(settings) {
   return parts.join(' · ');
 }
 
-// Registros, passos e metas do arquivo (o backup.json): o que entra, o que muda e o que já é igual.
-function EntriesPreview({ plan, stepsPlan, backup, applySettings, onApplySettingsChange, currentSettings }) {
+// Os passos (ou os batimentos) do arquivo: quantos dias traz e quantos mudam alguma coisa.
+function DaysNote({ Icon, name, plan, className, iconClass }) {
+  if (plan.total === 0) return null;
+  const changes = plan.added.length + plan.replaced.length;
+  return (
+    <p className={cx('flex gap-2 rounded-2xl px-3 py-2.5 text-xs leading-snug', className)}>
+      <Icon size={16} className={cx('mt-px shrink-0', iconClass)} aria-hidden />
+      <span>
+        {name} de {plural(plan.total, 'dia', 'dias')}:{' '}
+        {changes
+          ? `${plural(changes, 'dia novo ou diferente', 'dias novos ou diferentes')} entram no lugar dos atuais.`
+          : 'iguais aos que já estão aqui.'}
+      </span>
+    </p>
+  );
+}
+
+// Registros, passos, batimentos e metas do arquivo (o backup.json): o que entra, o que muda e o que já é igual.
+function EntriesPreview({ plan, stepsPlan, heartPlan, backup, applySettings, onApplySettingsChange, currentSettings }) {
   const count = (list, one, many) => ({ value: list.length, label: list.length === 1 ? one : many });
   // Mesmos termos do aviso depois da importação.
   const tiles = [
@@ -87,7 +106,6 @@ function EntriesPreview({ plan, stepsPlan, backup, applySettings, onApplySetting
   ];
   const settingsDiffer =
     backup.settings && !sameSettings(backup.settings, currentSettings, Object.keys(backup.settings));
-  const stepChanges = stepsPlan.added.length + stepsPlan.replaced.length;
 
   return (
     <div className="space-y-3">
@@ -114,17 +132,20 @@ function EntriesPreview({ plan, stepsPlan, backup, applySettings, onApplySetting
         </p>
       )}
 
-      {stepsPlan.total > 0 && (
-        <p className="flex gap-2 rounded-2xl bg-sky-400/8 px-3 py-2.5 text-xs leading-snug text-sky-100/90">
-          <Footprints size={16} className="mt-px shrink-0 text-sky-300" aria-hidden />
-          <span>
-            Passos de {plural(stepsPlan.total, 'dia', 'dias')}:{' '}
-            {stepChanges
-              ? `${plural(stepChanges, 'dia novo ou diferente', 'dias novos ou diferentes')} entram no lugar dos atuais.`
-              : 'iguais aos que já estão aqui.'}
-          </span>
-        </p>
-      )}
+      <DaysNote
+        Icon={Footprints}
+        name="Passos"
+        plan={stepsPlan}
+        className="bg-sky-400/8 text-sky-100/90"
+        iconClass="text-sky-300"
+      />
+      <DaysNote
+        Icon={HeartPulse}
+        name="Batimentos"
+        plan={heartPlan}
+        className="bg-white/5 text-zinc-300"
+        iconClass="text-zinc-400"
+      />
 
       {backup.duplicates > 0 && (
         <p className="flex gap-2 rounded-2xl bg-orange-400/8 px-3 py-2.5 text-xs leading-snug text-orange-100/90">
@@ -281,7 +302,7 @@ export default function BackupSection({ settings, entries, onImport, notify, use
   const titleId = useId();
   const reminderTitleId = useId();
   const reminderHintId = useId();
-  const { steps } = useSteps();
+  const { steps, heart, loadHeart } = useSteps();
   const photos = usePhotos();
   const reminder = useBackupReminder({ cloudCovered });
   const fullExport = useFullBackupExport({ entries, settings, notify });
@@ -300,6 +321,7 @@ export default function BackupSection({ settings, entries, onImport, notify, use
   const backup = preview?.backup ?? null;
   const plan = useMemo(() => backup && planImport(backup.entries, entries), [backup, entries]);
   const stepsPlan = useMemo(() => backup && planStepsImport(backup.steps ?? {}, steps), [backup, steps]);
+  const heartPlan = useMemo(() => backup && planHeartImport(backup.heart ?? {}, heart), [backup, heart]);
   const privateImport = usePrivateImport(backup?.privateLog); // registro privado: fica neste aparelho
   // Sem onde guardar fotos (o navegador bloqueou o armazenamento), as do arquivo ficam de fora.
   const photosBlocked = Boolean(preview?.photos?.photos.length) && !photos.available;
@@ -315,13 +337,16 @@ export default function BackupSection({ settings, entries, onImport, notify, use
   // "exportado" só aparece quando o arquivo de fato saiu (a pessoa pode fechar a folha).
   const exportJSON = async () => {
     try {
-      const { shared } = await exportBackupJSON(createBackup(entries, settings, new Date(), steps));
+      const beats = await loadHeart();
+      const { shared } = await exportBackupJSON(createBackup(entries, settings, new Date(), steps, undefined, beats));
       if (!shared) return;
-      const stepDays = Object.keys(steps).length;
-      notify(
-        `Backup exportado com ${plural(entries.length, 'registro', 'registros')}` +
-          (stepDays ? ` e passos de ${plural(stepDays, 'dia', 'dias')}` : ''),
-      );
+      const [stepDays, heartDays] = [Object.keys(steps).length, Object.keys(beats).length];
+      const parts = [
+        plural(entries.length, 'registro', 'registros'),
+        stepDays > 0 && `passos de ${plural(stepDays, 'dia', 'dias')}`,
+        heartDays > 0 && `batimentos de ${plural(heartDays, 'dia', 'dias')}`,
+      ].filter(Boolean);
+      notify(`Backup exportado com ${parts.length > 1 ? `${parts.slice(0, -1).join(', ')} e ` : ''}${parts.at(-1)}`);
     } catch (error) {
       notify(exportFailure(error), 'error');
     }
@@ -329,7 +354,7 @@ export default function BackupSection({ settings, entries, onImport, notify, use
 
   const exportCSV = async () => {
     try {
-      await exportCSVFile(`dieta_${userId}_${todayISO()}.csv`, entriesToCSV(entries, steps));
+      await exportCSVFile(`dieta_${userId}_${todayISO()}.csv`, entriesToCSV(entries, steps, await loadHeart()));
     } catch (error) {
       notify(exportFailure(error), 'error');
     }
@@ -344,7 +369,8 @@ export default function BackupSection({ settings, entries, onImport, notify, use
     setImportError(null);
     setReading({ done: 0, total: 0 });
     try {
-      await photoStore.load();
+      // Os batimentos daqui, para a prévia comparar (num aparelho que ainda não os tem, vêm da nuvem).
+      await Promise.all([photoStore.load(), loadHeart()]);
       const opened = await openBackupFile(blobSource(file), {
         onProgress: (done, total) => setReading({ done, total }),
       });
@@ -361,7 +387,9 @@ export default function BackupSection({ settings, entries, onImport, notify, use
   };
 
   const freshPhotos = photoPlan?.fresh.length ?? 0;
-  const cloudWrites = plan ? plan.writes.length + Object.keys(stepsPlan.writes).length : 0;
+  const cloudWrites = plan
+    ? plan.writes.length + Object.keys(stepsPlan.writes).length + Object.keys(heartPlan.writes).length
+    : 0;
   const nothingToImport = cloudWrites === 0 && freshPhotos === 0 && !privateImport.pending;
 
   const confirmImport = async () => {
@@ -398,6 +426,7 @@ export default function BackupSection({ settings, entries, onImport, notify, use
               entries: writes,
               settings: applySettings ? backup.settings : null,
               steps: stepsPlan.writes,
+              heart: heartPlan.writes,
               added: plan.added.length,
               replaced: plan.replaced.length,
               also,
@@ -422,8 +451,11 @@ export default function BackupSection({ settings, entries, onImport, notify, use
   const description =
     preview &&
     [
-      plan && (plan.total > 0 || stepsPlan.total === 0) && plural(plan.total, 'registro', 'registros'),
+      plan &&
+        (plan.total > 0 || stepsPlan.total + heartPlan.total === 0) &&
+        plural(plan.total, 'registro', 'registros'),
       plan && stepsPlan.total > 0 && `passos de ${plural(stepsPlan.total, 'dia', 'dias')}`,
+      plan && heartPlan.total > 0 && `batimentos de ${plural(heartPlan.total, 'dia', 'dias')}`,
       preview.photos &&
         (preview.photos.photos.length > 0 || !plan) &&
         plural(preview.photos.photos.length, 'foto', 'fotos'),
@@ -603,6 +635,7 @@ export default function BackupSection({ settings, entries, onImport, notify, use
               <EntriesPreview
                 plan={plan}
                 stepsPlan={stepsPlan}
+                heartPlan={heartPlan}
                 backup={backup}
                 applySettings={applySettings}
                 onApplySettingsChange={setApplySettings}

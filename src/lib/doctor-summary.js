@@ -10,6 +10,7 @@
 // Tudo aqui é puro (datas locais "AAAA-MM-DD"): quem chama informa `today`.
 import { addDays, formatFull, isISODate, toISODate } from './dates.js';
 import { daysBetween, formatOneDecimal, periodStats } from './long-term.js';
+import { summarizeHeart } from './heart.js';
 import { MEASURES, formatMeasure, formatMeasureChange, normalizeMeasures } from './measures.js';
 import { formatSteps } from './steps.js';
 import { formatWeight, formatWeightChange } from './weight.js';
@@ -52,7 +53,7 @@ function measureLines(entries) {
 
 // Devolve null sem registros no período. Senão { months, from, to, recorded, days, sections }, em
 // que cada seção é { title, lines } e só existe quando há dados para ela.
-export function buildDoctorSummary({ entries = [], steps = {}, today, months = 3 }) {
+export function buildDoctorSummary({ entries = [], steps = {}, heart = {}, today, months = 3 }) {
   const byDate = new Map();
   for (const entry of entries) if (isISODate(entry?.date) && entry.date <= today) byDate.set(entry.date, entry);
   const all = [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
@@ -98,6 +99,11 @@ export function buildDoctorSummary({ entries = [], steps = {}, today, months = 3
     walked.days
       ? [`Média de ${formatSteps(walked.average)} por dia (${plural(walked.days, 'dia', 'dias')} com dado)`]
       : [],
+  );
+  const beats = summarizeHeart(heart, from, today);
+  add(
+    'Batimentos',
+    beats ? [`Média de ${beats.average} bpm, medida pelo relógio (${plural(beats.days, 'dia', 'dias')} com dado)`] : [],
   );
   add(
     'Sono',

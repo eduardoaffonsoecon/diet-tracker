@@ -5,6 +5,8 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.HealthConnectFeatures
+import androidx.health.connect.client.aggregate.AggregateMetric
+import androidx.health.connect.client.aggregate.AggregationResult
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
@@ -84,24 +86,37 @@ object HealthSteps {
      */
     suspend fun readDailySteps(client: HealthConnectClient, start: LocalDate, endInclusive: LocalDate): Map<String, Long> {
         val days = sortedMapOf<String, Long>()
+        aggregateByDay(client, setOf(StepsRecord.COUNT_TOTAL), start, endInclusive) { date, result ->
+            result[StepsRecord.COUNT_TOTAL]?.let { days[date] = it }
+        }
+        return days
+    }
+
+    /**
+     * Agregados de cada dia local, de [start] a [endInclusive], entregues a [onDay] com a data (AAAA-MM-DD).
+     * Usado pelos passos e pelos batimentos (HealthHeart).
+     */
+    internal suspend fun aggregateByDay(
+        client: HealthConnectClient,
+        metrics: Set<AggregateMetric<*>>,
+        start: LocalDate,
+        endInclusive: LocalDate,
+        onDay: (date: String, result: AggregationResult) -> Unit,
+    ) {
         var chunkStart = start
         while (!chunkStart.isAfter(endInclusive)) {
             val chunkEnd = minOf(endInclusive, chunkStart.plusDays(DAYS_PER_REQUEST - 1))
-            // Com LocalDateTime, o Health Connect usa o fuso de cada registro: o "dia" é o dia local de quem caminhou.
+            // Com LocalDateTime, o Health Connect usa o fuso de cada registro: o "dia" é o dia local da pessoa.
             val groups = client.aggregateGroupByPeriod(
                 AggregateGroupByPeriodRequest(
-                    metrics = setOf(StepsRecord.COUNT_TOTAL),
+                    metrics = metrics,
                     timeRangeFilter = TimeRangeFilter.between(chunkStart.atStartOfDay(), chunkEnd.plusDays(1).atStartOfDay()),
                     timeRangeSlicer = Period.ofDays(1),
                 ),
             )
-            for (group in groups) {
-                val steps = group.result[StepsRecord.COUNT_TOTAL] ?: continue
-                days[group.startTime.toLocalDate().toString()] = steps
-            }
+            for (group in groups) onDay(group.startTime.toLocalDate().toString(), group.result)
             chunkStart = chunkEnd.plusDays(1)
         }
-        return days
     }
 
     /**

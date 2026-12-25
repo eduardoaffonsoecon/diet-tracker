@@ -19,7 +19,7 @@ import { useBackupReminder } from './use-backup-reminder.js';
 // A região aria-live fica sempre montada, para o leitor de tela anunciar o aviso quando ele chega.
 export default function BackupReminder({ entries, settings, notify, cloudCovered = false }) {
   const reminder = useBackupReminder({ cloudCovered });
-  const { steps } = useSteps();
+  const { steps, loadHeart } = useSteps();
   const titleId = useId();
   const cardRef = useRef(null);
   const [progress, setProgress] = useState(null); // { done, total }: exportando
@@ -46,6 +46,7 @@ export default function BackupReminder({ entries, settings, notify, cloudCovered
         entries,
         settings,
         steps,
+        heart: await loadHeart(),
         onProgress: (done, total) => setProgress({ done, total }),
       });
       if (result.shared) {

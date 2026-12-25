@@ -6,7 +6,8 @@
 // src/native/index.js) e o plugin App (evento "resume"), com o estado em window.__native:
 //   health, notifications: status atuais; grantHealth/grantNotifications: o que o pedido devolve;
 //   days: passos por dia no Health Connect; conditional: leitura em segundo plano;
-//   permissions: { sleep, exercise, weight } permitidos (os passos seguem `health`);
+//   heartDays: batimentos por dia no Health Connect ({ 'AAAA-MM-DD': { avg, min, max } });
+//   permissions: { sleep, exercise, weight, heart } permitidos (os passos seguem `health`);
 //   grantTypes: os tipos que o pedido de permissões concede (os outros continuam negados);
 //   summaries: { 'AAAA-MM-DD': { sleepMinutes, exercises, weightKg } } no Health Connect;
 //   calls: chamadas recebidas ("método" + argumentos); plans: planos enviados aos lembretes;
@@ -36,9 +37,10 @@ function install(options) {
     grantHealth: 'granted',
     grantNotifications: 'granted',
     days: {},
+    heartDays: {},
     conditional: true,
-    permissions: { sleep: false, exercise: false, weight: false },
-    grantTypes: ['sleep', 'exercise', 'weight'],
+    permissions: { sleep: false, exercise: false, weight: false, heart: false },
+    grantTypes: ['sleep', 'exercise', 'weight', 'heart'],
     summaries: {},
     deviceLock: { available: true, reason: null },
     auth: [],
@@ -93,6 +95,11 @@ function install(options) {
         state.health === 'granted'
           ? Object.fromEntries(Object.entries(state.days).filter(([date]) => date >= start && date <= end))
           : {},
+    }),
+    readDailyHeartRate: ({ start, end }) => ({
+      days: permissions().heart
+        ? Object.fromEntries(Object.entries(state.heartDays).filter(([date]) => date >= start && date <= end))
+        : {},
     }),
     // logChannelBlocked: só o canal do lembrete de registro bloqueado nos ajustes do Android.
     getNotificationStatus: ({ channel } = {}) => ({
@@ -186,6 +193,7 @@ function install(options) {
           'requestHealthPermission',
           'openHealthSettings',
           'readDailySteps',
+          'readDailyHeartRate',
           'getNotificationStatus',
           'requestNotificationPermission',
           'scheduleWalkReminders',
@@ -217,6 +225,7 @@ function install(options) {
     async nativePromise(plugin, method, args = {}) {
       const detail = {
         readDailySteps: () => ` ${args.start} ${args.end}`,
+        readDailyHeartRate: () => ` ${args.start} ${args.end}`,
         readDaySummary: () => ` ${args.date}`,
         requestHealthPermissions: () => ` ${args.types.join(',')}`,
         setSecureScreen: () => ` ${args.enabled}`,

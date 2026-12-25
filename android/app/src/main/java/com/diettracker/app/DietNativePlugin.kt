@@ -21,6 +21,7 @@ import com.diettracker.app.auth.CloudSession
 import com.diettracker.app.drive.DriveAuth
 import com.diettracker.app.drive.DriveAuthLogic
 import com.diettracker.app.health.HealthDay
+import com.diettracker.app.health.HealthHeart
 import com.diettracker.app.health.HealthSteps
 import com.diettracker.app.lock.AppLock
 import com.diettracker.app.log.LogNotifier
@@ -58,7 +59,7 @@ import java.time.format.DateTimeParseException
 
 /**
  * Ponte nativa do Áureo, usada por src/native/index.js (registerPlugin('DietNative')):
- * passos, sono, exercício e peso do Health Connect, permissão de notificações, lembretes de
+ * passos, sono, exercício, peso e batimentos do Health Connect, permissão de notificações, lembretes de
  * caminhada, o lembrete de registro (com o evento "openRegister" ao tocar nele), o bloqueio do app
  * (digital, rosto ou bloqueio de tela do celular, em lock/AppLock.kt), o apoio ao aviso de
  * atualização (assinatura do app instalado e abertura do download no navegador), a autorização do
@@ -150,7 +151,7 @@ class DietNativePlugin : Plugin() {
         }
     }
 
-    // ---- Sono, exercício e peso (pedido incremental, só quando a pessoa pede) --------------------
+    // ---- Sono, exercício, peso e batimentos (pedido incremental, só quando a pessoa pede) --------
 
     @PluginMethod
     fun getHealthPermissions(call: PluginCall) {
@@ -269,6 +270,25 @@ class DietNativePlugin : Plugin() {
             HealthSteps.readDailySteps(client, start, end).forEach { (date, steps) -> days.put(date, steps) }
             call.resolve(JSObject().put("days", days))
             TodayWidget.update(context) // o app leu os passos agora: o widget acompanha
+        }
+    }
+
+    @PluginMethod
+    fun readDailyHeartRate(call: PluginCall) {
+        val start = parseDate(call.getString("start"))
+        val end = parseDate(call.getString("end"))
+        if (start == null || end == null || end.isBefore(start)) {
+            call.reject("Período inválido: use datas AAAA-MM-DD, com o início antes do fim.", "INVALID_RANGE")
+            return
+        }
+        launch(call) {
+            val days = JSObject()
+            // Permissão opcional: sem ela (ou sem o Health Connect), devolve vazio, sem erro.
+            val client = HealthSteps.clientOrNull(context)
+            if (client != null && HealthHeart.READ_HEART_RATE in client.permissionController.getGrantedPermissions()) {
+                HealthHeart.readDaily(client, start, end).forEach { (date, day) -> days.put(date, day.toJs()) }
+            }
+            call.resolve(JSObject().put("days", days))
         }
     }
 

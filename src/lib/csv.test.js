@@ -118,6 +118,19 @@ test('entriesToCSV traz os passos do dia na última coluna', () => {
   );
 });
 
+test('entriesToCSV: a coluna dos batimentos vem depois de todas e só quando há algum', () => {
+  const heart = { '2026-01-10': { avg: 72, min: 50, max: 140 }, '2026-02-01': { avg: 80, min: 60, max: 120 } };
+  const [header, first, second] = parseCSV(
+    entriesToCSV([oldEntry, { ...oldEntry, date: '2026-01-11' }], { '2026-01-10': { count: 8240 } }, heart),
+  );
+  assert.deepEqual(header.slice(-2), ['Passos', 'Batimentos (média)']);
+  assert.deepEqual(first.slice(-2), ['8240', '72']);
+  assert.deepEqual(second.slice(-2), ['', '']);
+  // Nenhum dos dias exportados tem batimentos: o arquivo é o mesmo de antes.
+  const other = [{ ...oldEntry, date: '2026-01-11' }];
+  assert.equal(entriesToCSV(other, {}, heart), entriesToCSV(other, {}));
+});
+
 test('csvFileText põe o BOM na frente, para o Excel reconhecer o UTF-8', () => {
   const text = csvFileText('"Data"\n"2026-12-22"');
   assert.equal(text.charCodeAt(0), 0xfeff);

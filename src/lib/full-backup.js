@@ -73,7 +73,7 @@ const NOT_A_BACKUP = 'Este arquivo não é um backup do Áureo.';
 const README = [
   'Backup completo do Áureo',
   '',
-  'backup.json  registros, passos, metas e o que mais o app guarda só no aparelho',
+  'backup.json  registros, passos, batimentos, metas e o que mais o app guarda só no aparelho',
   'fotos/       fotos de progresso (AAAA-MM-DD_frente.jpg e AAAA-MM-DD_lado.jpg) e o índice delas',
   '',
   'Para restaurar: no app, Ajustes > Dados > Importar backup, e escolha este arquivo .zip inteiro.',

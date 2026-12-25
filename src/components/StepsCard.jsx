@@ -3,6 +3,7 @@ import { useId, useState } from 'react';
 import { cx } from '../lib/cx.js';
 import { addDays } from '../lib/dates.js';
 import { STEPS_SOURCE, STEPS_SYNC_DAYS, formatSteps, updatedLabel } from '../lib/steps.js';
+import HeartLine from './HeartLine.jsx';
 import { useSettings } from './settings-context.js';
 import { useSteps } from './steps-context.js';
 import { BUTTON, HABITS } from './theme.js';
@@ -201,6 +202,7 @@ export default function StepsCard({ date, today }) {
               </>
             )}
           </p>
+          <HeartLine date={date} today={today} />
         </div>
       </div>
       <div className="relative mt-4 flex items-center gap-3 border-t border-white/6 pt-3">

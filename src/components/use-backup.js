@@ -32,10 +32,10 @@ function useExport({ start, done, failure }) {
 
 // Backup completo (.zip).
 export function useFullBackupExport({ entries, settings, notify }) {
-  const { steps } = useSteps();
+  const { steps, loadHeart } = useSteps();
   return useExport({
     failure: FULL_BACKUP_FAILURE,
-    start: (onProgress) => exportFullBackup({ entries, settings, steps, onProgress }),
+    start: async (onProgress) => exportFullBackup({ entries, settings, steps, heart: await loadHeart(), onProgress }),
     done: ({ photos, bytes }) => notify?.(`${fullBackupNotice(entries.length, photos)} (${formatBytes(bytes)})`),
   });
 }

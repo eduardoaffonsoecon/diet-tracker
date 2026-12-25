@@ -22,6 +22,8 @@
     <uses-permission android:name="android.permission.health.READ_SLEEP" />
     <uses-permission android:name="android.permission.health.READ_EXERCISE" />
     <uses-permission android:name="android.permission.health.READ_WEIGHT" />
+    <!-- Batimentos medidos pelo relógio: opcional, no mesmo pedido, só para mostrar a média de cada dia. -->
+    <uses-permission android:name="android.permission.health.READ_HEART_RATE" />
 
     <!-- Lembretes de caminhada e de registro. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />

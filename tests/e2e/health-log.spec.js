@@ -148,7 +148,7 @@ test.describe('Samsung Health no Registrar', () => {
   });
 });
 
-test.describe('Conectar sono, exercício e peso', () => {
+test.describe('Conectar sono, exercício, peso e batimentos', () => {
   test('pede só os tipos que faltam e lida com a concessão parcial', async ({ page }) => {
     const today = todaySP();
     await fakeAndroid(page, {
@@ -162,11 +162,13 @@ test.describe('Conectar sono, exercício e peso', () => {
     await openSettings(page);
 
     const row = page.locator('[data-status-row="health-data"]');
-    await expect(row).toContainText('Sono e exercício');
+    await expect(row).toContainText('Dados do relógio');
+    await expect(row).toContainText('Sono, exercício e batimentos, pelo Samsung Health');
     await expect(row.getByRole('listitem')).toHaveText([
       'Sono: não conectado',
       'Exercício: não conectado',
       'Peso · opcional: não conectado',
+      'Batimentos: não conectado',
     ]);
     await expect(page.locator('[data-status-row="health"]')).toContainText(
       'Conectado · passos lidos pelo Health Connect',
@@ -175,19 +177,20 @@ test.describe('Conectar sono, exercício e peso', () => {
     await row.getByRole('button', { name: 'Conectar mais dados do Samsung Health' }).click();
     await expect
       .poll(async () => (await nativeState(page)).calls)
-      .toContain('requestHealthPermissions sleep,exercise,weight');
-    // O exercício foi negado: continua o botão; o resto aparece conectado.
+      .toContain('requestHealthPermissions sleep,exercise,weight,heart');
+    // O exercício e os batimentos foram negados: continua o botão; o resto aparece conectado.
     await expect(row.getByRole('listitem')).toHaveText([
       'Sono: conectado',
       'Exercício: não conectado',
       'Peso: conectado',
+      'Batimentos: não conectado',
     ]);
     await expect(page.locator('[data-status-row="health"]')).toContainText('Conectado · passos, sono e peso');
     await expect(row).toContainText('Conecte o que falta');
 
     // Pedir de novo sem mudar nada: o botão passa a abrir o Health Connect.
     await row.getByRole('button', { name: 'Conectar mais dados do Samsung Health' }).click();
-    await expect.poll(async () => (await nativeState(page)).calls).toContain('requestHealthPermissions exercise');
+    await expect.poll(async () => (await nativeState(page)).calls).toContain('requestHealthPermissions exercise,heart');
     await row.getByRole('button', { name: 'Abrir o Health Connect' }).click();
     await expect.poll(async () => (await nativeState(page)).calls).toContain('openHealthSettings');
 
@@ -197,8 +200,11 @@ test.describe('Conectar sono, exercício e peso', () => {
     await expect(pressed(page, 'Tipo de exercício', 'Caminhada')).toHaveAttribute('aria-pressed', 'false');
   });
 
-  test('sem o peso conectado, sono e exercício bastam: o botão some', async ({ page }) => {
-    await fakeAndroid(page, { health: 'granted', permissions: { sleep: true, exercise: true, weight: false } });
+  test('sem o peso conectado, o que o relógio mede basta: o botão some', async ({ page }) => {
+    await fakeAndroid(page, {
+      health: 'granted',
+      permissions: { sleep: true, exercise: true, weight: false, heart: true },
+    });
     await openApp(page);
     await openSettings(page);
     const row = page.locator('[data-status-row="health-data"]');
@@ -206,6 +212,7 @@ test.describe('Conectar sono, exercício e peso', () => {
       'Sono: conectado',
       'Exercício: conectado',
       'Peso · opcional: não conectado',
+      'Batimentos: conectado',
     ]);
     await expect(row.getByRole('button')).toHaveCount(0);
   });

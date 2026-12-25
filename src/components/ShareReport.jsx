@@ -13,7 +13,7 @@ import { sharePlatform } from '../lib/share-platform.js';
 import { shareImage, shareText } from '../lib/share.js';
 import ConfirmDialog from './ConfirmDialog.jsx';
 import { useSettings } from './settings-context.js';
-import { useSteps } from './steps-context.js';
+import { useHeart, useSteps } from './steps-context.js';
 import { BUTTON } from './theme.js';
 import { Spinner } from './ui.jsx';
 
@@ -55,6 +55,7 @@ const ACTION_BUTTON =
 // O resumo usa o mesmo período escolhido no relatório (range).
 export default function ShareReport({ entries, range, today, notify = () => {} }) {
   const { steps } = useSteps();
+  const heart = useHeart();
   const settings = useSettings();
   const [open, setOpen] = useState(false);
   const [printing, setPrinting] = useState(false);
@@ -68,8 +69,8 @@ export default function ShareReport({ entries, range, today, notify = () => {} }
   // O resumo só é montado com a folha (ou a versão para imprimir) aberta.
   const active = open || printing;
   const summary = useMemo(
-    () => (active ? buildReportSummary({ entries, steps, settings, range, today }) : null),
-    [active, entries, steps, settings, range, today],
+    () => (active ? buildReportSummary({ entries, steps, heart, settings, range, today }) : null),
+    [active, entries, steps, heart, settings, range, today],
   );
   const imageKey = summary && JSON.stringify(summary);
   const ready = image && image.key === imageKey ? image : null;

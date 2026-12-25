@@ -44,6 +44,7 @@ object HealthDay {
         "sleep" to READ_SLEEP,
         "exercise" to READ_EXERCISE,
         "weight" to READ_WEIGHT,
+        "heart" to HealthHeart.READ_HEART_RATE,
     )
 
     /** Até que horas uma sessão de sono que termina no dia conta como a noite desse dia. */

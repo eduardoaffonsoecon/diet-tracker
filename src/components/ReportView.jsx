@@ -11,6 +11,7 @@ import { isNativeApp } from '../native/index.js';
 import DailyBarChart from './DailyBarChart.jsx';
 import { exportCSV as exportCSVFile, exportFailure } from './data-export.js';
 import DoctorSummaryCard from './DoctorSummaryCard.jsx';
+import HeartCard from './HeartCard.jsx';
 import InsightsCard from './InsightsCard.jsx';
 import LongHistoryCard from './LongHistoryCard.jsx';
 import MeasuresCard from './MeasuresCard.jsx';
@@ -332,7 +333,7 @@ export default function ReportView({ entries, today = todayISO(), userId, onRegi
   const [range, setRange] = useState(14);
   const [showPreview, setShowPreview] = useState(false);
   const { cheatLimitPerWeek: cheatLimit } = useSettings();
-  const { steps } = useSteps();
+  const { steps, heart } = useSteps();
   const patternBase = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const patternIds = {
     Caminhada: `walk-${patternBase}`,
@@ -377,7 +378,7 @@ export default function ReportView({ entries, today = todayISO(), userId, onRegi
   // No navegador, um download; no app Android, a folha de compartilhamento (a WebView não baixa).
   const exportCSV = async () => {
     try {
-      await exportCSVFile(`dieta_${userId}_${todayISO()}.csv`, entriesToCSV(filtered, steps));
+      await exportCSVFile(`dieta_${userId}_${todayISO()}.csv`, entriesToCSV(filtered, steps, heart));
     } catch (error) {
       notify?.(exportFailure(error), 'error');
     }
@@ -546,6 +547,7 @@ export default function ReportView({ entries, today = todayISO(), userId, onRegi
 
           {/* Peso (só aparece com alguma pesagem no período) */}
           <WeightChart entries={entries} periodEntries={filtered} today={today} />
+          <HeartCard range={range} today={today} />
 
           {/* Meta de peso: progresso e previsão pelo ritmo recente (todas as pesagens, não só as do período). */}
           <WeightGoalCard entries={entries} today={today} onSettingsChange={onSettingsChange} />

@@ -71,7 +71,7 @@ test('Registrar mostra os passos do dia, com o progresso até a meta e a fonte',
 test('sem nenhum passo sincronizado, o site não mostra o cartão de passos', async ({ page }) => {
   await fetch(`${MOCK}/users/teste/steps.json`, { method: 'DELETE' });
   await openApp(page);
-  await expect(page.getByRole('heading', { name: 'Dieta' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Dieta', exact: true })).toBeVisible();
   await expect(stepsCard(page)).toHaveCount(0);
   await expect(page.getByText(/passos/i)).toHaveCount(0);
 

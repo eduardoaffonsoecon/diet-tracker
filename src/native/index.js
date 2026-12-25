@@ -24,10 +24,14 @@
  *     Dias sem dado podem faltar. Sem permissão (ou fora do app), devolve {}. Rejeita em erros do Health Connect
  *     (ex.: limite de consultas) e com datas inválidas (TypeError).
  *
- *   getHealthPermissions(): Promise<{ steps: boolean, sleep: boolean, exercise: boolean, weight: boolean }>
+ *   readDailyHeartRate(startISO, endISO): Promise<Record<'AAAA-MM-DD', { avg: number, min: number, max: number }>>
+ *     Batimentos por minuto de cada dia local (média, mínima e máxima do que o relógio mediu), nas mesmas regras de
+ *     readDailySteps. Um dia sem medida falta no resultado: nunca vem zerado. Sem a permissão 'heart', devolve {}.
+ *
+ *   getHealthPermissions(): Promise<{ steps: boolean, sleep: boolean, exercise: boolean, weight: boolean, heart: boolean }>
  *     Quais tipos de dado o app pode ler no Health Connect agora (todos false sem o Health Connect pronto).
  *   requestHealthPermissions(types): Promise<mesmo formato>
- *     types: lista com 'steps', 'sleep', 'exercise' e/ou 'weight' (os outros são ignorados). Pede só esses ao
+ *     types: lista com 'steps', 'sleep', 'exercise', 'weight' e/ou 'heart' (os outros são ignorados). Pede só esses ao
  *     Health Connect, quando a pessoa toca em conectar (o pedido incremental: os passos continuam valendo sozinhos),
  *     e devolve as permissões depois do pedido. Cada tipo é independente: aceitar só parte vale. Sem o Health
  *     Connect pronto, ou com tudo já concedido, só devolve as permissões atuais. Depois de duas recusas o Android
@@ -146,8 +150,8 @@
  *     Tira do Google Play services o último token entregue (depois de um 401, e ao desconectar). Não revoga a
  *     permissão na conta do Google. Nunca rejeita.
  *
- * Fora do app Android (navegador): isNativeApp() é false, os status são 'unavailable', readDailySteps devolve {},
- * as permissões de saúde são todas false, readDaySummary devolve { sleepMinutes: null, exercises: [],
+ * Fora do app Android (navegador): isNativeApp() é false, os status são 'unavailable', readDailySteps e
+ * readDailyHeartRate devolvem {}, as permissões de saúde são todas false, readDaySummary devolve { sleepMinutes: null, exercises: [],
  * weightKg: null }, scheduleWalkReminders devolve { scheduled: 0, conditional: false }, scheduleLogReminder
  * devolve { scheduled: false }, openHealthSettings, setLoggedDays, setWidgetData, setSyncTarget e setCloudAuth não fazem nada,
  * onOpenRegister nunca chama o callback e getNativeInfo devolve null. O bloqueio do app não existe:
@@ -165,6 +169,7 @@ import {
   normalizeHealthPermissions,
   normalizeLogPlan,
   normalizePlan,
+  sanitizeDailyHeart,
   sanitizeDailySteps,
   sanitizeHealthTypes,
   sanitizeLoggedDays,
@@ -224,6 +229,14 @@ export async function readDailySteps(startISO, endISO) {
   if (!range) throw new TypeError(`Período inválido para os passos: ${startISO} a ${endISO}`);
   const { days } = await DietNative.readDailySteps(range);
   return sanitizeDailySteps(days);
+}
+
+export async function readDailyHeartRate(startISO, endISO) {
+  if (!isNativeApp()) return {};
+  const range = toDateRange(startISO, endISO);
+  if (!range) throw new TypeError(`Período inválido para os batimentos: ${startISO} a ${endISO}`);
+  const { days } = await DietNative.readDailyHeartRate(range);
+  return sanitizeDailyHeart(days);
 }
 
 export async function getHealthPermissions() {
