@@ -449,9 +449,12 @@ function measuresTable({ measures }) {
   );
 }
 
+// Tipos de exercício com o pico na tabela dos batimentos: os que mais se repetem.
+const MAX_WORKOUTS = 3;
+
 function heartTable({ heart }) {
   if (!heart) return null;
-  const { average, lowest, highest, peak, pattern } = heart;
+  const { average, lowest, highest, peak, pattern, typical, workouts } = heart;
   const rows = [
     ['Média do período', `${average} bpm`],
     ['Menor média de um dia', `${lowest.avg} bpm`, formatDayMonth(lowest.date)],
@@ -459,6 +462,13 @@ function heartTable({ heart }) {
     ['Maior pico', `${peak.max} bpm`, `${formatDayMonth(peak.date)}${peak.at ? ` às ${peak.at}` : ''}`],
   ];
   if (pattern) rows.push(['O pico costuma vir', pattern.label, `${pattern.count} de ${days(pattern.days)}`]);
+  if (typical?.busy) {
+    const { hour, avg } = typical.busy;
+    rows.push(['Hora que mais acelera', `${hour}h às ${hour + 1}h`, `média de ${avg} bpm`]);
+  }
+  for (const { label, count, average: mean, top } of workouts.slice(0, MAX_WORKOUTS)) {
+    rows.push([`Pico médio: ${label}`, `${mean} bpm`, `${count === 1 ? '1 vez' : `${count} vezes`}, até ${top.max}`]);
+  }
   return facts('Batimentos', `Medidos pelo relógio em ${days(heart.days)}.`, rows);
 }
 

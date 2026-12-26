@@ -71,6 +71,19 @@ test('atividade física, sono, passos e alimentação, sempre com a base', () =>
   assert.match(section(summary, 'Alimentação')[0], /8 de 10 dias registrados \(80%\)/);
 });
 
+test('o sono medido pelo relógio vem antes das faixas informadas, e aparece mesmo sem elas', () => {
+  const entries = days('2026-12-13', 3, () => ({ sleepCategory: '' }));
+  const sleep = {
+    '2026-12-14': { minutes: 420, from: '23:30', to: '06:50' },
+    '2026-12-15': { minutes: 400, from: '00:10', to: '07:10' },
+    '2026-01-01': { minutes: 60, from: '03:00', to: '04:00' }, // fora do período
+  };
+  assert.deepEqual(section(buildDoctorSummary({ entries, sleep, today: TODAY, months: 3 }), 'Sono'), [
+    'Média de 6 h 50 por noite, medida pelo relógio (2 noites)',
+    'Horários médios: dorme às 23:50 e acorda às 07:00',
+  ]);
+});
+
 test('sem um dado, a seção some em vez de mostrar zero', () => {
   const summary = buildDoctorSummary({
     entries: days('2026-12-13', 3, () => ({ sleepCategory: '' })),

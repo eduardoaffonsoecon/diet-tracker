@@ -1,10 +1,12 @@
-import { Check, ClipboardCheck } from 'lucide-react';
-import { useId, useState } from 'react';
+import { Check, ChevronRight, ClipboardCheck } from 'lucide-react';
+import { Suspense, lazy, useId, useState } from 'react';
 import { cx } from '../lib/cx.js';
 import { CORE_HEALTH_TYPES, EXTRA_HEALTH_TYPES, hasExtraHealth } from './health-data.js';
 import { RowAction, RowIcon, rowClass } from './settings-ui.jsx';
 import { useSteps } from './steps-context.js';
 import { BODY, HABITS, HEART } from './theme.js';
+
+const WatchLinkDialog = lazy(() => import('./WatchLinkDialog.jsx'));
 
 const TYPES = {
   sleep: { habit: HABITS.sleep, name: 'Sono' },
@@ -18,12 +20,14 @@ const TYPES = {
 // que faltam. O pedido é incremental: só esses tipos, só quando a pessoa toca no botão; os passos
 // continuam funcionando sozinhos. O botão some quando sono, exercício e batimentos estão conectados
 // (sem peso também: quem não tem balança nunca é cobrado). Se o pedido não mudar nada (o Android para
-// de mostrá-lo depois de duas recusas), o botão passa a abrir o Health Connect.
+// de mostrá-lo depois de duas recusas), o botão passa a abrir o Health Connect. "Conferir a ligação" abre a
+// tela que diz o que chegou de cada tipo e onde parou (WatchLinkDialog.jsx).
 export default function HealthDataRow() {
   const { isNative, health, healthPermissions, connectHealthData, openHealthSettings } = useSteps();
   const titleId = useId();
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState(false);
+  const [checking, setChecking] = useState(false);
   if (!isNative || !healthPermissions) return null;
   if (health !== 'granted' && !hasExtraHealth(healthPermissions)) return null;
 
@@ -105,6 +109,19 @@ export default function HealthDataRow() {
             );
           })}
         </ul>
+        <button
+          type="button"
+          onClick={() => setChecking(true)}
+          aria-haspopup="dialog"
+          className="-mb-2 -ml-2 mt-1 flex min-h-11 items-center gap-1 rounded-xl px-2 text-sm font-bold text-gold-200 hover:bg-white/5"
+        >
+          Conferir a ligação <ChevronRight size={16} strokeWidth={2.4} aria-hidden />
+        </button>
+        {checking && (
+          <Suspense fallback={null}>
+            <WatchLinkDialog onClose={() => setChecking(false)} />
+          </Suspense>
+        )}
       </div>
     </div>
   );

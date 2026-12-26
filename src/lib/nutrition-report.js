@@ -10,6 +10,7 @@
 import { SLEEP_OK, SLEEP_OPTIONS } from './constants.js';
 import { addDays, formatDayMonth, parseISODate, startOfWeek, todayISO } from './dates.js';
 import { hasExercise } from './entries.js';
+import { typicalDay, workoutPeaks } from './heart-day.js';
 import { peakPattern, summarizeHeart } from './heart.js';
 import { MIN_GROUP_DAYS, bestStreak, formatDayRange, weekdayPattern } from './insights.js';
 import { MONTH_SHORT, changeBetween, monthKey, monthNumber, periodStats } from './long-term.js';
@@ -374,7 +375,14 @@ export function buildNutritionReport({
       days: stats.sleep.bands[value],
       ok: SLEEP_OK.includes(value),
     })),
-    heart: beats ? { ...beats, pattern: peakPattern(heart, period.from, today) } : null,
+    heart: beats
+      ? {
+          ...beats,
+          pattern: peakPattern(heart, period.from, today),
+          typical: typicalDay(heart, period.from, today),
+          workouts: workoutPeaks(heart, period.from, today),
+        }
+      : null,
     measures: measureHistory(filtered),
     themes,
     notes,

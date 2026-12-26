@@ -3,6 +3,7 @@ import { Component, useState } from 'react';
 import { createBackup } from '../lib/backup.js';
 import { readCachedHeart } from '../lib/heart.js';
 import { SETTINGS_KEY } from '../lib/settings.js';
+import { readCachedSleep } from '../lib/sleep.js';
 import { readCachedSteps } from '../lib/steps.js';
 import { readCachedEntries } from '../lib/storage.js';
 import { exportBackupJSON } from './data-export.js';
@@ -17,7 +18,15 @@ function exportLocalData() {
     // Sem ajustes legíveis: o backup sai com os padrões.
   }
   return exportBackupJSON(
-    createBackup(readCachedEntries(), settings, new Date(), readCachedSteps(), undefined, readCachedHeart()),
+    createBackup(
+      readCachedEntries(),
+      settings,
+      new Date(),
+      readCachedSteps(),
+      undefined,
+      readCachedHeart(),
+      readCachedSleep(),
+    ),
   );
 }
 

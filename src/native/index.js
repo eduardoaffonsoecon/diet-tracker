@@ -21,9 +21,18 @@
  *     Pede a leitura de passos (e a leitura em segundo plano, quando o aparelho tem esse recurso) e devolve o
  *     status depois do pedido. Se o Health Connect não estiver pronto, só devolve o status: use openHealthSettings.
  *     Depois de duas recusas o Android não mostra mais o pedido; o status continua 'needs_permission'.
- *   openHealthSettings(): Promise<void>
- *     Abre a Play Store para instalar/atualizar o Health Connect, ou as permissões do app dentro dele.
+ *   openHealthSettings(app = 'aureo' | 'samsung'): Promise<void>
+ *     Abre a Play Store para instalar/atualizar o Health Connect, ou as permissões do app dentro dele (com
+ *     'samsung', as do Samsung Health: é ele quem grava o que o relógio mediu).
  *     Rejeita se nenhuma dessas telas puder ser aberta.
+ *   getHealthLink(): Promise<{ samsungHealth: boolean, types: { [tipo]: { granted, at, samsung, failed } } } | null>
+ *     Até onde os dados do relógio chegaram, para os tipos de getHealthPermissions: samsungHealth diz se o
+ *     Samsung Health está no celular; granted, se o app pode ler o tipo; at, a hora (milissegundos) do último
+ *     dado dos últimos 30 dias no Health Connect (null: nenhum); samsung, se foi o Samsung Health que o gravou;
+ *     failed, se a leitura deu erro. Só horas, nenhum valor. null fora do app ou se não der para conferir.
+ *   openSamsungHealth(): Promise<void>
+ *     Abre o Samsung Health (é a tela inicial dele que faz o relógio mandar o que guardou) ou, sem ele, a página
+ *     dele na loja. Rejeita se nada puder ser aberto.
  *   readDailySteps(startISO, endISO): Promise<Record<'AAAA-MM-DD', number>>
  *     Total de passos por dia local, de startISO a endISO (inclusivos; aceita 'AAAA-MM-DD', ISO completo ou Date).
  *     Dias sem dado podem faltar. Sem permissão (ou fora do app), devolve {}. Rejeita em erros do Health Connect
@@ -33,9 +42,17 @@
  *     Batimentos por minuto de cada dia local (média, mínima e máxima do que o relógio mediu), nas mesmas regras de
  *     readDailySteps. Um dia sem medida falta no resultado: nunca vem zerado. Sem a permissão 'heart', devolve {}.
  *
- *   readHeartPeaks(dates): Promise<Record<'AAAA-MM-DD', 'HH:MM'>>
- *     A que horas foi o pico dos batimentos em cada um dos dias pedidos (a primeira vez, se repetiu). Lê todas as
- *     medidas do dia, então só se pede para os dias que mudaram. Um dia sem medida falta no resultado.
+ *   readSleepNights(start, end): Promise<Record<'AAAA-MM-DD', { minutes, from, to, deep?, rem?, light?, awake? }>>
+ *     A noite que termina em cada dia do intervalo (as regras de readDaySummary): os minutos dormidos, a hora
+ *     ('HH:MM') em que o sono principal começou e acabou e as fases, em minutos, se o relógio as registrou. Um dia
+ *     sem sono medido falta no resultado. Sem a permissão 'sleep', devolve {}.
+ *
+ *   readHeartDetails(dates): Promise<Record<'AAAA-MM-DD', { maxAt?: 'HH:MM', hours?: string, workouts?: object[] }>>
+ *     O detalhe dos batimentos em cada um dos dias pedidos. maxAt: a hora do pico (a primeira vez, se repetiu);
+ *     hours: as 24 horas, "média/mínima/máxima" separadas por vírgula, vazias sem medida; workouts: os exercícios
+ *     que o relógio registrou, [{ type, at: 'HH:MM', minutes, avg?, max?, maxAt? }], com os batimentos medidos no
+ *     horário de cada um (só com a permissão 'exercise'). Lê todas as medidas do dia, então só se pede para os
+ *     dias que mudaram. Um dia sem medida falta no resultado.
  *
  *   getHealthPermissions(): Promise<{ steps: boolean, sleep: boolean, exercise: boolean, weight: boolean, heart: boolean }>
  *     Quais tipos de dado o app pode ler no Health Connect agora (todos false sem o Health Connect pronto).
@@ -168,7 +185,7 @@
  *     permissão na conta do Google. Nunca rejeita.
  *
  * Fora do app Android (navegador): isNativeApp() é false, os status são 'unavailable', readDailySteps e
- * readDailyHeartRate devolvem {} (readHeartPeaks também), as permissões de saúde são todas false, readDaySummary devolve { sleepMinutes: null, exercises: [],
+ * readDailyHeartRate devolvem {} (readHeartDetails e readSleepNights também), as permissões de saúde são todas false, readDaySummary devolve { sleepMinutes: null, exercises: [],
  * weightKg: null }, scheduleWalkReminders devolve { scheduled: 0, conditional: false }, scheduleLogReminder
  * devolve { scheduled: false }, openHealthSettings, setLoggedDays, setWidgetData, setSyncTarget e setCloudAuth não fazem nada,
  * onOpenRegister e onAppShortcut nunca chamam o callback, performHaptic devolve false e getNativeInfo devolve null. O bloqueio do app não existe:
@@ -183,6 +200,7 @@ import { normalizeDriveAuth, openTokenChannel } from './drive.js';
 import { normalizeAuthResult, normalizeLockStatus, normalizePrompt } from './lock.js';
 import {
   normalizeDaySummary,
+  normalizeHealthLink,
   normalizeHealthPermissions,
   normalizeLogPlan,
   normalizePlan,
@@ -190,7 +208,8 @@ import {
   sanitizeDailySteps,
   sanitizeDietDays,
   sanitizeHealthTypes,
-  sanitizeHeartPeaks,
+  sanitizeHeartDetails,
+  sanitizeSleepNights,
   sanitizeLoggedDays,
   toDateRange,
   toLocalDay,
@@ -251,9 +270,23 @@ export async function requestHealthPermission() {
   }
 }
 
-export async function openHealthSettings() {
+export async function openHealthSettings(app = 'aureo') {
   if (!isNativeApp()) return;
-  await DietNative.openHealthSettings();
+  await DietNative.openHealthSettings({ app: app === 'samsung' ? 'samsung' : 'aureo' });
+}
+
+export async function getHealthLink() {
+  if (!isNativeApp()) return null;
+  try {
+    return normalizeHealthLink(await DietNative.getHealthLink());
+  } catch {
+    return null;
+  }
+}
+
+export async function openSamsungHealth() {
+  if (!isNativeApp()) return;
+  await DietNative.openSamsungHealth();
 }
 
 export async function readDailySteps(startISO, endISO) {
@@ -272,11 +305,19 @@ export async function readDailyHeartRate(startISO, endISO) {
   return sanitizeDailyHeart(days);
 }
 
-export async function readHeartPeaks(dates) {
+export async function readSleepNights(startISO, endISO) {
+  if (!isNativeApp()) return {};
+  const range = toDateRange(startISO, endISO);
+  if (!range) throw new TypeError(`Período inválido para o sono: ${startISO} a ${endISO}`);
+  const { nights } = await DietNative.readSleepNights(range);
+  return sanitizeSleepNights(nights);
+}
+
+export async function readHeartDetails(dates) {
   const valid = Array.isArray(dates) ? dates.filter(isISODate) : [];
   if (!isNativeApp() || valid.length === 0) return {};
-  const { peaks } = await DietNative.readHeartPeaks({ dates: valid });
-  return sanitizeHeartPeaks(peaks);
+  const { days } = await DietNative.readHeartDetails({ dates: valid });
+  return sanitizeHeartDetails(days);
 }
 
 export async function getHealthPermissions() {

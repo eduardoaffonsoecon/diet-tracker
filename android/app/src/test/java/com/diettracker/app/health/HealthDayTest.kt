@@ -10,6 +10,7 @@ import org.junit.Test
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneId
 
 class HealthDayTest {
@@ -71,6 +72,27 @@ class HealthDayTest {
         assertEquals(510L, HealthDay.sleepMinutes(listOf(watch, phone, nap, tonight), day))
         assertNull(HealthDay.sleepMinutes(listOf(tonight), day))
         assertNull(HealthDay.sleepMinutes(emptyList(), day))
+    }
+
+    @Test
+    fun nightHasTheMainSleepAndItsStages() {
+        val yesterday = day.minusDays(1)
+        val first = sleep(
+            at(yesterday, 23, 40),
+            at(day, 3),
+            HealthDay.Stage(at(yesterday, 23, 40), at(day, 1), SleepSessionRecord.STAGE_TYPE_LIGHT),
+            HealthDay.Stage(at(day, 1), at(day, 2, 30), SleepSessionRecord.STAGE_TYPE_DEEP),
+            HealthDay.Stage(at(day, 2, 30), at(day, 3), SleepSessionRecord.STAGE_TYPE_REM),
+        )
+        // Levantou e voltou a dormir: é a mesma noite. O cochilo da tarde conta nos minutos, não no horário.
+        val second = sleep(at(day, 3, 30), at(day, 7, 5))
+        val nap = sleep(at(day, 14), at(day, 14, 30))
+        val night = HealthDay.night(listOf(nap, second, first), day)!!
+        assertEquals(200L + 215L + 30L, night.minutes)
+        assertEquals(LocalTime.of(23, 40), night.from)
+        assertEquals(LocalTime.of(7, 5), night.to)
+        assertEquals(mapOf("deep" to 90L, "rem" to 30L, "light" to 80L), night.stages)
+        assertNull(HealthDay.night(emptyList(), day))
     }
 
     @Test

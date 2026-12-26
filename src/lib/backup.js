@@ -16,6 +16,7 @@ import { isISODate, isNewer } from './dates.js';
 import { dedupeByDate, isValidWeight } from './entries.js';
 import { habitValuesProblem } from './habits.js';
 import { normalizeHeartDay } from './heart.js';
+import { normalizeSleepNight } from './sleep.js';
 import { measuresProblem } from './measures.js';
 import { PRIVATE_BACKUP_SECTION, exportPrivateSection, parsePrivateSection } from './private-backup.js';
 import { normalizeSettings, pickSettings } from './settings.js';
@@ -28,7 +29,7 @@ export const MAX_BACKUP_BYTES = 5 * 1024 * 1024;
 
 export const backupFilename = (date) => `diet-tracker-backup-${date}.json`;
 
-// `steps` e `heart` só entram no arquivo quando há algum dia com passos ou batimentos.
+// `steps`, `heart` e `sleep` só entram no arquivo quando há algum dia com passos, batimentos ou sono medido.
 // `privateSection` é o registro privado deste aparelho (lib/private-backup.js), que vai junto no
 // arquivo. Ele não faz parte dos registros nem dos ajustes: fica na sua própria seção.
 export function createBackup(
@@ -38,6 +39,7 @@ export function createBackup(
   steps = {},
   privateSection = exportPrivateSection(),
   heart = {},
+  sleep = {},
 ) {
   return {
     app: BACKUP_APP,
@@ -47,6 +49,7 @@ export function createBackup(
     settings: normalizeSettings(settings),
     ...(steps && Object.keys(steps).length > 0 && { steps }),
     ...(heart && Object.keys(heart).length > 0 && { heart }),
+    ...(sleep && Object.keys(sleep).length > 0 && { sleep }),
     ...(privateSection && { [PRIVATE_BACKUP_SECTION]: privateSection }),
   };
 }
@@ -180,6 +183,8 @@ export function parseBackup(text) {
   if (steps.error) return fail(steps.error);
   const heart = parseDays(data.heart, normalizeHeartDay, 'Batimentos');
   if (heart.error) return fail(heart.error);
+  const sleep = parseDays(data.sleep, normalizeSleepNight, 'Dados de sono');
+  if (sleep.error) return fail(sleep.error);
 
   // Registro privado (só nos backups feitos depois que ele existe): dias a mesclar neste aparelho.
   const privateSection = parsePrivateSection(data[PRIVATE_BACKUP_SECTION]);
@@ -196,6 +201,7 @@ export function parseBackup(text) {
       settings: pickSettings(data.settings),
       steps: steps.days,
       heart: heart.days,
+      sleep: sleep.days,
       privateLog: privateSection,
       duplicates: entries.length - unique.length,
     },

@@ -32,10 +32,10 @@ function useExport({ start, done, failure }) {
 
 // Backup completo (.zip).
 export function useFullBackupExport({ entries, settings, notify }) {
-  const { steps, loadHeart } = useSteps();
+  const { steps, loadWatch } = useSteps();
   return useExport({
     failure: FULL_BACKUP_FAILURE,
-    start: async (onProgress) => exportFullBackup({ entries, settings, steps, heart: await loadHeart(), onProgress }),
+    start: async (onProgress) => exportFullBackup({ entries, settings, steps, ...(await loadWatch()), onProgress }),
     done: ({ photos, meals, bytes }) =>
       notify?.(`${fullBackupNotice(entries.length, photos, meals)} (${formatBytes(bytes)})`),
   });
@@ -45,11 +45,10 @@ export function useFullBackupExport({ entries, settings, notify }) {
 // "Preparar a troca", em components/safety, que a recebem dos Ajustes). Não lança: devolve
 // { ok: true, shared, photos, size } ou { ok: false, message }.
 export function useFullBackupRun({ entries, settings }) {
-  const { steps, loadHeart } = useSteps();
+  const { steps, loadWatch } = useSteps();
   return async (onProgress) => {
     try {
-      const heart = await loadHeart();
-      const result = await exportFullBackup({ entries, settings, steps, heart, onProgress });
+      const result = await exportFullBackup({ entries, settings, steps, ...(await loadWatch()), onProgress });
       // "fotos", para quem mostra o resultado: as de progresso e as de refeições que foram no arquivo.
       const photos = result.photos + (result.meals ?? 0);
       return { ok: true, shared: result.shared, photos, size: formatBytes(result.bytes) };

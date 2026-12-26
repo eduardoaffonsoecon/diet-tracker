@@ -2,6 +2,8 @@ import { Scale } from 'lucide-react';
 import { hasMeasures } from '../../lib/measures.js';
 import { hasWeight } from '../../lib/weight.js';
 import HeartCard from '../HeartCard.jsx';
+import HeartDayCard from '../HeartDay.jsx';
+import HeartPatternCard from '../HeartPatternCard.jsx';
 import MeasuresCard from '../MeasuresCard.jsx';
 import { useHeart } from '../steps-context.js';
 import { useWeightGoal } from '../use-weight-goal.js';
@@ -35,7 +37,9 @@ export default function BodyTab({ entries, periodEntries, range, today, onSettin
         </MissingNote>
       )}
       <WeightChart entries={entries} periodEntries={periodEntries} today={today} />
+      <HeartDayCard today={today} />
       <HeartCard range={range} today={today} />
+      <HeartPatternCard range={range} today={today} />
       <WeightGoalCard entries={entries} today={today} onSettingsChange={onSettingsChange} />
       <MeasuresCard entries={entries} />
     </>

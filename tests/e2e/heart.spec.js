@@ -54,9 +54,9 @@ test('com a permissão: a média no Registrar, no relatório e na nuvem, só com
   const calls = (await nativeState(page)).calls.filter((call) => call.startsWith('readDailyHeartRate'));
   expect(new Set(calls)).toEqual(new Set([`readDailyHeartRate ${daysAgo(29)} ${today}`]));
 
-  // A hora do pico é pedida uma vez, para os quatro dias de uma vez só.
-  const peakCalls = (await nativeState(page)).calls.filter((call) => call.startsWith('readHeartPeaks'));
-  expect(peakCalls).toEqual([`readHeartPeaks ${Object.keys(WATCH).join(',')}`]);
+  // O detalhe é pedido para os quatro dias de uma vez só.
+  const detailCalls = (await nativeState(page)).calls.filter((call) => call.startsWith('readHeartDetails'));
+  expect(detailCalls[0]).toBe(`readHeartDetails ${Object.keys(WATCH).join(',')}`);
 
   // Outros dias: a média sem o "hoje"; no dia sem medida, a linha some.
   await stripDay(page, 5).click();
@@ -100,6 +100,74 @@ test('com a permissão: a média no Registrar, no relatório e na nuvem, só com
     `150 bpm ${formatDayMonth(daysAgo(20))} às 20:30`,
   );
 });
+
+// 24 horas medidas, com o pico às 18h, e uma caminhada nesse horário.
+const hoursOf = (plus = 0) =>
+  Array.from({ length: 24 }, (_, h) => {
+    const avg = (h < 6 ? 54 : h === 18 ? 104 : 72) + plus;
+    return `${avg}/${avg - 6}/${avg + (h === 18 ? 28 : 10)}`;
+  }).join(',');
+const walk = (max) => ({ type: 'walking', at: '18:20', minutes: 40, avg: 112, max, maxAt: '18:42' });
+const DETAILS = Object.fromEntries(
+  Object.entries(WATCH).map(([date, { max }]) => [date, { hours: hoursOf(), workouts: [walk(max)] }]),
+);
+
+test('o dia hora a hora: do Registrar e do relatório, com o pico de cada exercício e o dia típico', async ({
+  page,
+}) => {
+  await fakeAndroid(page, watch({ heartDetails: DETAILS }));
+  await openApp(page);
+  await line(page).click();
+  const dialog = page.getByRole('dialog', { name: 'Batimentos do dia' });
+  const panel = dialog.locator('[data-heart-day]');
+  await expect(panel).toHaveAttribute('data-heart-day', today);
+  await expect(panel).toContainText('Hoje');
+  await expect(panel.getByText('Pico', { exact: true }).first().locator('..')).toContainText('132 bpm às 18:42');
+  await expect(panel.getByText('Mais calmo').locator('..')).toContainText('54 bpm das 0h às 1h');
+  await expect(panel.locator('[data-workout="walking"]')).toContainText('Caminhada 18:20 às 19:00 · 40 min');
+  await expect(panel.locator('[data-workout="walking"]')).toContainText('pico 132 às 18:42 média 112');
+  await expect(panel.locator('tbody tr')).toHaveCount(24);
+  // As setas pulam o dia sem medida.
+  const previous = panel.getByRole('button', { name: 'Dia anterior com medida' });
+  await previous.click();
+  await expect(panel).toContainText('Ontem');
+  await previous.click();
+  await expect(panel).toHaveAttribute('data-heart-day', daysAgo(3));
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+
+  // O detalhe vai para a nuvem, para ficar guardado e aparecer em outro aparelho.
+  await expect.poll(async () => (await mock.heart())[today].hours).toBe(hoursOf());
+  expect((await mock.heart())[today].workouts).toEqual([walk(132)]);
+
+  await body(page);
+  const day = page.locator('[data-heart-day-card]');
+  await expect(day.getByRole('heading', { name: 'Batimentos do dia' })).toBeVisible();
+  await expect(day.locator('[data-heart-day]')).toHaveAttribute('data-heart-day', today);
+  const pattern = page.locator('[data-heart-pattern]');
+  await expect(pattern).toContainText('Costuma acelerar entre 18h e 19h (média de 104) e sossegar entre 0h e 1h');
+  await expect(pattern).toContainText(`3 vezes · maior: 136 em ${formatDayMonth(daysAgo(1))}`);
+  await expect(pattern).toContainText('132 bpm pico médio');
+  for (const place of [day, pattern])
+    await expect(place).not.toContainText(/normal|alt[ao]|baix[ao]|bom|boa|ruim|ideal/i);
+});
+
+for (const colorScheme of ['dark', 'light']) {
+  test.describe(`o painel em 320 px, tema ${colorScheme}`, () => {
+    test.use({ viewport: { width: 320, height: 640 }, colorScheme });
+    test('cabe na tela, também com a letra no dobro do tamanho', async ({ page }) => {
+      await fakeAndroid(page, watch({ heartDetails: DETAILS }));
+      await openApp(page);
+      await body(page);
+      await expect(page.locator('[data-heart-pattern]')).toBeVisible();
+      const extra = () =>
+        page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(await extra()).toBeLessThanOrEqual(0);
+      await page.addStyleTag({ content: 'html { font-size: 200% }' });
+      expect(await extra()).toBeLessThanOrEqual(0);
+    });
+  });
+}
 
 test('sem permissão e sem dado: nenhuma requisição ao abrir e nada na tela', async ({ page }) => {
   await fakeAndroid(page, watch({ permissions: { ...ALL, heart: false } }));
@@ -161,7 +229,7 @@ test('conectar só os batimentos nos Ajustes: aparecem na hora, sem reabrir o ap
   await expect(page.locator('[data-status-row="health"]')).toContainText(
     'Conectado · passos, sono, exercício, peso e batimentos',
   );
-  await expect(row.getByRole('button')).toHaveCount(0);
+  await expect(row.getByRole('button')).toHaveText(['Conferir a ligação']);
   await leaveSettings(page);
   await expect(line(page)).toHaveText('72 bpm em média hoje · pico de 132 às 18:42');
 });

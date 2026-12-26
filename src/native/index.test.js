@@ -7,6 +7,7 @@ import {
   authorizeDrive,
   clearDriveToken,
   getDeviceLockStatus,
+  getHealthLink,
   getHealthPermissions,
   getHealthStatus,
   getNativeInfo,
@@ -19,9 +20,11 @@ import {
   onOpenRegister,
   openExternalUrl,
   openHealthSettings,
+  openSamsungHealth,
   performHaptic,
   readDailyHeartRate,
-  readHeartPeaks,
+  readHeartDetails,
+  readSleepNights,
   readDailySteps,
   readDaySummary,
   requestHealthPermission,
@@ -69,12 +72,15 @@ test('scheduleWalkReminders não agenda nada', async () => {
 test('sem o app, nenhum dado de saúde: permissões false e o dia vazio', async () => {
   const none = { steps: false, sleep: false, exercise: false, weight: false, heart: false };
   assert.deepEqual(await getHealthPermissions(), none);
+  assert.equal(await getHealthLink(), null);
+  assert.equal(await openSamsungHealth(), undefined);
   assert.deepEqual(await requestHealthPermissions(['sleep', 'exercise', 'weight']), none);
   const empty = { sleepMinutes: null, exercises: [], weightKg: null };
   assert.deepEqual(await readDaySummary('2026-12-21'), empty);
   assert.deepEqual(await readDaySummary('ontem'), empty);
   assert.deepEqual(await readDailyHeartRate('2026-12-01', '2026-12-21'), {});
-  assert.deepEqual(await readHeartPeaks(['2026-12-21']), {});
+  assert.deepEqual(await readHeartDetails(['2026-12-21']), {});
+  assert.deepEqual(await readSleepNights('2026-12-01', '2026-12-21'), {});
 });
 
 test('lembrete de registro: nada é agendado, guardado ou ouvido fora do app', async () => {

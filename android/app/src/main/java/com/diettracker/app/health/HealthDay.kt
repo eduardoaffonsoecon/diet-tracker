@@ -18,6 +18,7 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
+import java.util.Locale
 import kotlin.reflect.KClass
 
 /**
@@ -106,6 +107,50 @@ object HealthDay {
         if (night.isEmpty()) return null
         val minutes = unionMinutes(night.flatMap(::asleepIntervals))
         return minutes.takeIf { it > 0 }
+    }
+
+    /**
+     * A noite de um dia: os minutos dormidos, a hora em que o sono principal começou e acabou e, se o relógio
+     * as registrou, as fases em minutos ([stages]: deep, rem, light e awake).
+     */
+    data class Night(val minutes: Long, val from: LocalTime, val to: LocalTime, val stages: Map<String, Long>) {
+        fun toJs(): JSObject {
+            val clock = { time: LocalTime -> "%02d:%02d".format(Locale.ROOT, time.hour, time.minute) }
+            val result = JSObject().put("minutes", minutes).put("from", clock(from)).put("to", clock(to))
+            stages.forEach { (name, value) -> result.put(name, value) }
+            return result
+        }
+    }
+
+    private val STAGE_NAMES = linkedMapOf(
+        "deep" to setOf(SleepSessionRecord.STAGE_TYPE_DEEP),
+        "rem" to setOf(SleepSessionRecord.STAGE_TYPE_REM),
+        "light" to setOf(SleepSessionRecord.STAGE_TYPE_LIGHT),
+        "awake" to AWAKE_STAGES,
+    )
+
+    /** Quem acorda e volta a dormir dentro deste tempo continua na mesma noite; um cochilo da tarde, não. */
+    private val SAME_SLEEP: Duration = Duration.ofMinutes(90)
+
+    /** A noite de [date], ou null sem nenhum sono nela. */
+    fun night(sessions: List<SleepSession>, date: LocalDate): Night? {
+        val minutes = sleepMinutes(sessions, date) ?: return null
+        val inNight = sessions.filter { it.end.isAfter(it.start) && endsInSleepWindow(it.endLocal, date) }.sortedBy { it.start }
+        // O sono principal: o maior trecho, juntando as sessões que quase se emendam.
+        val blocks = mutableListOf<MutableList<SleepSession>>()
+        for (session in inNight) {
+            val open = blocks.lastOrNull()
+            if (open != null && !session.start.isAfter(open.maxOf { it.end }.plus(SAME_SLEEP))) open += session else blocks += mutableListOf(session)
+        }
+        val main = blocks.maxBy { block -> Duration.between(block.first().start, block.maxOf { it.end }) }
+        val last = main.maxBy { it.end }
+        val length = Duration.between(main.first().start, last.end)
+        val stages = STAGE_NAMES
+            .mapValues { (_, types) ->
+                unionMinutes(inNight.flatMap { it.stages }.filter { it.type in types }.map { Interval(it.start, it.end) })
+            }
+            .filterValues { it > 0 }
+        return Night(minutes, last.endLocal.minus(length).toLocalTime(), last.endLocal.toLocalTime(), stages)
     }
 
     // ---- Exercício ------------------------------------------------------------------------------
@@ -214,31 +259,13 @@ object HealthDay {
         val localOf = { instant: Instant, offset: ZoneOffset? -> LocalDateTime.ofInstant(instant, offset ?: zone) }
 
         val sleep = if (READ_SLEEP in granted) {
-            // Do meio-dia da véspera até o fim do dia: a noite inteira, filtrada depois pela janela.
-            val records = readAll(client, SleepSessionRecord::class, date.minusDays(1).atTime(12, 0), date.plusDays(1).atStartOfDay())
-            sleepMinutes(
-                records.map { record ->
-                    SleepSession(
-                        start = record.startTime,
-                        end = record.endTime,
-                        endLocal = localOf(record.endTime, record.endZoneOffset),
-                        stages = record.stages.map { Stage(it.startTime, it.endTime, it.stage) },
-                    )
-                },
-                date,
-            )
+            sleepMinutes(readSleep(client, date, date, zone), date)
         } else {
             null
         }
 
         val exercises = if (READ_EXERCISE in granted) {
-            val records = readAll(client, ExerciseSessionRecord::class, date.atStartOfDay(), date.plusDays(1).atStartOfDay())
-            exerciseMinutesByKey(
-                records.map {
-                    ExerciseSession(it.startTime, it.endTime, localOf(it.startTime, it.startZoneOffset), it.exerciseType)
-                },
-                date,
-            )
+            exerciseMinutesByKey(readExercises(client, date, zone), date)
         } else {
             emptyMap()
         }
@@ -252,6 +279,34 @@ object HealthDay {
 
         return Summary(sleep, exercises, weight)
     }
+
+    /** As noites de [start] a [end] (AAAA-MM-DD → noite); um dia sem sono medido fica de fora. */
+    suspend fun readNights(client: HealthConnectClient, start: LocalDate, end: LocalDate, zone: ZoneId): JSObject {
+        val sessions = readSleep(client, start, end, zone)
+        val nights = JSObject()
+        generateSequence(start) { it.plusDays(1) }.takeWhile { !it.isAfter(end) }.forEach { date ->
+            night(sessions, date)?.let { nights.put(date.toString(), it.toJs()) }
+        }
+        return nights
+    }
+
+    // Do meio-dia da véspera até o fim do último dia: as noites inteiras, filtradas depois pela janela.
+    private suspend fun readSleep(client: HealthConnectClient, start: LocalDate, end: LocalDate, zone: ZoneId): List<SleepSession> =
+        readAll(client, SleepSessionRecord::class, start.minusDays(1).atTime(12, 0), end.plusDays(1).atStartOfDay()).map { record ->
+            SleepSession(
+                start = record.startTime,
+                end = record.endTime,
+                endLocal = LocalDateTime.ofInstant(record.endTime, record.endZoneOffset ?: zone),
+                stages = record.stages.map { Stage(it.startTime, it.endTime, it.stage) },
+            )
+        }
+
+    /** As sessões de exercício de [date] (e as que só passam por ele), com o começo no fuso de cada uma. */
+    suspend fun readExercises(client: HealthConnectClient, date: LocalDate, zone: ZoneId): List<ExerciseSession> =
+        readAll(client, ExerciseSessionRecord::class, date.atStartOfDay(), date.plusDays(1).atStartOfDay()).map {
+            val startLocal = LocalDateTime.ofInstant(it.startTime, it.startZoneOffset ?: zone)
+            ExerciseSession(it.startTime, it.endTime, startLocal, it.exerciseType)
+        }
 
     // Com LocalDateTime, o Health Connect usa o fuso de cada registro.
     private suspend fun <T : Record> readAll(

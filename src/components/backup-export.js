@@ -35,14 +35,14 @@ async function exportFile({ filename, title, write }) {
 // Quando o arquivo sai, a hora fica guardada no aparelho: é o que cala o lembrete de backup.
 // Vale a hora em que a exportação começou: o que mudar depois dela já é mais novo do que o backup.
 // Devolve { shared, photos, meals, bytes }.
-export async function exportFullBackup({ entries, settings, steps, heart, onProgress }) {
+export async function exportFullBackup({ entries, settings, steps, heart, sleep, onProgress }) {
   const now = new Date();
   const result = await exportFile({
     filename: fullBackupFilename,
     title: 'Backup do Áureo',
     write: (sink) =>
       writeFullBackup({
-        backup: createBackup(entries, settings, now, steps, undefined, heart),
+        backup: createBackup(entries, settings, now, steps, undefined, heart, sleep),
         photoStore,
         mealStore,
         sink,

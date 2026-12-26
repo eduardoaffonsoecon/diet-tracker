@@ -8,7 +8,10 @@ import {
   normalizePlan,
   normalizeTime,
   sanitizeDailyHeart,
-  sanitizeHeartPeaks,
+  normalizeHealthLink,
+  sanitizeHeartDetails,
+  sanitizeHeartHours,
+  sanitizeHeartWorkouts,
   sanitizeDailySteps,
   sanitizeDietDays,
   sanitizeHealthTypes,
@@ -137,15 +140,60 @@ test('normalizeHealthPermissions e sanitizeHealthTypes aceitam só os tipos conh
   assert.deepEqual(HEALTH_TYPES, ['steps', 'sleep', 'exercise', 'weight', 'heart']);
 });
 
-test('sanitizeHeartPeaks só deixa datas e horários válidos', () => {
-  assert.deepEqual(
-    sanitizeHeartPeaks({ '2026-12-20': '18:42', '2026-12-19': '7:05', ontem: '10:00', '2026-12-18': 9 }),
-    {
-      '2026-12-20': '18:42',
-      '2026-12-19': '07:05',
-    },
+test('sanitizeHeartHours: 24 posições, e só as horas que fazem sentido', () => {
+  const hours = (list) => Array.from({ length: 24 }, (_, i) => list[i] ?? '').join(',');
+  assert.equal(
+    sanitizeHeartHours(hours({ 7: '60/55/70', 18: '98/80/138' })),
+    hours({ 7: '60/55/70', 18: '98/80/138' }),
   );
-  assert.deepEqual(sanitizeHeartPeaks(null), {});
+  // Média fora da faixa, número absurdo e texto solto viram hora sem medida.
+  assert.equal(
+    sanitizeHeartHours(hours({ 1: '60/61/70', 2: '20/20/20', 3: 'x', 4: '60/55', 5: '60/55/70/1', 6: '60/55/70' })),
+    hours({ 6: '60/55/70' }),
+  );
+  for (const bad of [null, 5, '', '60/55/70', hours({}), hours({ 1: '0/0/0' })])
+    assert.equal(sanitizeHeartHours(bad), null);
+});
+
+test('sanitizeHeartWorkouts: em ordem, com os batimentos só quando medidos', () => {
+  const walk = { type: 'walking', at: '18:20', minutes: 40, avg: 110, max: 138, maxAt: '18:42' };
+  assert.deepEqual(
+    sanitizeHeartWorkouts([
+      walk,
+      { type: 'yoga', at: '7:05', minutes: 29.6, avg: 90, max: 80, maxAt: '07:10' },
+      { type: 'yoga', at: '25:00', minutes: 30 },
+      { type: 'Ioga <b>', at: '08:00', minutes: 30 },
+      { type: 'yoga', at: '08:00', minutes: 0 },
+      null,
+    ]),
+    [{ type: 'yoga', at: '07:05', minutes: 30 }, walk],
+  );
+  assert.deepEqual(sanitizeHeartWorkouts({ 0: walk }), []);
+});
+
+test('sanitizeHeartDetails só deixa datas válidas e dias com algum detalhe', () => {
+  assert.deepEqual(
+    sanitizeHeartDetails({ '2026-12-20': { maxAt: '7:05', hours: 'x' }, ontem: { maxAt: '10:00' }, '2026-12-18': {} }),
+    { '2026-12-20': { maxAt: '07:05' } },
+  );
+  // Uma lista vazia de exercícios é resposta: não houve nenhum.
+  assert.deepEqual(sanitizeHeartDetails({ '2026-12-20': { workouts: [] } }), { '2026-12-20': { workouts: [] } });
+  assert.deepEqual(sanitizeHeartDetails(null), {});
+});
+
+test('normalizeHealthLink: todos os tipos, com a hora só quando houver', () => {
+  const link = normalizeHealthLink({
+    samsungHealth: true,
+    types: {
+      steps: { granted: true, at: 1766685600000, samsung: true },
+      heart: { granted: true, failed: true, at: 'x' },
+    },
+  });
+  assert.equal(link.samsungHealth, true);
+  assert.deepEqual(link.types.steps, { granted: true, at: 1766685600000, samsung: true, failed: false });
+  assert.deepEqual(link.types.heart, { granted: true, at: null, samsung: false, failed: true });
+  assert.deepEqual(link.types.sleep, { granted: false, at: null, samsung: false, failed: false });
+  assert.equal(normalizeHealthLink(null).samsungHealth, false);
 });
 
 test('sanitizeDailyHeart só deixa datas e batimentos válidos; dia sem medida não vira zero', () => {
